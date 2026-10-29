@@ -9,6 +9,7 @@ enum class TrackSource(val key: String) {
     AUDIUS("audius"),
     JAMENDO("jamendo"),
     YOUTUBE("youtube"),
+    ARCHIVE("archive"),
     ;
 
     val isRemote: Boolean get() = this != LOCAL

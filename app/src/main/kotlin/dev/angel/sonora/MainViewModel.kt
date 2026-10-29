@@ -54,6 +54,19 @@ class MainViewModel @Inject constructor(
 
     private var libraryStarted = false
 
+    private val _sharedText = MutableStateFlow<String?>(null)
+
+    /** Texto que otra app compartió a Sonora (el enlace de una lista); null cuando ya se atendió. */
+    val sharedText: StateFlow<String?> = _sharedText.asStateFlow()
+
+    fun onShared(text: String) {
+        _sharedText.value = text
+    }
+
+    fun onSharedHandled() {
+        _sharedText.value = null
+    }
+
     /** Primer escaneo y vigilancia de cambios; una sola vez aunque la actividad se recree. */
     fun onPermissionGranted() {
         if (libraryStarted) return

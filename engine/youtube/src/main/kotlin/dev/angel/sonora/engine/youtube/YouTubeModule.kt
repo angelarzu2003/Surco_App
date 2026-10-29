@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -13,4 +14,9 @@ abstract class YouTubeModule {
     @Binds
     @IntoSet
     abstract fun newPipe(impl: NewPipeProvider): SourceProvider
+
+    /** Listas de YouTube Music y Spotify desde su enlace. */
+    @Binds
+    @IntoSet
+    abstract fun linkReader(impl: LinkPlaylistReader): PlaylistLinkReader
 }

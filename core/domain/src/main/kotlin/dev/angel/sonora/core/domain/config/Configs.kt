@@ -66,6 +66,10 @@ data class StreamingConfig(
     val audiusAppName: String = "Sonora",
     val audiusApiUrl: String = "https://api.audius.co",
     val jamendoApiUrl: String = "https://api.jamendo.com/v3.0",
+    val archiveSearchUrl: String = "https://archive.org/advancedsearch.php",
+    val archiveMetadataUrl: String = "https://archive.org/metadata",
+    val archiveDownloadUrl: String = "https://archive.org/download",
+    val archiveImageUrl: String = "https://archive.org/services/img",
     /** Tamaño de portada pedido a los catálogos. */
     val artworkSizePx: Int = 480,
     /** Las pistas en línea que solo se abrieron se borran pasado este tiempo. */
@@ -94,6 +98,15 @@ data class StreamingConfig(
     /** "Buscar carátulas": Deezer primero (50 consultas cada 5 s) y la búsqueda de iTunes (~20 por minuto) si no la tiene. */
     val deezerApiUrl: String = "https://api.deezer.com",
     val itunesSearchUrl: String = "https://itunes.apple.com/search",
+    /** Planes B y C automáticos: listas oficiales de servidores públicos y unos conocidos por si no responden. */
+    val invidiousInstancesUrl: String = "https://api.invidious.io/instances.json?sort_by=health",
+    val invidiousFallback: List<String> = listOf("https://yt.chocolatemoo53.com", "https://inv.nadeko.net", "https://invidious.nerdvpn.de"),
+    val pipedInstancesUrl: String = "https://piped-instances.kavin.rocks/",
+    val pipedFallback: List<String> = listOf(
+        "https://api.piped.private.coffee",
+        "https://pipedapi.kavin.rocks",
+        "https://pipedapi.adminforge.de",
+    ),
     /** Título y canal de un video por su id (archivos de y2mate): público y sin clave. */
     val youtubeOembedUrl: String = "https://www.youtube.com/oembed",
     /** Pausa entre canciones para no pasar los límites de esos catálogos. */

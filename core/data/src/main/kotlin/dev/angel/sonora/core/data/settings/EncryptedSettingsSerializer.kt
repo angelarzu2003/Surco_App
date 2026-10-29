@@ -50,6 +50,7 @@ data class StoredAudio(
 @Serializable
 data class StoredStreaming(
     val audiusEnabled: Boolean = true,
+    val archiveEnabled: Boolean = true,
     val jamendoEnabled: Boolean = true,
     val jamendoClientId: String = "",
     val lastFmApiKey: String = "",

@@ -19,17 +19,24 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * Plan B: el servicio `tools/ytdlp-service` corriendo en tu PC, alcanzable por Tailscale con HTTPS.
- * yt-dlp es el extractor que más rápido se actualiza; el servicio se autoactualiza cada día.
+ * Plan B. Con la dirección configurada, el servicio `tools/ytdlp-service` corriendo en tu PC, alcanzable por
+ * Tailscale con HTTPS (yt-dlp es el extractor que más rápido se actualiza; el servicio se autoactualiza cada día).
+ * Sin configurar, servidores públicos de Invidious elegidos solos ([PublicInstances]): el audio pasa por el servidor
+ * (`local=true`), así que funciona aunque YouTube bloquee al teléfono.
  */
 @Singleton
 class YtDlpProvider @Inject constructor(
     baseClient: OkHttpClient,
     private val settings: CurrentSettings,
     private val repository: SettingsRepository,
+    private val publicInstances: PublicInstances,
 ) : SourceProvider {
+
+    /** Cliente sin fijación de certificado para los servidores públicos (cambian y no son del usuario). */
+    private val publicClient: OkHttpClient = baseClient
 
     override val id = ProviderId.YTDLP
 
@@ -43,9 +50,10 @@ class YtDlpProvider @Inject constructor(
         )
         .build()
 
-    override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled && settings.ytDlpUrl.isNotBlank()
+    override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled
 
     override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
+        if (settings.get().ytDlpUrl.isBlank()) return publicInstances.use(PublicService.INVIDIOUS) { invidiousSearch(it, query, limit) }
         val (base, headers) = endpoint()
         val url = "$base/v1/search".toHttpUrl().newBuilder()
             .addQueryParameter("q", query)
@@ -55,6 +63,7 @@ class YtDlpProvider @Inject constructor(
     }
 
     override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> {
+        if (settings.get().ytDlpUrl.isBlank()) return publicInstances.use(PublicService.INVIDIOUS) { invidiousResolve(it, track) }
         val (base, headers) = endpoint()
         val url = "$base/v1/resolve".toHttpUrl().newBuilder().addQueryParameter("id", track.sourceId).build()
         val formats = client.getJson(url, YtDlpResolve.serializer(), headers).formats
@@ -80,6 +89,48 @@ class YtDlpProvider @Inject constructor(
         if (current.ytDlpUrl.isBlank()) throw IOException("Falta la dirección del servicio yt-dlp")
         val headers = if (current.ytDlpToken.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer ${current.ytDlpToken}")
         return current.ytDlpUrl to headers
+    }
+
+    private suspend fun invidiousSearch(base: String, query: String, limit: Int): List<RemoteTrack> {
+        val url = "$base/api/v1/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query)
+            .addQueryParameter("type", "video")
+            .build()
+        return publicClient.getJson(url, ListSerializer(InvidiousVideo.serializer()))
+            .filter { it.type == "video" && it.videoId.isNotBlank() && it.lengthSeconds > 0 }
+            .take(limit)
+            .map { video ->
+                RemoteTrack(
+                    source = TrackSource.YOUTUBE,
+                    sourceId = video.videoId,
+                    title = YouTubeCommon.cleanTitle(video.title),
+                    artist = YouTubeCommon.cleanArtist(video.author),
+                    durationMs = video.lengthSeconds * MS_PER_SECOND,
+                    // Las miniaturas de YouTube no dependen del servidor.
+                    artworkUrl = "https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg",
+                )
+            }
+    }
+
+    private suspend fun invidiousResolve(base: String, track: RemoteTrack): List<StreamCandidate> {
+        val url = "$base/api/v1/videos/${track.sourceId}".toHttpUrl().newBuilder().addQueryParameter("local", "true").build()
+        val audio = publicClient.getJson(url, InvidiousVideoDetails.serializer()).adaptiveFormats
+            .filter { it.type.startsWith("audio/") && it.url.isNotBlank() }
+            .map { format ->
+                // Con local=true la dirección puede venir relativa al servidor.
+                val absolute = if (format.url.startsWith("http")) format.url else base + format.url
+                StreamCandidate(
+                    provider = id,
+                    url = absolute,
+                    mimeType = format.type,
+                    bitrateKbps = format.bitrate.toIntOrNull()?.div(BITS_PER_KBIT)?.takeIf { it > 0 },
+                    sampleRateHz = format.audioSampleRate?.takeIf { it > 0 },
+                    sizeBytes = format.clen.toLongOrNull()?.takeIf { it > 0 },
+                    expiresAtMs = youtubeExpiryMs(absolute),
+                )
+            }
+        if (audio.isEmpty()) throw IOException("Invidious no devolvió audio")
+        return YouTubeCommon.sortBest(audio)
     }
 
     private fun YtDlpItem.toRemote() = RemoteTrack(
@@ -122,3 +173,29 @@ internal data class YtDlpFormat(
     val expires: Long? = null,
     @SerialName("http_headers") val headers: Map<String, String> = emptyMap(),
 )
+
+@Serializable
+internal data class InvidiousVideo(
+    val type: String = "",
+    val videoId: String = "",
+    val title: String = "",
+    val author: String = "",
+    val lengthSeconds: Long = 0,
+)
+
+@Serializable
+internal data class InvidiousVideoDetails(val adaptiveFormats: List<InvidiousFormat> = emptyList())
+
+@Serializable
+internal data class InvidiousFormat(
+    val url: String = "",
+    /** "audio/webm; codecs=\"opus\"". */
+    val type: String = "",
+    /** bits por segundo, como texto. */
+    val bitrate: String = "",
+    /** Tamaño en bytes, como texto. */
+    val clen: String = "",
+    val audioSampleRate: Int? = null,
+)
+
+private const val BITS_PER_KBIT = 1000

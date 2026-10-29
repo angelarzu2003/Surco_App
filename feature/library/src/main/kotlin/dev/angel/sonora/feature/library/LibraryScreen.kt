@@ -86,6 +86,8 @@ import dev.angel.sonora.core.ui.theme.Dimens
 import kotlin.math.sign
 import kotlinx.coroutines.launch
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.runtime.remember
 
 @Composable
 fun LibraryRoute(
@@ -93,6 +95,7 @@ fun LibraryRoute(
     onOpenSettings: () -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenCollection: (CollectionType, String?) -> Unit,
+    onImportLink: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val tab by viewModel.tab.collectAsStateWithLifecycle()
@@ -159,6 +162,7 @@ fun LibraryRoute(
                                 grid = grid,
                                 onCreate = { creating = true },
                                 onImport = { importFile.launch(PLAYLIST_FILE_TYPES) },
+                                onImportLink = onImportLink,
                                 onOpenLiked = { onOpenCollection(CollectionType.LIKED, null) },
                                 onOpen = onOpenPlaylist,
                             )
@@ -336,19 +340,42 @@ private fun PlaylistsTab(
     grid: Boolean,
     onCreate: () -> Unit,
     onImport: () -> Unit,
+    onImportLink: () -> Unit,
     onOpenLiked: () -> Unit,
     onOpen: (PlaylistId) -> Unit,
 ) {
     if (playlists == null) return Loading()
+    var importMenu by remember { mutableStateOf(false) }
     Column {
         Row(Modifier.padding(horizontal = 8.dp)) {
             TextButton(onClick = onCreate) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Text(stringResource(R.string.playlist_new), modifier = Modifier.padding(start = 8.dp))
             }
-            TextButton(onClick = onImport) {
-                Icon(Icons.Rounded.FileOpen, contentDescription = null)
-                Text(stringResource(R.string.playlist_import), modifier = Modifier.padding(start = 8.dp))
+            // Importar: de un archivo (M3U, CSV) o de un enlace de YouTube Music o Spotify.
+            Box {
+                TextButton(onClick = { importMenu = true }) {
+                    Icon(Icons.Rounded.FileOpen, contentDescription = null)
+                    Text(stringResource(R.string.playlist_import), modifier = Modifier.padding(start = 8.dp))
+                }
+                DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_import_link)) },
+                        leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                        onClick = {
+                            importMenu = false
+                            onImportLink()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_import_file)) },
+                        leadingIcon = { Icon(Icons.Rounded.FileOpen, contentDescription = null) },
+                        onClick = {
+                            importMenu = false
+                            onImport()
+                        },
+                    )
+                }
             }
         }
         val liked = GroupItem(LIKED_KEY, stringResource(R.string.library_liked_songs), null, null, liked = true)

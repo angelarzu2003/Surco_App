@@ -20,6 +20,8 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":engine:streaming"))
     implementation(libs.newpipe.extractor)
+    // Listas de Spotify desde su enlace (la página trae los datos en JSON).
+    implementation(libs.kotlinx.serialization.json)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(project(":core:testing"))
 }

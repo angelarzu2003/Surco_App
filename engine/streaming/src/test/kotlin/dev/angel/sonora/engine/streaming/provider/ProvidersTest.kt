@@ -19,6 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 
 /** Contrato con cada API: respuestas grabadas (forma real de oct. 2026) servidas por MockWebServer. */
 class ProvidersTest {
@@ -127,7 +128,7 @@ class ProvidersTest {
             ]}
             """.trimIndent(),
         )
-        val candidates = PipedProvider(client, CurrentSettings(settings, integrity)).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
+        val candidates = PipedProvider(client, CurrentSettings(settings, integrity), PublicInstances(client, config)).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
 
         assertTrue(candidates.first().url.contains("itag=251"))
         assertEquals(160, candidates.first().bitrateKbps)
@@ -138,7 +139,7 @@ class ProvidersTest {
     @Test(expected = IOException::class)
     fun `piped without audio streams is a failure so the chain moves on`() = runTest {
         json("""{"title":"x","audioStreams":[]}""")
-        PipedProvider(client, CurrentSettings(settings, integrity)).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
+        PipedProvider(client, CurrentSettings(settings, integrity), PublicInstances(client, config)).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
     }
 
     @Test
@@ -152,7 +153,7 @@ class ProvidersTest {
             ]}
             """.trimIndent(),
         )
-        val results = PipedProvider(client, CurrentSettings(settings, integrity)).search("one more time", 10)
+        val results = PipedProvider(client, CurrentSettings(settings, integrity), PublicInstances(client, config)).search("one more time", 10)
 
         assertEquals(1, results.size)
         assertEquals("wU26xVT_vBU", results.single().sourceId)
@@ -175,6 +176,7 @@ class ProvidersTest {
             client,
             CurrentSettings(settings, integrity),
             settings,
+            PublicInstances(client, config),
         ).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
 
         assertEquals(160, candidates.single().bitrateKbps)
@@ -196,13 +198,57 @@ class ProvidersTest {
     @Test
     fun `on an untrusted device the providers that need credentials are switched off`() = runTest {
         val current = CurrentSettings(settings, integrity)
-        assertTrue(YtDlpProvider(client, current, settings).isEnabled(current.get()))
         assertTrue(JamendoProvider(client, config, current).isEnabled(current.get()))
 
         integrity.report = integrity.report.copy(rooted = true)
         val untrusted = CurrentSettings(settings, integrity).get()
+        // Sin el servicio propio ni su token: el Plan B queda en servidores públicos, que no piden credenciales.
         assertEquals("", untrusted.ytDlpToken)
-        assertTrue(!YtDlpProvider(client, current, settings).isEnabled(untrusted))
+        assertEquals("", untrusted.ytDlpUrl)
         assertTrue(!JamendoProvider(client, config, current).isEnabled(untrusted))
+    }
+
+    @Test
+    fun `without its own service plan B uses public invidious servers and skips the ones that are down`() = runTest {
+        settings.current.value = AppSettings(streaming = StreamingSettings(ytDlpUrl = ""))
+        val base = server.url("/").toString().trimEnd('/')
+        // La lista oficial no responde y el primer servidor conocido está caído: se usa el segundo.
+        val publicConfig = config.copy(invidiousInstancesUrl = "$base/instances", invidiousFallback = listOf(DEAD_SERVER, base))
+        server.enqueue(MockResponse.Builder().code(404).build())
+        json(
+            """
+            {"adaptiveFormats":[
+              {"url":"/videoplayback?expire=1792900000&itag=251","type":"audio/webm; codecs=\"opus\"","bitrate":"160000",
+               "clen":"3000000","audioSampleRate":48000},
+              {"url":"https://x/video","type":"video/mp4; codecs=\"avc1\"","bitrate":"900000","clen":"9"}
+            ]}
+            """.trimIndent(),
+        )
+        val provider = YtDlpProvider(client, CurrentSettings(settings, integrity), settings, PublicInstances(client, publicConfig))
+        assertTrue(provider.isEnabled(settings.current.value.streaming))
+
+        val candidate = provider.resolve(remote(TrackSource.YOUTUBE, "imCd-m32oAs")).single()
+        assertEquals("$base/videoplayback?expire=1792900000&itag=251", candidate.url) // por el servidor, no directo
+        assertEquals(160, candidate.bitrateKbps)
+        assertEquals(1_792_900_000_000, candidate.expiresAtMs)
+        server.takeRequest() // la lista
+        assertEquals("true", server.takeRequest().url.queryParameter("local"))
+    }
+
+    @Test
+    fun `audio from public servers is accepted only from their own domains`() {
+        PublicInstances(client, StreamingConfig()) // registra los servidores conocidos
+        val automatic = StreamingSettings(ytDlpUrl = "", pipedUrl = "")
+        assertTrue(UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/videoplayback?a=1", automatic))
+        assertTrue(!UrlPolicy.allows(ProviderId.YTDLP, "https://malicioso.example/a.webm", automatic))
+        // Con servicio propio, solo YouTube.
+        assertTrue(!UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/v", automatic.copy(ytDlpUrl = "https://pc.ts.net")))
+        assertEquals("example.co.uk", PublicInstances.registrableDomain("https://inv.example.co.uk"))
+        assertEquals("example.com", PublicInstances.registrableDomain("https://yt.example.com"))
+    }
+
+    private companion object {
+        /** Un puerto donde no escucha nada: conexión rechazada al instante. */
+        const val DEAD_SERVER = "http://127.0.0.1:1"
     }
 }

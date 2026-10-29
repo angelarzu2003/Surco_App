@@ -198,10 +198,10 @@
     <string name="settings_jamendo_client_id">Jamendo client ID</string>
     <string name="settings_youtube_desc">Self-healing A–D fallback chain</string>
     <string name="settings_newpipe">Plan A · NewPipe (in the app)</string>
-    <string name="settings_ytdlp">Plan B · yt-dlp service on your PC</string>
+    <string name="settings_ytdlp">Plan B · yt-dlp on your PC or Invidious</string>
     <string name="settings_ytdlp_url">Address (https://…)</string>
     <string name="settings_ytdlp_token">Token</string>
-    <string name="settings_piped">Plan C · Piped instance</string>
+    <string name="settings_piped">Plan C · Piped</string>
     <string name="settings_piped_url">Instance address (https://…)</string>
     <string name="settings_not_set">Not set</string>
     <string name="settings_must_be_https">Must start with https://</string>
@@ -520,4 +520,23 @@
     <string name="a11y_now_playing">Now playing</string>
     <string name="a11y_unavailable_offline">Unavailable offline</string>
     <string name="a11y_loading">Loading</string>
+    <string name="settings_ytdlp_auto">Automatic: public Invidious servers</string>
+    <string name="settings_piped_auto">Automatic: public Piped servers</string>
+    <string name="source_archive">Internet Archive</string>
+    <string name="settings_archive_desc">Creative Commons music and live concerts · no key needed</string>
+    <string name="playlist_import_link">From a link (YouTube Music, Spotify)</string>
+    <string name="playlist_import_file">From a file (M3U, CSV)</string>
+    <string name="link_import_title">Import playlist</string>
+    <string name="link_import_hint">YouTube Music or Spotify playlist link</string>
+    <string name="link_import_action">Import</string>
+    <string name="link_import_reading">Reading the playlist…</string>
+    <string name="link_import_matching">Finding songs: %1$d of %2$d</string>
+    <string name="link_import_done">“%1$s” ready: %2$d of %3$d songs</string>
+    <string name="link_import_open">Open playlist</string>
+    <string name="link_import_download">Download all</string>
+    <string name="link_import_background">You can close this: it keeps going in the background.</string>
+    <string name="link_import_unsupported">That link isn\'t a YouTube, YouTube Music or Spotify playlist.</string>
+    <string name="link_import_offline">No connection: connect to import the playlist.</string>
+    <string name="link_import_unreadable">Couldn\'t read the playlist: it may be private or gone.</string>
+    <string name="link_import_empty">None of its songs were found.</string>
 </resources>

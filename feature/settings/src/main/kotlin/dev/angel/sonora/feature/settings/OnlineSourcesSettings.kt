@@ -54,6 +54,9 @@ internal fun OnlineSourcesSettings(
     SwitchRow(stringResource(R.string.source_audius), stringResource(R.string.settings_audius_desc), settings.audiusEnabled) {
         onUpdate { s -> s.copy(audiusEnabled = it) }
     }
+    SwitchRow(stringResource(R.string.source_archive), stringResource(R.string.settings_archive_desc), settings.archiveEnabled) {
+        onUpdate { s -> s.copy(archiveEnabled = it) }
+    }
     SwitchRow(stringResource(R.string.source_jamendo), stringResource(R.string.settings_jamendo_desc), settings.jamendoEnabled) {
         onUpdate { s -> s.copy(jamendoEnabled = it) }
     }
@@ -68,7 +71,10 @@ internal fun OnlineSourcesSettings(
         SwitchRow(stringResource(R.string.settings_newpipe), null, settings.newPipeEnabled) {
             onUpdate { s -> s.copy(newPipeEnabled = it) }
         }
-        ValueRow(stringResource(R.string.settings_ytdlp), settings.ytDlpUrl.ifBlank { null }) { editing = EditField.YTDLP_URL }
+        // Sin dirección propia, los planes B y C usan servidores públicos que se eligen solos.
+        ValueRow(stringResource(R.string.settings_ytdlp), settings.ytDlpUrl.ifBlank { stringResource(R.string.settings_ytdlp_auto) }) {
+            editing = EditField.YTDLP_URL
+        }
         if (settings.ytDlpUrl.isNotBlank()) {
             ValueRow(stringResource(R.string.settings_ytdlp_token), masked(settings.ytDlpToken)) { editing = EditField.YTDLP_TOKEN }
             // Huellas fijadas en la primera conexión: olvidarlas solo si renovaste el certificado del servicio.
@@ -78,7 +84,9 @@ internal fun OnlineSourcesSettings(
                 }
             }
         }
-        ValueRow(stringResource(R.string.settings_piped), settings.pipedUrl.ifBlank { null }) { editing = EditField.PIPED_URL }
+        ValueRow(stringResource(R.string.settings_piped), settings.pipedUrl.ifBlank { stringResource(R.string.settings_piped_auto) }) {
+            editing = EditField.PIPED_URL
+        }
     }
     if (technical) {
         ValueRow(

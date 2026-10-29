@@ -202,10 +202,10 @@
     <string name="settings_jamendo_client_id">Client ID de Jamendo</string>
     <string name="settings_youtube_desc">Cadena de respaldo A–D con autorreparación</string>
     <string name="settings_newpipe">Plan A · NewPipe (dentro de la app)</string>
-    <string name="settings_ytdlp">Plan B · Servicio yt-dlp en tu PC</string>
+    <string name="settings_ytdlp">Plan B · yt-dlp en tu PC o Invidious</string>
     <string name="settings_ytdlp_url">Dirección (https://…)</string>
     <string name="settings_ytdlp_token">Token</string>
-    <string name="settings_piped">Plan C · Instancia de Piped</string>
+    <string name="settings_piped">Plan C · Piped</string>
     <string name="settings_piped_url">Dirección de la instancia (https://…)</string>
     <string name="settings_not_set">Sin configurar</string>
     <string name="settings_must_be_https">Debe empezar con https://</string>
@@ -528,4 +528,23 @@
     <string name="a11y_now_playing">Sonando ahora</string>
     <string name="a11y_unavailable_offline">No disponible sin conexión</string>
     <string name="a11y_loading">Cargando</string>
+    <string name="settings_ytdlp_auto">Automático: servidores públicos de Invidious</string>
+    <string name="settings_piped_auto">Automático: servidores públicos de Piped</string>
+    <string name="source_archive">Internet Archive</string>
+    <string name="settings_archive_desc">Música Creative Commons y conciertos en vivo · sin clave</string>
+    <string name="playlist_import_link">Desde un enlace (YouTube Music, Spotify)</string>
+    <string name="playlist_import_file">Desde un archivo (M3U, CSV)</string>
+    <string name="link_import_title">Importar lista</string>
+    <string name="link_import_hint">Enlace de una lista de YouTube Music o Spotify</string>
+    <string name="link_import_action">Importar</string>
+    <string name="link_import_reading">Leyendo la lista…</string>
+    <string name="link_import_matching">Buscando canciones: %1$d de %2$d</string>
+    <string name="link_import_done">“%1$s” lista: %2$d de %3$d canciones</string>
+    <string name="link_import_open">Abrir lista</string>
+    <string name="link_import_download">Descargar todas</string>
+    <string name="link_import_background">Puedes cerrar esto: sigue en segundo plano.</string>
+    <string name="link_import_unsupported">Ese enlace no es de una lista de YouTube, YouTube Music o Spotify.</string>
+    <string name="link_import_offline">Sin conexión: conéctate para importar la lista.</string>
+    <string name="link_import_unreadable">No se pudo leer la lista: puede ser privada o ya no existir.</string>
+    <string name="link_import_empty">No se encontró ninguna de sus canciones.</string>
 </resources>

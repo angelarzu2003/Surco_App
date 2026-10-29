@@ -146,9 +146,11 @@ private enum class TopLevel(val route: String, val label: Int, val selected: Ima
 
 /** Estructura de la app: navegación, barra inferior con mini reproductor y reproductor a pantalla completa. */
 @Composable
-fun SonoraAppUi() {
+fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    // Hoja "Importar desde un enlace": null cerrada; "" para pegar el enlace; si no, el enlace compartido.
+    var linkImport by rememberSaveable { mutableStateOf<String?>(null) }
     val appScope = rememberCoroutineScope()
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     val menuRequest = remember { mutableStateOf<MenuRequest?>(null) }
@@ -262,7 +264,7 @@ fun SonoraAppUi() {
                     // Un control no puede refractar la capa de la que forma parte (el RenderThread entra en
                     // recursión infinita), así que el vidrio dentro de las pantallas solo refracta el fondo.
                     CompositionLocalProvider(LocalBackdrop provides backgroundBackdrop) {
-                        SonoraNavHost(navController, Modifier.fillMaxSize())
+                        SonoraNavHost(navController, Modifier.fillMaxSize(), onImportLink = { linkImport = "" })
                     }
                 }
 
@@ -296,7 +298,7 @@ fun SonoraAppUi() {
             }
         }
 
-        var tagFix by remember { mutableStateOf<Track?>(null) }
+    var tagFix by remember { mutableStateOf<Track?>(null) }
         menuRequest.value?.let { request ->
             val track = request.track
             val download by remember(track.id) { actionsViewModel.observeDownload(track) }.collectAsStateWithLifecycle(null)
@@ -345,11 +347,29 @@ fun SonoraAppUi() {
                 if (deleted) actionsViewModel.onDeletedFromDevice(tracks)
             }
         }
+
+        // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
+        LaunchedEffect(sharedText) {
+            if (sharedText != null) {
+                linkImport = sharedText
+                onSharedHandled()
+            }
+        }
+        linkImport?.let { link ->
+            LinkImportSheet(
+                initialLink = link.ifBlank { null },
+                onDismiss = { linkImport = null },
+                onOpenPlaylist = { id ->
+                    playerExpanded = false
+                    navController.navigateToPlaylist(id)
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun SonoraNavHost(navController: NavHostController, modifier: Modifier) {
+private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, onImportLink: () -> Unit) {
     val back: () -> Unit = { navController.popBackStack() }
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
     val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
@@ -383,6 +403,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier) 
             onOpenSettings = openSettings,
             onOpenPlaylist = navController::navigateToPlaylist,
             onOpenCollection = navController::navigateToCollection,
+            onImportLink = onImportLink,
             onBack = back,
         )
         searchScreen(
@@ -493,7 +514,11 @@ private fun GlassNavBar(navController: NavHostController) {
                                 interactionSource = interaction,
                                 indication = null,
                                 role = Role.Tab,
-                            ) { navController.openTab(item.route) },
+                            ) {
+                                // Ya en la pantalla principal de esa pestaña: no pasa nada. Desde una subpágina suya (un
+                                // álbum abierto en Biblioteca, Ajustes) o desde otra pestaña, se va a su pantalla principal.
+                                if (index != routeIndex) navController.openTab(item.route)
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {

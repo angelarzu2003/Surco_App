@@ -51,6 +51,8 @@ data class RecommendationSettings(
 data class StreamingSettings(
     val audiusEnabled: Boolean = true,
     val jamendoEnabled: Boolean = true,
+    /** Internet Archive: música Creative Commons y conciertos, sin clave. */
+    val archiveEnabled: Boolean = true,
     /** Se obtiene gratis en devportal.jamendo.com. Sin él, Jamendo queda apagado. */
     val jamendoClientId: String = "",
     /** Clave de API de Last.fm (opcional): artistas similares cuando ListenBrainz no conoce al artista. */
@@ -87,6 +89,7 @@ data class StreamingSettings(
     /** Sin credenciales ni direcciones: si alguna vez se registra, no se filtran (hallazgo de MobSF, ADR 0011). */
     override fun toString(): String =
         "StreamingSettings(youtube=$youtubeEnabled, newPipe=$newPipeEnabled, audius=$audiusEnabled, jamendo=$jamendoEnabled, " +
+            "archive=$archiveEnabled, " +
             "ytDlp=${ytDlpUrl.isNotBlank()}, piped=${pipedUrl.isNotBlank()}, lastFm=${lastFmApiKey.isNotBlank()}, " +
             "acoustId=${acoustIdKey.isNotBlank()}, " +
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"

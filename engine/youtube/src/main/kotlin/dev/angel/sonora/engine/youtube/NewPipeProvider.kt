@@ -72,7 +72,7 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
     }
 
     /** NewPipe es bloqueante: corre en IO y se interrumpe si la cadena corta el intento por tiempo. */
-    private suspend fun <T> blocking(block: () -> T): T = runInterruptible(Dispatchers.IO) {
+    internal suspend fun <T> blocking(block: () -> T): T = runInterruptible(Dispatchers.IO) {
         ensureInitialized()
         block()
     }
@@ -90,7 +90,7 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         }
     }
 
-    private fun StreamInfoItem.toRemote(): RemoteTrack? {
+    internal fun StreamInfoItem.toRemote(): RemoteTrack? {
         val videoId = YouTubeCommon.videoIdFromUrl(url) ?: return null
         return RemoteTrack(
             source = TrackSource.YOUTUBE,

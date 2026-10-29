@@ -1,0 +1,205 @@
+package dev.angel.sonora.engine.streaming.provider
+
+import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.ExploreGenre
+import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.net.MS_PER_SECOND
+import dev.angel.sonora.engine.streaming.net.getJson
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+
+/**
+ * [Internet Archive](https://archive.org): sellos independientes (netlabels) con licencias Creative Commons y conciertos
+ * en vivo, muchos en FLAC. No pide clave ni registro (la alternativa a Jamendo sin configurar nada). Cada "item" es un
+ * disco o un concierto: se buscan items y se entregan sus canciones. El id de una canción es "item/archivo".
+ */
+@Singleton
+class InternetArchiveProvider @Inject constructor(private val client: OkHttpClient, private val config: StreamingConfig) : SourceProvider {
+
+    override val id = ProviderId.ARCHIVE
+
+    override fun isEnabled(settings: StreamingSettings) = settings.archiveEnabled
+
+    override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
+        val items = items("($query)", sort = null, rows = SEARCH_ITEMS)
+        val words = query.lowercase().split(' ').filter { it.length > 1 }
+        // Primero las canciones cuyo título o artista dice lo que se buscó; luego el resto de esos discos.
+        return tracksOf(items)
+            .sortedByDescending { track -> words.count { "${track.title} ${track.artist}".lowercase().contains(it) } }
+            .take(limit)
+    }
+
+    override suspend fun trending(genre: ExploreGenre?, limit: Int): List<RemoteTrack> {
+        val filter = genre?.let { "subject:(${it.jamendoTag})" } ?: "*:*"
+        return tracksOf(items(filter, sort = "downloads desc", rows = TRENDING_ITEMS)).shuffled().take(limit)
+    }
+
+    override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> {
+        val identifier = track.sourceId.substringBefore('/')
+        val file = track.sourceId.substringAfter('/')
+        val stem = file.substringBeforeLast('.')
+        // La misma canción suele estar en FLAC, MP3 y Ogg: de mejor a peor.
+        val versions = metadata(identifier).files
+            .filter { it.name.substringBeforeLast('.') == stem && it.mime != null }
+            .sortedBy { FORMATS.indexOf(it.format) }
+            .map { f ->
+                StreamCandidate(
+                    provider = id,
+                    url = downloadUrl(identifier, f.name),
+                    mimeType = f.mime,
+                    bitrateKbps = f.number("bitrate")?.toInt()?.takeIf { f.mime != MIME_FLAC },
+                    sizeBytes = f.number("size")?.toLong(),
+                )
+            }
+        if (versions.isEmpty()) throw IOException("Internet Archive ya no tiene ${track.sourceId}")
+        return versions
+    }
+
+    private suspend fun items(filter: String, sort: String?, rows: Int): List<String> {
+        val url = config.archiveSearchUrl.toHttpUrl().newBuilder()
+            .addQueryParameter("q", "$filter AND mediatype:(audio) AND collection:($COLLECTIONS)")
+            .addQueryParameter("fl[]", "identifier")
+            .apply { sort?.let { addQueryParameter("sort[]", it) } }
+            .addQueryParameter("rows", "$rows")
+            .addQueryParameter("output", "json")
+            .build()
+        return client.getJson(url, ArchiveSearch.serializer()).response.docs.map { it.identifier }
+    }
+
+    /** Las canciones de cada disco, en paralelo y en el orden de la búsqueda. */
+    private suspend fun tracksOf(identifiers: List<String>): List<RemoteTrack> = coroutineScope {
+        identifiers.map { identifier ->
+            async {
+                runCatching { toTracks(identifier, metadata(identifier)) }.getOrDefault(emptyList())
+            }
+        }.awaitAll().flatten()
+    }
+
+    private suspend fun metadata(identifier: String): ArchiveMetadata =
+        client.getJson("${config.archiveMetadataUrl}/$identifier".toHttpUrl(), ArchiveMetadata.serializer())
+
+    /** Una canción por archivo original de audio (las copias en otros formatos se ofrecen al reproducir). */
+    private fun toTracks(identifier: String, item: ArchiveMetadata): List<RemoteTrack> {
+        val album = item.metadata.text("title").orEmpty()
+        val albumArtist = item.metadata.text("creator").orEmpty()
+        val originals = item.files.filter { it.source == "original" && it.mime != null }
+        // Si el original es FLAC, se lista ese; si no hay originales de audio, las copias en MP3.
+        val listed = originals.ifEmpty { item.files.filter { it.format == "VBR MP3" } }
+        return listed.sortedBy { it.trackNumber() ?: Int.MAX_VALUE }.map { f ->
+            RemoteTrack(
+                source = TrackSource.ARCHIVE,
+                sourceId = "$identifier/${f.name}",
+                title = f.title?.takeIf { it.isNotBlank() } ?: f.name.substringBeforeLast('.').replace('_', ' '),
+                artist = f.artist?.takeIf { it.isNotBlank() } ?: f.creator?.takeIf { it.isNotBlank() } ?: albumArtist,
+                album = album,
+                durationMs = f.durationMs(),
+                artworkUrl = "${config.archiveImageUrl}/$identifier",
+                downloadable = true,
+                licenseUrl = item.metadata.text("licenseurl"),
+            )
+        }.filter { it.durationMs in 1..MAX_SONG_MS }
+    }
+
+    private fun downloadUrl(identifier: String, file: String): String = config.archiveDownloadUrl.toHttpUrl().newBuilder()
+        .addPathSegment(identifier)
+        .addPathSegments(file)
+        .build()
+        .toString()
+
+    internal companion object {
+        /**
+         * Música: sellos independientes y conciertos en vivo. La colección general ("audio_music") trae sobre todo
+         * programas de radio y sesiones de DJ con fechas por título.
+         */
+        const val COLLECTIONS = "netlabels OR etree"
+
+        /** Más largo es una sesión o un programa entero, no una canción. */
+        const val MAX_SONG_MS = 20L * 60 * 1000
+        const val SEARCH_ITEMS = 6
+        const val TRENDING_ITEMS = 4
+        const val MIME_FLAC = "audio/flac"
+
+        /** De mejor a peor; lo que no está aquí no se reproduce. */
+        val FORMATS = listOf("Flac", "24bit Flac", "VBR MP3", "MP3", "320Kbps MP3", "256Kbps MP3", "128Kbps MP3", "Ogg Vorbis")
+    }
+}
+
+@Serializable
+internal data class ArchiveSearch(val response: ArchiveSearchResponse = ArchiveSearchResponse())
+
+@Serializable
+internal data class ArchiveSearchResponse(val docs: List<ArchiveDoc> = emptyList())
+
+@Serializable
+internal data class ArchiveDoc(val identifier: String)
+
+/** Los campos de metadatos pueden venir como texto o como lista de textos. */
+@Serializable
+internal data class ArchiveMetadata(val metadata: Map<String, JsonElement> = emptyMap(), val files: List<ArchiveFile> = emptyList())
+
+@Serializable
+internal data class ArchiveFile(
+    val name: String,
+    val source: String? = null,
+    val format: String? = null,
+    val title: String? = null,
+    val artist: String? = null,
+    val creator: String? = null,
+    /** "3", "3/15" o "03". */
+    val track: String? = null,
+    /** Segundos ("240.9") o minutos y segundos ("4:01"). */
+    val length: String? = null,
+    val size: String? = null,
+    val bitrate: String? = null,
+) {
+    val mime: String?
+        get() = when {
+            format == null -> null
+            format.contains("Flac") -> "audio/flac"
+            format.contains("MP3") -> "audio/mpeg"
+            format == "Ogg Vorbis" -> "audio/ogg"
+            else -> null
+        }
+
+    fun trackNumber(): Int? = track?.substringBefore('/')?.trim()?.toIntOrNull()
+
+    fun number(field: String): Double? = when (field) {
+        "size" -> size
+        "bitrate" -> bitrate
+        else -> null
+    }?.toDoubleOrNull()
+
+    fun durationMs(): Long {
+        val text = length ?: return 0
+        val parts = text.split(':').map { it.toDoubleOrNull() ?: return 0 }
+        val seconds = parts.fold(0.0) { total, part -> total * SECONDS_PER_MINUTE + part }
+        return (seconds * MS_PER_SECOND).toLong()
+    }
+
+    private companion object {
+        const val SECONDS_PER_MINUTE = 60
+    }
+}
+
+/** Un campo de metadatos como texto (si es lista, el primero). */
+internal fun Map<String, JsonElement>.text(key: String): String? = when (val value = this[key]) {
+    is JsonPrimitive -> value.contentOrNull
+    is kotlinx.serialization.json.JsonArray -> value.firstOrNull()?.jsonPrimitive?.contentOrNull
+    else -> null
+}
