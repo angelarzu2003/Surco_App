@@ -1,0 +1,28 @@
+*.iml
+.gradle/
+.kotlin/
+build/
+/local.properties
+/secrets.properties
+/.idea/
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+*.jks
+*.keystore
+
+# Entorno del servicio yt-dlp (Plan B)
+tools/ytdlp-service/.venv/
+
+# Llave de producción (ver keystore.properties.example)
+keystore.properties
+
+# APK firmados para el teléfono (se generan con assembleRelease)
+/app/release/
+*.apk
+*.aab
+
+# Volcados de la JVM cuando Gradle se queda sin memoria
+hs_err_pid*.log
+replay_pid*.log

@@ -1,0 +1,34 @@
+package dev.angel.sonora.feature.settings
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import dev.angel.sonora.core.ui.navigation.screen
+
+const val SETTINGS_ROUTE = "settings"
+private const val DIAGNOSTICS_ROUTE = "settings/diagnostics"
+private const val EQUALIZER_ROUTE = "settings/equalizer"
+private const val YOUR_DATA_ROUTE = "settings/your-data"
+private const val LICENSES_ROUTE = "settings/licenses"
+
+fun NavGraphBuilder.settingsScreens(
+    onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenYourData: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onChangeTaste: () -> Unit,
+) {
+    screen(SETTINGS_ROUTE) { SettingsRoute(onBack, onOpenDiagnostics, onOpenEqualizer, onOpenYourData, onOpenLicenses) }
+    screen(LICENSES_ROUTE) { LicensesRoute(onBack) }
+    screen(DIAGNOSTICS_ROUTE) { DiagnosticsRoute(onBack) }
+    screen(EQUALIZER_ROUTE) { EqualizerRoute(onBack) }
+    screen(YOUR_DATA_ROUTE) { YourDataRoute(onBack, onChangeTaste) }
+}
+
+fun NavController.navigateToEqualizer() = navigate(EQUALIZER_ROUTE) { launchSingleTop = true }
+
+fun NavController.navigateToDiagnostics() = navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true }
+
+fun NavController.navigateToYourData() = navigate(YOUR_DATA_ROUTE) { launchSingleTop = true }
+
+fun NavController.navigateToLicenses() = navigate(LICENSES_ROUTE) { launchSingleTop = true }

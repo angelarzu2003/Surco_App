@@ -1,0 +1,254 @@
+package dev.angel.sonora.engine.streaming.artwork
+
+import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.repository.ArtworkSearch
+import dev.angel.sonora.core.domain.repository.SongMatch
+import dev.angel.sonora.core.domain.repository.SongQuery
+import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.getJson
+import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * Reconoce una canción del teléfono por su nombre y trae su portada:
+ * 1. [SongNameParser] limpia el nombre y arma varias búsquedas (de la más precisa a la más recortada).
+ * 2. Cada búsqueda va a Deezer, luego a YouTube Music (Plan A o C, si están activos; entiende muy bien los nombres
+ *    de video) y luego a iTunes (solo las dos primeras: permite ~20 consultas por minuto; un nombre en japonés o
+ *    coreano se busca en la tienda de ese país, que tiene los títulos en su alfabeto: "いのちの食べ方", no "Inochi No
+ *    Tabekata").
+ * 3. [SongMatcher] confirma cada resultado por título, artista y duración; el primero con el artista confirmado gana.
+ *    Uno que solo coincide en título y duración vale solo si ningún otro artista tiene esa canción con una duración
+ *    parecida ("Steal Away" la cantan varios), o si es muchísimo más escuchado que cualquier otra versión con ese
+ *    título (el original contra sus covers: "Death of a Bachelor").
+ * Si el nombre trae el id del video de YouTube (y2mate), primero se pregunta a YouTube el título y el canal de ese
+ * video: así se sabe el artista aunque el nombre del archivo no lo diga.
+ * Ninguno pide clave; solo viaja el nombre de la canción. Las portadas se piden a ~500 px: de sobra para la pantalla
+ * y unos 50 KB guardadas en el teléfono.
+ */
+@Singleton
+class OnlineArtworkSearch @Inject constructor(
+    private val client: OkHttpClient,
+    private val config: StreamingConfig,
+    private val providers: Set<@JvmSuppressWildcards SourceProvider>,
+    private val settings: CurrentSettings,
+) : ArtworkSearch {
+
+    @Suppress("CyclomaticComplexMethod")
+    override suspend fun identify(query: SongQuery): SongMatch? {
+        val current = settings.get()
+        val fromFile = SongNameParser.parse(query.title, query.artist)
+        val name = fromFile.videoId?.takeIf { current.youtubeEnabled }?.let { videoName(it) }?.let(fromFile::plus) ?: fromFile
+        val youtube = youtubeMusic()
+        val sameTitle = mutableListOf<Pair<SongCandidate, SongMatcher.Verdict>>()
+        var answered = false
+        var lastError: Exception? = null
+        for ((index, text) in name.queries.withIndex()) {
+            val catalogs = buildList<suspend () -> List<SongCandidate>> {
+                add { deezer(text) }
+                youtube?.let { provider -> add { youtube(provider, text) } }
+                if (index < ITUNES_QUERIES) add { itunes(text) }
+            }
+            for (catalog in catalogs) {
+                val candidates = try {
+                    catalog()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (
+                    // Un catálogo caído o al límite no impide preguntar a los demás.
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
+                    lastError = e
+                    continue
+                }
+                answered = true
+                val judged = candidates.withIndex().mapNotNull { (rank, candidate) ->
+                    // A igual puntaje, el que el catálogo puso más arriba.
+                    SongMatcher.judge(name, query.durationMs, candidate)
+                        ?.let { candidate to it.copy(score = it.score - rank * RANK_PENALTY) }
+                }
+                judged.filter { it.second.accepted && it.second.artistConfirmed }
+                    .maxByOrNull { it.second.score }
+                    ?.let { return it.first.toMatch() }
+                sameTitle += judged
+            }
+        }
+        onlyTitleMatch(sameTitle)?.let { return it.toMatch() }
+        if (!answered && lastError != null) throw IOException("Ningún catálogo respondió", lastError)
+        return null
+    }
+
+    private fun SongCandidate.toMatch() = SongMatch(title, artist, album, artworkUrl)
+
+    /**
+     * Sin el artista en el nombre: la de duración casi idéntica, si ningún otro artista tiene esa canción con una
+     * duración parecida o si es muchísimo más escuchada (en Deezer) que la de cualquier otro artista con ese título.
+     */
+    private fun onlyTitleMatch(sameTitle: List<Pair<SongCandidate, SongMatcher.Verdict>>): SongCandidate? {
+        val (best, _) = sameTitle.filter { it.second.accepted && it.second.exact }.maxByOrNull { it.second.score } ?: return null
+        val artist = SongNameParser.words(best.artist)
+        val others = sameTitle.map { it.first }.filter { SongNameParser.words(it.artist) != artist }
+        val closeOthers = sameTitle.filter { it.second.accepted && SongNameParser.words(it.first.artist) != artist }
+        val dominant = best.popularity > 0 && others.all { it.popularity * DOMINANCE <= best.popularity }
+        return best.takeIf { closeOthers.isEmpty() || dominant }
+    }
+
+    /**
+     * Título y canal del video de YouTube (oEmbed: público, sin clave): "Steal Away" de "JD McPherson - Topic".
+     * null si no se pudo (sin red, video borrado): se sigue solo con el nombre del archivo.
+     */
+    private suspend fun videoName(videoId: String): SongNameParser.Parsed? = try {
+        val url = config.youtubeOembedUrl.toHttpUrl().newBuilder()
+            .addQueryParameter("url", "https://www.youtube.com/watch?v=$videoId")
+            .addQueryParameter("format", "json")
+            .build()
+        val video = client.getJson(url, YouTubeOembed.serializer())
+        val channel = video.authorName.replace(CHANNEL_SUFFIX, "").trim()
+        // Si el título ya trae "Artista - Canción", el canal suele ser un sello o un canal de letras: sobra.
+        SongNameParser.parse(video.title, if (video.title.contains(" - ")) "" else channel)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+    ) {
+        null
+    }
+
+    private suspend fun deezer(text: String): List<SongCandidate> {
+        val url = "${config.deezerApiUrl}/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", text)
+            .addQueryParameter("limit", "$MAX_RESULTS")
+            .build()
+        val response = client.getJson(url, DeezerSearch.serializer())
+        // Deezer responde 200 con {"error":…} cuando se pasa del límite: eso es "no se pudo", no "no existe".
+        response.error?.let { throw IOException("Deezer: ${it.message}") }
+        return response.data.map {
+            SongCandidate(
+                title = it.title,
+                artist = it.artist?.name.orEmpty(),
+                album = it.album?.title.orEmpty(),
+                durationMs = it.duration * MS_PER_SECOND,
+                artworkUrl = it.album?.coverBig.orEmpty(),
+                popularity = it.rank,
+            )
+        }
+    }
+
+    private suspend fun itunes(text: String): List<SongCandidate> {
+        val url = config.itunesSearchUrl.toHttpUrl().newBuilder()
+            .addQueryParameter("term", text)
+            .addQueryParameter("media", "music")
+            .addQueryParameter("entity", "song")
+            .addQueryParameter("limit", "$MAX_RESULTS")
+            .apply { storeFor(text)?.let { addQueryParameter("country", it) } }
+            .build()
+        return client.getJson(url, ItunesSearch.serializer()).results.map {
+            // iTunes da 100×100, pero el mismo archivo existe al tamaño que se pida en la URL.
+            val artwork = it.artworkUrl100.orEmpty().replace(ITUNES_SIZE, "${ITUNES_TARGET_PX}x${ITUNES_TARGET_PX}bb")
+            SongCandidate(it.trackName, it.artistName, it.collectionName, it.trackTimeMillis, artwork)
+        }
+    }
+
+    /** La tienda de iTunes del idioma del nombre (null = la de siempre). */
+    private fun storeFor(text: String): String? {
+        val scripts = text.map { Character.UnicodeScript.of(it.code) }.toSet()
+        return when {
+            Character.UnicodeScript.HANGUL in scripts -> "KR"
+            scripts.any { it in JAPANESE } -> "JP"
+            else -> null
+        }
+    }
+
+    /** YouTube Music (canciones, no videos): su "miniatura" es la portada cuadrada del álbum. */
+    private suspend fun youtube(provider: SourceProvider, text: String): List<SongCandidate> =
+        provider.search(text, MAX_RESULTS).map { SongCandidate(it.title, it.artist, it.album, it.durationMs, it.artworkUrl.orEmpty()) }
+
+    private suspend fun youtubeMusic(): SourceProvider? {
+        val current = settings.get()
+        return YOUTUBE_MUSIC.firstNotNullOfOrNull { id -> providers.firstOrNull { it.id == id && it.isEnabled(current) } }
+    }
+
+    override suspend fun download(url: String): ByteArray {
+        val request = Request.Builder().url(url).build()
+        return client.newCall(request).await().use { response ->
+            val body = response.body
+            val problem = when {
+                !response.isSuccessful -> "HTTP ${response.code}"
+                body.contentType()?.type != "image" -> "no es una imagen (${body.contentType()})"
+                body.contentLength() > MAX_IMAGE_BYTES -> "demasiado grande (${body.contentLength()} bytes)"
+                else -> null
+            }
+            // Sin Content-Length se lee y se vuelve a revisar el tamaño.
+            val bytes = if (problem == null) body.bytes() else null
+            if (bytes == null || bytes.size > MAX_IMAGE_BYTES) throw IOException("Carátula: ${problem ?: "demasiado grande"}")
+            bytes
+        }
+    }
+
+    private companion object {
+        const val MAX_RESULTS = 25
+        const val ITUNES_QUERIES = 2
+        const val ITUNES_SIZE = "100x100bb"
+        const val ITUNES_TARGET_PX = 500
+        const val MAX_IMAGE_BYTES = 2L * 1024 * 1024
+        const val MS_PER_SECOND = 1000L
+        const val RANK_PENALTY = 0.01
+
+        val JAPANESE = setOf(Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HAN)
+
+        /** Cuántas veces más escuchada que cualquier otra versión para tomarla por el original. */
+        const val DOMINANCE = 3
+
+        /** Las fuentes de YouTube que buscan en YouTube Music, en orden de preferencia. */
+        val YOUTUBE_MUSIC = listOf(ProviderId.NEWPIPE, ProviderId.PIPED)
+
+        /** "JD McPherson - Topic", "ZeddVEVO", "Caravan Palace Official": lo que sobra del nombre del canal. */
+        val CHANNEL_SUFFIX = Regex("\\s*-\\s*Topic$|VEVO$|\\s+Official$|\\s+Oficial$", RegexOption.IGNORE_CASE)
+    }
+}
+
+@Serializable
+internal data class YouTubeOembed(val title: String = "", @SerialName("author_name") val authorName: String = "")
+
+@Serializable
+internal data class DeezerSearch(val data: List<DeezerTrack> = emptyList(), val error: DeezerError? = null)
+
+@Serializable
+internal data class DeezerTrack(
+    val title: String = "",
+    val duration: Long = 0,
+    /** Qué tanto se escucha en Deezer. */
+    val rank: Long = 0,
+    val artist: DeezerArtist? = null,
+    val album: DeezerAlbum? = null,
+)
+
+@Serializable
+internal data class DeezerArtist(val name: String = "")
+
+@Serializable
+internal data class DeezerAlbum(val title: String = "", @SerialName("cover_big") val coverBig: String? = null)
+
+@Serializable
+internal data class DeezerError(val message: String = "")
+
+@Serializable
+internal data class ItunesSearch(val results: List<ItunesTrack> = emptyList())
+
+@Serializable
+internal data class ItunesTrack(
+    val trackName: String = "",
+    val artistName: String = "",
+    val collectionName: String = "",
+    val trackTimeMillis: Long = 0,
+    val artworkUrl100: String? = null,
+)

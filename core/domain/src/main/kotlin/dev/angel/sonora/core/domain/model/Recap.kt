@@ -1,0 +1,139 @@
+package dev.angel.sonora.core.domain.model
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Un mes (1–12) o, con [month] null, el año completo. */
+data class RecapPeriod(val year: Int, val month: Int? = null) {
+    val isYear: Boolean get() = month == null
+
+    /** Inicio (incluido) y fin (excluido) en milisegundos, en la zona horaria del teléfono. */
+    fun range(zone: ZoneId): LongRange {
+        val start = LocalDate.of(year, month ?: 1, 1)
+        val end = if (month == null) start.plusYears(1) else start.plusMonths(1)
+        return start.atStartOfDay(zone).toInstant().toEpochMilli() until end.atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
+    companion object {
+        fun of(epochMs: Long, zone: ZoneId): RecapPeriod {
+            val date = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate()
+            return RecapPeriod(date.year, date.monthValue)
+        }
+    }
+}
+
+data class RecapCount(val name: String, val plays: Int, val minutes: Long)
+
+data class RecapTrack(val track: Track, val plays: Int, val minutes: Long)
+
+/** Resumen de escucha (plan, extras: "Resumen anual y mensual", Fase 6). */
+data class Recap(
+    val period: RecapPeriod,
+    val minutes: Long,
+    val plays: Int,
+    val distinctTracks: Int,
+    val distinctArtists: Int,
+    val topArtists: List<RecapCount>,
+    val topTracks: List<RecapTrack>,
+    val topGenres: List<RecapCount>,
+    /** Promedio de las canciones analizadas, ponderado por tiempo escuchado. */
+    val averageBpm: Float?,
+    /** Hora local (0–23) con más tiempo escuchado. */
+    val favoriteHour: Int?,
+    /** "Descubrimiento": la que más sonó entre las que escuchaste por primera vez en el periodo. */
+    val discovery: RecapTrack?,
+    /** Canciones que sonaron por primera vez en el periodo. */
+    val newTracks: Int,
+) {
+    val isEmpty: Boolean get() = plays == 0
+}
+
+/** Una escucha con lo que el resumen necesita de su canción. */
+data class RecapEvent(
+    val trackId: Long,
+    val startedAtMs: Long,
+    val listenedMs: Long,
+    val fraction: Float,
+    val artist: String,
+    val genre: String?,
+    val bpm: Float?,
+)
+
+/** Totales de un periodo con las canciones como ids; el repositorio las cambia por [Track]. */
+data class RecapStats(
+    val minutes: Long,
+    val plays: Int,
+    val distinctTracks: Int,
+    val distinctArtists: Int,
+    val topArtists: List<RecapCount>,
+    val topTracks: List<Pair<Long, RecapCount>>,
+    val topGenres: List<RecapCount>,
+    val averageBpm: Float?,
+    val favoriteHour: Int?,
+    val discovery: Pair<Long, RecapCount>?,
+    val newTracks: Int,
+)
+
+/**
+ * Cálculo del resumen sobre las escuchas de `play_events`. Una escucha cuenta como reproducción con 30 s o la mitad
+ * de la canción (lo de menos se saltó enseguida); los minutos suman todo lo escuchado.
+ */
+object RecapCalculator {
+    const val TOP = 5
+    private const val MIN_PLAY_MS = 30_000L
+    private const val MIN_PLAY_FRACTION = 0.5f
+    private const val MS_PER_MINUTE = 60_000L
+
+    /** Una etiqueta puede traer varios géneros ("Rock; Pop"); la barra no separa ("Hip-Hop/Rap" es uno). */
+    private val GENRE_SEPARATORS = Regex("[;,]")
+
+    fun counts(event: RecapEvent): Boolean = event.listenedMs >= MIN_PLAY_MS || event.fraction >= MIN_PLAY_FRACTION
+
+    /** @param firstPlays primera escucha de cada canción en todo el historial (para los descubrimientos). */
+    fun compute(events: List<RecapEvent>, firstPlays: Map<Long, Long>, range: LongRange, zone: ZoneId): RecapStats {
+        val inRange = events.filter { it.startedAtMs in range }
+        val played = inRange.filter(::counts)
+        val byTrack = played.groupBy { it.trackId }.mapValues { (_, list) -> tally(list) }
+        val newIds = byTrack.keys.filter { id -> firstPlays[id]?.let { it in range } == true }
+        val artists = played.filter { it.artist.isNotBlank() }.groupBy { it.artist.trim() }
+        return RecapStats(
+            minutes = inRange.sumOf { it.listenedMs } / MS_PER_MINUTE,
+            plays = played.size,
+            distinctTracks = byTrack.size,
+            distinctArtists = artists.size,
+            topArtists = artists.map { (name, list) -> tally(list).copy(name = name) }.sortedWith(RANKING).take(TOP),
+            topTracks = byTrack.entries.sortedWith(compareBy(RANKING) { it.value }).take(TOP).map { it.key to it.value },
+            topGenres = genres(played),
+            averageBpm = averageBpm(inRange),
+            favoriteHour = inRange.groupBy { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).hour }
+                .maxByOrNull { (_, list) -> list.sumOf { it.listenedMs } }?.key,
+            discovery = newIds.map { it to byTrack.getValue(it) }.sortedWith(compareBy(RANKING) { it.second }).firstOrNull(),
+            newTracks = newIds.size,
+        )
+    }
+
+    private fun tally(list: List<RecapEvent>) = RecapCount("", list.size, list.sumOf { it.listenedMs } / MS_PER_MINUTE)
+
+    private fun genres(played: List<RecapEvent>): List<RecapCount> = played
+        .flatMap { event -> event.genre.orEmpty().split(GENRE_SEPARATORS).map { it.trim() to event } }
+        .filter { (genre, _) -> genre.isNotEmpty() }
+        // Mismo género escrito distinto ("rock" y "Rock"): se agrupa y se muestra como aparece más.
+        .groupBy({ (genre, _) -> genre.lowercase() }, { it })
+        .map { (_, pairs) ->
+            val name = pairs.groupingBy { it.first }.eachCount().maxBy { it.value }.key
+            tally(pairs.map { it.second }).copy(name = name)
+        }
+        .sortedWith(RANKING)
+        .take(TOP)
+
+    private fun averageBpm(events: List<RecapEvent>): Float? {
+        val analyzed = events.filter { (it.bpm ?: 0f) > 0f && it.listenedMs > 0 }
+        val weight = analyzed.sumOf { it.listenedMs }
+        if (weight == 0L) return null
+        return (analyzed.sumOf { it.bpm!!.toDouble() * it.listenedMs } / weight).toFloat()
+    }
+
+    /** Más reproducciones primero; a igualdad, más minutos; luego por nombre para que el orden sea estable. */
+    private val RANKING = compareByDescending<RecapCount> { it.plays }.thenByDescending { it.minutes }.thenBy { it.name }
+}

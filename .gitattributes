@@ -1,0 +1,7 @@
+* text=auto
+# El script de Gradle debe tener saltos de línea Unix para correr en el CI (Linux).
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.webp binary

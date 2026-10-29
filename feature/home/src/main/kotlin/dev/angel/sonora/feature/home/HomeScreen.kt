@@ -1,0 +1,270 @@
+package dev.angel.sonora.feature.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.model.Mood
+import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.CollageArtwork
+import dev.angel.sonora.core.ui.component.EmptyState
+import dev.angel.sonora.core.ui.component.MediaCard
+import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.core.ui.format.mixTitle
+import dev.angel.sonora.core.ui.format.songCount
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.home.recap.RecapCard
+
+@Composable
+fun HomeRoute(
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPlaylist: (PlaylistId) -> Unit,
+    onOpenOnboarding: () -> Unit,
+    onOpenRecap: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    HomeScreen(
+        state = state,
+        onOpenSearch = onOpenSearch,
+        onOpenSettings = onOpenSettings,
+        onOpenPlaylist = onOpenPlaylist,
+        onRescan = viewModel::rescan,
+        onSelectMood = viewModel::selectMood,
+        onOpenOnboarding = onOpenOnboarding,
+        onOpenRecap = onOpenRecap,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    state: HomeUiState,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPlaylist: (PlaylistId) -> Unit,
+    onRescan: () -> Unit,
+    onSelectMood: (Mood) -> Unit = {},
+    onOpenOnboarding: () -> Unit = {},
+    onOpenRecap: () -> Unit = {},
+) {
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Color.Transparent,
+        topBar = {
+            SonoraTopBar(
+                title = {
+                    Text(
+                        text = stringResource(dev.angel.sonora.feature.home.R.string.app_title),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                actions = {
+                    LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
+                    LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
+                },
+            )
+        },
+    ) { padding ->
+        when {
+            state.loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            state.isEmpty -> EmptyState(
+                icon = Icons.Rounded.LibraryMusic,
+                title = stringResource(R.string.home_empty_title),
+                message = stringResource(R.string.home_empty_message),
+                modifier = Modifier.padding(padding),
+                action = {
+                    if (state.scanning) {
+                        CircularProgressIndicator()
+                    } else {
+                        Button(onClick = onRescan) { Text(stringResource(R.string.action_rescan)) }
+                    }
+                },
+            )
+
+            else -> HomeContent(state, onOpenPlaylist, onSelectMood, onOpenOnboarding, onOpenRecap, Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    onOpenPlaylist: (PlaylistId) -> Unit,
+    onSelectMood: (Mood) -> Unit,
+    onOpenOnboarding: () -> Unit,
+    onOpenRecap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val actions = LocalTrackActions.current
+    val recs = state.recommendations
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
+        item(key = "moods") { MoodChips(state.mood?.mood, onSelectMood) }
+        state.mood?.let { mood -> item(key = "mood_mix") { MoodSection(mood) } }
+        if (recs.needsOnboarding) {
+            item(key = "onboarding") { OnboardingCard(onOpenOnboarding) }
+        }
+        val forYou = recs.forYou
+        if (forYou != null) {
+            item(key = "for_you") {
+                SectionHeader(mixTitle(forYou), action = { PlayAllButton { actions.playRecommended(forYou.tracks) } })
+                QuickPicks(forYou.tracks) { index -> actions.playRecommended(forYou.tracks, index) }
+            }
+        } else if (state.quickPicks.isNotEmpty()) {
+            item(key = "quick_picks") {
+                SectionHeader(stringResource(R.string.home_quick_picks))
+                QuickPicks(state.quickPicks) { index -> actions.play(state.quickPicks, index) }
+            }
+        }
+        if (recs.clusterMixes.isNotEmpty()) {
+            item(key = "mixes") {
+                SectionHeader(stringResource(R.string.home_your_mixes))
+                MixCarousel(recs.clusterMixes) { mix -> actions.playRecommended(mix.tracks) }
+            }
+        }
+        recs.similarTo?.let { mix ->
+            item(key = "similar") {
+                SectionHeader(mixTitle(mix))
+                TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
+            }
+        }
+        if (state.listenAgain.isNotEmpty()) {
+            // Ya hay escuchas: el resumen tiene algo que contar.
+            item(key = "recap") { RecapCard(onOpenRecap) }
+            item(key = "listen_again") {
+                SectionHeader(stringResource(R.string.home_listen_again))
+                TrackCarousel(state.listenAgain) { index -> actions.play(state.listenAgain, index) }
+            }
+        }
+        recs.discoveries?.let { mix ->
+            item(key = "discoveries") {
+                SectionHeader(mixTitle(mix))
+                TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
+            }
+        }
+        if (state.playlists.isNotEmpty()) {
+            item(key = "playlists") {
+                SectionHeader(stringResource(R.string.home_your_playlists))
+                PlaylistCarousel(state.playlists, onOpenPlaylist)
+            }
+        }
+        if (state.recentlyAdded.isNotEmpty()) {
+            item(key = "recently_added") {
+                SectionHeader(stringResource(R.string.home_recently_added))
+                TrackCarousel(state.recentlyAdded) { index -> actions.play(state.recentlyAdded, index) }
+            }
+        }
+    }
+}
+
+/** Cuadrícula horizontal de 4 filas, como "Selección rápida" de YouTube Music. */
+@Composable
+internal fun QuickPicks(tracks: List<Track>, onPlay: (Int) -> Unit) {
+    val actions = LocalTrackActions.current
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(QUICK_PICK_ROWS),
+        modifier = Modifier.height(QUICK_PICK_ROW_HEIGHT * QUICK_PICK_ROWS),
+    ) {
+        itemsIndexed(tracks, key = { _, track -> track.id.value }) { index, track ->
+            TrackRow(
+                track = track,
+                onClick = { onPlay(index) },
+                onMoreClick = { actions.openMenu(track) },
+                modifier = Modifier.width(QUICK_PICK_WIDTH),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TrackCarousel(tracks: List<Track>, onPlay: (Int) -> Unit) {
+    val canStream = LocalCanStream.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
+    ) {
+        itemsIndexed(tracks, key = { _, track -> track.id.value }) { index, track ->
+            MediaCard(
+                title = track.title,
+                subtitle = artistOrUnknown(track.artist),
+                onClick = { onPlay(index) },
+                // Sin red, lo que no está descargado se atenúa, igual que en las filas.
+                modifier = Modifier.alpha(if (canStream || track.playableOffline) 1f else DIMMED_ALPHA),
+            ) { artworkModifier ->
+                Artwork(track.artworkUri, contentDescription = null, modifier = artworkModifier)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistCarousel(playlists: List<Playlist>, onOpen: (PlaylistId) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
+    ) {
+        items(playlists, key = { it.id.value }) { playlist ->
+            MediaCard(
+                title = playlist.name,
+                subtitle = songCount(playlist.trackCount),
+                onClick = { onOpen(playlist.id) },
+            ) { artworkModifier ->
+                CollageArtwork(playlist.artwork, contentDescription = null, modifier = artworkModifier)
+            }
+        }
+    }
+}
+
+private const val QUICK_PICK_ROWS = 4
+private val QUICK_PICK_ROW_HEIGHT = 64.dp
+private val QUICK_PICK_WIDTH = 320.dp
+
+private const val DIMMED_ALPHA = 0.38f

@@ -1,0 +1,508 @@
+package dev.angel.sonora.ui
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.repository.ArtworkLookup
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.MenuAction
+import dev.angel.sonora.core.ui.actions.Messenger
+import dev.angel.sonora.core.ui.actions.TrackActions
+import dev.angel.sonora.core.ui.glass.AmbientBackground
+import dev.angel.sonora.core.ui.glass.GlassDefaults
+import dev.angel.sonora.core.ui.glass.GlassWeight
+import dev.angel.sonora.core.ui.glass.LocalBackdrop
+import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.liquidGlass
+import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
+import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
+import dev.angel.sonora.feature.downloads.downloadsScreen
+import dev.angel.sonora.feature.explore.EXPLORE_ROUTE
+import dev.angel.sonora.feature.explore.exploreScreens
+import dev.angel.sonora.feature.explore.navigateToGenre
+import dev.angel.sonora.feature.home.HOME_ROUTE
+import dev.angel.sonora.feature.home.homeScreen
+import dev.angel.sonora.feature.home.navigateToRecap
+import dev.angel.sonora.feature.home.navigateToTasteOnboarding
+import dev.angel.sonora.feature.library.LIBRARY_ROUTE
+import dev.angel.sonora.feature.library.libraryScreens
+import dev.angel.sonora.feature.library.navigateToAlbum
+import dev.angel.sonora.feature.library.navigateToArtist
+import dev.angel.sonora.feature.library.navigateToCollection
+import dev.angel.sonora.feature.player.FullPlayer
+import dev.angel.sonora.feature.player.MiniPlayer
+import dev.angel.sonora.feature.player.PlayerViewModel
+import dev.angel.sonora.feature.playlists.SaveToPlaylistSheet
+import dev.angel.sonora.feature.playlists.navigateToPlaylist
+import dev.angel.sonora.feature.playlists.playlistScreen
+import dev.angel.sonora.feature.search.SEARCH_ROUTE
+import dev.angel.sonora.feature.search.navigateToQualityOptions
+import dev.angel.sonora.feature.search.searchScreen
+import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
+import dev.angel.sonora.feature.settings.navigateToDiagnostics
+import dev.angel.sonora.feature.settings.navigateToEqualizer
+import dev.angel.sonora.feature.settings.navigateToLicenses
+import dev.angel.sonora.feature.settings.navigateToYourData
+import dev.angel.sonora.feature.settings.settingsScreens
+import kotlin.math.sign
+import kotlinx.coroutines.launch
+
+private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
+
+/** Inicio · Explorar · Biblioteca · Descargas, como en el plan. */
+private enum class TopLevel(val route: String, val label: Int, val selected: ImageVector, val unselected: ImageVector) {
+    HOME(HOME_ROUTE, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
+    EXPLORE(EXPLORE_ROUTE, R.string.nav_explore, Icons.Rounded.Explore, Icons.Outlined.Explore),
+    LIBRARY(LIBRARY_ROUTE, R.string.nav_library, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
+    DOWNLOADS(DOWNLOADS_ROUTE, R.string.nav_downloads, Icons.Rounded.DownloadForOffline, Icons.Outlined.DownloadForOffline),
+}
+
+/** Estructura de la app: navegación, barra inferior con mini reproductor y reproductor a pantalla completa. */
+@Composable
+fun SonoraAppUi() {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val appScope = rememberCoroutineScope()
+    var playerExpanded by rememberSaveable { mutableStateOf(false) }
+    val menuRequest = remember { mutableStateOf<MenuRequest?>(null) }
+    val saveRequest = remember { mutableStateOf<List<Track>?>(null) }
+    val deleteRequest = remember { mutableStateOf<List<Track>?>(null) }
+
+    val messenger = remember {
+        object : Messenger {
+            override fun show(message: String, actionLabel: String?, onAction: (suspend () -> Unit)?) {
+                appScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(message, actionLabel, duration = SnackbarDuration.Short)
+                    if (result == SnackbarResult.ActionPerformed) onAction?.invoke()
+                }
+            }
+        }
+    }
+
+    val actionsViewModel: TrackActionsViewModel = hiltViewModel()
+    val trackActions = remember(actionsViewModel) {
+        object : TrackActions {
+            override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean) = actionsViewModel.play(tracks, startIndex, shuffle)
+
+            override fun playRecommended(tracks: List<Track>, startIndex: Int) = actionsViewModel.playRecommended(tracks, startIndex)
+
+            override fun startRadio(track: Track) = actionsViewModel.startRadio(track)
+
+            override fun playNext(tracks: List<Track>) = actionsViewModel.playNext(tracks)
+            override fun addToQueue(tracks: List<Track>) = actionsViewModel.addToQueue(tracks)
+            override fun toggleLike(track: Track) = actionsViewModel.toggleLike(track)
+
+            override fun saveToPlaylist(tracks: List<Track>) {
+                saveRequest.value = tracks
+            }
+
+            override fun openMenu(track: Track, extraActions: List<MenuAction>) {
+                menuRequest.value = MenuRequest(track, extraActions)
+            }
+
+            override fun playRemote(tracks: List<RemoteTrack>, startIndex: Int) = actionsViewModel.playRemote(tracks, startIndex)
+
+            override fun openRemoteMenu(track: RemoteTrack) = actionsViewModel.withSavedTrack(track) { saved ->
+                menuRequest.value = MenuRequest(saved, emptyList())
+            }
+
+            override fun download(tracks: List<Track>) = actionsViewModel.download(tracks)
+            override fun removeDownload(track: Track) = actionsViewModel.removeDownload(track)
+            override fun downloadOption(track: RemoteTrack, format: StreamCandidate) = actionsViewModel.downloadOption(track, format)
+
+            override fun deleteFromDevice(tracks: List<Track>) {
+                deleteRequest.value = tracks.filter { !it.isRemote }.takeIf { it.isNotEmpty() }
+            }
+        }
+    }
+    val openQualityOptions: (Track) -> Unit = { track ->
+        playerExpanded = false
+        navController.navigateToQualityOptions(track)
+    }
+
+    val resources = LocalResources.current
+    LaunchedEffect(actionsViewModel, resources) {
+        actionsViewModel.events.collect { event ->
+            val message = when (event) {
+                ActionEvent.OpenFailed -> resources.getString(R.string.online_open_error)
+
+                ActionEvent.Unavailable -> resources.getString(R.string.offline_unavailable)
+
+                is ActionEvent.DownloadStarted -> resources.getString(R.string.download_started, event.title)
+
+                ActionEvent.DownloadRemoved -> resources.getString(R.string.download_removed)
+
+                is ActionEvent.RadioStarted -> resources.getString(R.string.radio_started, event.title)
+
+                ActionEvent.RadioEmpty -> resources.getString(R.string.radio_empty)
+
+                is ActionEvent.Deleted -> resources.getQuantityString(R.plurals.deleted_from_device, event.count, event.count)
+
+                is ActionEvent.Artwork -> when (event.result) {
+                    ArtworkLookup.FOUND -> resources.getString(R.string.artwork_found, event.title)
+                    ArtworkLookup.NOT_FOUND -> resources.getString(R.string.artwork_not_found, event.title)
+                    ArtworkLookup.OFFLINE -> resources.getString(R.string.settings_find_artwork_offline)
+                }
+            }
+            messenger.show(message)
+        }
+    }
+
+    // Vidrio líquido: el contenido (y el fondo ambiental) es el "backdrop" que los controles flotantes refractan.
+    val backdrop = rememberLayerBackdrop()
+    val backgroundBackdrop = rememberLayerBackdrop()
+    val playerViewModel: PlayerViewModel = hiltViewModel()
+    val playback by playerViewModel.state.collectAsStateWithLifecycle()
+    val density = LocalDensity.current
+    var floatingBarsHeight by remember { mutableStateOf(0.dp) }
+
+    val canStream by actionsViewModel.canStream.collectAsStateWithLifecycle()
+    CompositionLocalProvider(
+        LocalCanStream provides canStream,
+        LocalTrackActions provides trackActions,
+        LocalMessenger provides messenger,
+        LocalBackdrop provides backdrop,
+        LocalFloatingBarsPadding provides floatingBarsHeight,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
+            Box(Modifier.fillMaxSize().then(if (playerExpanded) Modifier.clearAndSetSemantics {} else Modifier)) {
+                Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                    Box(Modifier.fillMaxSize().layerBackdrop(backgroundBackdrop)) {
+                        AmbientBackground(artworkUri = playback.current?.artworkUri)
+                    }
+                    // Un control no puede refractar la capa de la que forma parte (el RenderThread entra en
+                    // recursión infinita), así que el vidrio dentro de las pantallas solo refracta el fondo.
+                    CompositionLocalProvider(LocalBackdrop provides backgroundBackdrop) {
+                        SonoraNavHost(navController, Modifier.fillMaxSize())
+                    }
+                }
+
+                // Mini reproductor y navegación flotan sobre el contenido, como píldoras de vidrio.
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { floatingBarsHeight = with(density) { it.height.toDp() } }
+                        .navigationBarsPadding()
+                        .padding(horizontal = Dimens.FloatingBarMargin)
+                        .padding(bottom = Dimens.FloatingBarMargin),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MiniPlayer(onExpand = { playerExpanded = true }, viewModel = playerViewModel)
+                    GlassNavBar(navController)
+                }
+
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = floatingBarsHeight),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = playerExpanded,
+                enter = slideInVertically(tween(PLAYER_ANIMATION_MS)) { it },
+                exit = slideOutVertically(tween(PLAYER_ANIMATION_MS)) { it },
+            ) {
+                FullPlayer(onCollapse = { playerExpanded = false }, viewModel = playerViewModel, onFindBetterVersion = openQualityOptions)
+            }
+        }
+
+        var tagFix by remember { mutableStateOf<Track?>(null) }
+        menuRequest.value?.let { request ->
+            val track = request.track
+            val download by remember(track.id) { actionsViewModel.observeDownload(track) }.collectAsStateWithLifecycle(null)
+            val reason by produceState<RecommendationReason?>(null, track.id) { value = actionsViewModel.reason(track) }
+            TrackMenuSheet(
+                track = track,
+                extraActions = request.extras,
+                onDismiss = { menuRequest.value = null },
+                onPlayNext = { trackActions.playNext(listOf(track)) },
+                onAddToQueue = { trackActions.addToQueue(listOf(track)) },
+                onSaveToPlaylist = { trackActions.saveToPlaylist(listOf(track)) },
+                onToggleLike = { trackActions.toggleLike(track) },
+                onGoToAlbum = track.albumId?.let { albumId ->
+                    {
+                        playerExpanded = false
+                        navController.navigateToAlbum(albumId)
+                    }
+                },
+                // El artista de una canción en línea no está en la biblioteca; su vista quedaría vacía.
+                onGoToArtist = track.artist.takeIf { it.isNotEmpty() && !track.isRemote }?.let { artist ->
+                    {
+                        playerExpanded = false
+                        navController.navigateToArtist(artist)
+                    }
+                },
+                download = download,
+                onDownload = { trackActions.download(listOf(track)) },
+                onRemoveDownload = { trackActions.removeDownload(track) },
+                onQualityOptions = { openQualityOptions(track) },
+                onStartRadio = { trackActions.startRadio(track) },
+                onFixTags = if (track.isRemote) null else ({ tagFix = track }),
+                onFindArtwork = if (track.isRemote) null else ({ actionsViewModel.findArtwork(track) }),
+                onDeleteFromDevice = if (track.isRemote) null else ({ trackActions.deleteFromDevice(listOf(track)) }),
+                reason = reason,
+            )
+        }
+        tagFix?.let { TagFixSheet(it, onDismiss = { tagFix = null }) }
+
+        saveRequest.value?.let { tracks ->
+            SaveToPlaylistSheet(tracks = tracks, onDismiss = { saveRequest.value = null })
+        }
+
+        deleteRequest.value?.let { tracks ->
+            DeleteFromDevice(tracks) { deleted ->
+                deleteRequest.value = null
+                if (deleted) actionsViewModel.onDeletedFromDevice(tracks)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SonoraNavHost(navController: NavHostController, modifier: Modifier) {
+    val back: () -> Unit = { navController.popBackStack() }
+    val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
+    val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
+
+    NavHost(
+        navController = navController,
+        startDestination = HOME_ROUTE,
+        modifier = modifier,
+        enterTransition = { screenEnter(tabDirection()) },
+        exitTransition = { screenExit(tabDirection()) },
+        popEnterTransition = { slideInHorizontally(screenMotion()) { -it / BEHIND_SLIDE } },
+        popExitTransition = { slideOutHorizontally(screenMotion()) { it / PUSH_SLIDE } },
+    ) {
+        homeScreen(
+            onOpenSearch = openSearch,
+            onOpenSettings = openSettings,
+            onOpenPlaylist = navController::navigateToPlaylist,
+            onOpenOnboarding = navController::navigateToTasteOnboarding,
+            onOpenRecap = navController::navigateToRecap,
+            onBack = back,
+        )
+        exploreScreens(
+            onOpenSearch = openSearch,
+            onOpenSettings = openSettings,
+            onOpenGenre = navController::navigateToGenre,
+            onBack = back,
+        )
+        downloadsScreen(onOpenSearch = openSearch, onOpenSettings = openSettings)
+        libraryScreens(
+            onOpenSearch = openSearch,
+            onOpenSettings = openSettings,
+            onOpenPlaylist = navController::navigateToPlaylist,
+            onOpenCollection = navController::navigateToCollection,
+            onBack = back,
+        )
+        searchScreen(
+            onBack = back,
+            onOpenAlbum = navController::navigateToAlbum,
+            onOpenArtist = navController::navigateToArtist,
+            onOpenPlaylist = navController::navigateToPlaylist,
+        )
+        playlistScreen(onBack = back)
+        settingsScreens(
+            onBack = back,
+            onOpenDiagnostics = navController::navigateToDiagnostics,
+            onOpenEqualizer = navController::navigateToEqualizer,
+            onOpenYourData = navController::navigateToYourData,
+            onOpenLicenses = navController::navigateToLicenses,
+            onChangeTaste = navController::navigateToTasteOnboarding,
+        )
+    }
+}
+
+/** Entre dos pestañas: 1 si la nueva está a la derecha, -1 a la izquierda; null si una es subpantalla. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabDirection(): Int? {
+    val routes = TopLevel.entries.map { it.route }
+    val from = routes.indexOf(initialState.destination.route)
+    val to = routes.indexOf(targetState.destination.route)
+    return if (from >= 0 && to >= 0 && from != to) (to - from).sign else null
+}
+
+private fun <T> screenMotion() = tween<T>(SCREEN_ANIMATION_MS, easing = FastOutSlowInEasing)
+
+/**
+ * Otra pestaña entra desde su lado; una subpantalla, desde la derecha. Aquí solo va el deslizamiento: el desvanecido
+ * lo pone cada destino (`screen` en core/ui) sin capa aparte.
+ */
+private fun screenEnter(direction: Int?): EnterTransition = slideInHorizontally(screenMotion()) { width ->
+    if (direction != null) width / TAB_SLIDE * direction else width / PUSH_SLIDE
+}
+
+/** La pestaña anterior sale hacia el lado contrario; bajo una subpantalla, se corre un poco a la izquierda. */
+private fun screenExit(direction: Int?): ExitTransition = slideOutHorizontally(screenMotion()) { width ->
+    if (direction != null) -width / TAB_SLIDE * direction else -width / BEHIND_SLIDE
+}
+
+/**
+ * Pestaña tocada: siempre abre su pantalla principal, nunca la subpantalla donde te quedaste (Ajustes, Calidad,
+ * un álbum…). Se vacía la pila hasta Inicio sin guardar estados, así que tampoco "regresa" a lo de antes.
+ */
+private fun NavHostController.openTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id)
+        launchSingleTop = true
+    }
+}
+
+/**
+ * Navegación inferior: cápsula de vidrio líquido flotante. La pestaña activa se marca con una burbuja
+ * que se desliza con un resorte de una pestaña a otra, como en Liquid Glass.
+ */
+@Composable
+private fun GlassNavBar(navController: NavHostController) {
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val routeIndex = TopLevel.entries.indexOfFirst { item -> destination?.hierarchy?.any { it.route == item.route } == true }
+    // Pestaña dueña de lo que se ve: Ajustes, Búsqueda o un álbum se abren encima y la burbuja se queda en ella.
+    var ownerIndex by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(routeIndex) {
+        if (routeIndex >= 0) ownerIndex = routeIndex
+    }
+    val selectedIndex = if (routeIndex >= 0) routeIndex else ownerIndex
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(Dimens.FloatingBarHeight)
+            .liquidGlass(CircleShape, GlassWeight.Bar)
+            .padding(NAV_INNER_PADDING),
+    ) {
+        val tabWidth = maxWidth / TopLevel.entries.size
+        val bubbleOffset by animateDpAsState(
+            targetValue = tabWidth * selectedIndex,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+            label = "tab-bubble",
+        )
+        Box(
+            Modifier
+                .offset { IntOffset(bubbleOffset.roundToPx(), 0) }
+                .width(tabWidth)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(GlassDefaults.selectedFill()),
+        )
+        Row(Modifier.fillMaxSize()) {
+            TopLevel.entries.forEachIndexed { index, item ->
+                val selected = index == selectedIndex
+                val color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = selected,
+                            interactionSource = null,
+                            indication = null,
+                            role = Role.Tab,
+                        ) { navController.openTab(item.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (selected) item.selected else item.unselected, contentDescription = null, tint = color)
+                    Text(text = stringResource(item.label), style = MaterialTheme.typography.labelSmall, color = color)
+                }
+            }
+        }
+    }
+}
+
+private val NAV_INNER_PADDING = 4.dp
+
+private const val PLAYER_ANIMATION_MS = 250
+private const val SCREEN_ANIMATION_MS = SCREEN_FADE_MS
+
+/** Fracción del ancho que se desliza: entre pestañas, al abrir una subpantalla y la que queda detrás. */
+private const val TAB_SLIDE = 5
+private const val PUSH_SLIDE = 4
+private const val BEHIND_SLIDE = 8

@@ -1,0 +1,70 @@
+package dev.angel.sonora
+
+import android.graphics.Color
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
+import dev.angel.sonora.core.ui.theme.SonoraTheme
+import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
+import dev.angel.sonora.ui.PermissionGate
+import dev.angel.sonora.ui.SonoraAppUi
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        keepSplashUntilThemeIsKnown()
+        enableEdgeToEdge()
+        // Tapjacking: se ignoran los toques si otra app dibuja encima (p. ej. sobre DESCARGAR). Aplica a toda la UI.
+        window.decorView.filterTouchesWhenObscured = true
+        setContent {
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val dark = isAppInDarkTheme(settings)
+            DisposableEffect(dark) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            SonoraTheme(settings) {
+                PermissionGate(onGranted = viewModel::onPermissionGranted) {
+                    SonoraAppUi()
+                }
+            }
+        }
+    }
+
+    /**
+     * No dibuja el primer cuadro (el sistema sigue mostrando su pantalla de inicio) hasta saber el tema guardado:
+     * así quien usa Rosa no ve primero la app en oscuro. Con un límite, por si los ajustes tardan.
+     */
+    private fun keepSplashUntilThemeIsKnown() {
+        val start = SystemClock.uptimeMillis()
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    val ready = viewModel.settingsLoaded.value || SystemClock.uptimeMillis() - start > MAX_SPLASH_WAIT_MS
+                    if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return ready
+                }
+            },
+        )
+    }
+
+    private companion object {
+        const val MAX_SPLASH_WAIT_MS = 1_500L
+    }
+}

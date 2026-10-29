@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo HTTPS. El servicio yt-dlp (Plan B) se publica con `tailscale serve`, que ya da HTTPS con un
+  certificado válido dentro de tu tailnet, así que tampoco necesita excepciones.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

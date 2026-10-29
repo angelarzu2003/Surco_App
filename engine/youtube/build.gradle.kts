@@ -1,0 +1,30 @@
+plugins {
+    alias(libs.plugins.sonora.android.library)
+    alias(libs.plugins.sonora.android.hilt)
+}
+
+// Plan A de YouTube, aislado: NewPipe Extractor es GPLv3 y se rompe cuando YouTube cambia su web.
+// Quitar este módulo de :app deja la cadena funcionando con los planes B, C y D (ver ADR 0007).
+android {
+    namespace = "dev.angel.sonora.engine.youtube"
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
+    compileOptions {
+        // NewPipe usa APIs de Java 11+ (java.nio.file, etc.) que Android 8 no trae completas.
+        isCoreLibraryDesugaringEnabled = true
+    }
+}
+
+dependencies {
+    implementation(project(":core:domain"))
+    implementation(project(":engine:streaming"))
+    implementation(libs.newpipe.extractor)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+    testImplementation(project(":core:testing"))
+}
+
+// Herramienta de desarrollo: ./gradlew :engine:youtube:testDebugUnitTest -Psonora.liveSongs=<lista> (LiveSongRecognitionTest).
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("sonora.liveSongs").orNull?.let { systemProperty("sonora.liveSongs", it) }
+}

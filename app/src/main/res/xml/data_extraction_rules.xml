@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nada cifrado sale del teléfono: la base de datos, el juego de claves de Tink y los ajustes cifrados
+  dependen de una clave del Keystore que no se respalda, así que en otro teléfono serían ilegibles.
+  La clave de la base vive en noBackupFilesDir, que Android nunca respalda.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="sonora_keyset.xml" />
+        <exclude domain="file" path="datastore/settings.enc" />
+        <exclude domain="file" path="downloads/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="sonora_keyset.xml" />
+        <exclude domain="file" path="datastore/settings.enc" />
+        <exclude domain="file" path="downloads/" />
+    </device-transfer>
+</data-extraction-rules>

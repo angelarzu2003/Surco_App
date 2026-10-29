@@ -1,0 +1,191 @@
+package dev.angel.sonora.core.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.angel.sonora.core.domain.model.QualityLevel
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.core.ui.format.formatDuration
+import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.qualityLevelLabel
+import dev.angel.sonora.core.ui.format.sourceLabel
+import dev.angel.sonora.core.ui.theme.Dimens
+
+@Composable
+fun TrackRow(
+    track: Track,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onMoreClick: (() -> Unit)? = null,
+    isCurrent: Boolean = false,
+    selected: Boolean = false,
+    showArtwork: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    // Las canciones en línea dicen de dónde vienen: "Artista · Audius · 3:21".
+    val subtitle = joinSubtitle(
+        artistOrUnknown(track.artist),
+        if (track.isRemote) sourceLabel(track.source) else null,
+        formatDuration(track.durationMs),
+    )
+    // Sin red, lo que no está en el teléfono se ve atenuado (el plan: "las pistas no disponibles aparecen atenuadas").
+    val available = LocalCanStream.current || track.playableOffline
+    TrackRowLayout(
+        title = track.title,
+        subtitle = subtitle,
+        artworkUri = track.artworkUri,
+        quality = track.quality,
+        onClick = onClick,
+        modifier = modifier,
+        onLongClick = onLongClick,
+        onMoreClick = onMoreClick,
+        isCurrent = isCurrent,
+        selected = selected,
+        trackNumber = track.trackNumber.takeIf { !showArtwork },
+        showArtwork = showArtwork,
+        leading = leading,
+        trailing = trailing,
+        dimmed = !available,
+    )
+}
+
+/** Resultado de un catálogo en línea, antes de guardarlo: misma fila, con la fuente en el subtítulo. */
+@Composable
+fun RemoteTrackRow(track: RemoteTrack, onClick: () -> Unit, modifier: Modifier = Modifier, onMoreClick: (() -> Unit)? = null) {
+    TrackRowLayout(
+        title = track.title,
+        subtitle = joinSubtitle(artistOrUnknown(track.artist), sourceLabel(track.source), formatDuration(track.durationMs)),
+        artworkUri = track.artworkUrl,
+        quality = QualityLevel.UNKNOWN,
+        onClick = onClick,
+        modifier = modifier,
+        onMoreClick = onMoreClick,
+    )
+}
+
+@Composable
+private fun TrackRowLayout(
+    title: String,
+    subtitle: String,
+    artworkUri: String?,
+    quality: QualityLevel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onMoreClick: (() -> Unit)? = null,
+    isCurrent: Boolean = false,
+    selected: Boolean = false,
+    trackNumber: Int? = null,
+    showArtwork: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    dimmed: Boolean = false,
+) {
+    // Seleccionada: un velo translúcido (no un bloque sólido), para que el fondo de vidrio se siga viendo.
+    val background = if (selected) MaterialTheme.colorScheme.onBackground.copy(alpha = SELECTED_ALPHA) else Color.Transparent
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(background)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .alpha(if (dimmed) DIMMED_ALPHA else 1f)
+            .padding(start = Dimens.ScreenPadding, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        if (showArtwork) {
+            Artwork(
+                model = artworkUri,
+                contentDescription = null,
+                shape = RoundedCornerShape(Dimens.RowArtworkCorner),
+                modifier = Modifier.size(Dimens.RowArtwork),
+            )
+            Spacer(Modifier.width(Dimens.ItemSpacing))
+        } else if (trackNumber != null) {
+            Text(
+                text = (trackNumber % TRACK_NUMBER_DISC_FACTOR).toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(32.dp),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                QualityBadge(quality)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        trailing?.invoke()
+        if (onMoreClick != null) {
+            IconButton(onClick = onMoreClick) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
+            }
+        }
+    }
+}
+
+/** Insignia solo para lo que vale la pena destacar: Hi-Res y sin pérdida. Delineada, sin relleno. */
+@Composable
+fun QualityBadge(level: QualityLevel, modifier: Modifier = Modifier) {
+    if (level != QualityLevel.HI_RES && level != QualityLevel.LOSSLESS) return
+    val label = qualityLevelLabel(level) ?: return
+    val color = if (level == QualityLevel.HI_RES) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        modifier = modifier
+            .padding(end = 6.dp)
+            .border(BADGE_BORDER, color.copy(alpha = BADGE_BORDER_ALPHA), MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+/** MediaStore guarda disco × 1000 + pista. */
+private const val TRACK_NUMBER_DISC_FACTOR = 1000
+private const val SELECTED_ALPHA = 0.08f
+private const val DIMMED_ALPHA = 0.38f
+private const val BADGE_BORDER_ALPHA = 0.5f
+private val BADGE_BORDER = 1.dp

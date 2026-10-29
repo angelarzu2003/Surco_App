@@ -1,0 +1,205 @@
+# Sonora
+
+App de música para Android estilo YouTube Music. Este repositorio implementa la **Fase 1 (MVP local)**, la
+**fase de streaming**, la **Fase 3 (audio Hi-Res, opciones de calidad y letras)**, la **Fase 4 (recomendador en el
+teléfono con motor en Rust)**, la **Fase 5 (Automix tipo DJ)**, la **Fase 6 (auditoría de seguridad y resumen
+mensual/anual)** y la **Fase 7 (cierre de la versión 1.0)** del [plan de desarrollo](Plan%20de%20desarrollo%20—%20App%20de%20música%20estilo%20YouTube%20Music.md).
+
+## Compilar y probar
+
+Requisitos: Android Studio (trae el JDK), el SDK de Android 37 y, para el motor nativo, Rust estable con los
+targets de Android, [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) y el NDK que fija `gradle/libs.versions.toml`.
+`local.properties` apunta al SDK; Gradle compila el crate y genera los enlaces solo.
+
+```powershell
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk
+sdkmanager "ndk;30.0.16248370"
+```
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+.\gradlew.bat :app:assembleDebug          # APK en app/build/outputs/apk/debug
+.\gradlew.bat testDebugUnitTest           # pruebas unitarias, Robolectric (SQLite real) y Compose
+.\gradlew.bat ktlintCheck detekt          # estilo y malos patrones (ktlintFormat corrige el estilo)
+.\gradlew.bat :app:lintDebug              # Android Lint en todos los módulos, con revisiones de seguridad
+.\gradlew.bat :core:database:connectedDebugAndroidTest   # con un teléfono o emulador conectado
+cd engine\audio-analysis\rust; cargo test --release; cargo clippy --all-targets   # motor nativo
+```
+
+Por defecto se empaquetan las ABIs arm64-v8a (teléfono) y x86_64 (emulador); `-Psonora.abis=arm64-v8a` deja solo
+una.
+
+### Abrir en Android Studio
+
+1. **File → Open** y elige esta carpeta (la que tiene `settings.gradle.kts`). Android Studio crea `local.properties`
+   con la ruta del SDK y sincroniza Gradle.
+2. Instala el NDK que pide `gradle/libs.versions.toml` (**SDK Manager → SDK Tools → NDK**) y, en la misma PC, Rust con
+   los targets de Android y cargo-ndk (comandos de arriba). Gradle busca `cargo` en el PATH o en `~/.cargo/bin`.
+3. Ejecuta la configuración `app` (variante `debug`). Para la versión de producción: **Build → Generate Signed App
+   Bundle / APK** o, con `keystore.properties`, `assembleRelease` (ver abajo).
+
+### Versión firmada
+
+Copia `keystore.properties.example` como `keystore.properties` (no se sube a git) con la ruta y contraseñas de tu
+llave. `.\gradlew.bat :app:assembleRelease` deja `app/build/outputs/apk/release/app-release.apk` firmado, y la huella
+de esa llave activa la verificación de firma y el bloqueo del motor (ADR 0011). Guarda una copia de la llave fuera de
+la PC: sin ella no se puede actualizar la app instalada.
+
+### Claves incluidas
+
+`secrets.properties` (no se sube a git; ver `secrets.properties.example`) lleva las claves que se compilan dentro de la
+app: `acoustIdClientKey` (la clave de **aplicación** de AcoustID para "Corregir etiquetas", no la de usuario) y
+`lastFmApiKey` (artistas similares; el shared secret no hace falta).
+Sin ese archivo la app compila igual y pide la clave en Ajustes → Fuentes en línea.
+
+Las dependencias se verifican con SHA-256 (`gradle/verification-metadata.xml`). Al cambiar una versión en
+`gradle/libs.versions.toml`, regenera los checksums con `.\gradlew.bat --write-verification-metadata sha256 help`
+seguido de las tareas que la usan (o las del CI).
+
+## Módulos
+
+| Módulo | Qué contiene |
+| --- | --- |
+| `:core:domain` | Modelos, interfaces de repositorios, configuración tipada y lógica pura (posición fraccional, calidad de audio). Sin Android. |
+| `:core:security` | Cifrado con Tink (AES-256-GCM) y clave maestra en el Android Keystore. |
+| `:core:database` | Room cifrado con SQLCipher: canciones (+ índice FTS4), listas, escuchas y "Me gusta". |
+| `:core:data` | Escáner de MediaStore, repositorios, ajustes cifrados, portadas de listas. |
+| `:core:ui` | Tema, textos (es/en), componentes compartidos y acciones de canción. |
+| `:core:testing` | Dobles de prueba (repositorios y reproductor falsos) para las pruebas de ViewModels. |
+| `:engine:playback` | Servicio Media3 en segundo plano (notificación, bloqueo, audífonos, Android Auto), controlador, crossfade, caché de streaming y recuperación a mitad de canción. |
+| `:engine:streaming` | Proveedores Audius, Jamendo, yt-dlp (Plan B) y Piped (Plan C), cadena de respaldo con interruptores y puntaje, catálogo en línea y descargas. |
+| `:engine:youtube` | Plan A con NewPipe Extractor (GPLv3), aislado: quitarlo deja la cadena con B, C y D. |
+| `:engine:audio-analysis` | Motor en Rust (`rust/`, Symphonia + RealFFT, enlazado con UniFFI): tempo, tonalidad, LUFS, energía, corte espectral, embedding e índice de vectores; trabajo de análisis en segundo plano. |
+| `:engine:recommender` | Señales con decaimiento, grupos de gusto, sesión, candidatas, ranking con MMR y bandido, radio y estados de ánimo. |
+| `:feature:*` | Inicio, Explorar, Biblioteca, Descargas, Búsqueda, Listas, Reproductor y Ajustes. Solo dependen del dominio y la UI común. |
+| `:app` | Actividad, permisos, navegación e inyección de dependencias. |
+| `build-logic` | Plugins de convención de Gradle y firma del release (`keystore.properties`). |
+| `:baselineprofile` | Genera el Baseline Profile y mide el arranque con Macrobenchmark. Ver [tools/baseline-profile.md](tools/baseline-profile.md). |
+| `tools/ytdlp-service` | Servicio yt-dlp para tu PC (Plan B), publicado por Tailscale con HTTPS. Ver su [README](tools/ytdlp-service/README.md). |
+
+## Diseño
+
+Minimalista de "vidrio líquido" (ver [ADR 0006](docs/adr/0006-diseno-vidrio-liquido.md)), con
+[Backdrop](https://github.com/Kyant0/AndroidLiquidGlass): navegación y mini reproductor flotantes que difuminan y
+refractan el contenido de detrás, botones circulares de vidrio, fondo negro limpio con la portada de lo que suena
+fundida arriba. Temas oscuro, claro y **Rosa** (12 combinaciones pastel o tu propio tono con una rueda de color),
+español e inglés (idioma por app en Android 13+).
+
+## Qué hace hoy
+
+- Escanea la música del teléfono, se actualiza sola y permite elegir qué carpetas forman la biblioteca.
+- Biblioteca por listas, canciones, álbumes, artistas, géneros y carpetas; orden A–Z, recientes y más escuchadas; vista lista o cuadrícula; selección múltiple.
+- Búsqueda instantánea sin acentos, con filtros; lo que es del artista buscado va primero (también en línea, antes que
+  los covers que solo lo mencionan).
+- Listas: crear, editar, portada propia, eliminar con Deshacer, reordenar arrastrando, quitar deslizando, aviso de duplicados.
+- Reproductor: mini reproductor con gestos, pantalla completa con color de la portada, indicador de calidad, Me gusta / No me gusta, aleatorio, repetir, cola reordenable.
+- Sin pausas entre canciones o con **crossfade de 0 a 12 s** (curvas de potencia constante).
+- Segundo plano con notificación y Android Auto.
+- Registra cada escucha (cuánto, cómo terminó, salida de audio y si vino del recomendador).
+- Base de datos y ajustes cifrados; nada cifrado entra en los respaldos.
+
+### Streaming (ver [ADR 0007](docs/adr/0007-streaming-y-cadena-de-respaldo.md))
+
+- **Explorar**: géneros y ánimos, y tendencias de Audius y Jamendo.
+- **Búsqueda en línea** en la misma pantalla: resultados de tu biblioteca, Audius, Jamendo y YouTube, agrupados por fuente.
+- **YouTube con la cadena A–D**: A NewPipe (en la app), B yt-dlp en tu PC, C Piped, D la misma canción en otra fuente.
+  Cada plan tiene 3 s (10 s la primera vez), interruptor tras 3 fallos (15 min) y puntaje de las últimas 24 h que
+  reordena la cadena. Si el audio falla a mitad de canción, se retoma en el mismo segundo con el siguiente plan.
+- **Caché** LRU de 512 MB–2 GB y resolución por adelantado de las 2 siguientes canciones.
+- **Descargas** en bloques, en el almacenamiento privado, con "solo con Wi-Fi"; aparecen en la biblioteca y suenan sin red.
+- **Diagnóstico**: éxitos, fallos, latencia p95 y puntaje de cada plan.
+- Claves y direcciones (client_id de Jamendo, servicio yt-dlp, Piped) se escriben en Ajustes y se guardan cifradas.
+- **Sin conexión**: lo que no está en el teléfono se atenúa y avisa; modo "Solo descargadas" para no usar datos.
+  Solo URLs HTTPS de los dominios de cada proveedor; descargas verificadas por tipo y tamaño.
+
+### Audio de alta calidad y letras (Fase 3, ver [ADR 0008](docs/adr/0008-audio-hi-res-letras-y-calidad.md))
+
+- **Perfiles de calidad** para streaming y descargas: Máxima (Hi-Res), Alta, Equilibrada, Ahorro y Automática.
+- **Indicador de calidad real** también para lo que suena en línea; al tocarlo, detalle de formato, fuente, salida
+  de audio y codecs Bluetooth del teléfono, con ayuda para activar LDAC/LHDC.
+- **Buscar mejor versión**: la misma canción en tu biblioteca y en cada fuente, con todas las calidades que ofrece
+  cada una (en YouTube: Opus 160/70/50 y AAC 128/48 kbps), sin repetidos, de mayor a menor, con DESCARGAR y su peso.
+- **Ecualizador de 10 bandas** con presets, preamplificación y limitador, y **normalización ReplayGain**, aplicados
+  en coma flotante sin bajar la resolución; el Hi-Res ya no se recorta a 16-bit.
+- **Bit-perfect por USB** en Android 14+ con DAC externo.
+- **Letras sincronizadas** (LRCLIB) con la línea actual resaltada, karaoke palabra por palabra y tocar para saltar;
+  se guardan para verlas sin red.
+- Filtro **"Solo Hi-Res"** en la biblioteca.
+
+### Recomendaciones (Fase 4, ver [ADR 0009](docs/adr/0009-recomendador-y-motor-rust.md))
+
+- **Análisis de audio en el teléfono** (Rust): tempo, tonalidad, sonoridad BS.1770, energía, brillo, corte espectral
+  y un embedding de 64 dimensiones; Opus y otros formatos van por el decodificador de Android. Corre cargando y en
+  reposo, y "Analizar ahora" en Tus datos.
+- **Inicio**: Para ti, Tus mixes (uno por grupo de gusto), Similar a…, Descubrimientos y estados de ánimo
+  (Energía, Relax, Concentración, Fiesta).
+- **Iniciar radio** desde el menú ⋮ de cualquier canción, con transiciones de tempo y tonalidad (rueda Camelot).
+- Ranking del plan con MMR y **bandido (Thompson sampling)** que aprende de lo que saltas en las recomendaciones.
+- **Artistas similares** (MusicBrainz + ListenBrainz, sin clave), perfil por **franja horaria** y canciones en
+  línea analizadas la primera vez que suenan (un trozo del stream, solo con red sin límite de datos).
+- **Normalización a −14 LUFS** también para archivos sin etiquetas y aviso de **"posible conversión desde MP3"**.
+- **Arranque en frío**: elegir artistas y géneros. **Tus datos**: qué sabe la app de ti, por qué recomendó cada
+  canción, pausar o borrar el historial. Todo se calcula y guarda en el teléfono.
+
+### Automix (Fase 5, ver [ADR 0010](docs/adr/0010-automix.md))
+
+- El motor detecta en cada canción el primer pulso con sonido, dónde empieza su final y el pulso para mezclar.
+- Mezcla en ese pulso, la siguiente entra sin silencio y con el **tempo igualado** (±8 %, sin cambiar el tono) y
+  luego vuelve a su velocidad. **"Ordenar para mezclar"** en la cola por tonalidad (Camelot), tempo y energía.
+- Se activa en Ajustes → Reproducción.
+
+### Seguridad y resumen (Fase 6, ver [ADR 0011](docs/adr/0011-seguridad-y-resumen.md))
+
+- Revisión contra OWASP MASVS L1: firma verificada al arrancar (y el motor Rust se bloquea si no coincide), detección
+  de root e inyección que apaga las funciones con credenciales, clave maestra en StrongBox si existe, pinning del
+  servicio yt-dlp por confianza en el primer uso, y `cargo audit`/`cargo deny` en CI. Ajustes → Diagnóstico muestra
+  el estado.
+- **Descargas cifradas** opcionales (Tink, AES-GCM en segmentos de 1 MB): se descifran al vuelo al reproducir.
+- **Tu resumen** del mes o del año: minutos, top 5 de artistas, canciones y géneros, BPM promedio, hora favorita y
+  descubrimiento, en una tarjeta que se comparte como imagen.
+- Versión de producción: `.\gradlew.bat :app:assembleRelease -Psonora.certSha256=AB:CD:…` (huella de tu llave).
+
+### Versión 1.0 (Fase 7, ver [ADR 0012](docs/adr/0012-v1-cierre.md))
+
+- **Tema Rosa**: chicle y lavanda, matcha, fresa con crema, lavanda, durazno, menta, algodón de azúcar, limonada,
+  cereza, coral, caramelo, nube, o **Tu color** (rueda de tonos e intensidad). Textos siempre legibles.
+- **Búsqueda** con historial (cifrado, respeta "pausar historial") y sugerencias de YouTube Music al escribir.
+- **Listas**: importar y exportar en M3U y CSV (también CSV de Exportify para Spotify).
+- **Descargas**: límite de almacenamiento, reserva de espacio libre y aviso cuando queda poco.
+- **Ahorro de batería** opcional (audio offload) y Baseline Profile para un arranque más rápido; Inicio muestra primero
+  lo del teléfono y completa con internet.
+- Licencias de código abierto en Ajustes → Acerca de; firma automática con `keystore.properties`.
+
+### Extras (ver [ADR 0013](docs/adr/0013-extras-visualizador-coche-huella.md))
+
+- **Visualizador**: barras que siguen la música sobre la portada (pide el permiso de audio solo al encenderlo).
+- **Modo coche**: pantalla negra con botones gigantes, deslizar para cambiar de canción y atajos (Para ti, Radio,
+  Aleatorio). **Android Auto** con Para ti, mixes, recientes, Me gusta, descargas, listas, búsqueda y voz.
+- **Corregir etiquetas** con huella acústica (Chromaprint en Rust + AcoustID): reconoce la canción por su sonido y
+  escribe título, artista y álbum en el archivo (Opus incluido, con el decodificador de Android). La clave de
+  AcoustID viene incluida desde `secrets.properties`; en Ajustes se puede poner otra.
+
+### Ajustes 1.1 (ver [ADR 0014](docs/adr/0014-busqueda-navegacion-caratulas-modo-tecnico.md))
+
+- **Buscar carátulas** (Ajustes → Biblioteca, para todas; o ⋮ → Buscar carátula, para una):
+  - Busca por el nombre en Deezer o iTunes. Si falta el artista, lo toma del nombre del archivo ("Artista - Canción").
+  - Descarga solo la imagen (~500 px), la guarda en el teléfono y la liga a la canción, así que se ve sin red.
+  - Las que no aparecen quedan con la de Sonora en vez de una foto cualquiera de su carpeta.
+- **Eliminar del teléfono** (⋮, o varias a la vez con la selección de Biblioteca): borra el archivo, con la
+  confirmación de Android.
+- **Reordenar manteniendo pulsada la canción** en tus listas, en "Me gusta" (orden propio; las nuevas van arriba) y en
+  la cola.
+- **Modo técnico** (Ajustes → Avanzado): sin él, Ajustes muestra solo lo de todos los días.
+- Cada pestaña abre siempre su pantalla principal; transiciones entre pantallas y cápsulas que se deslizan entre
+  chips (Biblioteca, Búsqueda, Inicio, Ecualizador).
+
+## Calidad
+
+269 pruebas automáticas (246 en Kotlin: dominio, base de datos real y sus migraciones, ajustes cifrados, cadena de
+respaldo, contratos de cada API (incluido Last.fm), pinning, descargas cifradas, resumen, listas M3U/CSV, espacio de
+descargas, historial de búsqueda, relevancia de la búsqueda, carátulas (Deezer/iTunes y su guardado), AcoustID, árbol de Android Auto, espectro del visualizador, recomendador, ViewModels, pantallas y el motor nativo llamado desde la JVM; 23 en Rust: sonoridad BS.1770, tempo, tonalidad, corte espectral, estructura para Automix, huella acústica, etiquetas, k-means, MMR y decodificación), ktlint,
+Detekt, Clippy y Android Lint sin hallazgos, y CI en GitHub Actions (`.github/workflows/ci.yml`) con gitleaks y
+osv-scanner, `cargo audit` y `cargo deny`; escaneo MobSF documentado en [docs/security](docs/security/mobsf-1.0.0.md). La versión release (R8, arm64 + x86_64) pesa ~16,7 MB. Arranque en frío medido con Macrobenchmark: la mitad del
+tiempo con el Baseline Profile (ver ADR 0012).
+Decisiones de arquitectura en [`docs/adr`](docs/adr).

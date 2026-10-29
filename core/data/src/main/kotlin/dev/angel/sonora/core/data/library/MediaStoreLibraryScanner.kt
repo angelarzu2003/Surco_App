@@ -1,0 +1,225 @@
+package dev.angel.sonora.core.data.library
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.database.Cursor
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.data.di.ApplicationScope
+import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.database.entity.TrackEntity
+import dev.angel.sonora.core.domain.config.LibraryConfig
+import dev.angel.sonora.core.domain.model.AppError
+import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.QualityClassifier
+import dev.angel.sonora.core.domain.model.ScanState
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Lee la música del teléfono desde MediaStore y la guarda en Room. */
+@Singleton
+class MediaStoreLibraryScanner @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val sync: LocalTrackSync,
+    private val settings: SettingsRepository,
+    private val config: LibraryConfig,
+    @ApplicationScope private val appScope: CoroutineScope,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) : LibraryScanner {
+
+    private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
+    override val state: StateFlow<ScanState> = _state.asStateFlow()
+
+    private val _availableFolders = MutableStateFlow<List<FolderSummary>>(emptyList())
+    override val availableFolders: StateFlow<List<FolderSummary>> = _availableFolders.asStateFlow()
+
+    private val mutex = Mutex()
+    private val watching = AtomicBoolean(false)
+
+    override suspend fun scan() = withContext(io) {
+        mutex.withLock {
+            if (!hasPermission()) {
+                _state.value = ScanState.Failed(AppError.PermissionDenied)
+                return@withLock
+            }
+            _state.value = ScanState.Scanning
+            _state.value = try {
+                val all = queryMediaStore()
+                _availableFolders.value = LocalTrackSync.foldersOf(all)
+                val excluded = settings.settings.first().excludedFolders
+                sync.replace(all.filterNot { LocalTrackSync.isExcluded(it.folder, excluded) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                // Se traduce a un error tipado que la UI sabe mostrar; el detalle no le sirve al usuario.
+                @Suppress("SwallowedException") e: SecurityException,
+            ) {
+                ScanState.Failed(AppError.PermissionDenied)
+            } catch (e: IllegalStateException) {
+                ScanState.Failed(AppError.Unexpected(e.message))
+            } catch (e: android.database.SQLException) {
+                ScanState.Failed(AppError.Unexpected(e.message))
+            }
+        }
+    }
+
+    @OptIn(FlowPreview::class)
+    override fun startWatching() {
+        if (!watching.compareAndSet(false, true)) return
+        mediaStoreChanges()
+            .debounce(config.rescanDebounce)
+            .onEach { scan() }
+            .launchIn(appScope)
+    }
+
+    private fun mediaStoreChanges() = callbackFlow {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                trySend(Unit)
+            }
+        }
+        context.contentResolver.registerContentObserver(collectionUri(), true, observer)
+        awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+
+    private fun hasPermission(): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun collectionUri(): Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    } else {
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+    }
+
+    // Las columnas nuevas solo se piden en la versión que las tiene (ver los if de abajo).
+    @SuppressLint("InlinedApi")
+    private fun projection(): Array<String> = buildList {
+        add(MediaStore.Audio.Media._ID)
+        add(MediaStore.Audio.Media.TITLE)
+        add(MediaStore.Audio.Media.ARTIST)
+        add(MediaStore.Audio.Media.ALBUM)
+        add(MediaStore.Audio.Media.ALBUM_ID)
+        add(MediaStore.Audio.Media.DURATION)
+        add(MediaStore.Audio.Media.TRACK)
+        add(MediaStore.Audio.Media.YEAR)
+        add(MediaStore.Audio.Media.MIME_TYPE)
+        add(MediaStore.Audio.Media.DISPLAY_NAME)
+        add(MediaStore.Audio.Media.SIZE)
+        add(MediaStore.Audio.Media.DATE_ADDED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            add(MediaStore.Audio.Media.RELATIVE_PATH)
+        } else {
+            @Suppress("DEPRECATION")
+            add(MediaStore.Audio.Media.DATA)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            add(MediaStore.Audio.Media.GENRE)
+            add(MediaStore.Audio.Media.BITRATE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            add(MediaStore.Audio.Media.BITS_PER_SAMPLE)
+            add(MediaStore.Audio.Media.SAMPLERATE)
+        }
+    }.toTypedArray()
+
+    private fun queryMediaStore(): List<TrackEntity> {
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
+        val args = arrayOf(config.minTrackDuration.inWholeMilliseconds.toString())
+        val cursor = context.contentResolver.query(collectionUri(), projection(), selection, args, null)
+            ?: return emptyList()
+        return cursor.use { c -> buildList { while (c.moveToNext()) add(c.toTrackEntity()) } }
+    }
+
+    // Si una columna no está en la proyección (Android viejo), getColumnIndex da -1 y el valor queda en null.
+    @SuppressLint("InlinedApi")
+    private fun Cursor.toTrackEntity(): TrackEntity {
+        val id = long(MediaStore.Audio.Media._ID)!!
+        val albumId = long(MediaStore.Audio.Media.ALBUM_ID)
+        val durationMs = long(MediaStore.Audio.Media.DURATION) ?: 0
+        val sizeBytes = long(MediaStore.Audio.Media.SIZE)
+        val bitrateKbps = int(MediaStore.Audio.Media.BITRATE)?.takeIf { it > 0 }?.div(BITS_PER_KILOBIT)
+            ?: QualityClassifier.estimateBitrateKbps(sizeBytes, durationMs)
+        return TrackEntity(
+            source = TrackSource.LOCAL.key,
+            sourceId = id.toString(),
+            uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
+            title = string(MediaStore.Audio.Media.TITLE).orEmpty(),
+            artist = string(MediaStore.Audio.Media.ARTIST).cleanUnknown(),
+            album = string(MediaStore.Audio.Media.ALBUM).cleanUnknown(),
+            albumId = albumId,
+            durationMs = durationMs,
+            trackNumber = int(MediaStore.Audio.Media.TRACK)?.takeIf { it > 0 },
+            year = int(MediaStore.Audio.Media.YEAR)?.takeIf { it > 0 },
+            genre = string(MediaStore.Audio.Media.GENRE)?.trim()?.takeIf { it.isNotEmpty() },
+            folder = folderOf(),
+            mimeType = LocalTrackSync.refineMimeType(
+                string(MediaStore.Audio.Media.MIME_TYPE),
+                string(MediaStore.Audio.Media.DISPLAY_NAME),
+            ),
+            bitrateKbps = bitrateKbps,
+            sampleRateHz = int(MediaStore.Audio.Media.SAMPLERATE)?.takeIf { it > 0 },
+            bitDepth = int(MediaStore.Audio.Media.BITS_PER_SAMPLE)?.takeIf { it > 0 },
+            sizeBytes = sizeBytes,
+            artworkUri = albumId?.let { ContentUris.withAppendedId(ALBUM_ART_URI, it).toString() },
+            dateAdded = long(MediaStore.Audio.Media.DATE_ADDED) ?: 0,
+        )
+    }
+
+    private fun Cursor.folderOf(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        string(MediaStore.Audio.Media.RELATIVE_PATH)
+    } else {
+        @Suppress("DEPRECATION")
+        string(MediaStore.Audio.Media.DATA)?.substringBeforeLast('/', missingDelimiterValue = "")?.plus('/')
+    }
+
+    private fun Cursor.index(column: String): Int = getColumnIndex(column)
+
+    private fun Cursor.string(column: String): String? = index(column).takeIf { it >= 0 && !isNull(it) }?.let(::getString)
+
+    private fun Cursor.long(column: String): Long? = index(column).takeIf { it >= 0 && !isNull(it) }?.let(::getLong)
+
+    private fun Cursor.int(column: String): Int? = index(column).takeIf { it >= 0 && !isNull(it) }?.let(::getInt)
+
+    private fun String?.cleanUnknown(): String = if (this == null || this == MediaStore.UNKNOWN_STRING) "" else trim()
+
+    private companion object {
+        const val BITS_PER_KILOBIT = 1000
+        val ALBUM_ART_URI: Uri = "content://media/external/audio/albumart".toUri()
+    }
+}

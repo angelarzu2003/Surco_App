@@ -1,0 +1,96 @@
+package dev.angel.sonora.core.domain.model
+
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RecapCalculatorTest {
+
+    private val zone = ZoneId.of("America/Mexico_City")
+    private val october = RecapPeriod(2026, 10)
+
+    private fun at(day: Int, hour: Int, month: Int = 10) =
+        LocalDateTime.of(2026, month, day, hour, 0).atZone(zone).toInstant().toEpochMilli()
+
+    private fun event(
+        track: Long,
+        startedAt: Long,
+        listenedMs: Long = 180_000,
+        fraction: Float = 1f,
+        artist: String = "Faros",
+        genre: String? = "Rock",
+        bpm: Float? = null,
+    ) = RecapEvent(track, startedAt, listenedMs, fraction, artist, genre, bpm)
+
+    @Test
+    fun `months cover local midnight to midnight and a year is the twelve months`() {
+        val range = october.range(zone)
+        assertTrue(at(1, 0) in range)
+        assertTrue(at(31, 23) in range)
+        assertTrue(at(1, 0, month = 11) !in range)
+        assertEquals(RecapPeriod(2026).range(zone).first, RecapPeriod(2026, 1).range(zone).first)
+        assertEquals(RecapPeriod(2026, 10), RecapPeriod.of(at(15, 12), zone))
+    }
+
+    @Test
+    fun `quick skips add minutes but do not count as plays`() {
+        val events = listOf(
+            event(1, at(2, 10)),
+            event(1, at(3, 10)),
+            event(2, at(4, 10), listenedMs = 5_000, fraction = 0.02f),
+            event(3, at(5, 10), listenedMs = 40_000, fraction = 0.2f),
+        )
+        val stats = RecapCalculator.compute(events, emptyMap(), october.range(zone), zone)
+        assertEquals(3, stats.plays)
+        assertEquals((180_000L * 2 + 5_000 + 40_000) / 60_000, stats.minutes)
+        assertEquals(2, stats.distinctTracks)
+        assertEquals(listOf(1L, 3L), stats.topTracks.map { it.first })
+    }
+
+    @Test
+    fun `top artists and genres rank by plays and genres merge spelling and split lists`() {
+        val events = listOf(
+            event(1, at(2, 10), artist = "Faros", genre = "Rock; Pop"),
+            event(2, at(2, 11), artist = "Faros", genre = "rock"),
+            event(3, at(2, 12), artist = "Ruta", genre = "Hip-Hop/Rap"),
+            event(4, at(2, 13), artist = "", genre = null),
+        )
+        val stats = RecapCalculator.compute(events, emptyMap(), october.range(zone), zone)
+        assertEquals(listOf("Faros", "Ruta"), stats.topArtists.map { it.name })
+        assertEquals(2, stats.distinctArtists)
+        assertEquals("Rock", stats.topGenres.first().name)
+        assertEquals(2, stats.topGenres.first().plays)
+        assertTrue(stats.topGenres.any { it.name == "Hip-Hop/Rap" })
+        assertTrue(stats.topGenres.any { it.name == "Pop" })
+    }
+
+    @Test
+    fun `favourite hour, weighted bpm and the discovery come from this period only`() {
+        val events = listOf(
+            event(1, at(2, 22), listenedMs = 240_000, bpm = 120f),
+            event(1, at(3, 22), listenedMs = 240_000, bpm = 120f),
+            event(2, at(4, 8), listenedMs = 120_000, bpm = 90f),
+            event(9, at(20, 9, month = 9)),
+        )
+        // La 2 se escuchó por primera vez en octubre; la 1 ya sonaba desde antes.
+        val firstPlays = mapOf(2L to at(4, 8))
+        val stats = RecapCalculator.compute(events, firstPlays, october.range(zone), zone)
+        assertEquals(22, stats.favoriteHour)
+        assertEquals((120.0 * 480_000 + 90.0 * 120_000) / 600_000, stats.averageBpm!!.toDouble(), 1e-3)
+        assertEquals(2L, stats.discovery?.first)
+        assertEquals(1, stats.newTracks)
+        assertEquals(3, stats.plays)
+    }
+
+    @Test
+    fun `an empty period has no averages`() {
+        val stats = RecapCalculator.compute(emptyList(), emptyMap(), october.range(zone), zone)
+        assertEquals(0, stats.plays)
+        assertNull(stats.averageBpm)
+        assertNull(stats.favoriteHour)
+        assertNull(stats.discovery)
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 y anteriores: misma regla que data_extraction_rules. -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="sonora_keyset.xml" />
+    <exclude domain="file" path="datastore/settings.enc" />
+    <!-- Las descargas se pueden volver a bajar; no tiene sentido llenar el respaldo con audio. -->
+    <exclude domain="file" path="downloads/" />
+</full-backup-content>

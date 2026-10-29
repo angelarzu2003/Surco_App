@@ -1,0 +1,221 @@
+package dev.angel.sonora.core.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.AudioEffectsSettings
+import dev.angel.sonora.core.domain.model.EqBands
+import dev.angel.sonora.core.domain.model.EqPreset
+import dev.angel.sonora.core.domain.model.QualityProfile
+import dev.angel.sonora.core.domain.model.RecommendationSettings
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.security.AeadProvider
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+@Singleton
+class DataStoreSettingsRepository internal constructor(private val store: DataStore<StoredSettings>) :
+    SettingsRepository,
+    SearchHistoryRepository {
+
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        aeadProvider: AeadProvider,
+        @IoDispatcher io: CoroutineDispatcher,
+    ) : this(
+        DataStoreFactory.create(
+            serializer = EncryptedSettingsSerializer { aeadProvider.aead },
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredSettings() },
+            scope = CoroutineScope(io + SupervisorJob()),
+            produceFile = { File(context.filesDir, SETTINGS_FILE) },
+        ),
+    )
+
+    override val settings: Flow<AppSettings> = store.data.map { it.toDomain() }
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        store.updateData { it.copy(themeMode = mode.name) }
+    }
+
+    override suspend fun setDynamicColor(enabled: Boolean) {
+        store.updateData { it.copy(dynamicColor = enabled) }
+    }
+
+    override suspend fun setPastelPalette(id: String, customColor: Int?) {
+        store.updateData { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }
+    }
+
+    override suspend fun setVisualizer(enabled: Boolean) {
+        store.updateData { it.copy(visualizer = enabled) }
+    }
+
+    override suspend fun setTechnicalMode(enabled: Boolean) {
+        store.updateData { it.copy(technicalMode = enabled) }
+    }
+
+    override suspend fun setAutomix(enabled: Boolean) {
+        store.updateData { it.copy(automix = enabled) }
+    }
+
+    override suspend fun setCrossfadeSeconds(seconds: Int) {
+        store.updateData { it.copy(crossfadeSeconds = seconds.coerceIn(0, AppSettings.MAX_CROSSFADE_SECONDS)) }
+    }
+
+    override suspend fun setFolderExcluded(path: String, excluded: Boolean) {
+        store.updateData {
+            it.copy(excludedFolders = if (excluded) it.excludedFolders + path else it.excludedFolders - path)
+        }
+    }
+
+    override suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) {
+        store.updateData { stored ->
+            val before = stored.streaming.toDomain()
+            val after = transform(before)
+            // Otro servicio, otro certificado: las huellas fijadas del anterior ya no aplican.
+            val pins = if (after.ytDlpUrl != before.ytDlpUrl) emptySet() else after.ytDlpPins
+            stored.copy(streaming = after.copy(ytDlpPins = pins).toStored())
+        }
+    }
+
+    override suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings) {
+        store.updateData { it.copy(audio = transform(it.audio.toDomain()).toStored()) }
+    }
+
+    override suspend fun updateRecommendations(transform: (RecommendationSettings) -> RecommendationSettings) {
+        store.updateData { stored ->
+            val next = transform(RecommendationSettings(stored.recommendations.historyPaused, stored.recommendations.onboardingDone))
+            stored.copy(recommendations = StoredRecommendations(next.historyPaused, next.onboardingDone))
+        }
+    }
+
+    override val recentSearches: Flow<List<String>> = store.data.map { it.recentSearches }
+
+    override suspend fun addSearch(query: String) {
+        val text = query.trim().replace(SPACES, " ")
+        if (text.length < MIN_SEARCH_LENGTH) return
+        store.updateData { stored ->
+            if (stored.recommendations.historyPaused) return@updateData stored
+            val rest = stored.recentSearches.filterNot { it.equals(text, ignoreCase = true) }
+            stored.copy(recentSearches = (listOf(text) + rest).take(MAX_RECENT_SEARCHES))
+        }
+    }
+
+    override suspend fun removeSearch(query: String) {
+        store.updateData { it.copy(recentSearches = it.recentSearches - query) }
+    }
+
+    override suspend fun clearSearches() {
+        store.updateData { it.copy(recentSearches = emptyList()) }
+    }
+
+    companion object {
+        private const val MAX_RECENT_SEARCHES = 20
+        private const val MIN_SEARCH_LENGTH = 2
+        private val SPACES = Regex("\\s+")
+
+        /** Cifrado con una clave que no sale del teléfono; excluido de los respaldos. */
+        const val SETTINGS_FILE = "datastore/settings.enc"
+    }
+}
+
+internal fun StoredSettings.toDomain(): AppSettings {
+    val defaults = AppSettings()
+    return AppSettings(
+        themeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: defaults.themeMode,
+        dynamicColor = dynamicColor,
+        pastelPalette = pastelPalette.ifBlank { defaults.pastelPalette },
+        customColor = customColor,
+        crossfadeSeconds = crossfadeSeconds.coerceIn(0, AppSettings.MAX_CROSSFADE_SECONDS),
+        automix = automix,
+        visualizer = visualizer,
+        technicalMode = technicalMode,
+        excludedFolders = excludedFolders,
+        streaming = streaming.toDomain(),
+        audio = audio.toDomain(),
+        recommendations = RecommendationSettings(recommendations.historyPaused, recommendations.onboardingDone),
+    )
+}
+
+internal fun StoredAudio.toDomain(): AudioEffectsSettings {
+    val preset = EqPreset.entries.firstOrNull { it.name == preset } ?: EqPreset.FLAT
+    // Ganancias guardadas solo si son válidas (10 bandas dentro del rango); si no, las del preset.
+    val gains = gainsDb.takeIf { it.size == EqBands.COUNT }?.map { it.coerceIn(EqBands.MIN_DB, EqBands.MAX_DB) } ?: preset.gainsDb
+    return AudioEffectsSettings(
+        equalizerEnabled = equalizerEnabled,
+        preset = preset,
+        gainsDb = gains,
+        preampDb = preampDb.coerceIn(EqBands.MIN_DB, 0f),
+        normalizeVolume = normalizeVolume,
+        bitPerfectUsb = bitPerfectUsb,
+        batteryOffload = batteryOffload,
+    )
+}
+
+internal fun AudioEffectsSettings.toStored() = StoredAudio(
+    equalizerEnabled = equalizerEnabled,
+    preset = preset.name,
+    gainsDb = gainsDb,
+    preampDb = preampDb,
+    normalizeVolume = normalizeVolume,
+    bitPerfectUsb = bitPerfectUsb,
+    batteryOffload = batteryOffload,
+)
+
+internal fun StoredStreaming.toDomain(): StreamingSettings {
+    val defaults = StreamingSettings()
+    return StreamingSettings(
+        audiusEnabled = audiusEnabled,
+        jamendoEnabled = jamendoEnabled,
+        jamendoClientId = jamendoClientId.trim(),
+        lastFmApiKey = lastFmApiKey.trim(),
+        acoustIdKey = acoustIdKey.trim(),
+        youtubeEnabled = youtubeEnabled,
+        newPipeEnabled = newPipeEnabled,
+        ytDlpUrl = ytDlpUrl.trim().trimEnd('/'),
+        ytDlpToken = ytDlpToken.trim(),
+        ytDlpPins = ytDlpPins,
+        pipedUrl = pipedUrl.trim().trimEnd('/'),
+        downloadOnWifiOnly = downloadOnWifiOnly,
+        offlineMode = offlineMode,
+        cacheSizeMb = cacheSizeMb.takeIf { it in StreamingSettings.CACHE_SIZES_MB } ?: defaults.cacheSizeMb,
+        downloadLimitMb = downloadLimitMb.takeIf { it in StreamingSettings.DOWNLOAD_LIMITS_MB } ?: defaults.downloadLimitMb,
+        streamQuality = QualityProfile.entries.firstOrNull { it.name == streamQuality } ?: defaults.streamQuality,
+        downloadQuality = QualityProfile.entries.firstOrNull { it.name == downloadQuality } ?: defaults.downloadQuality,
+        encryptDownloads = encryptDownloads,
+    )
+}
+
+internal fun StreamingSettings.toStored() = StoredStreaming(
+    audiusEnabled = audiusEnabled,
+    jamendoEnabled = jamendoEnabled,
+    jamendoClientId = jamendoClientId,
+    lastFmApiKey = lastFmApiKey,
+    acoustIdKey = acoustIdKey,
+    youtubeEnabled = youtubeEnabled,
+    newPipeEnabled = newPipeEnabled,
+    ytDlpUrl = ytDlpUrl,
+    ytDlpToken = ytDlpToken,
+    ytDlpPins = ytDlpPins,
+    pipedUrl = pipedUrl,
+    downloadOnWifiOnly = downloadOnWifiOnly,
+    offlineMode = offlineMode,
+    cacheSizeMb = cacheSizeMb,
+    downloadLimitMb = downloadLimitMb,
+    streamQuality = streamQuality.name,
+    downloadQuality = downloadQuality.name,
+    encryptDownloads = encryptDownloads,
+)

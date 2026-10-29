@@ -1,0 +1,73 @@
+package dev.angel.sonora.core.database.di
+
+import android.content.Context
+import androidx.room.Room
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.database.SonoraDatabase
+import dev.angel.sonora.core.database.cipher.DeferredOpenHelperFactory
+import dev.angel.sonora.core.database.cipher.RawKeyMigration
+import dev.angel.sonora.core.database.dao.PlaylistDao
+import dev.angel.sonora.core.database.dao.RecapDao
+import dev.angel.sonora.core.database.dao.RecommenderDao
+import dev.angel.sonora.core.database.dao.SignalDao
+import dev.angel.sonora.core.database.dao.StreamingDao
+import dev.angel.sonora.core.database.dao.TrackDao
+import dev.angel.sonora.core.security.AeadProvider
+import dev.angel.sonora.core.security.PassphraseVault
+import java.io.File
+import javax.inject.Singleton
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    /** La clave de la base vive fuera de los respaldos (noBackupFilesDir), cifrada con el Keystore. */
+    private const val PASSPHRASE_FILE = "sonora_db.key"
+    private const val SQLCIPHER_LIBRARY = "sqlcipher"
+
+    /** Marca de que la base ya usa la clave cruda (ver RawKeyMigration). */
+    private const val RAW_KEY_MARKER = "sonora_db.rawkey"
+
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context, aeadProvider: AeadProvider): SonoraDatabase {
+        val factory = DeferredOpenHelperFactory {
+            System.loadLibrary(SQLCIPHER_LIBRARY)
+            val vault = PassphraseVault(File(context.noBackupFilesDir, PASSPHRASE_FILE), { aeadProvider.aead })
+            val result = vault.getOrCreate()
+            val fresh = result is PassphraseVault.Result.Created
+            if (fresh) {
+                // Clave nueva: cualquier base anterior (sin cifrar o con una clave perdida) no se puede abrir.
+                context.deleteDatabase(SonoraDatabase.NAME)
+            }
+            val migration = RawKeyMigration(context.getDatabasePath(SonoraDatabase.NAME), File(context.noBackupFilesDir, RAW_KEY_MARKER))
+            SupportOpenHelperFactory(migration.keyFor(result.passphrase, fresh))
+        }
+        return Room.databaseBuilder(context, SonoraDatabase::class.java, SonoraDatabase.NAME)
+            .openHelperFactory(factory)
+            .build()
+    }
+
+    @Provides
+    fun provideTrackDao(db: SonoraDatabase): TrackDao = db.trackDao()
+
+    @Provides
+    fun providePlaylistDao(db: SonoraDatabase): PlaylistDao = db.playlistDao()
+
+    @Provides
+    fun provideSignalDao(db: SonoraDatabase): SignalDao = db.signalDao()
+
+    @Provides
+    fun provideStreamingDao(db: SonoraDatabase): StreamingDao = db.streamingDao()
+
+    @Provides
+    fun provideRecommenderDao(db: SonoraDatabase): RecommenderDao = db.recommenderDao()
+
+    @Provides
+    fun provideRecapDao(db: SonoraDatabase): RecapDao = db.recapDao()
+}

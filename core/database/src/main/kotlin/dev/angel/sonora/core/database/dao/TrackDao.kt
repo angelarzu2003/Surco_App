@@ -1,0 +1,202 @@
+package dev.angel.sonora.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
+import dev.angel.sonora.core.database.TrackQueries.DOWNLOADED
+import dev.angel.sonora.core.database.TrackQueries.IN_LIBRARY
+import dev.angel.sonora.core.database.entity.AlbumRow
+import dev.angel.sonora.core.database.entity.ArtistRow
+import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
+import dev.angel.sonora.core.database.entity.ArtworkTarget
+import dev.angel.sonora.core.database.entity.DownloadEntity
+import dev.angel.sonora.core.database.entity.FeedbackEntity
+import dev.angel.sonora.core.database.entity.GroupRow
+import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.database.entity.SourceIdPair
+import dev.angel.sonora.core.database.entity.TrackEntity
+import dev.angel.sonora.core.database.entity.TrackRow
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TrackDao {
+
+    /** Lista filtrada y ordenada; la consulta la arma [dev.angel.sonora.core.database.TrackQueries]. */
+    @RawQuery(observedEntities = [TrackEntity::class, FeedbackEntity::class, PlayEventEntity::class, DownloadEntity::class])
+    fun observeRows(query: SupportSQLiteQuery): Flow<List<TrackRow>>
+
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        LEFT JOIN feedback f ON f.trackId = t.id
+        WHERE t.id = :id
+        """,
+    )
+    fun observeTrack(id: Long): Flow<TrackRow?>
+
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        LEFT JOIN feedback f ON f.trackId = t.id
+        WHERE t.id IN (:ids)
+        """,
+    )
+    suspend fun getTracks(ids: List<Long>): List<TrackRow>
+
+    @Query("SELECT COUNT(*) FROM tracks t WHERE $IN_LIBRARY")
+    fun observeCount(): Flow<Int>
+
+    /** Canciones en línea descargadas: cuentan en la biblioteca y ya traen la portada de su catálogo. */
+    @Query("SELECT COUNT(*) FROM tracks t WHERE t.source != 'local' AND $IN_LIBRARY")
+    suspend fun downloadedOnlineCount(): Int
+
+    @Query(
+        """
+        SELECT albumId AS id, MIN(album) AS title, MIN(artist) AS artist, COUNT(*) AS trackCount,
+               MAX(year) AS year, MAX(artworkUri) AS artworkUri
+        FROM tracks t WHERE albumId IS NOT NULL AND $IN_LIBRARY
+        GROUP BY albumId ORDER BY title COLLATE NOCASE
+        """,
+    )
+    fun observeAlbums(): Flow<List<AlbumRow>>
+
+    @Query(
+        """
+        SELECT albumId AS id, MIN(album) AS title, MIN(artist) AS artist, COUNT(*) AS trackCount,
+               MAX(year) AS year, MAX(artworkUri) AS artworkUri
+        FROM tracks WHERE albumId = :albumId
+        GROUP BY albumId
+        """,
+    )
+    fun observeAlbum(albumId: Long): Flow<AlbumRow?>
+
+    @Query(
+        """
+        SELECT artist AS name, COUNT(*) AS trackCount, COUNT(DISTINCT albumId) AS albumCount,
+               MAX(artworkUri) AS artworkUri
+        FROM tracks t WHERE $IN_LIBRARY GROUP BY artist ORDER BY artist COLLATE NOCASE
+        """,
+    )
+    fun observeArtists(): Flow<List<ArtistRow>>
+
+    @Query(
+        """
+        SELECT genre AS name, COUNT(*) AS trackCount, MAX(artworkUri) AS artworkUri
+        FROM tracks t WHERE genre IS NOT NULL AND genre != '' AND $IN_LIBRARY
+        GROUP BY genre ORDER BY genre COLLATE NOCASE
+        """,
+    )
+    fun observeGenres(): Flow<List<GroupRow>>
+
+    @Query(
+        """
+        SELECT folder AS name, COUNT(*) AS trackCount, MAX(artworkUri) AS artworkUri
+        FROM tracks t WHERE folder IS NOT NULL AND $IN_LIBRARY
+        GROUP BY folder ORDER BY folder COLLATE NOCASE
+        """,
+    )
+    fun observeFolders(): Flow<List<GroupRow>>
+
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        JOIN (SELECT trackId, MAX(startedAt) AS lastPlayed FROM play_events GROUP BY trackId) e
+            ON e.trackId = t.id
+        LEFT JOIN feedback f ON f.trackId = t.id
+        ORDER BY e.lastPlayed DESC LIMIT :limit
+        """,
+    )
+    fun observeRecentlyPlayed(limit: Int): Flow<List<TrackRow>>
+
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        JOIN (SELECT trackId, COUNT(*) AS plays FROM play_events
+              WHERE fraction >= :minFraction GROUP BY trackId) e
+            ON e.trackId = t.id
+        LEFT JOIN feedback f ON f.trackId = t.id
+        ORDER BY e.plays DESC, t.title COLLATE NOCASE LIMIT :limit
+        """,
+    )
+    fun observeMostPlayed(limit: Int, minFraction: Float): Flow<List<TrackRow>>
+
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        LEFT JOIN feedback f ON f.trackId = t.id
+        WHERE $IN_LIBRARY
+        ORDER BY t.dateAdded DESC LIMIT :limit
+        """,
+    )
+    fun observeRecentlyAdded(limit: Int): Flow<List<TrackRow>>
+
+    /** [match] es una expresión FTS ya saneada (ver FtsQuery en :core:data). */
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        JOIN tracks_fts ON t.id = tracks_fts.rowid
+        LEFT JOIN feedback f ON f.trackId = t.id
+        WHERE tracks_fts MATCH :match AND ($IN_LIBRARY OR f.type = 'LIKE')
+        ORDER BY t.title COLLATE NOCASE LIMIT :limit
+        """,
+    )
+    suspend fun search(match: String, limit: Int): List<TrackRow>
+
+    @Query("SELECT id, sourceId FROM tracks WHERE source = :source")
+    suspend fun idsForSource(source: String): List<SourceIdPair>
+
+    @Query("SELECT id, sourceId FROM tracks WHERE source = :source AND sourceId IN (:sourceIds)")
+    suspend fun idsForSourceIds(source: String, sourceIds: List<String>): List<SourceIdPair>
+
+    @Query(
+        """
+        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        LEFT JOIN feedback f ON f.trackId = t.id
+        WHERE t.source = :source AND t.sourceId = :sourceId
+        """,
+    )
+    suspend fun getBySource(source: String, sourceId: String): TrackRow?
+
+    @Upsert
+    suspend fun upsert(tracks: List<TrackEntity>)
+
+    /** Todas las canciones del teléfono, en el orden de la biblioteca (por título). */
+    @Query(
+        "SELECT sourceId, uri, title, artist, album, folder, durationMs FROM tracks WHERE source = 'local' " +
+            "ORDER BY title COLLATE NOCASE, sourceId",
+    )
+    suspend fun artworkTargets(): List<ArtworkTarget>
+
+    @Query("SELECT * FROM artwork_overrides")
+    suspend fun artworkOverrides(): List<ArtworkOverrideEntity>
+
+    @Upsert
+    suspend fun upsertArtworkOverride(override: ArtworkOverrideEntity)
+
+    @Query("UPDATE tracks SET artworkUri = :artworkUri WHERE source = 'local' AND sourceId = :sourceId")
+    suspend fun setLocalArtwork(sourceId: String, artworkUri: String?)
+
+    /** [album] null deja el que tenía. */
+    @Query(
+        "UPDATE tracks SET title = :title, artist = :artist, album = COALESCE(:album, album) " +
+            "WHERE source = 'local' AND sourceId = :sourceId",
+    )
+    suspend fun renameLocal(sourceId: String, title: String, artist: String, album: String?)
+
+    @Query("DELETE FROM tracks WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    /** Pistas en línea que solo se abrieron: sin escuchas, listas, "Me gusta" ni descarga. */
+    @Query(
+        """
+        DELETE FROM tracks WHERE source != 'local' AND dateAdded < :before
+          AND id NOT IN (SELECT trackId FROM play_events)
+          AND id NOT IN (SELECT trackId FROM playlist_tracks)
+          AND id NOT IN (SELECT trackId FROM feedback)
+          AND id NOT IN (SELECT trackId FROM downloads)
+        """,
+    )
+    suspend fun deleteOrphanRemote(before: Long): Int
+}

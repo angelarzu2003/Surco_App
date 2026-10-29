@@ -1,0 +1,2 @@
+# El servicio se actualiza solo una vez al día (pip install -U yt-dlp); esta es la versión mínima probada.
+yt-dlp>=2026.10.21

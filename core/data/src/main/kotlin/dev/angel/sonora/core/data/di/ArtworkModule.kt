@@ -1,0 +1,26 @@
+package dev.angel.sonora.core.data.di
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.data.library.ArtworkScheduler
+import dev.angel.sonora.core.data.library.DefaultArtworkFixer
+import dev.angel.sonora.core.data.library.EmbeddedArtworkProbe
+import dev.angel.sonora.core.data.library.RetrieverArtworkProbe
+import dev.angel.sonora.core.data.library.WorkManagerArtworkScheduler
+import dev.angel.sonora.core.domain.repository.ArtworkFixer
+
+/** "Buscar carátulas de todas las canciones" (ADR 0014). */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class ArtworkModule {
+    @Binds
+    abstract fun bindArtworkFixer(impl: DefaultArtworkFixer): ArtworkFixer
+
+    @Binds
+    abstract fun bindEmbeddedArtworkProbe(impl: RetrieverArtworkProbe): EmbeddedArtworkProbe
+
+    @Binds
+    abstract fun bindArtworkScheduler(impl: WorkManagerArtworkScheduler): ArtworkScheduler
+}

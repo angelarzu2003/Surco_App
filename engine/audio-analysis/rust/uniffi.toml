@@ -1,0 +1,3 @@
+[bindings.kotlin]
+package_name = "dev.angel.sonora.engine.rust"
+cdylib_name = "sonora_engine"

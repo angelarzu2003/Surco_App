@@ -1,0 +1,33 @@
+# cargo deny check — auditoría del motor nativo (Fase 6). La corre CI y se puede correr a mano.
+
+[graph]
+# Solo las plataformas que se distribuyen (ABIs del APK) y la de la máquina que compila (pruebas JVM).
+targets = ["aarch64-linux-android", "x86_64-linux-android", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+ignore = [
+    # basic-toml sin mantenimiento: solo lo usa uniffi_bindgen (askama) para generar los enlaces Kotlin al
+    # compilar; no está en la librería que va en el APK (feature "bindgen", binario uniffi-bindgen).
+    { id = "RUSTSEC-2026-0374", reason = "solo en la herramienta de generación de enlaces, no en el APK" },
+    # paste sin mantenimiento: macro que lofty usa al compilar (genera código, no queda en la librería del APK).
+    { id = "RUSTSEC-2024-0436", reason = "macro de compilación de lofty, no va en el APK" },
+]
+
+[licenses]
+# Symphonia es MPL-2.0 (copyleft por archivo: se usa sin modificar). El resto, permisivas.
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "MPL-2.0", "Zlib", "Unicode-3.0", "Unlicense"]
+confidence-threshold = 0.9
+
+[licenses.private]
+# El crate propio no se publica (publish = false).
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

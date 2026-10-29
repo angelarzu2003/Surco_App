@@ -1,0 +1,112 @@
+package dev.angel.sonora.feature.library
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.model.AlbumSummary
+import dev.angel.sonora.core.domain.model.ArtistSummary
+import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.PlaylistImportResult
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackFilter
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSort
+import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.PlaylistTransfer
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class LibraryTab { PLAYLISTS, SONGS, ALBUMS, ARTISTS, GENRES, FOLDERS }
+
+@HiltViewModel
+class LibraryViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
+    library: LibraryRepository,
+    private val playlistRepository: PlaylistRepository,
+    private val transfer: PlaylistTransfer,
+) : ViewModel() {
+
+    val tab: StateFlow<LibraryTab> = savedState.getStateFlow(KEY_TAB, LibraryTab.PLAYLISTS)
+    val sort: StateFlow<TrackSort> = savedState.getStateFlow(KEY_SORT, TrackSort.TITLE)
+    val gridView: StateFlow<Boolean> = savedState.getStateFlow(KEY_GRID, false)
+    val hiResOnly: StateFlow<Boolean> = savedState.getStateFlow(KEY_HI_RES, false)
+
+    private val _selection = MutableStateFlow<Set<TrackId>>(emptySet())
+    val selection: StateFlow<Set<TrackId>> = _selection.asStateFlow()
+
+    // Cada lista solo se consulta mientras su pestaña está visible (WhileSubscribed).
+    val playlists: StateFlow<List<Playlist>?> = playlistRepository.observePlaylists().asState()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val songs: StateFlow<List<Track>?> = combine(sort, hiResOnly) { sort, hiRes -> sort to hiRes }
+        .flatMapLatest { (sort, hiRes) -> library.observeTracks(if (hiRes) TrackFilter.HiRes else TrackFilter.All, sort) }
+        .asState()
+    val albums: StateFlow<List<AlbumSummary>?> = library.observeAlbums().asState()
+    val artists: StateFlow<List<ArtistSummary>?> = library.observeArtists().asState()
+    val genres: StateFlow<List<GenreSummary>?> = library.observeGenres().asState()
+    val folders: StateFlow<List<FolderSummary>?> = library.observeFolders().asState()
+
+    fun selectTab(tab: LibraryTab) {
+        savedState[KEY_TAB] = tab
+        clearSelection()
+    }
+
+    fun setSort(sort: TrackSort) {
+        savedState[KEY_SORT] = sort
+    }
+
+    fun toggleHiResOnly() {
+        savedState[KEY_HI_RES] = !hiResOnly.value
+    }
+
+    fun toggleGrid() {
+        savedState[KEY_GRID] = !gridView.value
+    }
+
+    fun toggleSelection(id: TrackId) = _selection.update { if (id in it) it - id else it + id }
+
+    fun clearSelection() {
+        _selection.value = emptySet()
+    }
+
+    fun createPlaylist(name: String, description: String, onCreated: (PlaylistId) -> Unit) {
+        if (name.isBlank()) return
+        viewModelScope.launch { onCreated(playlistRepository.create(name, description)) }
+    }
+
+    /** Lista desde un M3U o CSV elegido en el selector del sistema; null si no se pudo leer. */
+    suspend fun importPlaylist(uri: String, defaultName: String): PlaylistImportResult? = try {
+        transfer.import(uri, defaultName)
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private fun <T> Flow<List<T>>.asState(): StateFlow<List<T>?> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private companion object {
+        const val KEY_TAB = "tab"
+        const val KEY_SORT = "sort"
+        const val KEY_GRID = "grid"
+        const val KEY_HI_RES = "hiRes"
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

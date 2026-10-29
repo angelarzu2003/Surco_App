@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Visualizador: Android lo exige para leer el audio de la sesión; se pide al encenderlo y no se graba nada. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Solo para leer el codec Bluetooth activo (LDAC, LHDC…) en la hoja de calidad; se pide al tocar "Detectar". -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Permiso normal (sin diálogo): lo exige el mezclador bit-perfect por USB de Android 14+. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <application>
+        <!-- Único componente exportado además del launcher: lo exige MediaSession (notificación, audífonos, Android Auto). -->
+        <service
+            android:name="dev.angel.sonora.engine.playback.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+    </application>
+</manifest>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artwork_channel">Artwork</string>
+    <string name="artwork_notification_title">Finding artwork</string>
+    <string name="artwork_notification_progress">%1$d of %2$d songs</string>
+</resources>

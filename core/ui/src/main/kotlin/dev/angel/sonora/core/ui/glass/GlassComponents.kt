@@ -1,0 +1,192 @@
+package dev.angel.sonora.core.ui.glass
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.theme.LocalPastelColors
+
+/** Barra superior minimalista: sin fondo; el contenido y el fondo ambiental se ven detrás. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SonoraTopBar(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    TopAppBar(
+        title = title,
+        modifier = modifier,
+        navigationIcon = { Box(Modifier.padding(start = 8.dp)) { navigationIcon() } },
+        actions = { Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions) },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+        ),
+    )
+}
+
+/** Progreso (0–1) de "presionado" con un resorte suave: el vidrio crece como una gota al tocarlo. */
+@Composable
+fun rememberPressProgress(interactionSource: MutableInteractionSource): () -> Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val progress by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "press",
+    )
+    return { progress }
+}
+
+/** Botón de vidrio líquido en cápsula. [tint] lo colorea (por ejemplo, con el acento en la acción principal). */
+@Composable
+fun LiquidButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.Unspecified,
+    contentColor: Color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onBackground else Color.White,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberPressProgress(interaction)
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        Row(
+            modifier = modifier
+                .liquidGlass(CircleShape, GlassWeight.Control, tint = tint, pressProgress = press)
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+                .height(Dimens.MinTouchTarget)
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+/** Botón redondo de vidrio con un ícono (atrás, buscar, ajustes…). */
+@Composable
+fun LiquidIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = ICON_BUTTON_SIZE,
+    enabled: Boolean = true,
+    /** Color del ícono cuando el botón está "encendido" (p. ej. el visualizador); por defecto, el del texto. */
+    tint: Color? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberPressProgress(interaction)
+    Box(
+        modifier = modifier
+            .size(size)
+            .liquidGlass(CircleShape, GlassWeight.Control, pressProgress = press)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = (tint ?: MaterialTheme.colorScheme.onBackground).copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
+        )
+    }
+}
+
+/**
+ * Chip minimalista: sin seleccionar es solo texto; el seleccionado es una cápsula de vidrio líquido
+ * (como la pestaña activa en Liquid Glass).
+ */
+@Composable
+fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberPressProgress(interaction)
+    val base = if (selected) {
+        modifier.liquidGlass(CircleShape, GlassWeight.Control, fill = GlassDefaults.selectedFill(), pressProgress = press)
+    } else {
+        modifier
+    }
+    Box(
+        modifier = base
+            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .heightIn(min = Dimens.MinTouchTarget - 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.onBackground else colors.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Grupo de opciones (por ejemplo, en Ajustes). Es contenido, no un control: según las guías de Liquid Glass
+ * no lleva vidrio, solo un velo translúcido y un borde de un pelo.
+ */
+@Composable
+fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val shape = RoundedCornerShape(Dimens.GlassCorner)
+    // Rosa: velo blanco lechoso con borde rosado (sobre pastel, el velo oscuro se ve gris).
+    val pastel = LocalPastelColors.current
+    val fill = pastel?.glass?.copy(alpha = CARD_FILL_PASTEL) ?: onBackground.copy(alpha = CARD_FILL_ALPHA)
+    val border = if (pastel != null) MaterialTheme.colorScheme.outline else onBackground.copy(alpha = CARD_BORDER_ALPHA)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.ScreenPadding)
+            .background(fill, shape)
+            .border(HAIRLINE, border, shape)
+            .padding(vertical = 4.dp),
+        content = content,
+    )
+}
+
+private val ICON_BUTTON_SIZE = 44.dp
+private val HAIRLINE = 0.5.dp
+private const val DISABLED_ALPHA = 0.38f
+private const val CARD_FILL_ALPHA = 0.05f
+private const val CARD_BORDER_ALPHA = 0.08f
+private const val CARD_FILL_PASTEL = 0.6f

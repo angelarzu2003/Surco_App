@@ -1,0 +1,44 @@
+# Se parte de la configuración por defecto de Detekt; aquí solo van los ajustes para Compose y Android.
+
+naming:
+  FunctionNaming:
+    # Las funciones @Composable se nombran en PascalCase.
+    ignoreAnnotated: [ 'Composable' ]
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+complexity:
+  LongMethod:
+    # Una pantalla Compose describe su árbol completo; se mide aparte con revisiones de UI.
+    ignoreAnnotated: [ 'Composable' ]
+  LongParameterList:
+    ignoreAnnotated: [ 'Composable' ]
+    ignoreDefaultParameters: true
+  CyclomaticComplexMethod:
+    ignoreAnnotated: [ 'Composable' ]
+  TooManyFunctions:
+    # Interfaces de repositorio y dobles de prueba tienen muchas funciones pequeñas por diseño.
+    # Los DAO de Room tienen una función por consulta.
+    excludes: [ '**/repository/**', '**/testing/**', '**/dao/**' ]
+    ignorePrivate: true
+    ignoreOverridden: true
+    # PlaybackController expone cada botón del reproductor como una función.
+    allowedFunctionsPerInterface: 15
+    # PlayerViewModel hace lo mismo para la UI (una función de una línea por botón).
+    allowedFunctionsPerClass: 15
+
+style:
+  MaxLineLength:
+    # Igual que ktlint (.editorconfig).
+    maxLineLength: 140
+  MagicNumber:
+    # Medidas de Compose (8.dp, 16.sp) y colores del tema son tokens de diseño, no números mágicos.
+    ignoreExtensionFunctions: true
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    excludes: [ '**/theme/**' ]
+  UnusedPrivateFunction:
+    ignoreAnnotated: [ 'Preview' ]
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true

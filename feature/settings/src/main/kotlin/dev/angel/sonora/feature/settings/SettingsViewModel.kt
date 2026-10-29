@@ -1,0 +1,108 @@
+package dev.angel.sonora.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.AudioEffectsSettings
+import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.ScanState
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.repository.ArtworkFixState
+import dev.angel.sonora.core.domain.repository.ArtworkFixer
+import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SettingsUiState(
+    val settings: AppSettings = AppSettings(),
+    val scanState: ScanState = ScanState.Idle,
+    val trackCount: Int = 0,
+    val folders: List<FolderSummary> = emptyList(),
+)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val scanner: LibraryScanner,
+    library: LibraryRepository,
+    streamingConfig: StreamingConfig,
+    private val artworkFixer: ArtworkFixer,
+) : ViewModel() {
+
+    /** Progreso de "Buscar carátulas de todas las canciones" (sigue aunque se cierre Ajustes). */
+    val artworkState: StateFlow<ArtworkFixState> = artworkFixer.state
+
+    /** Claves que Sonora ya trae: AcoustID y Last.fm funcionan sin escribir nada. */
+    val includedKeys = IncludedKeys(
+        acoustId = streamingConfig.acoustIdBuiltInKey.isNotBlank(),
+        lastFm = streamingConfig.lastFmBuiltInKey.isNotBlank(),
+    )
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        settingsRepository.settings,
+        scanner.state,
+        library.observeTrackCount(),
+        scanner.availableFolders,
+    ) { settings, scan, count, folders -> SettingsUiState(settings, scan, count, folders) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    /** Una combinación del tema Rosa, o "Tu color" con el ARGB elegido en la rueda. */
+    fun setPastelPalette(id: String, customColor: Int? = null) {
+        viewModelScope.launch { settingsRepository.setPastelPalette(id, customColor) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
+    }
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        viewModelScope.launch { settingsRepository.setCrossfadeSeconds(seconds) }
+    }
+
+    fun setTechnicalMode(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setTechnicalMode(enabled) }
+    }
+
+    fun setAutomix(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutomix(enabled) }
+    }
+
+    /** Incluye o excluye una carpeta y vuelve a escanear para que la biblioteca refleje el cambio. */
+    fun setFolderIncluded(path: String, included: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setFolderExcluded(path, excluded = !included)
+            scanner.scan()
+        }
+    }
+
+    fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) {
+        viewModelScope.launch { settingsRepository.updateStreaming(transform) }
+    }
+
+    fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings) {
+        viewModelScope.launch { settingsRepository.updateAudio(transform) }
+    }
+
+    fun findArtwork() = artworkFixer.start()
+
+    fun rescan() {
+        viewModelScope.launch { scanner.scan() }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

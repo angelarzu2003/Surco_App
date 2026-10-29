@@ -1,0 +1,88 @@
+package dev.angel.sonora.feature.player
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.testing.FakeAudioRouteMonitor
+import dev.angel.sonora.core.testing.FakeAudioSpectrum
+import dev.angel.sonora.core.testing.FakeLibraryRepository
+import dev.angel.sonora.core.testing.FakeLyricsRepository
+import dev.angel.sonora.core.testing.FakePlaybackController
+import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.core.testing.FakeStreamResolver
+import dev.angel.sonora.core.testing.FakeTrackFeaturesStore
+import dev.angel.sonora.core.testing.testTrack
+import dev.angel.sonora.core.ui.theme.SonoraTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "es")
+class FullPlayerTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val tracks = listOf(
+        testTrack(1, title = "Marea alta", artist = "Faros", bitDepth = 24, sampleRateHz = 96_000),
+        testTrack(2, title = "Ruta 66"),
+    )
+    private val features = FakeTrackFeaturesStore()
+    private val controller = FakePlaybackController().apply { setQueue(tracks, currentIndex = 0) }
+    private val library = FakeLibraryRepository().apply { this.tracks.value = this@FullPlayerTest.tracks }
+
+    @Test
+    fun `shows the song, the real quality and reacts to the controls`() {
+        var collapsed = false
+        val viewModel =
+            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
+        compose.setContent {
+            SonoraTheme {
+                FullPlayer(onCollapse = { collapsed = true }, viewModel = viewModel, visualizer = visualizer)
+            }
+        }
+
+        compose.onNodeWithText("Marea alta").assertIsDisplayed()
+        compose.onNodeWithText("Faros").assertIsDisplayed()
+        compose.onNodeWithText("FLAC · 24-bit / 96 kHz · Hi-Res").assertIsDisplayed()
+
+        // Pantalla pequeña por defecto de Robolectric (320×470 dp): los controles deben verse igual.
+        compose.onNodeWithContentDescription("Reproducir").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Siguiente").performClick()
+        compose.onNodeWithContentDescription("Aleatorio desactivado").performClick()
+        compose.onNodeWithContentDescription("Repetir desactivado").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("togglePlayPause", "skipNext", "toggleShuffle", "cycleRepeatMode"), controller.calls)
+
+        compose.onNodeWithContentDescription("Me gusta").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Quitar Me gusta").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Minimizar reproductor").performClick()
+        compose.waitForIdle()
+        assertTrue(collapsed)
+    }
+
+    @Test
+    fun `mini player opens the full player`() {
+        var expanded = false
+        val viewModel =
+            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        compose.setContent {
+            SonoraTheme {
+                MiniPlayer(onExpand = { expanded = true }, viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithText("Marea alta").performClick()
+        compose.waitForIdle()
+        assertTrue(expanded)
+    }
+}

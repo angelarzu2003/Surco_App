@@ -1,0 +1,135 @@
+package dev.angel.sonora.engine.streaming.di
+
+import android.content.Context
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.repository.ArtworkSearch
+import dev.angel.sonora.core.domain.repository.LyricsRepository
+import dev.angel.sonora.core.domain.streaming.DownloadSpace
+import dev.angel.sonora.core.domain.streaming.Downloader
+import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
+import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
+import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
+import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.domain.streaming.StreamResolver
+import dev.angel.sonora.core.domain.streaming.TagLookup
+import dev.angel.sonora.engine.streaming.artwork.OnlineArtworkSearch
+import dev.angel.sonora.engine.streaming.catalog.DefaultOnlineCatalog
+import dev.angel.sonora.engine.streaming.catalog.DefaultQualityOptionsFinder
+import dev.angel.sonora.engine.streaming.chain.Clock
+import dev.angel.sonora.engine.streaming.chain.DefaultProviderDiagnostics
+import dev.angel.sonora.engine.streaming.chain.StreamChain
+import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
+import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
+import dev.angel.sonora.engine.streaming.lyrics.LrcLibLyricsRepository
+import dev.angel.sonora.engine.streaming.net.AndroidNetworkStatus
+import dev.angel.sonora.engine.streaming.provider.AudiusProvider
+import dev.angel.sonora.engine.streaming.provider.JamendoProvider
+import dev.angel.sonora.engine.streaming.provider.PipedProvider
+import dev.angel.sonora.engine.streaming.provider.YtDlpProvider
+import dev.angel.sonora.engine.streaming.similar.AcoustIdTagLookup
+import dev.angel.sonora.engine.streaming.similar.CombinedSimilarArtists
+import java.io.File
+import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+
+/** Scope de la app para trabajo de streaming que no debe cancelarse con una pantalla. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class StreamingScope
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class StreamingBindings {
+    @Binds
+    abstract fun bindDownloadSpace(impl: DeviceDownloadSpace): DownloadSpace
+
+    @Binds
+    @IntoSet
+    abstract fun audius(impl: AudiusProvider): SourceProvider
+
+    @Binds
+    @IntoSet
+    abstract fun jamendo(impl: JamendoProvider): SourceProvider
+
+    @Binds
+    @IntoSet
+    abstract fun ytDlp(impl: YtDlpProvider): SourceProvider
+
+    @Binds
+    @IntoSet
+    abstract fun piped(impl: PipedProvider): SourceProvider
+
+    @Binds
+    abstract fun resolver(impl: StreamChain): StreamResolver
+
+    @Binds
+    abstract fun catalog(impl: DefaultOnlineCatalog): OnlineCatalog
+
+    @Binds
+    abstract fun diagnostics(impl: DefaultProviderDiagnostics): ProviderDiagnostics
+
+    @Binds
+    abstract fun downloader(impl: WorkManagerDownloader): Downloader
+
+    @Binds
+    abstract fun networkStatus(impl: AndroidNetworkStatus): NetworkStatus
+
+    @Binds
+    abstract fun qualityOptions(impl: DefaultQualityOptionsFinder): QualityOptionsFinder
+
+    @Binds
+    abstract fun similarArtists(impl: CombinedSimilarArtists): SimilarArtistsSource
+
+    @Binds
+    abstract fun tagLookup(impl: AcoustIdTagLookup): TagLookup
+
+    @Binds
+    abstract fun lyrics(impl: LrcLibLyricsRepository): LyricsRepository
+
+    @Binds
+    abstract fun artworkSearch(impl: OnlineArtworkSearch): ArtworkSearch
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object StreamingProviders {
+
+    @Provides
+    @Singleton
+    fun okHttp(@ApplicationContext context: Context, config: StreamingConfig): OkHttpClient = OkHttpClient.Builder()
+        // Respuestas de las APIs (tendencias, búsquedas) según sus cabeceras de caché; el audio usa otra caché.
+        .cache(Cache(File(context.cacheDir, HTTP_CACHE_DIR), HTTP_CACHE_BYTES))
+        .connectTimeout(config.requestTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        .readTimeout(config.requestTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        .callTimeout(config.requestTimeout.inWholeMilliseconds * 2, TimeUnit.MILLISECONDS)
+        // Solo HTTPS: las redirecciones a HTTP se rechazan.
+        .followSslRedirects(false)
+        .build()
+
+    private const val HTTP_CACHE_DIR = "http"
+    private const val HTTP_CACHE_BYTES = 10L * 1024 * 1024
+
+    @Provides
+    @Singleton
+    fun clock(): Clock = Clock { System.currentTimeMillis() }
+
+    @Provides
+    @Singleton
+    @StreamingScope
+    fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+}

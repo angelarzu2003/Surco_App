@@ -1,0 +1,504 @@
+package dev.angel.sonora.feature.library
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSort
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.CollageArtwork
+import dev.angel.sonora.core.ui.component.CollectionRow
+import dev.angel.sonora.core.ui.component.MediaCard
+import dev.angel.sonora.core.ui.component.PlaylistDialog
+import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.songCount
+import dev.angel.sonora.core.ui.glass.GlassChip
+import dev.angel.sonora.core.ui.glass.GlassChipGroup
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TAB_CONTENT_MS
+import dev.angel.sonora.core.ui.glass.tabContentTransform
+import dev.angel.sonora.core.ui.navigation.fadeWithoutLayer
+import dev.angel.sonora.core.ui.theme.Dimens
+import kotlin.math.sign
+import kotlinx.coroutines.launch
+
+@Composable
+fun LibraryRoute(
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPlaylist: (PlaylistId) -> Unit,
+    onOpenCollection: (CollectionType, String?) -> Unit,
+    viewModel: LibraryViewModel = hiltViewModel(),
+) {
+    val tab by viewModel.tab.collectAsStateWithLifecycle()
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    val grid by viewModel.gridView.collectAsStateWithLifecycle()
+    var creating by rememberSaveable { mutableStateOf(false) }
+    val messenger = LocalMessenger.current
+    val scope = rememberCoroutineScope()
+    val importedText = stringResource(R.string.playlist_imported)
+    val importFailedText = stringResource(R.string.playlist_import_failed)
+    val importedName = stringResource(R.string.playlist_imported_default_name)
+    // Selector de documentos: la app solo recibe permiso para el archivo elegido.
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = viewModel.importPlaylist(uri.toString(), importedName)
+            if (result == null) {
+                messenger.show(importFailedText)
+            } else {
+                messenger.show(importedText.format(result.name, result.matched, result.total))
+                onOpenPlaylist(result.playlistId)
+            }
+        }
+    }
+
+    BackHandler(enabled = selection.isNotEmpty()) { viewModel.clearSelection() }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Color.Transparent,
+        topBar = {
+            if (selection.isNotEmpty()) {
+                val songs by viewModel.songs.collectAsStateWithLifecycle()
+                SelectionTopBar(
+                    selected = songs.orEmpty().filter { it.id in selection },
+                    onClear = viewModel::clearSelection,
+                )
+            } else {
+                LibraryTopBar(
+                    grid = grid,
+                    showGridToggle = tab != LibraryTab.SONGS,
+                    onToggleGrid = viewModel::toggleGrid,
+                    onOpenSearch = onOpenSearch,
+                    onOpenSettings = onOpenSettings,
+                )
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            TabChips(selected = tab, onSelect = viewModel::selectTab)
+            // El contenido sigue a la cápsula: entra desde el lado de la pestaña elegida.
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { tabContentTransform((targetState.ordinal - initialState.ordinal).sign) },
+                modifier = Modifier.fillMaxSize(),
+                label = "library-tab",
+            ) { shown ->
+                Box(Modifier.fadeWithoutLayer(this, TAB_CONTENT_MS)) {
+                    when (shown) {
+                        LibraryTab.PLAYLISTS -> {
+                            val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+                            PlaylistsTab(
+                                playlists = playlists,
+                                grid = grid,
+                                onCreate = { creating = true },
+                                onImport = { importFile.launch(PLAYLIST_FILE_TYPES) },
+                                onOpenLiked = { onOpenCollection(CollectionType.LIKED, null) },
+                                onOpen = onOpenPlaylist,
+                            )
+                        }
+
+                        LibraryTab.SONGS -> {
+                            val songs by viewModel.songs.collectAsStateWithLifecycle()
+                            val sort by viewModel.sort.collectAsStateWithLifecycle()
+                            val hiResOnly by viewModel.hiResOnly.collectAsStateWithLifecycle()
+                            SongsTab(
+                                songs = songs,
+                                sort = sort,
+                                hiResOnly = hiResOnly,
+                                onToggleHiRes = viewModel::toggleHiResOnly,
+                                selection = selection,
+                                onSort = viewModel::setSort,
+                                onToggleSelection = viewModel::toggleSelection,
+                            )
+                        }
+
+                        LibraryTab.ALBUMS -> {
+                            val albums by viewModel.albums.collectAsStateWithLifecycle()
+                            GroupList(
+                                items = albums?.map {
+                                    GroupItem(
+                                        it.id.toString(),
+                                        it.title,
+                                        joinSubtitle(artistOrUnknown(it.artist), it.year?.toString()),
+                                        it.artworkUri,
+                                    )
+                                },
+                                grid = grid,
+                                onClick = { onOpenCollection(CollectionType.ALBUM, it) },
+                            )
+                        }
+
+                        LibraryTab.ARTISTS -> {
+                            val artists by viewModel.artists.collectAsStateWithLifecycle()
+                            GroupList(
+                                items = artists?.map {
+                                    GroupItem(it.name, artistOrUnknown(it.name), songCount(it.trackCount), it.artworkUri, circle = true)
+                                },
+                                grid = grid,
+                                onClick = { onOpenCollection(CollectionType.ARTIST, it) },
+                            )
+                        }
+
+                        LibraryTab.GENRES -> {
+                            val genres by viewModel.genres.collectAsStateWithLifecycle()
+                            GroupList(
+                                items = genres?.map { GroupItem(it.name, it.name, songCount(it.trackCount), it.artworkUri) },
+                                grid = grid,
+                                onClick = { onOpenCollection(CollectionType.GENRE, it) },
+                            )
+                        }
+
+                        LibraryTab.FOLDERS -> {
+                            val folders by viewModel.folders.collectAsStateWithLifecycle()
+                            GroupList(
+                                items = folders?.map { GroupItem(it.path, it.name, songCount(it.trackCount), null, folder = true) },
+                                grid = grid,
+                                onClick = { onOpenCollection(CollectionType.FOLDER, it) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (creating) {
+        PlaylistDialog(
+            title = stringResource(R.string.playlist_new),
+            confirmLabel = stringResource(R.string.action_create),
+            onConfirm = { name, description ->
+                creating = false
+                viewModel.createPlaylist(name, description, onOpenPlaylist)
+            },
+            onDismiss = { creating = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryTopBar(
+    grid: Boolean,
+    showGridToggle: Boolean,
+    onToggleGrid: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    SonoraTopBar(
+        title = { Text(stringResource(R.string.nav_library)) },
+        actions = {
+            if (showGridToggle) {
+                LiquidIconButton(
+                    icon = if (grid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                    contentDescription = stringResource(if (grid) R.string.action_list_view else R.string.action_grid_view),
+                    onClick = onToggleGrid,
+                )
+            }
+            LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
+            LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(selected: List<Track>, onClear: () -> Unit) {
+    val actions = LocalTrackActions.current
+    SonoraTopBar(
+        navigationIcon = {
+            LiquidIconButton(Icons.Rounded.Close, stringResource(R.string.action_close), onClick = onClear)
+        },
+        title = { Text(pluralStringResource(R.plurals.count_selected, selected.size, selected.size)) },
+        actions = {
+            LiquidIconButton(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), onClick = {
+                actions.playNext(selected)
+                onClear()
+            })
+            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), onClick = {
+                actions.addToQueue(selected)
+                onClear()
+            })
+            LiquidIconButton(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_save_to_playlist), onClick = {
+                actions.saveToPlaylist(selected)
+                onClear()
+            })
+            // Para limpiar de una vez lo que se coló (notas de voz, grabaciones): borra los archivos del teléfono.
+            if (selected.any { !it.isRemote }) {
+                LiquidIconButton(Icons.Rounded.DeleteForever, stringResource(R.string.action_delete_from_device), onClick = {
+                    actions.deleteFromDevice(selected)
+                    onClear()
+                })
+            }
+        },
+    )
+}
+
+@Composable
+private fun TabChips(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
+    GlassChipGroup(options = LibraryTab.entries, selected = selected, onSelect = onSelect, label = { stringResource(it.label) })
+}
+
+private val LibraryTab.label: Int
+    get() = when (this) {
+        LibraryTab.PLAYLISTS -> R.string.library_playlists
+        LibraryTab.SONGS -> R.string.library_songs
+        LibraryTab.ALBUMS -> R.string.library_albums
+        LibraryTab.ARTISTS -> R.string.library_artists
+        LibraryTab.GENRES -> R.string.library_genres
+        LibraryTab.FOLDERS -> R.string.library_folders
+    }
+
+@Composable
+private fun Loading() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun EmptyTab() {
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(R.string.library_empty),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistsTab(
+    playlists: List<Playlist>?,
+    grid: Boolean,
+    onCreate: () -> Unit,
+    onImport: () -> Unit,
+    onOpenLiked: () -> Unit,
+    onOpen: (PlaylistId) -> Unit,
+) {
+    if (playlists == null) return Loading()
+    Column {
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            TextButton(onClick = onCreate) {
+                Icon(Icons.Rounded.Add, contentDescription = null)
+                Text(stringResource(R.string.playlist_new), modifier = Modifier.padding(start = 8.dp))
+            }
+            TextButton(onClick = onImport) {
+                Icon(Icons.Rounded.FileOpen, contentDescription = null)
+                Text(stringResource(R.string.playlist_import), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        val liked = GroupItem(LIKED_KEY, stringResource(R.string.library_liked_songs), null, null, liked = true)
+        val items = listOf(liked) + playlists.map {
+            GroupItem(it.id.value.toString(), it.name, songCount(it.trackCount), it.artwork.firstOrNull(), collage = it.artwork)
+        }
+        GroupList(items = items, grid = grid) { key ->
+            if (key == LIKED_KEY) onOpenLiked() else key.toLongOrNull()?.let { onOpen(PlaylistId(it)) }
+        }
+    }
+}
+
+@Composable
+private fun SongsTab(
+    songs: List<Track>?,
+    sort: TrackSort,
+    hiResOnly: Boolean,
+    onToggleHiRes: () -> Unit,
+    selection: Set<TrackId>,
+    onSort: (TrackSort) -> Unit,
+    onToggleSelection: (TrackId) -> Unit,
+) {
+    if (songs == null) return Loading()
+    val actions = LocalTrackActions.current
+    val selecting = selection.isNotEmpty()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
+        item(key = "sort") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SortRow(sort, onSort)
+                GlassChip(selected = hiResOnly, onClick = onToggleHiRes, label = stringResource(R.string.filter_hi_res))
+            }
+        }
+        itemsIndexed(songs, key = { _, track -> track.id.value }) { index, track ->
+            TrackRow(
+                track = track,
+                selected = track.id in selection,
+                onClick = {
+                    if (selecting) onToggleSelection(track.id) else actions.play(songs, index)
+                },
+                onLongClick = { onToggleSelection(track.id) },
+                onMoreClick = if (selecting) null else ({ actions.openMenu(track) }),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SortRow(sort: TrackSort, onSort: (TrackSort) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.padding(horizontal = 8.dp)) {
+        TextButton(onClick = { open = true }) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(R.string.action_sort))
+            Text(stringResource(sort.label), modifier = Modifier.padding(start = 8.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            TrackSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.label)) },
+                    onClick = {
+                        open = false
+                        onSort(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private val TrackSort.label: Int
+    get() = when (this) {
+        TrackSort.TITLE -> R.string.sort_title
+        TrackSort.RECENTLY_ADDED -> R.string.sort_recently_added
+        TrackSort.MOST_PLAYED -> R.string.sort_most_played
+    }
+
+internal data class GroupItem(
+    val key: String,
+    val title: String,
+    val subtitle: String?,
+    val artworkUri: String?,
+    val circle: Boolean = false,
+    val folder: Boolean = false,
+    val liked: Boolean = false,
+    val collage: List<String> = emptyList(),
+)
+
+@Composable
+private fun GroupArtwork(item: GroupItem, modifier: Modifier) {
+    val shape = if (item.circle) CircleShape else MaterialTheme.shapes.small
+    val placeholder = when {
+        item.liked -> Icons.Rounded.Favorite
+        item.folder -> Icons.Rounded.Folder
+        item.circle -> Icons.Rounded.Person
+        else -> Icons.AutoMirrored.Rounded.QueueMusic
+    }
+    if (item.collage.size >= COLLAGE_SIZE) {
+        CollageArtwork(item.collage, contentDescription = null, modifier = modifier, shape = shape)
+    } else {
+        Artwork(item.artworkUri, contentDescription = null, modifier = modifier, shape = shape, placeholder = placeholder)
+    }
+}
+
+@Composable
+private fun GroupList(items: List<GroupItem>?, grid: Boolean, onClick: (String) -> Unit) {
+    when {
+        items == null -> Loading()
+
+        items.isEmpty() -> EmptyTab()
+
+        grid -> LazyVerticalGrid(
+            columns = GridCells.Adaptive(GRID_CELL_MIN),
+            contentPadding = PaddingValues(
+                start = Dimens.ScreenPadding,
+                top = Dimens.ScreenPadding,
+                end = Dimens.ScreenPadding,
+                bottom = Dimens.ScreenPadding + LocalFloatingBarsPadding.current,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
+            verticalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(items, key = { it.key }) { item ->
+                MediaCard(item.title, item.subtitle, onClick = { onClick(item.key) }, width = null) {
+                    GroupArtwork(item, it)
+                }
+            }
+        }
+
+        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
+            items(items, key = { it.key }) { item ->
+                CollectionRow(item.title, item.subtitle, onClick = { onClick(item.key) }) {
+                    GroupArtwork(item, it)
+                }
+            }
+        }
+    }
+}
+
+private const val LIKED_KEY = "__liked__"
+private const val COLLAGE_SIZE = 4
+private val GRID_CELL_MIN = 150.dp
+
+/** M3U y CSV llegan con tipos MIME distintos según la app que los creó. */
+private val PLAYLIST_FILE_TYPES = arrayOf(
+    "audio/x-mpegurl",
+    "audio/mpegurl",
+    "application/x-mpegurl",
+    "application/vnd.apple.mpegurl",
+    "text/csv",
+    "text/comma-separated-values",
+    "text/plain",
+    "application/octet-stream",
+)

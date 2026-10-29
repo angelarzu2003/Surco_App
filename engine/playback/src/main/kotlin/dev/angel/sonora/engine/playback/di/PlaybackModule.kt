@@ -1,0 +1,30 @@
+package dev.angel.sonora.engine.playback.di
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
+import dev.angel.sonora.core.domain.playback.AudioSpectrum
+import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
+import dev.angel.sonora.engine.playback.MediaControllerPlaybackController
+import dev.angel.sonora.engine.playback.effects.VisualizerSpectrum
+import dev.angel.sonora.engine.playback.lyrics.Media3EmbeddedLyrics
+import dev.angel.sonora.engine.playback.route.AndroidAudioRouteMonitor
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class PlaybackModule {
+    @Binds
+    abstract fun bindPlaybackController(impl: MediaControllerPlaybackController): PlaybackController
+
+    @Binds
+    abstract fun bindAudioRouteMonitor(impl: AndroidAudioRouteMonitor): AudioRouteMonitor
+
+    @Binds
+    abstract fun bindAudioSpectrum(impl: VisualizerSpectrum): AudioSpectrum
+
+    @Binds
+    abstract fun bindEmbeddedLyrics(impl: Media3EmbeddedLyrics): EmbeddedLyricsSource
+}

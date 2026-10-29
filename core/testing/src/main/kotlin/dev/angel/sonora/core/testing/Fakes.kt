@@ -1,0 +1,411 @@
+package dev.angel.sonora.core.testing
+
+import dev.angel.sonora.core.domain.model.AddToPlaylistResult
+import dev.angel.sonora.core.domain.model.AlbumSummary
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.ArtistSummary
+import dev.angel.sonora.core.domain.model.AudioEffectsSettings
+import dev.angel.sonora.core.domain.model.AudioOutput
+import dev.angel.sonora.core.domain.model.AudioRoute
+import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.DownloadState
+import dev.angel.sonora.core.domain.model.DownloadedFile
+import dev.angel.sonora.core.domain.model.ExploreGenre
+import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.domain.model.OnlineSearchResults
+import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.PlaybackProgress
+import dev.angel.sonora.core.domain.model.PlaybackState
+import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.PlaylistEntry
+import dev.angel.sonora.core.domain.model.PlaylistFormat
+import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.PlaylistImportResult
+import dev.angel.sonora.core.domain.model.PlaylistSnapshot
+import dev.angel.sonora.core.domain.model.ProviderEvent
+import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.QueueItem
+import dev.angel.sonora.core.domain.model.RecommendationSettings
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.ResolvedStream
+import dev.angel.sonora.core.domain.model.ScanState
+import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.model.SleepTimer
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackFilter
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSort
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
+import dev.angel.sonora.core.domain.playback.AudioSpectrum
+import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.repository.ArtworkFixState
+import dev.angel.sonora.core.domain.repository.ArtworkFixer
+import dev.angel.sonora.core.domain.repository.ArtworkLookup
+import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.LyricsRepository
+import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
+import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.PlaylistTransfer
+import dev.angel.sonora.core.domain.repository.ProviderHealthStore
+import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
+import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.StreamResolver
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+/** Biblioteca en memoria. Las pruebas cambian [tracks], [mostPlayed], etc. y los flujos emiten. */
+class FakeLibraryRepository : LibraryRepository {
+    val tracks = MutableStateFlow<List<Track>>(emptyList())
+
+    /** Canciones guardadas que no están en la biblioteca (en línea sin descargar): solo las ve getTracks. */
+    val extra = MutableStateFlow<List<Track>>(emptyList())
+    val mostPlayed = MutableStateFlow<List<Track>>(emptyList())
+    val recentlyPlayed = MutableStateFlow<List<Track>>(emptyList())
+    val feedback = MutableStateFlow<Map<TrackId, Feedback>>(emptyMap())
+    val searchQueries = mutableListOf<String>()
+
+    override fun observeTracks(filter: TrackFilter, sort: TrackSort): Flow<List<Track>> = tracks
+    override fun observeTrack(id: TrackId): Flow<Track?> = tracks.map { list -> list.firstOrNull { it.id == id } }
+    override fun observeAlbums(): Flow<List<AlbumSummary>> = flowOf(emptyList())
+    override fun observeArtists(): Flow<List<ArtistSummary>> = flowOf(emptyList())
+    override fun observeGenres(): Flow<List<GenreSummary>> = flowOf(emptyList())
+    override fun observeFolders(): Flow<List<FolderSummary>> = flowOf(emptyList())
+    override fun observeAlbum(albumId: Long): Flow<AlbumSummary?> = flowOf(null)
+    override fun observeRecentlyAdded(limit: Int): Flow<List<Track>> = tracks.map { it.take(limit) }
+    override fun observeRecentlyPlayed(limit: Int): Flow<List<Track>> = recentlyPlayed
+    override fun observeMostPlayed(limit: Int): Flow<List<Track>> = mostPlayed
+    override fun observeTrackCount(): Flow<Int> = tracks.map { it.size }
+    override suspend fun getTracks(ids: List<TrackId>): List<Track> =
+        ids.mapNotNull { id -> (tracks.value + extra.value).firstOrNull { it.id == id } }
+
+    override suspend fun search(query: String): SearchResults {
+        searchQueries += query
+        val matches = tracks.value.filter { query.isNotBlank() && it.title.contains(query, ignoreCase = true) }
+        return SearchResults(query, matches, emptyList(), emptyList(), emptyList())
+    }
+
+    override suspend fun setLiked(id: TrackId, liked: Boolean) = setFeedback(id, if (liked) Feedback.LIKE else null)
+    override suspend fun moveLiked(id: TrackId, toIndex: Int) = tracks.update { list ->
+        val from = list.indexOfFirst { it.id == id }
+        if (from < 0) list else list.toMutableList().apply { add(toIndex.coerceIn(0, lastIndex), removeAt(from)) }
+    }
+    override fun observeFeedback(id: TrackId): Flow<Feedback?> = feedback.map { it[id] }
+    override suspend fun setFeedback(id: TrackId, feedback: Feedback?) {
+        this.feedback.update { if (feedback == null) it - id else it + (id to feedback) }
+    }
+}
+
+class FakePlaylistRepository : PlaylistRepository {
+    val playlists = MutableStateFlow<List<Playlist>>(emptyList())
+    val covers = mutableMapOf<PlaylistId, String?>()
+
+    override fun observePlaylists(): Flow<List<Playlist>> = playlists
+    override fun observePlaylist(id: PlaylistId): Flow<Playlist?> = playlists.map { list -> list.firstOrNull { it.id == id } }
+    override fun observeEntries(id: PlaylistId): Flow<List<PlaylistEntry>> = flowOf(emptyList())
+    override suspend fun getEntries(id: PlaylistId): List<PlaylistEntry> = emptyList()
+    override suspend fun create(name: String, description: String): PlaylistId {
+        val id = PlaylistId((playlists.value.maxOfOrNull { it.id.value } ?: 0) + 1)
+        playlists.update { it + testPlaylist(id.value, name) }
+        return id
+    }
+    override suspend fun update(id: PlaylistId, name: String, description: String) = Unit
+    override suspend fun setCover(id: PlaylistId, coverUri: String?) {
+        covers[id] = coverUri
+    }
+    override suspend fun delete(id: PlaylistId): PlaylistSnapshot? = null
+    override suspend fun restore(snapshot: PlaylistSnapshot) = Unit
+    override suspend fun addTracks(id: PlaylistId, trackIds: List<TrackId>, allowDuplicates: Boolean) =
+        AddToPlaylistResult.Added(trackIds.size)
+    override suspend fun moveEntry(id: PlaylistId, entryId: Long, toIndex: Int) = Unit
+    override suspend fun removeEntry(id: PlaylistId, entryId: Long): PlaylistEntry? = null
+    override suspend fun restoreEntry(id: PlaylistId, entry: PlaylistEntry) = Unit
+}
+
+/** Reproductor falso: guarda lo que se le pidió y permite fijar el estado. */
+class FakePlaybackController : PlaybackController {
+    val calls = mutableListOf<String>()
+    val mutableState = MutableStateFlow(PlaybackState())
+    override val state: StateFlow<PlaybackState> = mutableState
+    override val progress: Flow<PlaybackProgress> = flowOf(PlaybackProgress())
+
+    fun setQueue(tracks: List<Track>, currentIndex: Int = 0) {
+        mutableState.value = PlaybackState(
+            queue = tracks.map { QueueItem("k${it.id.value}", it.id, it.title, it.artist, null, it.durationMs) },
+            currentIndex = currentIndex,
+        )
+    }
+
+    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin) {
+        calls +=
+            if (origin ==
+                PlayOrigin.MANUAL
+            ) {
+                "play(${tracks.size},$startIndex,$shuffle)"
+            } else {
+                "play(${tracks.size},$startIndex,$shuffle,$origin)"
+            }
+    }
+    override fun playNext(tracks: List<Track>) {
+        calls += "playNext(${tracks.size})"
+    }
+    override fun addToQueue(tracks: List<Track>) {
+        calls += "addToQueue(${tracks.size})"
+    }
+    override fun togglePlayPause() {
+        calls += "togglePlayPause"
+    }
+    override fun skipNext() {
+        calls += "skipNext"
+    }
+    override fun skipPrevious() {
+        calls += "skipPrevious"
+    }
+    override fun seekTo(positionMs: Long) {
+        calls += "seekTo($positionMs)"
+    }
+    override fun toggleShuffle() {
+        calls += "toggleShuffle"
+    }
+    override fun cycleRepeatMode() {
+        calls += "cycleRepeatMode"
+    }
+    override fun playQueueItem(index: Int) {
+        calls += "playQueueItem($index)"
+    }
+    override fun moveQueueItem(from: Int, to: Int) {
+        calls += "moveQueueItem($from,$to)"
+    }
+    override fun removeQueueItem(index: Int) {
+        calls += "removeQueueItem($index)"
+    }
+    override fun setSpeed(speed: Float) {
+        calls += "setSpeed($speed)"
+        mutableState.value = mutableState.value.copy(speed = speed)
+    }
+    override fun setSleepTimer(timer: SleepTimer?) {
+        calls += "setSleepTimer($timer)"
+        mutableState.value = mutableState.value.copy(sleepTimer = timer)
+    }
+}
+
+class FakeLibraryScanner : LibraryScanner {
+    var scans = 0
+    override val state = MutableStateFlow<ScanState>(ScanState.Idle)
+    override val availableFolders = MutableStateFlow<List<FolderSummary>>(emptyList())
+    override suspend fun scan() {
+        scans++
+    }
+    override fun startWatching() = Unit
+}
+
+class FakeSettingsRepository : SettingsRepository {
+    val current = MutableStateFlow(AppSettings())
+    override val settings: Flow<AppSettings> = current
+    override suspend fun setThemeMode(mode: ThemeMode) = current.update { it.copy(themeMode = mode) }
+    override suspend fun setDynamicColor(enabled: Boolean) = current.update { it.copy(dynamicColor = enabled) }
+    override suspend fun setCrossfadeSeconds(seconds: Int) = current.update { it.copy(crossfadeSeconds = seconds) }
+    override suspend fun setAutomix(enabled: Boolean) = current.update { it.copy(automix = enabled) }
+    override suspend fun setVisualizer(enabled: Boolean) = current.update { it.copy(visualizer = enabled) }
+    override suspend fun setTechnicalMode(enabled: Boolean) = current.update { it.copy(technicalMode = enabled) }
+    override suspend fun setPastelPalette(id: String, customColor: Int?) =
+        current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }
+    override suspend fun setFolderExcluded(path: String, excluded: Boolean) = current.update {
+        it.copy(excludedFolders = if (excluded) it.excludedFolders + path else it.excludedFolders - path)
+    }
+    override suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) =
+        current.update { it.copy(streaming = transform(it.streaming)) }
+    override suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings) =
+        current.update { it.copy(audio = transform(it.audio)) }
+
+    override suspend fun updateRecommendations(transform: (RecommendationSettings) -> RecommendationSettings) =
+        current.update { it.copy(recommendations = transform(it.recommendations)) }
+}
+
+class FakePlaylistCoverStore(var importResult: String? = "file:///covers/1.jpg") : PlaylistCoverStore {
+    val deleted = mutableListOf<PlaylistId>()
+    override suspend fun import(playlistId: PlaylistId, sourceUri: String): String? = importResult
+    override suspend fun delete(playlistId: PlaylistId) {
+        deleted += playlistId
+    }
+}
+
+/** Catálogo en línea en memoria: [results] por fuente y registro de búsquedas. */
+class FakeOnlineCatalog : OnlineCatalog {
+    val sources = MutableStateFlow(setOf(TrackSource.AUDIUS))
+    var suggested = emptyList<String>()
+    val results = mutableMapOf<TrackSource, List<RemoteTrack>>()
+    val searches = mutableListOf<String>()
+    var failing = emptySet<TrackSource>()
+    private val saved = mutableMapOf<String, Track>()
+
+    override val availableSources: Flow<Set<TrackSource>> = sources
+
+    override suspend fun suggestions(query: String): List<String> = suggested
+
+    override suspend fun search(query: String): OnlineSearchResults {
+        searches += query
+        val active = sources.value
+        return OnlineSearchResults(
+            query = query,
+            bySource = active.filter { it !in failing }.associateWith { source ->
+                results[source].orEmpty().filter { it.title.contains(query, ignoreCase = true) }
+            },
+            failed = active.intersect(failing),
+        )
+    }
+
+    override suspend fun trending(source: TrackSource, genre: ExploreGenre?): List<RemoteTrack> {
+        if (source in failing) throw java.io.IOException("sin red")
+        return results[source].orEmpty()
+    }
+
+    override suspend fun save(tracks: List<RemoteTrack>): List<Track> = tracks.map { remote ->
+        saved.getOrPut(remote.uri) {
+            testTrack(id = (saved.size + REMOTE_ID_BASE).toLong(), title = remote.title, artist = remote.artist)
+                .copy(source = remote.source, uri = remote.uri)
+        }
+    }
+
+    private companion object {
+        const val REMOTE_ID_BASE = 10_000
+    }
+}
+
+class FakeRemoteTrackRepository : RemoteTrackRepository {
+    val tracks = mutableMapOf<String, Track>()
+
+    override suspend fun upsert(tracks: List<RemoteTrack>): List<Track> = tracks.map { remote ->
+        this.tracks.getOrPut(remote.uri) {
+            testTrack(id = (this.tracks.size + 1).toLong(), title = remote.title, artist = remote.artist)
+                .copy(source = remote.source, uri = remote.uri, durationMs = remote.durationMs)
+        }
+    }
+
+    override suspend fun get(source: TrackSource, sourceId: String): Track? = tracks[RemoteTrack.remoteUri(source, sourceId)]
+
+    override suspend fun pruneOrphans(epochSec: Long): Int = 0
+}
+
+class FakeDownloadStore : DownloadStore {
+    val files = mutableMapOf<TrackId, DownloadedFile>()
+    val states = MutableStateFlow<Map<TrackId, DownloadState>>(emptyMap())
+
+    override fun observeAll(): Flow<List<Download>> = flowOf(emptyList())
+    override fun observe(id: TrackId): Flow<Download?> = flowOf(null)
+    override suspend fun get(id: TrackId): Download? = null
+    override suspend fun file(id: TrackId): DownloadedFile? = files[id]
+    override suspend fun markQueued(ids: List<TrackId>) = states.update { it + ids.associateWith { DownloadState.QUEUED } }
+    override suspend fun markRunning(id: TrackId, provider: ProviderId, totalBytes: Long?) = states.update {
+        it +
+            (id to DownloadState.RUNNING)
+    }
+    override suspend fun updateProgress(id: TrackId, downloadedBytes: Long) = Unit
+    override suspend fun markDone(id: TrackId, file: DownloadedFile) {
+        files[id] = file
+        states.update { it + (id to DownloadState.DONE) }
+    }
+    override suspend fun markFailed(id: TrackId, error: String?) = states.update { it + (id to DownloadState.FAILED) }
+    override suspend fun delete(id: TrackId) {
+        files -= id
+        states.update { it - id }
+    }
+}
+
+class FakeProviderHealthStore : ProviderHealthStore {
+    val events = MutableStateFlow<List<ProviderEvent>>(emptyList())
+
+    override suspend fun record(event: ProviderEvent) = events.update { it + event }
+    override suspend fun since(epochMs: Long): List<ProviderEvent> = events.value.filter { it.atMs >= epochMs }
+    override fun observeSince(epochMs: Long): Flow<List<ProviderEvent>> = events.map { list -> list.filter { it.atMs >= epochMs } }
+    override suspend fun deleteBefore(epochMs: Long) = events.update { list -> list.filter { it.atMs >= epochMs } }
+}
+
+/** "Buscar carátulas" que solo cuenta cuántas veces se pidió. */
+class FakeArtworkFixer : ArtworkFixer {
+    override val state = MutableStateFlow<ArtworkFixState>(ArtworkFixState.Idle)
+    var starts = 0
+
+    override fun start() {
+        starts++
+    }
+
+    override suspend fun runAll(since: Long, onProgress: suspend (done: Int, total: Int) -> Unit): Boolean = true
+
+    override suspend fun findFor(track: Track): ArtworkLookup = ArtworkLookup.NOT_FOUND
+}
+
+/** Red controlable desde la prueba. */
+class FakeNetworkStatus(online: Boolean = true, metered: Boolean = false) : NetworkStatus {
+    override val canStream = MutableStateFlow(online)
+    override val isMetered = MutableStateFlow(metered)
+}
+
+/** Resolvedor en memoria: [served] simula lo último entregado por canción. */
+class FakeStreamResolver : StreamResolver {
+    val served = mutableMapOf<Pair<TrackSource, String>, ResolvedStream>()
+
+    override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream =
+        served[source to sourceId] ?: throw java.io.IOException("sin stream")
+
+    override fun reportPlaybackFailure(source: TrackSource, sourceId: String, error: String?) = Unit
+
+    override suspend fun prefetch(items: List<Pair<TrackSource, String>>) = Unit
+
+    override fun lastServed(source: TrackSource, sourceId: String): ResolvedStream? = served[source to sourceId]
+}
+
+class FakeAudioRouteMonitor(initial: AudioRoute = AudioRoute(output = AudioOutput.SPEAKER)) : AudioRouteMonitor {
+    override val route = MutableStateFlow(initial)
+    var refreshes = 0
+
+    override fun refresh() {
+        refreshes++
+    }
+}
+
+class FakeLyricsRepository(var lyrics: Lyrics? = null) : LyricsRepository {
+    val requested = mutableListOf<TrackId>()
+
+    override suspend fun get(track: Track): Lyrics? {
+        requested += track.id
+        return lyrics
+    }
+}
+
+class FakeSearchHistory : SearchHistoryRepository {
+    val current = MutableStateFlow(emptyList<String>())
+    override val recentSearches: Flow<List<String>> = current
+    override suspend fun addSearch(query: String) = current.update { listOf(query.trim()) + (it - query.trim()) }
+    override suspend fun removeSearch(query: String) = current.update { it - query }
+    override suspend fun clearSearches() = current.update { emptyList() }
+}
+
+class FakePlaylistTransfer : PlaylistTransfer {
+    val exported = mutableListOf<Pair<PlaylistId, PlaylistFormat>>()
+    override suspend fun export(id: PlaylistId, format: PlaylistFormat, destination: String): Int {
+        exported += id to format
+        return 0
+    }
+
+    override suspend fun import(source: String, defaultName: String) = PlaylistImportResult(PlaylistId(1), defaultName, 0, 0)
+}
+
+class FakeAudioSpectrum(override var permissionGranted: Boolean = false) : AudioSpectrum {
+    val levels = MutableStateFlow(FloatArray(0))
+    override fun bands(count: Int): Flow<FloatArray> = levels
+}

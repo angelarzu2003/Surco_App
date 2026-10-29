@@ -1,0 +1,32 @@
+package dev.angel.sonora.engine.streaming.provider
+
+import dev.angel.sonora.core.domain.model.StreamCandidate
+
+/** Utilidades compartidas por los planes de YouTube (A, B y C). */
+object YouTubeCommon {
+    private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+    private val WATCH_ID = Regex("[?&]v=([A-Za-z0-9_-]{11})")
+    private val GOOGLE_THUMB_SIZE = Regex("=w\\d+-h\\d+")
+    private const val THUMB_SIZE = "=w544-h544"
+
+    fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
+
+    /** "/watch?v=abc" o una URL completa → "abc". */
+    fun videoIdFromUrl(url: String): String? = WATCH_ID.find(url)?.groupValues?.get(1) ?: url.takeIf(::isVideoId)
+
+    /** Las miniaturas de YouTube Music piden un tamaño en la URL; se pide uno apto para portada. */
+    fun largerThumbnail(url: String?): String? = url?.replace(GOOGLE_THUMB_SIZE, THUMB_SIZE)
+
+    /** Mejor primero: más bitrate y, a igual bitrate, Opus antes que AAC (rinde más por kbps). */
+    fun sortBest(candidates: List<StreamCandidate>): List<StreamCandidate> = candidates.sortedWith(
+        compareByDescending<StreamCandidate> { it.bitrateKbps ?: 0 }.thenByDescending { it.mimeType?.contains("opus") == true },
+    )
+
+    /** "Artista - Título (Official Video)" → título y artista limpios cuando el canal no es el artista. */
+    fun cleanTitle(title: String): String = title
+        .replace(Regex("\\s*[(\\[](official|oficial|lyric|lyrics|audio|video|visualizer|hd|4k)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE), "")
+        .trim()
+
+    /** Quita " - Topic" de los canales automáticos de YouTube Music. */
+    fun cleanArtist(channel: String): String = channel.removeSuffix(" - Topic").trim()
+}

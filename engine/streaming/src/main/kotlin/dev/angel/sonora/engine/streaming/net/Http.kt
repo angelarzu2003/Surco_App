@@ -1,0 +1,55 @@
+package dev.angel.sonora.engine.streaming.net
+
+import java.io.IOException
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+
+/** Un JSON tolerante: las APIs agregan campos seguido y no deben romper la app. */
+val ApiJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    explicitNulls = false
+}
+
+/** Respuesta HTTP que no es 2xx. [code] permite distinguir 403/404/429 en el puntaje y el Diagnóstico. */
+class HttpStatusException(val code: Int, message: String) : IOException(message)
+
+/** GET que se cancela junto con la corrutina (la cadena corta cada intento a los 3 s). */
+suspend fun OkHttpClient.get(url: HttpUrl, headers: Map<String, String> = emptyMap()): String {
+    val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
+    return newCall(request).await().use { response ->
+        if (!response.isSuccessful) throw HttpStatusException(response.code, "HTTP ${response.code} en ${url.host}")
+        response.body.string()
+    }
+}
+
+suspend fun <T> OkHttpClient.getJson(url: HttpUrl, strategy: DeserializationStrategy<T>, headers: Map<String, String> = emptyMap()): T =
+    ApiJson.decodeFromString(strategy, get(url, headers))
+
+suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(
+        object : Callback {
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(response) { _, value, _ -> value.close() }
+            }
+
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(e)
+            }
+        },
+    )
+}
+
+/** Caducidad que YouTube pone en sus URLs (`expire=<epoch s>`), en epoch ms. */
+fun youtubeExpiryMs(url: String): Long? = Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(MS_PER_SECOND)
+
+const val MS_PER_SECOND = 1000L

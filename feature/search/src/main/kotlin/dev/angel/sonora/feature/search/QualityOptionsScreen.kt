@@ -1,0 +1,222 @@
+package dev.angel.sonora.feature.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.model.QualityLevel
+import dev.angel.sonora.core.domain.streaming.QualityOption
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.component.EmptyState
+import dev.angel.sonora.core.ui.format.formatKhz
+import dev.angel.sonora.core.ui.format.formatMegabytes
+import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.qualityLevelLabel
+import dev.angel.sonora.core.ui.format.sourceLabel
+import dev.angel.sonora.core.ui.glass.LiquidButton
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.theme.Dimens
+
+/**
+ * "Buscar canción y opciones de calidad" del plan: todas las versiones encontradas, la mejor arriba y resaltada,
+ * cada una con DESCARGAR y su peso en letra chica. Tocar una fila la reproduce como vista previa.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Color.Transparent,
+        topBar = {
+            SonoraTopBar(
+                title = {
+                    Column {
+                        Text(stringResource(R.string.options_title))
+                        Text(
+                            joinSubtitle(state.title, state.artist),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+                },
+            )
+        },
+    ) { padding ->
+        val options = state.options
+        when {
+            options == null -> Column(
+                Modifier.fillMaxSize().padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                CircularProgressIndicator()
+                Text(
+                    stringResource(R.string.options_searching),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+
+            options.isEmpty() -> EmptyState(
+                icon = Icons.Rounded.SearchOff,
+                title = stringResource(R.string.options_title),
+                message = stringResource(if (state.offline) R.string.options_offline else R.string.options_empty),
+                modifier = Modifier.padding(padding),
+            )
+
+            else -> LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(
+                    start = Dimens.ScreenPadding,
+                    end = Dimens.ScreenPadding,
+                    bottom =
+                        LocalFloatingBarsPadding.current + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (state.offline) {
+                    item { Text(stringResource(R.string.options_offline), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                itemsIndexed(options, key = { index, o -> "$index-${o.candidate.url}" }) { index, option ->
+                    OptionRow(option, best = index == 0)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(option: QualityOption, best: Boolean) {
+    val actions = LocalTrackActions.current
+    val candidate = option.candidate
+    val shape = RoundedCornerShape(Dimens.GlassCorner / 2)
+    val tint = MaterialTheme.colorScheme.onBackground
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (best) MaterialTheme.colorScheme.primary.copy(alpha = BEST_ALPHA) else tint.copy(alpha = CARD_ALPHA))
+            .border(
+                BORDER,
+                if (best) MaterialTheme.colorScheme.primary.copy(alpha = BEST_BORDER_ALPHA) else tint.copy(alpha = BORDER_ALPHA),
+                shape,
+            )
+            .clickable(enabled = option.remote != null, role = Role.Button) { option.remote?.let { actions.playRemote(listOf(it)) } }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (best) {
+                Text(
+                    stringResource(R.string.options_best),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(formatLine(option), style = MaterialTheme.typography.titleMedium)
+            Text(
+                joinSubtitle(
+                    qualityLevelLabel(candidate.quality),
+                    option.remote?.let { sourceLabel(it.source) } ?: stringResource(R.string.options_on_phone),
+                    option.title.takeIf { option.remote != null },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // LDAC/LHDC no son archivos: es cómo viaja el audio a los audífonos. Una fuente sin pérdida los aprovecha.
+            if (candidate.codec.isLossless) {
+                Text(
+                    stringResource(R.string.options_ldac),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+        }
+        val remote = option.remote
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (remote != null) {
+                LiquidButton(onClick = { actions.downloadOption(remote, candidate) }) {
+                    Icon(Icons.Rounded.Download, contentDescription = null)
+                    Text(stringResource(R.string.action_download).uppercase(), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            option.sizeBytes?.let { bytes ->
+                Box(Modifier.padding(top = 4.dp)) {
+                    Text(
+                        stringResource(
+                            if (option.sizeEstimated) R.string.options_size_estimated else R.string.options_size,
+                            formatMegabytes(bytes),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "FLAC · 24-bit / 96 kHz" o "Opus · 160 kbps". */
+@Composable
+private fun formatLine(option: QualityOption): String {
+    val c = option.candidate
+    val codec = c.codec.displayName.ifEmpty { c.mimeType.orEmpty() }
+    val bits = c.bitDepth
+    val rate = c.sampleRateHz
+    val detail = when {
+        c.codec.isLossless && bits != null && rate != null -> stringResource(R.string.quality_bits_rate, bits, formatKhz(rate))
+        c.bitrateKbps != null -> stringResource(R.string.quality_kbps, c.bitrateKbps!!)
+        else -> null
+    }
+    return joinSubtitle(codec, detail.takeIf { c.quality != QualityLevel.UNKNOWN || it != null })
+}
+
+private const val BEST_ALPHA = 0.10f
+private const val CARD_ALPHA = 0.05f
+private const val BEST_BORDER_ALPHA = 0.5f
+private const val BORDER_ALPHA = 0.08f
+private val BORDER = 0.5.dp

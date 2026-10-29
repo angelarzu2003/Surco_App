@@ -1,0 +1,363 @@
+package dev.angel.sonora.feature.settings
+
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.ScanState
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.repository.ArtworkFixState
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.songCount
+import dev.angel.sonora.core.ui.glass.GlassCard
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.MinimalSlider
+import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.theme.PastelPresets
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsRoute(
+    onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenYourData: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val version = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Color.Transparent,
+        topBar = {
+            SonoraTopBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
+        ) {
+            item { SectionHeader(stringResource(R.string.settings_appearance)) }
+            item(key = "appearance") {
+                GlassCard {
+                    Text(
+                        text = stringResource(R.string.settings_theme),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                    )
+                    THEME_ORDER.forEach { mode ->
+                        val selected = state.settings.themeMode == mode
+                        ListItem(
+                            headlineContent = { Text(stringResource(mode.label)) },
+                            supportingContent = mode.description?.let { { Text(stringResource(it)) } },
+                            leadingContent = { RadioButton(selected = selected, onClick = null) },
+                            trailingContent = { ThemeSwatches(mode) },
+                            colors = TransparentItem,
+                            modifier = Modifier.selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { viewModel.setThemeMode(mode) },
+                            ),
+                        )
+                    }
+                    if (state.settings.themeMode == ThemeMode.PINK) {
+                        PalettePicker(
+                            selected = state.settings.pastelPalette,
+                            customColor = state.settings.customColor,
+                            onSelect = { viewModel.setPastelPalette(it) },
+                            onCustom = { viewModel.setPastelPalette(PastelPresets.CUSTOM, it) },
+                        )
+                    }
+                    // El tema Rosa tiene su propia paleta: los colores del fondo de pantalla no aplican.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.settings.themeMode != ThemeMode.PINK) {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
+                            supportingContent = { Text(stringResource(R.string.settings_dynamic_color_desc)) },
+                            trailingContent = {
+                                Switch(checked = state.settings.dynamicColor, onCheckedChange = null)
+                            },
+                            colors = TransparentItem,
+                            modifier = Modifier.clickable(role = Role.Switch) {
+                                viewModel.setDynamicColor(!state.settings.dynamicColor)
+                            },
+                        )
+                    }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_playback)) }
+            item(key = "crossfade") {
+                GlassCard {
+                    CrossfadeSetting(state.settings.crossfadeSeconds, viewModel::setCrossfadeSeconds)
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_automix)) },
+                        supportingContent = { Text(stringResource(R.string.settings_automix_desc)) },
+                        trailingContent = { Switch(checked = state.settings.automix, onCheckedChange = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setAutomix(!state.settings.automix) },
+                    )
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_audio_quality)) }
+            item(key = "audio_quality") {
+                GlassCard {
+                    AudioQualitySettings(
+                        settings = state.settings.streaming,
+                        onUpdate = viewModel::updateStreaming,
+                        audio = state.settings.audio,
+                        onUpdateAudio = viewModel::updateAudio,
+                        onOpenEqualizer = onOpenEqualizer,
+                        technical = state.settings.technicalMode,
+                    )
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_online)) }
+            item(key = "online") {
+                GlassCard {
+                    OnlineSourcesSettings(
+                        state.settings.streaming,
+                        viewModel::updateStreaming,
+                        onOpenDiagnostics,
+                        included = viewModel.includedKeys,
+                        technical = state.settings.technicalMode,
+                    )
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_your_data)) }
+            item(key = "your_data") {
+                GlassCard {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_your_data)) },
+                        supportingContent = { Text(stringResource(R.string.settings_your_data_summary)) },
+                        leadingContent = { Icon(Icons.Rounded.Insights, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenYourData),
+                    )
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_library)) }
+            item(key = "library") {
+                GlassCard { LibrarySettings(state, viewModel) }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_advanced)) }
+            item(key = "advanced") {
+                GlassCard {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_technical_mode)) },
+                        supportingContent = { Text(stringResource(R.string.settings_technical_mode_desc)) },
+                        trailingContent = { Switch(checked = state.settings.technicalMode, onCheckedChange = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setTechnicalMode(!state.settings.technicalMode) },
+                    )
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_about)) }
+            item(key = "about") {
+                GlassCard {
+                    ListItem(headlineContent = { Text(stringResource(R.string.settings_version, version)) }, colors = TransparentItem)
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_licenses)) },
+                        supportingContent = { Text(stringResource(R.string.settings_licenses_desc)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenLicenses),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val scanning = state.scanState is ScanState.Scanning
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.action_rescan)) },
+        supportingContent = {
+            Text(
+                when (state.scanState) {
+                    ScanState.Scanning -> stringResource(R.string.settings_scanning)
+                    is ScanState.Failed -> stringResource(R.string.settings_scan_failed)
+                    else -> songCount(state.trackCount)
+                },
+            )
+        },
+        trailingContent = {
+            if (scanning) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+            } else {
+                Icon(Icons.Rounded.Refresh, contentDescription = null)
+            }
+        },
+        colors = TransparentItem,
+        modifier = Modifier.clickable(enabled = !scanning, onClick = viewModel::rescan),
+    )
+    FindArtworkRow(viewModel)
+    Text(
+        text = stringResource(
+            if (state.folders.isEmpty()) R.string.settings_folders_empty else R.string.settings_folders_desc,
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    state.folders.forEach { folder ->
+        val included = !state.settings.excludedFolders.any { folder.path.startsWith(it) }
+        ListItem(
+            headlineContent = { Text(folder.name) },
+            supportingContent = { Text(joinSubtitle(folder.path, songCount(folder.trackCount))) },
+            leadingContent = { Checkbox(checked = included, onCheckedChange = null) },
+            colors = TransparentItem,
+            modifier = Modifier.toggleable(
+                value = included,
+                role = Role.Checkbox,
+                onValueChange = { viewModel.setFolderIncluded(folder.path, it) },
+            ),
+        )
+    }
+}
+
+/** "Buscar carátulas de todas las canciones": muestra el avance y, al terminar, cuántas se encontraron. */
+@Composable
+private fun FindArtworkRow(viewModel: SettingsViewModel) {
+    val artwork by viewModel.artworkState.collectAsStateWithLifecycle()
+    val running = artwork is ArtworkFixState.Running
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_find_artwork)) },
+        supportingContent = {
+            Text(
+                when (val state = artwork) {
+                    is ArtworkFixState.Running -> if (state.total == 0) {
+                        stringResource(R.string.settings_find_artwork_starting)
+                    } else {
+                        val position = minOf(state.done + 1, state.total)
+                        stringResource(R.string.settings_find_artwork_running, position, state.total, state.current)
+                    }
+
+                    is ArtworkFixState.Done -> if (state.pending > 0) {
+                        stringResource(R.string.settings_find_artwork_done_pending, state.found, state.own, state.defaulted, state.pending)
+                    } else {
+                        stringResource(R.string.settings_find_artwork_done, state.found, state.own, state.defaulted)
+                    }
+
+                    is ArtworkFixState.Paused -> stringResource(R.string.settings_find_artwork_paused, state.done, state.total)
+
+                    ArtworkFixState.Offline -> stringResource(R.string.settings_find_artwork_offline)
+
+                    ArtworkFixState.Idle -> stringResource(R.string.settings_find_artwork_desc)
+                },
+            )
+        },
+        trailingContent = {
+            if (running) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+            } else {
+                Icon(Icons.Rounded.ImageSearch, contentDescription = null)
+            }
+        },
+        colors = TransparentItem,
+        modifier = Modifier.clickable(enabled = !running, onClick = viewModel::findArtwork),
+    )
+}
+
+/** Las filas no llevan fondo propio: el vidrio de la tarjeta se ve a través. */
+private val TransparentItem: ListItemColors
+    @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** El valor se guarda al soltar el control, no en cada paso del arrastre. */
+@Composable
+private fun CrossfadeSetting(seconds: Int, onChange: (Int) -> Unit) {
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val shown = dragging?.roundToInt() ?: seconds
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.settings_crossfade), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = if (shown == 0) {
+                stringResource(R.string.settings_crossfade_off)
+            } else {
+                stringResource(R.string.settings_crossfade_seconds, shown)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        MinimalSlider(
+            value = dragging ?: seconds.toFloat(),
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { onChange(it.roundToInt()) }
+                dragging = null
+            },
+            valueRange = 0f..AppSettings.MAX_CROSSFADE_SECONDS.toFloat(),
+            steps = AppSettings.MAX_CROSSFADE_SECONDS - 1,
+        )
+    }
+}
+
+private val ThemeMode.label: Int
+    get() = when (this) {
+        ThemeMode.DARK -> R.string.theme_dark
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.PINK -> R.string.theme_pink
+        ThemeMode.SYSTEM -> R.string.theme_system
+    }

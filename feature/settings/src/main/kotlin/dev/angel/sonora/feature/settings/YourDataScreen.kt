@@ -1,0 +1,266 @@
+package dev.angel.sonora.feature.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.model.AnalysisProgress
+import dev.angel.sonora.core.domain.model.TasteSeed
+import dev.angel.sonora.core.domain.model.TasteSummary
+import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
+import dev.angel.sonora.core.domain.recommendation.Recommender
+import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.format.genreName
+import dev.angel.sonora.core.ui.glass.GlassCard
+import dev.angel.sonora.core.ui.glass.GlassChip
+import dev.angel.sonora.core.ui.glass.LiquidButton
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import java.text.DecimalFormat
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class YourDataUiState(val summary: TasteSummary? = null, val historyPaused: Boolean = false)
+
+/** "Tus datos" (plan): qué sabe la app de ti, pausar el historial o borrarlo; todo vive en el teléfono. */
+@HiltViewModel
+class YourDataViewModel @Inject constructor(
+    private val recommender: Recommender,
+    private val settings: SettingsRepository,
+    private val scheduler: AnalysisScheduler,
+    private val searches: SearchHistoryRepository,
+) : ViewModel() {
+
+    val uiState: StateFlow<YourDataUiState> = combine(
+        recommender.observeSummary(),
+        settings.settings.map { it.recommendations.historyPaused },
+    ) { summary, paused -> YourDataUiState(summary, paused) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), YourDataUiState())
+
+    fun setHistoryPaused(paused: Boolean) {
+        viewModelScope.launch { settings.updateRecommendations { it.copy(historyPaused = paused) } }
+    }
+
+    fun analyzeNow() = scheduler.runNow(retryFailed = true)
+
+    fun forgetMe() {
+        viewModelScope.launch {
+            recommender.forgetMe()
+            searches.clearSearches()
+        }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: YourDataViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var confirmForget by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Color.Transparent,
+        topBar = {
+            SonoraTopBar(
+                title = { Text(stringResource(R.string.your_data_title)) },
+                navigationIcon = {
+                    LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+                },
+            )
+        },
+    ) { padding ->
+        val summary = state.summary
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
+        ) {
+            item {
+                Text(
+                    stringResource(R.string.your_data_private),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
+            if (summary != null) {
+                item(key = "counts") { GlassCard { Counts(summary) } }
+                item { SectionHeader(stringResource(R.string.your_data_clusters)) }
+                item(key = "clusters") { GlassCard { Clusters(summary) } }
+                item { SectionHeader(stringResource(R.string.your_data_analysis)) }
+                item(key = "analysis") { GlassCard { Analysis(summary.analysis, viewModel::analyzeNow) } }
+            }
+            item { SectionHeader(stringResource(R.string.settings_your_data)) }
+            item(key = "controls") {
+                GlassCard {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.your_data_pause)) },
+                        supportingContent = { Text(stringResource(R.string.your_data_pause_hint)) },
+                        trailingContent = { Switch(checked = state.historyPaused, onCheckedChange = null) },
+                        colors = Transparent,
+                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHistoryPaused(!state.historyPaused) },
+                    )
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.your_data_change_taste)) },
+                        leadingContent = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                        colors = Transparent,
+                        modifier = Modifier.clickable(onClick = onChangeTaste),
+                    )
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.your_data_forget), color = MaterialTheme.colorScheme.error) },
+                        leadingContent = {
+                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        },
+                        colors = Transparent,
+                        modifier = Modifier.clickable { confirmForget = true },
+                    )
+                }
+            }
+        }
+    }
+    if (confirmForget) {
+        AlertDialog(
+            onDismissRequest = { confirmForget = false },
+            title = { Text(stringResource(R.string.your_data_forget_title)) },
+            text = { Text(stringResource(R.string.your_data_forget_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmForget = false
+                    viewModel.forgetMe()
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun Counts(summary: TasteSummary) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Count(summary.playEvents, stringResource(R.string.your_data_events))
+        Count(summary.likes, stringResource(R.string.your_data_likes))
+        Count(summary.dislikes, stringResource(R.string.your_data_dislikes))
+    }
+}
+
+@Composable
+private fun Count(value: Int, label: String) {
+    Column {
+        Text("$value", style = MaterialTheme.typography.headlineSmall)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Clusters(summary: TasteSummary) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (summary.clusters.isEmpty()) {
+            Text(stringResource(R.string.your_data_no_clusters), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        summary.clusters.forEachIndexed { index, cluster ->
+            Column {
+                Text(
+                    stringResource(R.string.home_mix_number, index + 1) + " · " + cluster.label,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    stringResource(R.string.your_data_cluster_weight, DecimalFormat("0.#").format(cluster.weight)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (summary.topArtists.isNotEmpty()) {
+            Text(stringResource(R.string.your_data_top_artists), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.topArtists.forEach { GlassChip(selected = false, onClick = {}, label = it) }
+            }
+        }
+        if (summary.seeds.isNotEmpty()) {
+            Text(stringResource(R.string.your_data_seeds), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary.seeds.forEach { seed ->
+                    val label = if (seed.kind == TasteSeed.Kind.GENRE) genreName(seed.value) else seed.value
+                    GlassChip(selected = true, onClick = {}, label = label)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.your_data_analysis_progress, progress.analyzed, progress.total))
+        LinearProgressIndicator(
+            progress = { if (progress.total == 0) 0f else (progress.analyzed + progress.failed).toFloat() / progress.total },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (progress.failed > 0) {
+            Text(
+                stringResource(R.string.your_data_analysis_failed, progress.failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            stringResource(R.string.your_data_analysis_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // Siempre visible: también analiza las canciones en línea que ya sonaron y reintenta las que fallaron.
+        LiquidButton(onClick = onAnalyzeNow) { Text(stringResource(R.string.your_data_analyze_now)) }
+    }
+}
+
+private val Transparent @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)

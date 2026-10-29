@@ -1,0 +1,513 @@
+package dev.angel.sonora.feature.player
+
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.PlaybackProgress
+import dev.angel.sonora.core.domain.model.PlaybackState
+import dev.angel.sonora.core.domain.model.RepeatMode
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.core.ui.format.errorMessage
+import dev.angel.sonora.core.ui.format.formatDuration
+import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.qualityDescription
+import dev.angel.sonora.core.ui.glass.GlassDefaults
+import dev.angel.sonora.core.ui.glass.GlassWeight
+import dev.angel.sonora.core.ui.glass.LiquidButton
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalBackdrop
+import dev.angel.sonora.core.ui.glass.MinimalSlider
+import dev.angel.sonora.core.ui.glass.liquidGlass
+import dev.angel.sonora.core.ui.theme.Dimens
+
+/** Reproductor a pantalla completa: portada grande sobre un degradado con el color de la portada. */
+@Composable
+fun FullPlayer(
+    onCollapse: () -> Unit,
+    viewModel: PlayerViewModel = hiltViewModel(),
+    onFindBetterVersion: (Track) -> Unit = {},
+    visualizer: VisualizerViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
+    // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
+    val track by viewModel.displayTrack.collectAsStateWithLifecycle()
+    val stream by viewModel.stream.collectAsStateWithLifecycle()
+    val route by viewModel.route.collectAsStateWithLifecycle()
+    val feedback by viewModel.feedback.collectAsStateWithLifecycle()
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var qualityOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var timerOpen by rememberSaveable { mutableStateOf(false) }
+    var speedOpen by rememberSaveable { mutableStateOf(false) }
+    var carOpen by rememberSaveable { mutableStateOf(false) }
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    // La letra solo se busca mientras se ve; al cerrar el reproductor deja de buscarse.
+    DisposableEffect(lyricsOpen) {
+        viewModel.setLyricsOpen(lyricsOpen)
+        onDispose { viewModel.setLyricsOpen(false) }
+    }
+
+    BackHandler(onBack = { if (lyricsOpen) lyricsOpen = false else onCollapse() })
+
+    val current = state.current
+    val background = MaterialTheme.colorScheme.background
+    val darkTheme = GlassDefaults.isDark()
+    val dominant = rememberDominantColor(
+        model = current?.artworkUri,
+        fallback = MaterialTheme.colorScheme.surfaceContainerHigh,
+        darkTheme = darkTheme,
+    )
+
+    // El reproductor tiene su propia fuente de vidrio: la cápsula de controles difumina este fondo.
+    val playerBackdrop = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize().collapseOnSwipeDown(onCollapse)) {
+        PlayerBackdrop(
+            artworkUri = current?.artworkUri,
+            tint = dominant,
+            background = background,
+            modifier = Modifier.fillMaxSize().layerBackdrop(playerBackdrop),
+        )
+        CompositionLocalProvider(LocalBackdrop provides playerBackdrop) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(horizontal = PLAYER_PADDING),
+            ) {
+                val collapse: @Composable () -> Unit = {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        LiquidIconButton(
+                            icon = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.player_collapse),
+                            onClick = onCollapse,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(R.string.car_mode), onClick = { carOpen = true })
+                    }
+                }
+                // La portada usa el espacio que sobra: el cuadrado más grande que cabe. Así los controles
+                // nunca quedan fuera de la pantalla en teléfonos pequeños, en horizontal o en pantalla dividida.
+                val artwork: @Composable (Modifier) -> Unit = { modifier ->
+                    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+                        if (lyricsOpen) {
+                            // La letra ocupa el lugar de la portada; título y controles siguen abajo.
+                            LyricsView(
+                                state = lyrics,
+                                positionMs = progress.positionMs,
+                                onSeek = viewModel::seekTo,
+                                onClose = { lyricsOpen = false },
+                            )
+                        } else {
+                            val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)
+                            Box(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(shape)) {
+                                Artwork(
+                                    model = current?.artworkUri,
+                                    contentDescription = stringResource(R.string.artwork_description),
+                                    shape = shape,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                                // Visualizador (si está encendido): barras que siguen la música sobre la portada.
+                                VisualizerOverlay(Modifier.matchParentSize(), visualizer)
+                            }
+                        }
+                    }
+                }
+                val details: @Composable () -> Unit = {
+                    PlayerDetails(
+                        state = state,
+                        track = track,
+                        progress = progress,
+                        feedback = feedback,
+                        viewModel = viewModel,
+                        visualizer = visualizer,
+                        onOpenQueue = { queueOpen = true },
+                        onOpenQuality = { qualityOpen = true },
+                        onToggleLyrics = { lyricsOpen = !lyricsOpen },
+                        onOpenTimer = { timerOpen = true },
+                        onOpenSpeed = { speedOpen = true },
+                    )
+                }
+
+                if (maxWidth > maxHeight) {
+                    // Horizontal: portada a la izquierda y controles a la derecha, como en YouTube Music.
+                    Column(Modifier.fillMaxSize()) {
+                        collapse()
+                        Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp))
+                            Spacer(Modifier.width(PLAYER_PADDING))
+                            Column(
+                                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) { details() }
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        collapse()
+                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp))
+                        details()
+                    }
+                }
+            }
+        }
+    }
+
+    if (queueOpen) {
+        val mixer: QueueMixViewModel = hiltViewModel()
+        val automix by mixer.automix.collectAsStateWithLifecycle()
+        QueueSheet(
+            state = state,
+            onPlay = viewModel::playQueueItem,
+            onMove = viewModel::moveQueueItem,
+            onRemove = viewModel::removeQueueItem,
+            onDismiss = { queueOpen = false },
+            onOrderForMix = if (automix) mixer::orderForMix else null,
+        )
+    }
+
+    if (carOpen) CarModeScreen(onExit = { carOpen = false })
+
+    if (timerOpen) {
+        SleepTimerSheet(
+            current = state.sleepTimer,
+            now = System::currentTimeMillis,
+            onSelect = {
+                viewModel.setSleepTimer(it)
+                timerOpen = false
+            },
+            onDismiss = { timerOpen = false },
+        )
+    }
+    if (speedOpen) {
+        SpeedSheet(current = state.speed, onSelect = viewModel::setSpeed, onDismiss = { speedOpen = false })
+    }
+
+    val shown = track
+    if (qualityOpen && shown != null) {
+        val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
+        QualityDetailsSheet(
+            track = shown,
+            authenticity = authenticity,
+            stream = stream,
+            route = route,
+            onRefreshRoute = viewModel::refreshRoute,
+            onFindBetter = onFindBetterVersion,
+            onDismiss = { qualityOpen = false },
+        )
+    }
+}
+
+/**
+ * Fondo del reproductor: la portada muy difuminada (Android 12+) sobre un degradado con su color,
+ * y un velo hacia abajo para que los controles siempre se lean.
+ */
+@Composable
+private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, modifier: Modifier = Modifier) {
+    Box(modifier.background(Brush.verticalGradient(listOf(tint, background)))) {
+        if (artworkUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AsyncImage(
+                model = artworkUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(BACKDROP_BLUR).alpha(BACKDROP_ART_ALPHA),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, background.copy(alpha = BACKDROP_SCRIM_ALPHA)))),
+        )
+    }
+}
+
+/** Título, calidad, barra de progreso, controles y botón de la cola (igual en vertical y horizontal). */
+@Composable
+private fun PlayerDetails(
+    state: PlaybackState,
+    track: Track?,
+    progress: PlaybackProgress,
+    feedback: Feedback?,
+    viewModel: PlayerViewModel,
+    visualizer: VisualizerViewModel,
+    onOpenQueue: () -> Unit,
+    onOpenQuality: () -> Unit,
+    onToggleLyrics: () -> Unit,
+    onOpenTimer: () -> Unit,
+    onOpenSpeed: () -> Unit,
+) {
+    val current = state.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = current?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = artistOrUnknown(current?.artist.orEmpty()),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)
+        }
+        // Indicador de calidad: "FLAC · 24-bit / 96 kHz · Hi-Res".
+        val error = state.error
+        val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
+        val conversion = stringResource(R.string.quality_possible_conversion).takeIf { authenticity?.result?.suspicious == true }
+        val caption = if (error != null) errorMessage(error) else joinSubtitle(qualityDescription(track, state.format), conversion)
+        val qualityHint = stringResource(R.string.quality_tap_hint)
+        Text(
+            text = caption.orEmpty(),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                // Tocar la etiqueta abre el detalle (formato, fuente, salida, codec Bluetooth).
+                .clickable(enabled = track != null, onClickLabel = qualityHint, role = Role.Button, onClick = onOpenQuality),
+        )
+        Spacer(Modifier.height(16.dp))
+
+        SeekBar(progress, onSeek = viewModel::seekTo)
+        Spacer(Modifier.height(8.dp))
+
+        Controls(
+            isPlaying = state.isPlaying,
+            shuffle = state.shuffleEnabled,
+            repeat = state.repeatMode,
+            hasNext = state.hasNext,
+            onShuffle = viewModel::toggleShuffle,
+            onPrevious = viewModel::skipPrevious,
+            onPlayPause = viewModel::togglePlayPause,
+            onNext = viewModel::skipNext,
+            onRepeat = viewModel::cycleRepeatMode,
+        )
+        Spacer(Modifier.height(12.dp))
+        // Cola, letra, temporizador y velocidad: botones compactos para que quepan en cualquier ancho.
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_up_next), onClick = onOpenQueue)
+            LiquidIconButton(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), onClick = onToggleLyrics)
+            VisualizerButton(visualizer)
+            LiquidIconButton(
+                icon = if (state.sleepTimer != null) Icons.Rounded.Bedtime else Icons.Outlined.Bedtime,
+                contentDescription = state.sleepTimer?.let { sleepStatus(it) } ?: stringResource(R.string.player_sleep_timer),
+                onClick = onOpenTimer,
+            )
+            LiquidButton(onClick = onOpenSpeed) {
+                Text(speedLabel(state.speed), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedbackButtons(feedback: Feedback?, onLike: () -> Unit, onDislike: () -> Unit) {
+    IconButton(onClick = onDislike) {
+        if (feedback == Feedback.DISLIKE) {
+            Icon(Icons.Rounded.ThumbDown, stringResource(R.string.action_dislike))
+        } else {
+            Icon(Icons.Outlined.ThumbDown, stringResource(R.string.action_dislike))
+        }
+    }
+    IconButton(onClick = onLike) {
+        if (feedback == Feedback.LIKE) {
+            Icon(Icons.Rounded.ThumbUp, stringResource(R.string.action_unlike), tint = MaterialTheme.colorScheme.primary)
+        } else {
+            Icon(Icons.Outlined.ThumbUp, stringResource(R.string.action_like))
+        }
+    }
+}
+
+@Composable
+private fun SeekBar(progress: PlaybackProgress, onSeek: (Long) -> Unit) {
+    // Mientras se arrastra se muestra la posición del dedo, no la del reproductor.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val fraction = dragging ?: progress.fraction
+    val seekLabel = stringResource(R.string.player_seek)
+    MinimalSlider(
+        value = fraction,
+        onValueChange = { dragging = it },
+        onValueChangeFinished = {
+            dragging?.let { onSeek((it * progress.durationMs).toLong()) }
+            dragging = null
+        },
+        enabled = progress.durationMs > 0,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel },
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val style = MaterialTheme.typography.labelSmall
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(formatDuration((fraction * progress.durationMs).toLong()), style = style, color = color)
+        Text(formatDuration(progress.durationMs), style = style, color = color)
+    }
+}
+
+@Composable
+private fun Controls(
+    isPlaying: Boolean,
+    shuffle: Boolean,
+    repeat: RepeatMode,
+    hasNext: Boolean,
+    onShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onRepeat: () -> Unit,
+) {
+    val active = MaterialTheme.colorScheme.primary
+    val inactive = LocalContentColor.current
+    // Cápsula de vidrio con los controles; el botón principal va sólido para que destaque.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlass(CircleShape, GlassWeight.Bar)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onShuffle) {
+            Icon(
+                Icons.Rounded.Shuffle,
+                stringResource(if (shuffle) R.string.player_shuffle_on else R.string.player_shuffle_off),
+                tint = if (shuffle) active else inactive,
+            )
+        }
+        IconButton(onClick = onPrevious, modifier = Modifier.size(CONTROL_SIZE)) {
+            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), Modifier.size(ICON_SIZE))
+        }
+        FilledIconButton(
+            onClick = onPlayPause,
+            modifier = Modifier.size(PLAY_BUTTON_SIZE),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.surface) {
+                if (isPlaying) {
+                    Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause), Modifier.size(ICON_SIZE))
+                } else {
+                    Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play), Modifier.size(ICON_SIZE))
+                }
+            }
+        }
+        IconButton(onClick = onNext, enabled = hasNext, modifier = Modifier.size(CONTROL_SIZE)) {
+            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(ICON_SIZE))
+        }
+        IconButton(onClick = onRepeat) {
+            when (repeat) {
+                RepeatMode.OFF -> Icon(Icons.Rounded.Repeat, stringResource(R.string.player_repeat_off), tint = inactive)
+                RepeatMode.ALL -> Icon(Icons.Rounded.Repeat, stringResource(R.string.player_repeat_all), tint = active)
+                RepeatMode.ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(R.string.player_repeat_one), tint = active)
+            }
+        }
+    }
+}
+
+/** Deslizar hacia abajo minimiza el reproductor. */
+private fun Modifier.collapseOnSwipeDown(onCollapse: () -> Unit): Modifier = pointerInput(Unit) {
+    val threshold = COLLAPSE_THRESHOLD.toPx()
+    var total = 0f
+    detectVerticalDragGestures(
+        onDragStart = { total = 0f },
+        onDragEnd = { if (total > threshold) onCollapse() },
+    ) { change, dy ->
+        change.consume()
+        total += dy
+    }
+}
+
+private const val BACKDROP_ART_ALPHA = 0.55f
+private const val BACKDROP_SCRIM_ALPHA = 0.85f
+private val BACKDROP_BLUR = 80.dp
+private val PLAYER_PADDING = 24.dp
+private val CONTROL_SIZE = 56.dp
+private val PLAY_BUTTON_SIZE = 72.dp
+private val ICON_SIZE = 36.dp
+private val COLLAPSE_THRESHOLD = 96.dp

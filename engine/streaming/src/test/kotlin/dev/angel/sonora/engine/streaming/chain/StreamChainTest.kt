@@ -1,0 +1,283 @@
+package dev.angel.sonora.engine.streaming.chain
+
+import dev.angel.sonora.core.domain.config.ResilienceConfig
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.DownloadedFile
+import dev.angel.sonora.core.domain.model.ExploreGenre
+import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.testing.FakeDeviceIntegrity
+import dev.angel.sonora.core.testing.FakeDownloadStore
+import dev.angel.sonora.core.testing.FakeLibraryRepository
+import dev.angel.sonora.core.testing.FakeNetworkStatus
+import dev.angel.sonora.core.testing.FakeProviderHealthStore
+import dev.angel.sonora.core.testing.FakeRemoteTrackRepository
+import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import java.io.File
+import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class StreamChainTest {
+
+    private var now = 1_000_000L
+    private val clock = Clock { now }
+    private val config = ResilienceConfig()
+    private val integrity = FakeDeviceIntegrity()
+    private val settings = FakeSettingsRepository().apply {
+        current.value = AppSettings(
+            streaming = StreamingSettings(ytDlpUrl = "https://pc.example", pipedUrl = "https://piped.example"),
+        )
+    }
+    private val remoteTracks = FakeRemoteTrackRepository()
+    private val downloads = FakeDownloadStore()
+    private val library = FakeLibraryRepository()
+    private val healthStore = FakeProviderHealthStore()
+    private val health = ProviderHealth(healthStore, config, clock)
+    private val network = FakeNetworkStatus()
+
+    private val newPipe = FakeProvider(ProviderId.NEWPIPE)
+    private val ytDlp = FakeProvider(ProviderId.YTDLP)
+    private val piped = FakeProvider(ProviderId.PIPED)
+    private val audius = FakeProvider(ProviderId.AUDIUS)
+
+    private val song = RemoteTrack(TrackSource.YOUTUBE, "dQw4w9WgXcQ", "Luz de neón", "Faros", durationMs = 200_000)
+
+    private fun TestScope.chain() = StreamChain(
+        providers = setOf(newPipe, ytDlp, piped, audius),
+        settings = CurrentSettings(settings, integrity),
+        remoteTracks = remoteTracks,
+        downloads = downloads,
+        library = library,
+        health = health,
+        config = config,
+        clock = clock,
+        network = network,
+        scope = backgroundScope,
+    )
+
+    private suspend fun saveSong() = remoteTracks.upsert(listOf(song)).single()
+
+    @Test
+    fun `plan A failing falls through to plan B and records the failure`() = runTest {
+        saveSong()
+        newPipe.fail = true
+        val resolved = chain().resolve(song.source, song.sourceId)
+
+        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
+        assertFalse(healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.success)
+        assertTrue(healthStore.events.value.first { it.provider == ProviderId.YTDLP }.success)
+    }
+
+    @Test
+    fun `a cold provider gets the cold-start margin, a warm one only 3 seconds`() = runTest {
+        saveSong()
+        val chain = chain()
+        // En frío: 5 s caben en los 10 s de arranque.
+        newPipe.delayMs = 5_000
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+
+        // Ya caliente: los mismos 5 s superan los 3 s y entra el siguiente plan.
+        val resolved = chain.resolveCandidates(song)
+        assertEquals(ProviderId.YTDLP, resolved.first().provider)
+        assertEquals("Tiempo agotado", healthStore.events.value.last { it.provider == ProviderId.NEWPIPE }.error)
+    }
+
+    @Test
+    fun `downloads give each plan the background margin`() = runTest {
+        saveSong()
+        newPipe.delayMs = 15_000
+        assertEquals(ProviderId.NEWPIPE, chain().resolveCandidates(song, background = true).first().provider)
+    }
+
+    @Test
+    fun `three failures open the circuit, then a single trial after the cooldown`() = runTest {
+        saveSong()
+        val chain = chain()
+        // Todos fallan, así NewPipe se intenta en cada vuelta hasta abrir su interruptor.
+        listOf(newPipe, ytDlp, piped).forEach { it.fail = true }
+        repeat(config.failuresToOpenCircuit) {
+            runCatching { chain.resolveCandidates(song) }
+        }
+        val callsWhenOpened = newPipe.calls
+        runCatching { chain.resolveCandidates(song) }
+        assertEquals("abierto: no se le pide nada", callsWhenOpened, newPipe.calls)
+
+        now += config.circuitCooldown.inWholeMilliseconds
+        newPipe.fail = false
+        val candidates = chain.resolveCandidates(song)
+        assertEquals(callsWhenOpened + 1, newPipe.calls)
+        assertEquals(ProviderId.NEWPIPE, candidates.first().provider)
+    }
+
+    @Test
+    fun `the provider with the best recent history goes first`() = runTest {
+        saveSong()
+        val chain = chain()
+        // NewPipe falla dos veces (sin abrir el interruptor) mientras yt-dlp responde.
+        newPipe.fail = true
+        repeat(2) { chain.resolveCandidates(song) }
+        newPipe.fail = false
+        val before = newPipe.calls
+        val candidates = chain.resolveCandidates(song)
+
+        assertEquals(ProviderId.YTDLP, candidates.first().provider)
+        assertEquals("NewPipe ya no es el primero", before, newPipe.calls)
+    }
+
+    @Test
+    fun `plan D finds the same song in another catalog`() = runTest {
+        saveSong()
+        newPipe.fail = true
+        ytDlp.fail = true
+        piped.fail = true
+        audius.searchResults = listOf(
+            RemoteTrack(TrackSource.AUDIUS, "x1", "Otra canción", "Faros", durationMs = 200_000),
+            RemoteTrack(TrackSource.AUDIUS, "x2", "Luz de Neon (Official Audio)", "Faros", durationMs = 201_500),
+        )
+        val candidates = chain().resolveCandidates(song)
+
+        assertEquals(ProviderId.AUDIUS, candidates.first().provider)
+        assertEquals("https://audius.example/x2", candidates.first().url)
+        assertTrue(healthStore.events.value.any { it.provider == ProviderId.FALLBACK && it.success })
+    }
+
+    @Test
+    fun `plan D rejects a match whose duration is too different`() = runTest {
+        saveSong()
+        listOf(newPipe, ytDlp, piped).forEach { it.fail = true }
+        audius.searchResults = listOf(RemoteTrack(TrackSource.AUDIUS, "x2", "Luz de neón", "Faros", durationMs = 260_000))
+        try {
+            chain().resolveCandidates(song)
+            fail("Debió fallar: ninguna fuente tiene la misma canción")
+        } catch (_: NoStreamException) {
+            assertTrue(healthStore.events.value.any { it.provider == ProviderId.FALLBACK && !it.success })
+        }
+    }
+
+    @Test
+    fun `a downloaded file is used before any provider`() = runTest {
+        val track = saveSong()
+        val file = File.createTempFile("sonora", ".webm").apply { deleteOnExit() }
+        downloads.files[track.id] = DownloadedFile(file.absolutePath, "audio/webm", file.length(), 160, 48_000, null)
+
+        val resolved = chain().resolve(song.source, song.sourceId)
+
+        assertTrue(resolved.isOffline)
+        assertTrue(resolved.candidate.url.startsWith("file:"))
+        assertEquals(0, newPipe.calls + ytDlp.calls + piped.calls)
+    }
+
+    @Test
+    fun `resolved URLs are reused until close to expiry and dropped after a playback failure`() = runTest {
+        saveSong()
+        val chain = chain()
+        newPipe.expiresInMs = 30.minutes.inWholeMilliseconds
+
+        chain.resolve(song.source, song.sourceId)
+        chain.resolve(song.source, song.sourceId)
+        assertEquals(1, newPipe.calls)
+
+        // A menos de 5 min de caducar se renueva.
+        now += 26.minutes.inWholeMilliseconds
+        chain.resolve(song.source, song.sourceId)
+        assertEquals(2, newPipe.calls)
+
+        chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
+        chain.resolve(song.source, song.sourceId)
+        assertEquals(3, newPipe.calls)
+    }
+
+    @Test
+    fun `without network nothing is tried and no provider is blamed`() = runTest {
+        saveSong()
+        network.canStream.value = false
+        try {
+            chain().resolve(song.source, song.sourceId)
+            fail("Sin red no debe resolver")
+        } catch (_: OfflineException) {
+            assertEquals(0, newPipe.calls + ytDlp.calls + piped.calls + audius.calls)
+            assertTrue(healthStore.events.value.isEmpty())
+        }
+    }
+
+    @Test
+    fun `downloads still play without network`() = runTest {
+        val track = saveSong()
+        val file = File.createTempFile("sonora", ".webm").apply { deleteOnExit() }
+        downloads.files[track.id] = DownloadedFile(file.absolutePath, "audio/webm", file.length(), 160, 48_000, null)
+        network.canStream.value = false
+
+        assertTrue(chain().resolve(song.source, song.sourceId).isOffline)
+    }
+
+    @Test
+    fun `a provider that returns a URL outside its domains is treated as failed`() = runTest {
+        saveSong()
+        newPipe.urlOverride = "https://evil.example/audio.webm"
+        val resolved = chain().resolve(song.source, song.sourceId)
+
+        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
+        assertEquals("URL no permitida", healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.error)
+    }
+
+    @Test
+    fun `turned off providers are skipped`() = runTest {
+        saveSong()
+        settings.updateStreaming { it.copy(newPipeEnabled = false) }
+        val resolved = chain().resolve(song.source, song.sourceId)
+
+        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
+        assertEquals(0, newPipe.calls)
+    }
+
+    private inner class FakeProvider(override val id: ProviderId) : SourceProvider {
+        var fail = false
+        var delayMs = 0L
+        var calls = 0
+        var expiresInMs: Long? = null
+        var searchResults: List<RemoteTrack> = emptyList()
+        var urlOverride: String? = null
+
+        override fun isEnabled(settings: StreamingSettings) = when (id) {
+            ProviderId.NEWPIPE -> settings.youtubeEnabled && settings.newPipeEnabled
+            ProviderId.AUDIUS -> settings.audiusEnabled
+            else -> settings.youtubeEnabled
+        }
+
+        override suspend fun search(query: String, limit: Int): List<RemoteTrack> = searchResults
+
+        override suspend fun trending(genre: ExploreGenre?, limit: Int): List<RemoteTrack> = emptyList()
+
+        override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> {
+            calls++
+            if (delayMs > 0) delay(delayMs)
+            if (fail) throw IOException("falla simulada")
+            return listOf(
+                StreamCandidate(
+                    provider = id,
+                    url = urlOverride ?: if (id.source == TrackSource.YOUTUBE) {
+                        "https://rr1---sn-${id.key}.googlevideo.com/videoplayback?id=${track.sourceId}"
+                    } else {
+                        "https://${id.key}.example/${track.sourceId}"
+                    },
+                    mimeType = "audio/webm; codecs=\"opus\"",
+                    bitrateKbps = 160,
+                    expiresAtMs = expiresInMs?.let { now + it },
+                ),
+            )
+        }
+    }
+}

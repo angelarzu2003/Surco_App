@@ -1,0 +1,315 @@
+package dev.angel.sonora.engine.recommender
+
+import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.model.AudioOutput
+import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.MixKind
+import dev.angel.sonora.core.domain.model.Mood
+import dev.angel.sonora.core.domain.model.PlayEndReason
+import dev.angel.sonora.core.domain.model.PlayEvent
+import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TasteSeed
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.testing.FakeAudioAnalyzer
+import dev.angel.sonora.core.testing.FakeLibraryRepository
+import dev.angel.sonora.core.testing.FakeNetworkStatus
+import dev.angel.sonora.core.testing.FakeOnlineCatalog
+import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.core.testing.FakeSignalStore
+import dev.angel.sonora.core.testing.FakeSimilarArtists
+import dev.angel.sonora.core.testing.FakeTasteStore
+import dev.angel.sonora.core.testing.FakeTrackFeaturesStore
+import dev.angel.sonora.core.testing.FakeVectorEngine
+import dev.angel.sonora.core.testing.testFeatures
+import dev.angel.sonora.core.testing.testTrack
+import java.time.ZoneOffset
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.days
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Biblioteca de prueba: seis canciones de rock (artistas Faros y Ruta) que se parecen entre sí y seis de lo-fi
+ * (Nube y Lluvia) que se parecen entre sí. El usuario escucha rock completo y salta lo-fi.
+ */
+class DefaultRecommenderTest {
+    private val day = 1.days.inWholeMilliseconds
+    private val now = 400 * day
+
+    private val library = FakeLibraryRepository()
+    private val features = FakeTrackFeaturesStore(library)
+    private val signals = FakeSignalStore()
+    private val taste = FakeTasteStore()
+    private val catalog = FakeOnlineCatalog()
+    private val settings = FakeSettingsRepository()
+    private val vectors = FakeVectorEngine()
+    private val similar = FakeSimilarArtists()
+
+    private val rock = (1L..6L).map {
+        testTrack(
+            it,
+            title = "Rock $it",
+            artist = if (it % 2 ==
+                0L
+            ) {
+                "Faros"
+            } else {
+                "Ruta"
+            },
+        ).copy(genre = "Rock")
+    }
+    private val lofi = (7L..12L).map {
+        testTrack(
+            it,
+            title = "Lofi $it",
+            artist = if (it % 2 ==
+                0L
+            ) {
+                "Nube"
+            } else {
+                "Lluvia"
+            },
+        ).copy(genre = "Lo-Fi")
+    }
+
+    init {
+        library.tracks.value = rock + lofi
+        features.features.value =
+            (
+                rock.map { testFeatures(it.id.value, floatArrayOf(1f, 0.1f * it.id.value, 0f), energy = 0.8f, bpm = 128f) } +
+                    lofi.map { testFeatures(it.id.value, floatArrayOf(0f, 0.1f * it.id.value, 1f), energy = 0.3f, bpm = 80f) }
+                )
+                .associateBy { it.trackId }
+    }
+
+    private fun event(id: Long, ago: Long, listened: Long, reason: PlayEndReason, origin: PlayOrigin = PlayOrigin.MANUAL) =
+        PlayEvent(TrackId(id), now - ago, listened, 200_000, reason, origin, AudioOutput.SPEAKER)
+
+    private fun listenToRock() {
+        signals.events.value = (1L..4L).flatMap { id ->
+            listOf(event(id, 3 * day + id, 200_000, PlayEndReason.COMPLETED), event(id, 10 * day + id, 200_000, PlayEndReason.COMPLETED))
+        } + listOf(event(7, 3 * day, 5_000, PlayEndReason.SKIPPED), event(9, 4 * day, 5_000, PlayEndReason.SKIPPED))
+        signals.feedback[TrackId(1)] = Feedback.LIKE to now - day
+        signals.feedback[TrackId(11)] = Feedback.DISLIKE to now - day
+    }
+
+    private fun TestScope.recommender(online: Boolean = false, scope: CoroutineScope = backgroundScope) = DefaultRecommender(
+        loader = TasteModelLoader(
+            library,
+            features,
+            signals,
+            taste,
+            vectors,
+            FakeAudioAnalyzer(),
+            RecommenderConfig(minClusters = 2, maxClusters = 2),
+            FakeNetworkStatus(online),
+            RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+        ),
+        catalog = catalog,
+        similarArtists = similar,
+        network = FakeNetworkStatus(online),
+        signals = signals,
+        taste = taste,
+        featureStore = features,
+        analyzer = FakeAudioAnalyzer(),
+        settings = settings,
+        config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6),
+        environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+        scope = scope,
+    )
+
+    @Test
+    fun `for you favours the rock the user listens to and never includes dislikes`() = runTest {
+        listenToRock()
+        val recommender = recommender()
+        recommender.refresh()
+        val home = recommender.observeHome().first()
+
+        val forYou = assertNotNull(home.forYou).let { home.forYou!! }
+        assertEquals(MixKind.FOR_YOU, forYou.kind)
+        val ids = forYou.tracks.map { it.id.value }
+        assertFalse(11L in ids)
+        // Las dos que no ha escuchado del grupo de rock van antes que cualquier lo-fi.
+        val firstLofi = ids.indexOfFirst { it >= 7 }.let { if (it < 0) ids.size else it }
+        assertTrue(ids.indexOf(5L) in 0 until firstLofi)
+        assertTrue(ids.indexOf(6L) in 0 until firstLofi)
+        assertFalse(home.needsOnboarding)
+        assertTrue(vectors.closed > 0)
+    }
+
+    @Test
+    fun `taste clusters are rebuilt and named after their top artists`() = runTest {
+        listenToRock()
+        recommender().refresh()
+        val clusters = taste.clusters.value
+        assertTrue(clusters.isNotEmpty())
+        assertTrue(clusters.first().label.contains("Faros") || clusters.first().label.contains("Ruta"))
+    }
+
+    @Test
+    fun `similar to uses the latest liked song as the seed`() = runTest {
+        listenToRock()
+        val recommender = recommender()
+        recommender.refresh()
+        val similar = recommender.observeHome().first().similarTo!!
+        assertEquals("Rock 1", similar.label)
+        assertFalse(1L in similar.tracks.map { it.id.value })
+        assertTrue(similar.tracks.first().genre == "Rock")
+    }
+
+    @Test
+    fun `radio starts with the seed and follows with similar songs`() = runTest {
+        listenToRock()
+        val radio = recommender().radio(rock[1])
+        assertEquals(MixKind.RADIO, radio.kind)
+        assertEquals(2L, radio.tracks.first().id.value)
+        assertEquals("Rock", radio.tracks[1].genre)
+    }
+
+    @Test
+    fun `mood only keeps analysed songs in its energy and tempo range`() = runTest {
+        listenToRock()
+        val chill = recommender().mood(Mood.CHILL)
+        assertTrue(chill.tracks.isNotEmpty())
+        assertTrue(chill.tracks.all { it.genre == "Lo-Fi" })
+    }
+
+    @Test
+    fun `cold start asks for tastes and seeds then drive recommendations`() = runTest {
+        catalog.results[TrackSource.AUDIUS] = listOf(
+            RemoteTrack(TrackSource.AUDIUS, "a1", "Bad Bunny en vivo", "Bad Bunny", durationMs = 180_000),
+            RemoteTrack(TrackSource.AUDIUS, "a2", "Bad Bunny remix", "Bad Bunny", durationMs = 180_000),
+        )
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        assertTrue(recommender.observeHome().first().needsOnboarding)
+
+        recommender.saveSeeds(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Bad Bunny")))
+        val home = recommender.observeHome().first()
+        assertFalse(home.needsOnboarding)
+        assertTrue(settings.current.value.recommendations.onboardingDone)
+        val remote = home.forYou!!.items.filter { it.track.source == TrackSource.AUDIUS }
+        assertTrue(remote.isNotEmpty())
+        assertEquals(RecommendationReason.Seed("Bad Bunny"), remote.first().reason)
+    }
+
+    @Test
+    fun `offline recommendations only use songs on the phone`() = runTest {
+        listenToRock()
+        catalog.results[TrackSource.AUDIUS] = listOf(RemoteTrack(TrackSource.AUDIUS, "x", "Faros live", "Faros", durationMs = 1))
+        val recommender = recommender(online = false)
+        recommender.refresh()
+        assertTrue(recommender.observeHome().first().forYou!!.tracks.all { it.source == TrackSource.LOCAL })
+        assertTrue(catalog.searches.isEmpty())
+    }
+
+    @Test
+    fun `skipping a recommended song early counts against the arm that chose it`() = runTest {
+        listenToRock()
+        val recommender = recommender()
+        recommender.refresh()
+        val served = taste.served.values.first()
+        recommender.onPlayed(event(served.trackId.value, 0, 5_000, PlayEndReason.SKIPPED, PlayOrigin.RECOMMENDATION))
+        assertEquals(1f to 2f, taste.arms.getValue(served.arm))
+        recommender.onPlayed(event(served.trackId.value, 0, 200_000, PlayEndReason.COMPLETED, PlayOrigin.RECOMMENDATION))
+        assertEquals(2f to 2f, taste.arms.getValue(served.arm))
+        assertNotNull(recommender.explain(served.trackId))
+    }
+
+    @Test
+    fun `paused history does not teach the bandit`() = runTest {
+        listenToRock()
+        val recommender = recommender()
+        recommender.refresh()
+        settings.updateRecommendations { it.copy(historyPaused = true) }
+        val served = taste.served.values.first()
+        recommender.onPlayed(event(served.trackId.value, 0, 5_000, PlayEndReason.SKIPPED, PlayOrigin.RECOMMENDATION))
+        assertTrue(taste.arms.isEmpty())
+    }
+
+    @Test
+    fun `forget me clears history, profile and seeds`() = runTest {
+        listenToRock()
+        taste.seeds.value = listOf(TasteSeed(TasteSeed.Kind.GENRE, "ROCK"))
+        val recommender = recommender()
+        recommender.refresh()
+        recommender.forgetMe()
+        assertTrue(signals.events.value.isEmpty())
+        assertTrue(taste.seeds.value.isEmpty())
+        assertTrue(taste.clusters.value.isEmpty())
+        assertFalse(settings.current.value.recommendations.onboardingDone)
+    }
+
+    @Test
+    fun `online songs that were played and analysed join the profile and can be recommended when online`() = runTest {
+        listenToRock()
+        val remote = testTrack(
+            50,
+            title = "Rock en línea",
+            artist = "Faros",
+        ).copy(source = TrackSource.AUDIUS, uri = "sonora://audius/x", genre = "Rock")
+        library.extra.value = listOf(remote)
+        features.put(testFeatures(50, floatArrayOf(1f, 0.55f, 0f), energy = 0.8f))
+        signals.events.value += event(50, 2 * day, 200_000, PlayEndReason.COMPLETED)
+
+        val offline = recommender(online = false).radio(rock[0])
+        assertFalse(50L in offline.tracks.map { it.id.value })
+        val online = recommender(online = true).radio(rock[0])
+        assertTrue(50L in online.tracks.map { it.id.value })
+    }
+
+    @Test
+    fun `artists similar to your favourites come in with their own reason`() = runTest {
+        listenToRock()
+        similar.similar["Faros"] = listOf("Ruta", "Soda Stereo")
+        catalog.results[TrackSource.AUDIUS] =
+            listOf(RemoteTrack(TrackSource.AUDIUS, "s1", "Soda Stereo en vivo", "Soda Stereo", durationMs = 200_000))
+
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val items = recommender.observeHome().first().forYou!!.items
+
+        assertTrue(items.any { it.reason == RecommendationReason.RelatedArtist("Soda Stereo", "Faros") })
+        // "Ruta" ya está en tu perfil: no se busca como artista "nuevo" (solo como uno de tus top).
+        assertEquals(1, catalog.searches.count { it == "Ruta" })
+    }
+
+    @Test
+    fun `without a live session the profile of this time of day is used`() = runTest {
+        listenToRock() // escuchas de hace días, justo antes de la medianoche UTC (franja de la noche)
+        val loader = TasteModelLoader(
+            library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
+            FakeNetworkStatus(false), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+        )
+        val hour = 3_600_000L
+        loader.load(now - 2 * hour, rebuildClusters = false).use { model ->
+            assertTrue(model.sessionFromTimeOfDay)
+            assertNotNull(model.session)
+        }
+        // A otra hora del día no hay suficiente historia en esa franja.
+        loader.load(now + 12 * hour, rebuildClusters = false).use { model ->
+            assertFalse(model.sessionFromTimeOfDay)
+        }
+    }
+
+    @Test
+    fun `time of day bands`() {
+        val hour = 3_600_000L
+        assertEquals(TimeOfDay.NIGHT, TimeOfDay.of(3 * hour, ZoneOffset.UTC))
+        assertEquals(TimeOfDay.MORNING, TimeOfDay.of(7 * hour, ZoneOffset.UTC))
+        assertEquals(TimeOfDay.AFTERNOON, TimeOfDay.of(13 * hour, ZoneOffset.UTC))
+        assertEquals(TimeOfDay.EVENING, TimeOfDay.of(20 * hour, ZoneOffset.UTC))
+        // La franja es la de la zona del teléfono, no UTC.
+        assertEquals(TimeOfDay.EVENING, TimeOfDay.of(3 * hour, ZoneOffset.ofHours(-6)))
+    }
+}

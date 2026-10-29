@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  schedule:
+    # Escaneo diario de dependencias y secretos (plan: "CI diario").
+    - cron: "0 9 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar, analizar y probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Motor nativo (engine/audio-analysis/rust): Rust con los targets de Android, cargo-ndk y el NDK del catálogo.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine/audio-analysis/rust
+
+      - name: cargo-ndk y NDK
+        run: |
+          cargo install cargo-ndk --locked --version 4.1.2
+          NDK=$(grep '^ndk = ' gradle/libs.versions.toml | cut -d'"' -f2)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+
+      - name: Rust (clippy sin advertencias y pruebas del motor)
+        working-directory: engine/audio-analysis/rust
+        run: |
+          cargo clippy --release --all-targets -- -D warnings
+          cargo test --release
+
+      - name: Estilo (ktlint) y malos patrones (Detekt)
+        run: ./gradlew ktlintCheck detekt --continue
+
+      - name: Pruebas unitarias, Robolectric y Compose
+        run: ./gradlew testDebugUnitTest --continue
+
+      - name: Android Lint (incluye revisiones de seguridad)
+        run: ./gradlew :app:lintDebug
+
+      - name: APK de depuración y release (R8)
+        run: ./gradlew :app:assembleDebug :app:assembleRelease
+
+      - name: Reportes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 14
+
+      - name: APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: app/build/outputs/apk/
+          retention-days: 14
+
+  security:
+    name: Secretos y dependencias vulnerables
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Buscar secretos (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dependencias con vulnerabilidades conocidas (osv-scanner)
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.0
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
+      # Motor nativo: avisos de RustSec, licencias y origen de cada crate (excepciones razonadas en deny.toml).
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Dependencias del motor Rust (cargo audit y cargo deny)
+        working-directory: engine/audio-analysis/rust
+        run: |
+          cargo install cargo-audit --locked --version 0.22.2
+          cargo install cargo-deny --locked --version 0.20.2
+          cargo audit
+          cargo deny check

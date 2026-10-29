@@ -1,0 +1,72 @@
+package dev.angel.sonora.engine.playback
+
+import androidx.annotation.OptIn
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import dev.angel.sonora.core.domain.model.SleepTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Temporizador de apagado (plan v1). Vive en el servicio, así sigue corriendo aunque se cierre la app.
+ * A la hora fija baja el volumen unos segundos antes de pausar; "al terminar la canción" usa la pausa al final
+ * de la pista de ExoPlayer.
+ */
+@OptIn(UnstableApi::class)
+internal class SleepTimerController(
+    private val player: ExoPlayer,
+    private val scope: CoroutineScope,
+    private val now: () -> Long,
+    private val onChanged: (SleepTimer?) -> Unit,
+) : Player.Listener {
+
+    private var job: Job? = null
+    var current: SleepTimer? = null
+        private set
+
+    fun start() = player.addListener(this)
+
+    fun release() {
+        player.removeListener(this)
+        job?.cancel()
+    }
+
+    fun set(timer: SleepTimer?) {
+        job?.cancel()
+        job = null
+        player.pauseAtEndOfMediaItems = timer == SleepTimer.EndOfTrack
+        current = timer
+        if (timer is SleepTimer.At) {
+            job = scope.launch {
+                delay((timer.endsAtMs - now() - FADE_MS).coerceAtLeast(0))
+                fadeOutAndPause()
+                set(null)
+            }
+        }
+        onChanged(timer)
+    }
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && current == SleepTimer.EndOfTrack) {
+            set(null)
+        }
+    }
+
+    private suspend fun fadeOutAndPause() {
+        val start = player.volume
+        for (step in FADE_STEPS downTo 0) {
+            player.volume = start * step / FADE_STEPS
+            delay(FADE_MS / FADE_STEPS)
+        }
+        player.pause()
+        player.volume = start
+    }
+
+    private companion object {
+        const val FADE_MS = 8_000L
+        const val FADE_STEPS = 40
+    }
+}

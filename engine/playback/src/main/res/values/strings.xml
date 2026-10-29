@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browse_root">Sonora</string>
+    <string name="browse_songs">Canciones</string>
+    <string name="browse_playlists">Listas</string>
+    <string name="browse_for_you">Para ti</string>
+    <string name="browse_mixes">Tus mixes</string>
+    <string name="browse_recent">Volver a escuchar</string>
+    <string name="browse_liked">Me gusta</string>
+    <string name="browse_downloads">Descargas</string>
+    <string name="browse_mix_number">Mix %1$d</string>
+</resources>

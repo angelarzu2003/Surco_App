@@ -1,0 +1,143 @@
+package dev.angel.sonora.core.domain.config
+
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Configuración tipada por área. Cada número que cambia el comportamiento vive aquí y solo aquí
+ * (ver "Nada hardcodeado" en el plan). Se inyectan con Hilt, así que las pruebas pueden usar otros valores.
+ */
+data class LibraryConfig(
+    /** Audios más cortos se ignoran (tonos, notas de voz). */
+    val minTrackDuration: Duration = 10.seconds,
+    /** Espera tras un cambio en MediaStore antes de volver a escanear. */
+    val rescanDebounce: Duration = 2.seconds,
+    val homeSectionSize: Int = 16,
+    val searchResultLimit: Int = 50,
+)
+
+data class PlaybackConfig(
+    val progressTick: Duration = 500.milliseconds,
+    /** Escuchas más cortas no se registran como evento (toques accidentales). */
+    val minListenToRecord: Duration = 1.seconds,
+    /** Reintentos con el siguiente plan cuando una canción en línea falla a mitad de reproducción. */
+    val maxStreamRecoveries: Int = 3,
+)
+
+/** Cadena de respaldo A–D (ver ADR 0007). */
+data class ResilienceConfig(
+    val resolveTimeout: Duration = 3.seconds,
+    /**
+     * Primer intento de cada plan en el proceso: NewPipe descarga y analiza el reproductor de YouTube antes
+     * de su primera respuesta, y eso tarda más que una resolución normal.
+     */
+    val coldStartTimeout: Duration = 10.seconds,
+    /** Descargas en segundo plano: nadie espera a que empiece a sonar, así que hay más margen. */
+    val backgroundResolveTimeout: Duration = 20.seconds,
+    val firstByteTimeout: Duration = 2.seconds,
+    val failuresToOpenCircuit: Int = 3,
+    val circuitCooldown: Duration = 15.minutes,
+    val prefetchAhead: Int = 2,
+    /** La URL se renueva si le queda menos que esto antes de caducar. */
+    val renewBeforeExpiry: Duration = 5.minutes,
+    /** Ventana del puntaje y del Diagnóstico. */
+    val healthWindow: Duration = 24.hours,
+    /** Latencia con la que el término de latencia del puntaje llega a 0. */
+    val worstLatency: Duration = 3.seconds,
+    val successWeight: Double = 0.6,
+    val latencyWeight: Double = 0.3,
+    val qualityWeight: Double = 0.1,
+    /** Plan D: diferencia máxima de duración para aceptar la misma canción en otra fuente. */
+    val fallbackDurationTolerance: Duration = 3.seconds,
+)
+
+data class StreamingConfig(
+    val searchLimitPerSource: Int = 20,
+    val trendingLimit: Int = 30,
+    /** Sugerencias al escribir: pocas y rápidas, si no, se queda con el historial. */
+    val suggestionLimit: Int = 6,
+    val suggestionTimeoutMs: Long = 1_500,
+    val requestTimeout: Duration = 10.seconds,
+    /** Nombre con que la app se identifica ante Audius (lo pide su API). */
+    val audiusAppName: String = "Sonora",
+    val audiusApiUrl: String = "https://api.audius.co",
+    val jamendoApiUrl: String = "https://api.jamendo.com/v3.0",
+    /** Tamaño de portada pedido a los catálogos. */
+    val artworkSizePx: Int = 480,
+    /** Las pistas en línea que solo se abrieron se borran pasado este tiempo. */
+    val orphanRetention: Duration = 7.days,
+    /** Tope por descarga: una canción Hi-Res larga ronda los 200 MB; más que esto no es una canción. */
+    val maxDownloadBytes: Long = 629_145_600L, // 600 MB
+    /** Espacio libre que las descargas nunca usan ("nunca llenar el teléfono"). */
+    val downloadReserveBytes: Long = 524_288_000L, // 500 MB
+    /** MusicBrainz (nombre → MBID) y ListenBrainz (artistas similares): abiertos y sin clave. */
+    val musicBrainzApiUrl: String = "https://musicbrainz.org/ws/2",
+    val listenBrainzLabsUrl: String = "https://labs.api.listenbrainz.org",
+    /** Last.fm (artistas similares cuando ListenBrainz no conoce al artista). */
+    val lastFmApiUrl: String = "https://ws.audioscrobbler.com/2.0/",
+    /** API key incluida al compilar (`secrets.properties`); la escrita en Ajustes tiene prioridad. */
+    val lastFmBuiltInKey: String = "",
+    /** AcoustID (huellas acústicas, metadatos de MusicBrainz). */
+    val acoustIdApiUrl: String = "https://api.acoustid.org/v2/lookup",
+    /** Clave de aplicación incluida al compilar (`secrets.properties`); la escrita en Ajustes tiene prioridad. */
+    val acoustIdBuiltInKey: String = "",
+    /** Modelo de similitud de ListenBrainz (sesiones de escucha de su comunidad). */
+    val similarArtistsAlgorithm: String = "session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30",
+    /** MusicBrainz pide como máximo una consulta por segundo. */
+    val musicBrainzMinInterval: Duration = 1100.milliseconds,
+    /** Puntaje mínimo (0–100) para aceptar que el artista de MusicBrainz es el que buscamos. */
+    val musicBrainzMinScore: Int = 90,
+    /** "Buscar carátulas": Deezer primero (50 consultas cada 5 s) y la búsqueda de iTunes (~20 por minuto) si no la tiene. */
+    val deezerApiUrl: String = "https://api.deezer.com",
+    val itunesSearchUrl: String = "https://itunes.apple.com/search",
+    /** Título y canal de un video por su id (archivos de y2mate): público y sin clave. */
+    val youtubeOembedUrl: String = "https://www.youtube.com/oembed",
+    /** Pausa entre canciones para no pasar los límites de esos catálogos. */
+    val artworkLookupInterval: Duration = 250.milliseconds,
+)
+
+/** Motor de recomendación (sección "Motor de recomendación" del plan). */
+data class RecommenderConfig(
+    /** Vida media del peso de una señal: lo de hace 30 días cuenta la mitad. */
+    val signalHalfLife: Duration = 30.days,
+    val minClusters: Int = 3,
+    val maxClusters: Int = 8,
+    /** Canciones de la sesión que sigue la media móvil exponencial. */
+    val sessionSize: Int = 10,
+    /** Pausa más larga que esto termina la sesión. */
+    val sessionGap: Duration = 30.minutes,
+    /** Peso de la canción más reciente en la media de sesión. */
+    val sessionAlpha: Float = 0.3f,
+    /** Escuchas analizadas en una franja horaria para usar su perfil cuando no hay sesión en curso. */
+    val minTimeOfDayPlays: Int = 5,
+    /** Parte de cada lista que viene de géneros vecinos (exploración). */
+    val explorationRate: Float = 0.1f,
+    /** Lo que sonó hace menos de esto se penaliza. */
+    val recentPenaltyWindow: Duration = 48.hours,
+    val recentPenalty: Float = 0.3f,
+    /** Mismo artista más de estas veces seguidas se penaliza. */
+    val maxSameArtistInARow: Int = 2,
+    val sameArtistPenalty: Float = 0.25f,
+    /** MMR: 1 = solo relevancia, 0 = solo diversidad. */
+    val mmrLambda: Float = 0.7f,
+    /** Radio y mixes: transiciones con tempo dentro de ±8 % y tonalidad compatible en la rueda Camelot. */
+    val bpmTolerance: Float = 0.08f,
+    val mixSize: Int = 25,
+    val maxClusterMixes: Int = 4,
+    val remoteCandidatesPerQuery: Int = 20,
+    /** Canciones analizadas por ejecución del trabajo en segundo plano (luego sigue en la próxima). */
+    val analysisBatchSize: Int = 40,
+    /** Fallos seguidos que se toleran antes de dar por imposible el análisis de una canción. */
+    val analysisMaxAttempts: Int = 2,
+    /** Canciones en línea ya escuchadas que se analizan por ejecución (bajando ~45 s de cada una, sin datos móviles). */
+    val onlineAnalysisPerRun: Int = 20,
+    /** Pesos base de la fórmula de ranking (los ajusta el bandido multibrazo). */
+    val baseWeights: RankWeights = RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f),
+)
+
+/** score = largo·sim_largo + sesión·sim_sesión + popularidad·pop + novedad·nov − penalizaciones. */
+data class RankWeights(val longTerm: Float, val session: Float, val popularity: Float, val novelty: Float)

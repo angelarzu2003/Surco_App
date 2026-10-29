@@ -1,0 +1,199 @@
+package dev.angel.sonora.core.domain.repository
+
+import dev.angel.sonora.core.domain.model.AddToPlaylistResult
+import dev.angel.sonora.core.domain.model.AlbumSummary
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.ArtistSummary
+import dev.angel.sonora.core.domain.model.AudioEffectsSettings
+import dev.angel.sonora.core.domain.model.CachedLyrics
+import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.DownloadedFile
+import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.domain.model.PlayEvent
+import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.PlaylistEntry
+import dev.angel.sonora.core.domain.model.PlaylistFormat
+import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.PlaylistImportResult
+import dev.angel.sonora.core.domain.model.PlaylistSnapshot
+import dev.angel.sonora.core.domain.model.ProviderEvent
+import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.Recap
+import dev.angel.sonora.core.domain.model.RecapPeriod
+import dev.angel.sonora.core.domain.model.RecommendationSettings
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.ScanState
+import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackFilter
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSort
+import dev.angel.sonora.core.domain.model.TrackSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+interface LibraryRepository {
+    fun observeTracks(filter: TrackFilter, sort: TrackSort = TrackSort.TITLE): Flow<List<Track>>
+    fun observeTrack(id: TrackId): Flow<Track?>
+    fun observeAlbums(): Flow<List<AlbumSummary>>
+    fun observeArtists(): Flow<List<ArtistSummary>>
+    fun observeGenres(): Flow<List<GenreSummary>>
+    fun observeFolders(): Flow<List<FolderSummary>>
+    fun observeAlbum(albumId: Long): Flow<AlbumSummary?>
+    fun observeRecentlyAdded(limit: Int): Flow<List<Track>>
+    fun observeRecentlyPlayed(limit: Int): Flow<List<Track>>
+    fun observeMostPlayed(limit: Int): Flow<List<Track>>
+    fun observeTrackCount(): Flow<Int>
+    suspend fun getTracks(ids: List<TrackId>): List<Track>
+    suspend fun search(query: String): SearchResults
+    suspend fun setLiked(id: TrackId, liked: Boolean)
+
+    /** Mueve una canción dentro de "Me gusta" (orden propio del usuario; las recién marcadas van arriba). */
+    suspend fun moveLiked(id: TrackId, toIndex: Int)
+    fun observeFeedback(id: TrackId): Flow<Feedback?>
+
+    /** null borra la señal. */
+    suspend fun setFeedback(id: TrackId, feedback: Feedback?)
+}
+
+interface LibraryScanner {
+    val state: StateFlow<ScanState>
+
+    /** Todas las carpetas con música que vio el último escaneo, incluidas las excluidas. */
+    val availableFolders: StateFlow<List<FolderSummary>>
+    suspend fun scan()
+
+    /** Vuelve a escanear sola cuando cambian los archivos de música del teléfono. */
+    fun startWatching()
+}
+
+interface PlaylistRepository {
+    fun observePlaylists(): Flow<List<Playlist>>
+    fun observePlaylist(id: PlaylistId): Flow<Playlist?>
+    fun observeEntries(id: PlaylistId): Flow<List<PlaylistEntry>>
+    suspend fun getEntries(id: PlaylistId): List<PlaylistEntry>
+    suspend fun create(name: String, description: String = ""): PlaylistId
+    suspend fun update(id: PlaylistId, name: String, description: String)
+    suspend fun setCover(id: PlaylistId, coverUri: String?)
+
+    /** Borra y devuelve lo necesario para "Deshacer". */
+    suspend fun delete(id: PlaylistId): PlaylistSnapshot?
+    suspend fun restore(snapshot: PlaylistSnapshot)
+
+    /** Si [allowDuplicates] es false y alguna ya está, no agrega nada y avisa. */
+    suspend fun addTracks(id: PlaylistId, trackIds: List<TrackId>, allowDuplicates: Boolean): AddToPlaylistResult
+    suspend fun moveEntry(id: PlaylistId, entryId: Long, toIndex: Int)
+    suspend fun removeEntry(id: PlaylistId, entryId: Long): PlaylistEntry?
+    suspend fun restoreEntry(id: PlaylistId, entry: PlaylistEntry)
+}
+
+/** Listas desde y hacia archivos M3U o CSV que el usuario elige con el selector del sistema (URIs de contenido). */
+interface PlaylistTransfer {
+    /** Devuelve cuántas canciones se escribieron. */
+    suspend fun export(id: PlaylistId, format: PlaylistFormat, destination: String): Int
+
+    /** Crea una lista nueva con las canciones encontradas en la biblioteca; [defaultName] si el archivo no trae nombre. */
+    suspend fun import(source: String, defaultName: String): PlaylistImportResult
+}
+
+/** Búsquedas recientes (plan: "Búsqueda en línea… historial, sugerencias"); se guardan cifradas en el teléfono. */
+interface SearchHistoryRepository {
+    /** Más reciente primero, sin repetidas. */
+    val recentSearches: Flow<List<String>>
+
+    /** No guarda nada con el historial en pausa ("Tus datos"). */
+    suspend fun addSearch(query: String)
+
+    suspend fun removeSearch(query: String)
+
+    suspend fun clearSearches()
+}
+
+interface PlaybackHistoryRepository {
+    suspend fun record(event: PlayEvent)
+}
+
+/** Resumen mensual y anual sobre el historial de escuchas. */
+interface RecapRepository {
+    /** Meses y años con escuchas, del más reciente al más antiguo (cada año después de sus meses). */
+    suspend fun periods(): List<RecapPeriod>
+
+    suspend fun recap(period: RecapPeriod): Recap
+}
+
+interface SettingsRepository {
+    val settings: Flow<AppSettings>
+    suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setDynamicColor(enabled: Boolean)
+
+    /** Paleta del tema Rosa; [customColor] solo con la paleta "custom". */
+    suspend fun setPastelPalette(id: String, customColor: Int? = null)
+    suspend fun setCrossfadeSeconds(seconds: Int)
+    suspend fun setAutomix(enabled: Boolean)
+    suspend fun setVisualizer(enabled: Boolean)
+    suspend fun setTechnicalMode(enabled: Boolean)
+    suspend fun setFolderExcluded(path: String, excluded: Boolean)
+    suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)
+    suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings)
+    suspend fun updateRecommendations(transform: (RecommendationSettings) -> RecommendationSettings)
+}
+
+/** Pistas en línea guardadas en la base (ver ADR 0007). */
+interface RemoteTrackRepository {
+    /** Inserta las nuevas, actualiza los datos de las que ya estaban y las devuelve en el mismo orden. */
+    suspend fun upsert(tracks: List<RemoteTrack>): List<Track>
+    suspend fun get(source: TrackSource, sourceId: String): Track?
+
+    /** Borra las que solo se abrieron (sin escuchas, listas, "Me gusta" ni descarga) antes de [epochSec]. */
+    suspend fun pruneOrphans(epochSec: Long): Int
+}
+
+/** Registro de descargas. Quien descarga de verdad es [dev.angel.sonora.core.domain.streaming.Downloader]. */
+interface DownloadStore {
+    fun observeAll(): Flow<List<Download>>
+    fun observe(id: TrackId): Flow<Download?>
+    suspend fun get(id: TrackId): Download?
+    suspend fun file(id: TrackId): DownloadedFile?
+    suspend fun markQueued(ids: List<TrackId>)
+    suspend fun markRunning(id: TrackId, provider: ProviderId, totalBytes: Long?)
+    suspend fun updateProgress(id: TrackId, downloadedBytes: Long)
+    suspend fun markDone(id: TrackId, file: DownloadedFile)
+    suspend fun markFailed(id: TrackId, error: String?)
+    suspend fun delete(id: TrackId)
+}
+
+/** Letras guardadas en el teléfono (se ven sin red). */
+interface LyricsCache {
+    suspend fun get(id: TrackId): CachedLyrics?
+    suspend fun put(id: TrackId, lyrics: CachedLyrics)
+}
+
+/** Letra guardada dentro del archivo (etiquetas LYRICS / USLT), en LRC o texto plano. */
+interface EmbeddedLyricsSource {
+    suspend fun read(track: Track): String?
+}
+
+/** Letra de una canción: primero la guardada, si no la pide en línea (LRCLIB) y la guarda. */
+interface LyricsRepository {
+    suspend fun get(track: Track): Lyrics?
+}
+
+/** Eventos de cada proveedor de las últimas horas, para el puntaje de la cadena y el Diagnóstico. */
+interface ProviderHealthStore {
+    suspend fun record(event: ProviderEvent)
+    suspend fun since(epochMs: Long): List<ProviderEvent>
+    fun observeSince(epochMs: Long): Flow<List<ProviderEvent>>
+    suspend fun deleteBefore(epochMs: Long)
+}
+
+/** Guarda las portadas elegidas por el usuario como copias propias de la app (nunca la imagen original). */
+interface PlaylistCoverStore {
+    /** Importa la imagen de [sourceUri] y devuelve el URI de la copia, o null si no se pudo leer. */
+    suspend fun import(playlistId: PlaylistId, sourceUri: String): String?
+    suspend fun delete(playlistId: PlaylistId)
+}

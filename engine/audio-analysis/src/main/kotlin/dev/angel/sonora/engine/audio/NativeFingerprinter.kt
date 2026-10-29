@@ -1,0 +1,75 @@
+package dev.angel.sonora.engine.audio
+
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.model.AcousticFingerprint
+import dev.angel.sonora.core.domain.model.TagSuggestion
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.UnsupportedFormatException
+import dev.angel.sonora.core.domain.recommendation.AudioFingerprinter
+import dev.angel.sonora.engine.rust.AnalysisException
+import dev.angel.sonora.engine.rust.TagEdit
+import dev.angel.sonora.engine.rust.fingerprintFd
+import dev.angel.sonora.engine.rust.fingerprintPcm
+import dev.angel.sonora.engine.rust.writeTagsFd
+import java.io.FileNotFoundException
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Huella acústica y escritura de etiquetas con el motor en Rust (Chromaprint y lofty). El archivo se abre por el
+ * MediaStore y Rust recibe el descriptor, igual que en el análisis (FUSE no deja reabrirlo por ruta).
+ */
+@Singleton
+class NativeFingerprinter @Inject constructor(@ApplicationContext private val context: Context, private val unlock: EngineLock) :
+    AudioFingerprinter {
+
+    private val platform = PlatformDecoder(context)
+
+    override suspend fun fingerprint(track: Track): AcousticFingerprint = withContext(Dispatchers.Default) {
+        unlock.ensure()
+        val uri = Uri.parse(track.uri)
+        val descriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: throw FileNotFoundException("no se pudo abrir")
+        val result = try {
+            native { fingerprintFd(descriptor.detachFd(), NativeAudioAnalyzer.extensionFor(track.mimeType)) }
+        } catch (e: IOException) {
+            // Symphonia no trae Opus: decodifica Android desde el inicio y Rust saca la huella del PCM.
+            if (e.cause !is AnalysisException.Unsupported) throw e
+            val pcm = platformPcm(uri) ?: throw UnsupportedFormatException()
+            native { fingerprintPcm(pcm.bytes, pcm.sampleRate.toUInt(), pcm.durationMs.coerceAtLeast(0).toULong()) }
+        }
+        AcousticFingerprint(result.fingerprint, result.durationS.toInt())
+    }
+
+    private fun platformPcm(uri: Uri): Pcm? = try {
+        platform.decode(uri, null, FINGERPRINT_MS, fromStart = true)
+    } catch (
+        // MediaCodec lanza IllegalStateException / IllegalArgumentException con archivos que no entiende.
+        @Suppress("TooGenericExceptionCaught") _: RuntimeException,
+    ) {
+        null
+    }
+
+    override suspend fun writeTags(track: Track, tags: TagSuggestion) = withContext(Dispatchers.IO) {
+        unlock.ensure()
+        // "rw" sin truncar: lofty reescribe solo la cabecera de etiquetas.
+        val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(track.uri), "rw")
+            ?: throw FileNotFoundException("no se pudo abrir para escribir")
+        native { writeTagsFd(descriptor.detachFd(), TagEdit(tags.title, tags.artist, tags.album)) }
+    }
+
+    private inline fun <T> native(block: () -> T): T = try {
+        block()
+    } catch (e: AnalysisException) {
+        throw IOException(e.message, e)
+    }
+
+    private companion object {
+        /** Como `fpcalc`: los primeros 2 minutos. */
+        const val FINGERPRINT_MS = 120_000L
+    }
+}

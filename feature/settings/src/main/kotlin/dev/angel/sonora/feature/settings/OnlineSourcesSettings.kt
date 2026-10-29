@@ -1,0 +1,242 @@
+package dev.angel.sonora.feature.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import dev.angel.sonora.core.domain.model.DownloadStorage
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.format.formatStorage
+
+/** Qué texto se está editando en el diálogo. */
+private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, PIPED_URL, LASTFM_KEY, ACOUSTID_KEY }
+
+/**
+ * Fuentes en línea: interruptores por catálogo, la cadena de YouTube A–D y sus direcciones, descargas y caché.
+ * Claves y direcciones se guardan cifradas; nunca van en el APK. Sin [technical] solo se ve lo de todos los días
+ * (qué catálogos usar y cómo descargar); servidores, claves, cifrado, caché y diagnóstico quedan en el modo técnico.
+ */
+@Composable
+internal fun OnlineSourcesSettings(
+    settings: StreamingSettings,
+    onUpdate: ((StreamingSettings) -> StreamingSettings) -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    included: IncludedKeys = IncludedKeys(),
+    technical: Boolean = true,
+) {
+    var editing by rememberSaveable { mutableStateOf<EditField?>(null) }
+
+    SwitchRow(stringResource(R.string.source_audius), stringResource(R.string.settings_audius_desc), settings.audiusEnabled) {
+        onUpdate { s -> s.copy(audiusEnabled = it) }
+    }
+    SwitchRow(stringResource(R.string.source_jamendo), stringResource(R.string.settings_jamendo_desc), settings.jamendoEnabled) {
+        onUpdate { s -> s.copy(jamendoEnabled = it) }
+    }
+    if (settings.jamendoEnabled) {
+        ValueRow(stringResource(R.string.settings_jamendo_client_id), masked(settings.jamendoClientId)) { editing = EditField.JAMENDO_ID }
+    }
+    HorizontalDivider()
+    SwitchRow(stringResource(R.string.source_youtube), stringResource(R.string.settings_youtube_desc), settings.youtubeEnabled) {
+        onUpdate { s -> s.copy(youtubeEnabled = it) }
+    }
+    if (technical && settings.youtubeEnabled) {
+        SwitchRow(stringResource(R.string.settings_newpipe), null, settings.newPipeEnabled) {
+            onUpdate { s -> s.copy(newPipeEnabled = it) }
+        }
+        ValueRow(stringResource(R.string.settings_ytdlp), settings.ytDlpUrl.ifBlank { null }) { editing = EditField.YTDLP_URL }
+        if (settings.ytDlpUrl.isNotBlank()) {
+            ValueRow(stringResource(R.string.settings_ytdlp_token), masked(settings.ytDlpToken)) { editing = EditField.YTDLP_TOKEN }
+            // Huellas fijadas en la primera conexión: olvidarlas solo si renovaste el certificado del servicio.
+            if (settings.ytDlpPins.isNotEmpty()) {
+                ValueRow(stringResource(R.string.settings_ytdlp_pinned), stringResource(R.string.settings_ytdlp_forget_pin)) {
+                    onUpdate { it.copy(ytDlpPins = emptySet()) }
+                }
+            }
+        }
+        ValueRow(stringResource(R.string.settings_piped), settings.pipedUrl.ifBlank { null }) { editing = EditField.PIPED_URL }
+    }
+    if (technical) {
+        ValueRow(
+            stringResource(R.string.settings_lastfm),
+            keySummary(settings.lastFmApiKey, included.lastFm, R.string.settings_lastfm_desc),
+        ) { editing = EditField.LASTFM_KEY }
+        ValueRow(
+            stringResource(R.string.settings_acoustid),
+            keySummary(settings.acoustIdKey, included.acoustId, R.string.settings_acoustid_desc),
+        ) { editing = EditField.ACOUSTID_KEY }
+    }
+    HorizontalDivider()
+    SwitchRow(stringResource(R.string.settings_offline_mode), stringResource(R.string.settings_offline_mode_desc), settings.offlineMode) {
+        onUpdate { s -> s.copy(offlineMode = it) }
+    }
+    SwitchRow(stringResource(R.string.settings_wifi_only), null, settings.downloadOnWifiOnly) {
+        onUpdate { s -> s.copy(downloadOnWifiOnly = it) }
+    }
+    if (technical) {
+        SwitchRow(
+            stringResource(R.string.settings_encrypt_downloads),
+            stringResource(R.string.settings_encrypt_downloads_desc),
+            settings.encryptDownloads,
+        ) {
+            onUpdate { s -> s.copy(encryptDownloads = it) }
+        }
+    }
+    val limit = settings.downloadLimitMb
+    ValueRow(
+        stringResource(R.string.settings_download_limit),
+        if (limit == 0) stringResource(R.string.settings_download_limit_none) else formatStorage(limit * DownloadStorage.BYTES_PER_MB),
+    ) {
+        val limits = StreamingSettings.DOWNLOAD_LIMITS_MB
+        onUpdate { s -> s.copy(downloadLimitMb = limits[(limits.indexOf(limit) + 1) % limits.size]) }
+    }
+    if (technical) {
+        ValueRow(stringResource(R.string.settings_cache), stringResource(R.string.settings_cache_value, settings.cacheSizeMb)) {
+            val sizes = StreamingSettings.CACHE_SIZES_MB
+            val next = sizes[(sizes.indexOf(settings.cacheSizeMb) + 1) % sizes.size]
+            onUpdate { s -> s.copy(cacheSizeMb = next) }
+        }
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_diagnostics)) },
+            supportingContent = { Text(stringResource(R.string.settings_diagnostics_desc)) },
+            trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+            colors = Transparent,
+            modifier = Modifier.clickable(onClick = onOpenDiagnostics),
+        )
+    }
+
+    editing?.let { field ->
+        val (title, current) = when (field) {
+            EditField.JAMENDO_ID -> stringResource(R.string.settings_jamendo_client_id) to settings.jamendoClientId
+            EditField.YTDLP_URL -> stringResource(R.string.settings_ytdlp_url) to settings.ytDlpUrl
+            EditField.YTDLP_TOKEN -> stringResource(R.string.settings_ytdlp_token) to settings.ytDlpToken
+            EditField.PIPED_URL -> stringResource(R.string.settings_piped_url) to settings.pipedUrl
+            EditField.LASTFM_KEY -> stringResource(R.string.settings_lastfm) to settings.lastFmApiKey
+            EditField.ACOUSTID_KEY -> stringResource(R.string.settings_acoustid) to settings.acoustIdKey
+        }
+        TextFieldDialog(
+            title = title,
+            initial = current,
+            isUrl = field == EditField.YTDLP_URL || field == EditField.PIPED_URL,
+            isSecret =
+                field == EditField.JAMENDO_ID || field == EditField.YTDLP_TOKEN || field == EditField.LASTFM_KEY ||
+                    field == EditField.ACOUSTID_KEY,
+            onDismiss = { editing = null },
+            onSave = { value ->
+                editing = null
+                onUpdate { s ->
+                    when (field) {
+                        EditField.JAMENDO_ID -> s.copy(jamendoClientId = value)
+                        EditField.YTDLP_URL -> s.copy(ytDlpUrl = value)
+                        EditField.YTDLP_TOKEN -> s.copy(ytDlpToken = value)
+                        EditField.PIPED_URL -> s.copy(pipedUrl = value)
+                        EditField.LASTFM_KEY -> s.copy(lastFmApiKey = value)
+                        EditField.ACOUSTID_KEY -> s.copy(acoustIdKey = value)
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, description: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = description?.let { { Text(it) } },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = Transparent,
+        modifier = Modifier.clickable(role = Role.Switch) { onChange(!checked) },
+    )
+}
+
+@Composable
+private fun ValueRow(title: String, value: String?, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = {
+            Text(
+                text = value ?: stringResource(R.string.settings_not_set),
+                color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = NOT_SET_ALPHA) else Color.Unspecified,
+            )
+        },
+        colors = Transparent,
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** La clave propia (oculta) si hay una; si no, si Sonora ya trae la suya. */
+@Composable
+private fun keySummary(key: String, included: Boolean, description: Int): String = masked(key) ?: stringResource(
+    if (included) R.string.settings_key_included else description,
+)
+
+/** Los secretos se muestran a medias: "abcd••••". */
+private fun masked(secret: String): String? = secret.takeIf { it.isNotBlank() }?.let { it.take(VISIBLE_SECRET_CHARS) + "••••" }
+
+@Composable
+private fun TextFieldDialog(
+    title: String,
+    initial: String,
+    isUrl: Boolean,
+    isSecret: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var value by remember { mutableStateOf(initial) }
+    // Solo HTTPS: el tráfico sin cifrar está bloqueado en toda la app.
+    val invalid = isUrl && value.isNotBlank() && !value.trim().startsWith("https://")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                isError = invalid,
+                supportingText = if (invalid) {
+                    { Text(stringResource(R.string.settings_must_be_https)) }
+                } else {
+                    null
+                },
+                visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (isUrl) KeyboardType.Uri else KeyboardType.Password),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(value.trim()) }, enabled = !invalid) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+private val Transparent: ListItemColors
+    @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+private const val VISIBLE_SECRET_CHARS = 4
+private const val NOT_SET_ALPHA = 0.7f
