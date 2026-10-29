@@ -205,8 +205,6 @@
     <string name="settings_ytdlp">Plan B · yt-dlp en tu PC o Invidious</string>
     <string name="settings_ytdlp_url">Dirección (https://…)</string>
     <string name="settings_ytdlp_token">Token</string>
-    <string name="settings_piped">Plan C · Piped</string>
-    <string name="settings_piped_url">Dirección de la instancia (https://…)</string>
     <string name="settings_not_set">Sin configurar</string>
     <string name="settings_must_be_https">Debe empezar con https://</string>
     <string name="settings_wifi_only">Descargar solo con Wi-Fi</string>
@@ -241,7 +239,6 @@
     <string name="provider_jamendo">Jamendo</string>
     <string name="provider_newpipe">A · NewPipe</string>
     <string name="provider_ytdlp">B · yt-dlp</string>
-    <string name="provider_piped">C · Piped</string>
     <string name="provider_fallback">D · Misma canción en otra fuente</string>
     <string name="search_offline">Sin conexión: solo se muestra lo que está en el teléfono.</string>
     <string name="explore_offline">Sin conexión. Explorar vuelve sola cuando regrese la red.</string>
@@ -529,7 +526,6 @@
     <string name="a11y_unavailable_offline">No disponible sin conexión</string>
     <string name="a11y_loading">Cargando</string>
     <string name="settings_ytdlp_auto">Automático: servidores públicos de Invidious</string>
-    <string name="settings_piped_auto">Automático: servidores públicos de Piped</string>
     <string name="source_archive">Internet Archive</string>
     <string name="settings_archive_desc">Música Creative Commons y conciertos en vivo · sin clave</string>
     <string name="playlist_import_link">Desde un enlace (YouTube Music, Spotify)</string>
@@ -547,4 +543,7 @@
     <string name="link_import_offline">Sin conexión: conéctate para importar la lista.</string>
     <string name="link_import_unreadable">No se pudo leer la lista: puede ser privada o ya no existir.</string>
     <string name="link_import_empty">No se encontró ninguna de sus canciones.</string>
+    <string name="settings_innertube">Plan C · YouTube directo</string>
+    <string name="settings_innertube_desc">Pide el audio a YouTube como la app de iPhone; sin servidores de terceros</string>
+    <string name="provider_innertube">C · YouTube directo</string>
 </resources>

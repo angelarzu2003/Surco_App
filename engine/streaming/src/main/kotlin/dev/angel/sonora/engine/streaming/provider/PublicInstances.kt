@@ -22,13 +22,14 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 
 /** Servicios públicos de YouTube que mantienen voluntarios. */
-enum class PublicService { INVIDIOUS, PIPED }
+enum class PublicService { INVIDIOUS }
 
 /**
- * Planes B y C sin configurar nada: servidores públicos de Invidious (B) y Piped (C). Se toma la lista oficial de
- * cada proyecto (más unos conocidos, por si la lista no responde), se usa primero el último que funcionó y, si uno
- * falla, se prueba el siguiente y el caído descansa un rato. Son de voluntarios y se caen seguido: por eso el Plan A
- * (NewPipe, dentro de la app) sigue siendo el principal y el D el respaldo final.
+ * Plan B sin configurar nada: servidores públicos de Invidious. Se toma la lista oficial del proyecto (más unos
+ * conocidos, por si la lista no responde), se usa primero el último que funcionó y, si uno falla, se prueba el
+ * siguiente y el caído descansa un rato. Son de voluntarios y se caen seguido: por eso el Plan A (NewPipe) sigue siendo
+ * el principal, el C pide el audio directo a YouTube y el D es el respaldo final. (Piped, el Plan C anterior, se quitó:
+ * en 2026 ningún servidor público respondía.)
  */
 @Singleton
 class PublicInstances @Inject constructor(private val client: OkHttpClient, private val config: StreamingConfig) {
@@ -39,7 +40,7 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
     private val restingUntil = ConcurrentHashMap<String, Long>()
 
     init {
-        (config.invidiousFallback + config.pipedFallback).forEach(::trust)
+        config.invidiousFallback.forEach(::trust)
     }
 
     /** Corre [block] con un servidor que responda; prueba hasta [MAX_TRIES] antes de rendirse. */
@@ -82,8 +83,7 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
         ) {
             emptyList()
         }
-        val fallback = if (service == PublicService.INVIDIOUS) config.invidiousFallback else config.pipedFallback
-        val result = (fetched.take(MAX_LISTED) + fallback).distinct()
+        val result = (fetched.take(MAX_LISTED) + config.invidiousFallback).distinct()
         result.forEach(::trust)
         lists[service] = (if (fetched.isEmpty()) now - LIST_TTL_MS + RETRY_LIST_MS else now) to result
         result
@@ -95,12 +95,6 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
             .mapNotNull { entry -> (entry as? JsonArray)?.getOrNull(1) as? JsonObject }
             .filter { it["type"]?.jsonPrimitive?.contentOrNull == "https" && it["api"]?.jsonPrimitive?.booleanOrNull == true }
             .mapNotNull { it["uri"]?.jsonPrimitive?.contentOrNull?.trimEnd('/') }
-
-        // [{"api_url": "https://…", "up_to_date": true, …}, …]
-        PublicService.PIPED -> Json.parseToJsonElement(client.get(config.pipedInstancesUrl.toHttpUrl())).jsonArray
-            .mapNotNull { it as? JsonObject }
-            .filter { it["up_to_date"]?.jsonPrimitive?.booleanOrNull != false }
-            .mapNotNull { it["api_url"]?.jsonPrimitive?.contentOrNull?.trimEnd('/') }
     }.filter { it.startsWith("https://") }
 
     companion object {

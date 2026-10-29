@@ -7,7 +7,7 @@ import dev.angel.sonora.core.testing.FakeDeviceIntegrity
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
-import dev.angel.sonora.engine.streaming.provider.PipedProvider
+import dev.angel.sonora.engine.streaming.provider.InnerTubeProvider
 import dev.angel.sonora.engine.streaming.provider.PublicInstances
 import dev.angel.sonora.engine.streaming.provider.YtDlpProvider
 import java.io.File
@@ -18,7 +18,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Herramienta de desarrollo: planes B y C sin configurar e Internet Archive contra los servidores reales. Solo corre con
+ * Herramienta de desarrollo: Plan B sin configurar, Plan C (YouTube directo) e Internet Archive contra los servidores reales. Solo corre con
  * `-Psonora.liveSongs=<archivo>`; escribe el resultado en `<archivo>.servers.out`.
  */
 class LivePublicServersTest {
@@ -39,7 +39,9 @@ class LivePublicServersTest {
             val result = runCatching { block() }
             report.appendLine("$name: ${result.getOrElse { "ERROR $it ← ${it.cause}" }}")
         }
-        fun firstBytes(url: String): String = client.newCall(Request.Builder().url(url).header("Range", "bytes=0-1023").build())
+        fun firstBytes(url: String, headers: Map<String, String> = emptyMap()): String = client.newCall(
+            Request.Builder().url(url).header("Range", "bytes=0-1023").apply { headers.forEach { (k, v) -> header(k, v) } }.build(),
+        )
             .execute().use { "HTTP ${it.code} ${it.body.contentType()} ${it.body.bytes().size} bytes" }
 
         check("Plan B búsqueda") { YtDlpProvider(client, current, settings, instances).search("caravan palace aftermath", 3).map { it.title } }
@@ -48,8 +50,8 @@ class LivePublicServersTest {
             listOf(best.url.take(60), "${best.mimeType} ${best.bitrateKbps} kbps", firstBytes(best.url))
         }
         check("Plan C audio") {
-            val best = PipedProvider(client, current, instances).resolve(song).first()
-            listOf(best.url.take(60), firstBytes(best.url))
+            val best = InnerTubeProvider(client, config).resolve(song).first()
+            listOf(best.url.take(60), "${best.mimeType} ${best.bitrateKbps} kbps", firstBytes(best.url, best.headers))
         }
         val archive = InternetArchiveProvider(client, config)
         check("Internet Archive búsqueda") { archive.search("electro swing", 5).map { "${it.artist} · ${it.title}" } }

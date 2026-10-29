@@ -34,7 +34,7 @@ import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /** Qué texto se está editando en el diálogo. */
-private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, PIPED_URL, LASTFM_KEY, ACOUSTID_KEY }
+private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, LASTFM_KEY, ACOUSTID_KEY }
 
 /**
  * Fuentes en línea: interruptores por catálogo, la cadena de YouTube A–D y sus direcciones, descargas y caché.
@@ -84,8 +84,8 @@ internal fun OnlineSourcesSettings(
                 }
             }
         }
-        ValueRow(stringResource(R.string.settings_piped), settings.pipedUrl.ifBlank { stringResource(R.string.settings_piped_auto) }) {
-            editing = EditField.PIPED_URL
+        SwitchRow(stringResource(R.string.settings_innertube), stringResource(R.string.settings_innertube_desc), settings.innerTubeEnabled) {
+            onUpdate { s -> s.copy(innerTubeEnabled = it) }
         }
     }
     if (technical) {
@@ -142,14 +142,13 @@ internal fun OnlineSourcesSettings(
             EditField.JAMENDO_ID -> stringResource(R.string.settings_jamendo_client_id) to settings.jamendoClientId
             EditField.YTDLP_URL -> stringResource(R.string.settings_ytdlp_url) to settings.ytDlpUrl
             EditField.YTDLP_TOKEN -> stringResource(R.string.settings_ytdlp_token) to settings.ytDlpToken
-            EditField.PIPED_URL -> stringResource(R.string.settings_piped_url) to settings.pipedUrl
             EditField.LASTFM_KEY -> stringResource(R.string.settings_lastfm) to settings.lastFmApiKey
             EditField.ACOUSTID_KEY -> stringResource(R.string.settings_acoustid) to settings.acoustIdKey
         }
         TextFieldDialog(
             title = title,
             initial = current,
-            isUrl = field == EditField.YTDLP_URL || field == EditField.PIPED_URL,
+            isUrl = field == EditField.YTDLP_URL,
             isSecret =
                 field == EditField.JAMENDO_ID || field == EditField.YTDLP_TOKEN || field == EditField.LASTFM_KEY ||
                     field == EditField.ACOUSTID_KEY,
@@ -161,8 +160,7 @@ internal fun OnlineSourcesSettings(
                         EditField.JAMENDO_ID -> s.copy(jamendoClientId = value)
                         EditField.YTDLP_URL -> s.copy(ytDlpUrl = value)
                         EditField.YTDLP_TOKEN -> s.copy(ytDlpToken = value)
-                        EditField.PIPED_URL -> s.copy(pipedUrl = value)
-                        EditField.LASTFM_KEY -> s.copy(lastFmApiKey = value)
+                                    EditField.LASTFM_KEY -> s.copy(lastFmApiKey = value)
                         EditField.ACOUSTID_KEY -> s.copy(acoustIdKey = value)
                     }
                 }

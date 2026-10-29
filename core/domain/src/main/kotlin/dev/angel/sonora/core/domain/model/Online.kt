@@ -10,7 +10,7 @@ enum class ProviderId(val key: String, val source: TrackSource?, val plan: Strin
     ARCHIVE("archive", TrackSource.ARCHIVE, ""),
     NEWPIPE("newpipe", TrackSource.YOUTUBE, "A"),
     YTDLP("ytdlp", TrackSource.YOUTUBE, "B"),
-    PIPED("piped", TrackSource.YOUTUBE, "C"),
+    INNERTUBE("innertube", TrackSource.YOUTUBE, "C"),
     FALLBACK("fallback", null, "D"),
     ;
 

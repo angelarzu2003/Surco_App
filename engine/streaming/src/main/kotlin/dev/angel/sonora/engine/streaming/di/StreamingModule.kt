@@ -33,7 +33,7 @@ import dev.angel.sonora.engine.streaming.lyrics.LrcLibLyricsRepository
 import dev.angel.sonora.engine.streaming.net.AndroidNetworkStatus
 import dev.angel.sonora.engine.streaming.provider.AudiusProvider
 import dev.angel.sonora.engine.streaming.provider.JamendoProvider
-import dev.angel.sonora.engine.streaming.provider.PipedProvider
+import dev.angel.sonora.engine.streaming.provider.InnerTubeProvider
 import dev.angel.sonora.engine.streaming.provider.YtDlpProvider
 import dev.angel.sonora.engine.streaming.similar.AcoustIdTagLookup
 import dev.angel.sonora.engine.streaming.similar.CombinedSimilarArtists
@@ -79,7 +79,7 @@ abstract class StreamingBindings {
 
     @Binds
     @IntoSet
-    abstract fun piped(impl: PipedProvider): SourceProvider
+    abstract fun innerTube(impl: InnerTubeProvider): SourceProvider
 
     @Binds
     abstract fun resolver(impl: StreamChain): StreamResolver

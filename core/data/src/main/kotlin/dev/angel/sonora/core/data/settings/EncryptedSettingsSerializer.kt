@@ -60,7 +60,7 @@ data class StoredStreaming(
     val ytDlpUrl: String = "",
     val ytDlpToken: String = "",
     val ytDlpPins: Set<String> = emptySet(),
-    val pipedUrl: String = "",
+    val innerTubeEnabled: Boolean = true,
     val downloadOnWifiOnly: Boolean = true,
     val offlineMode: Boolean = false,
     val cacheSizeMb: Int = 0,

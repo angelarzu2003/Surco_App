@@ -22,13 +22,10 @@ object UrlPolicy {
         if (!parsed.isHttps) return false
         val host = parsed.host
         return when (provider) {
-            ProviderId.NEWPIPE -> host.isUnder(YOUTUBE_MEDIA)
+            ProviderId.NEWPIPE, ProviderId.INNERTUBE -> host.isUnder(YOUTUBE_MEDIA)
 
             // Sin servicio propio, el Plan B entrega el audio por el proxy de un servidor público de Invidious.
             ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) || (settings.ytDlpUrl.isBlank() && PublicInstances.isPublicInstanceHost(host))
-
-            // Piped entrega el audio por su propio proxy (mismo dominio que la instancia) o directo de YouTube.
-            ProviderId.PIPED -> host.isUnder(YOUTUBE_MEDIA) || pipedProxy(host, settings.pipedUrl)
 
             ProviderId.JAMENDO -> host.isUnder(JAMENDO)
 
@@ -40,16 +37,6 @@ object UrlPolicy {
         }
     }
 
-    /** La instancia configurada o, en automático, una pública conocida. */
-    private fun pipedProxy(host: String, pipedUrl: String): Boolean =
-        if (pipedUrl.isBlank()) PublicInstances.isPublicInstanceHost(host) else host.isUnder(listOfNotNull(baseDomain(pipedUrl)))
-
     private fun String.isUnder(domains: List<String>): Boolean = domains.any { this == it || endsWith(".$it") }
 
-    /** "https://api.piped.example.com" → "piped.example.com" (dominio sin el primer nivel de la instancia). */
-    private fun baseDomain(url: String): String? {
-        val host = url.toHttpUrlOrNull()?.host ?: return null
-        val labels = host.split('.')
-        return if (labels.size > 2) labels.drop(1).joinToString(".") else host
-    }
 }

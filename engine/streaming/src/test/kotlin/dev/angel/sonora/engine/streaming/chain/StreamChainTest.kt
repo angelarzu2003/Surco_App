@@ -38,7 +38,7 @@ class StreamChainTest {
     private val integrity = FakeDeviceIntegrity()
     private val settings = FakeSettingsRepository().apply {
         current.value = AppSettings(
-            streaming = StreamingSettings(ytDlpUrl = "https://pc.example", pipedUrl = "https://piped.example"),
+            streaming = StreamingSettings(ytDlpUrl = "https://pc.example"),
         )
     }
     private val remoteTracks = FakeRemoteTrackRepository()
@@ -50,7 +50,7 @@ class StreamChainTest {
 
     private val newPipe = FakeProvider(ProviderId.NEWPIPE)
     private val ytDlp = FakeProvider(ProviderId.YTDLP)
-    private val piped = FakeProvider(ProviderId.PIPED)
+    private val piped = FakeProvider(ProviderId.INNERTUBE)
     private val audius = FakeProvider(ProviderId.AUDIUS)
 
     private val song = RemoteTrack(TrackSource.YOUTUBE, "dQw4w9WgXcQ", "Luz de neón", "Faros", durationMs = 200_000)

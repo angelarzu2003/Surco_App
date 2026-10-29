@@ -28,7 +28,7 @@ fun providerLabel(provider: ProviderId): String = stringResource(
         ProviderId.ARCHIVE -> R.string.source_archive
         ProviderId.NEWPIPE -> R.string.provider_newpipe
         ProviderId.YTDLP -> R.string.provider_ytdlp
-        ProviderId.PIPED -> R.string.provider_piped
+        ProviderId.INNERTUBE -> R.string.provider_innertube
         ProviderId.FALLBACK -> R.string.provider_fallback
     },
 )

@@ -22,7 +22,7 @@ import okhttp3.Request
 /**
  * Reconoce una canción del teléfono por su nombre y trae su portada:
  * 1. [SongNameParser] limpia el nombre y arma varias búsquedas (de la más precisa a la más recortada).
- * 2. Cada búsqueda va a Deezer, luego a YouTube Music (Plan A o C, si están activos; entiende muy bien los nombres
+ * 2. Cada búsqueda va a Deezer, luego a YouTube Music (Plan A, si está activo; entiende muy bien los nombres
  *    de video) y luego a iTunes (solo las dos primeras: permite ~20 consultas por minuto; un nombre en japonés o
  *    coreano se busca en la tienda de ese país, que tiene los títulos en su alfabeto: "いのちの食べ方", no "Inochi No
  *    Tabekata").
@@ -209,7 +209,7 @@ class OnlineArtworkSearch @Inject constructor(
         const val DOMINANCE = 3
 
         /** Las fuentes de YouTube que buscan en YouTube Music, en orden de preferencia. */
-        val YOUTUBE_MUSIC = listOf(ProviderId.NEWPIPE, ProviderId.PIPED)
+        val YOUTUBE_MUSIC = listOf(ProviderId.NEWPIPE)
 
         /** "JD McPherson - Topic", "ZeddVEVO", "Caravan Palace Official": lo que sobra del nombre del canal. */
         val CHANNEL_SUFFIX = Regex("\\s*-\\s*Topic$|VEVO$|\\s+Official$|\\s+Oficial$", RegexOption.IGNORE_CASE)

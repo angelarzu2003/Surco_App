@@ -201,8 +201,6 @@
     <string name="settings_ytdlp">Plan B · yt-dlp on your PC or Invidious</string>
     <string name="settings_ytdlp_url">Address (https://…)</string>
     <string name="settings_ytdlp_token">Token</string>
-    <string name="settings_piped">Plan C · Piped</string>
-    <string name="settings_piped_url">Instance address (https://…)</string>
     <string name="settings_not_set">Not set</string>
     <string name="settings_must_be_https">Must start with https://</string>
     <string name="settings_wifi_only">Download on Wi-Fi only</string>
@@ -237,7 +235,6 @@
     <string name="provider_jamendo">Jamendo</string>
     <string name="provider_newpipe">A · NewPipe</string>
     <string name="provider_ytdlp">B · yt-dlp</string>
-    <string name="provider_piped">C · Piped</string>
     <string name="provider_fallback">D · Same song from another source</string>
     <string name="search_offline">Offline: only what’s on this phone is shown.</string>
     <string name="explore_offline">You’re offline. Explore comes back on its own when the connection returns.</string>
@@ -521,7 +518,6 @@
     <string name="a11y_unavailable_offline">Unavailable offline</string>
     <string name="a11y_loading">Loading</string>
     <string name="settings_ytdlp_auto">Automatic: public Invidious servers</string>
-    <string name="settings_piped_auto">Automatic: public Piped servers</string>
     <string name="source_archive">Internet Archive</string>
     <string name="settings_archive_desc">Creative Commons music and live concerts · no key needed</string>
     <string name="playlist_import_link">From a link (YouTube Music, Spotify)</string>
@@ -539,4 +535,7 @@
     <string name="link_import_offline">No connection: connect to import the playlist.</string>
     <string name="link_import_unreadable">Couldn\'t read the playlist: it may be private or gone.</string>
     <string name="link_import_empty">None of its songs were found.</string>
+    <string name="settings_innertube">Plan C · Direct YouTube</string>
+    <string name="settings_innertube_desc">Asks YouTube for the audio like the iPhone app; no third-party servers</string>
+    <string name="provider_innertube">C · Direct YouTube</string>
 </resources>

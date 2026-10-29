@@ -69,8 +69,8 @@ data class StreamingSettings(
      * respondió (plan: "pinning de clave pública hacia tu servicio del Plan B, con un pin de respaldo").
      */
     val ytDlpPins: Set<String> = emptySet(),
-    /** Instancia de Piped (Plan C), por ejemplo https://pipedapi.example.com. Vacío = apagado. */
-    val pipedUrl: String = "",
+    /** Plan C: pedir el audio directo a YouTube como la app de iPhone. */
+    val innerTubeEnabled: Boolean = true,
     val downloadOnWifiOnly: Boolean = true,
     /** "Solo descargadas": no usa la red para escuchar aunque haya conexión (ahorra datos). */
     val offlineMode: Boolean = false,
@@ -90,7 +90,7 @@ data class StreamingSettings(
     override fun toString(): String =
         "StreamingSettings(youtube=$youtubeEnabled, newPipe=$newPipeEnabled, audius=$audiusEnabled, jamendo=$jamendoEnabled, " +
             "archive=$archiveEnabled, " +
-            "ytDlp=${ytDlpUrl.isNotBlank()}, piped=${pipedUrl.isNotBlank()}, lastFm=${lastFmApiKey.isNotBlank()}, " +
+            "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, lastFm=${lastFmApiKey.isNotBlank()}, " +
             "acoustId=${acoustIdKey.isNotBlank()}, " +
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"
 

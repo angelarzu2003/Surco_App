@@ -98,15 +98,18 @@ data class StreamingConfig(
     /** "Buscar carátulas": Deezer primero (50 consultas cada 5 s) y la búsqueda de iTunes (~20 por minuto) si no la tiene. */
     val deezerApiUrl: String = "https://api.deezer.com",
     val itunesSearchUrl: String = "https://itunes.apple.com/search",
-    /** Planes B y C automáticos: listas oficiales de servidores públicos y unos conocidos por si no responden. */
+    /**
+     * Plan C ("YouTube directo"): la API interna de YouTube con el cliente de iPhone. Si YouTube deja de aceptar esta
+     * versión, se actualiza aquí (la que usa yt-dlp en su cliente "ios" es una buena referencia).
+     */
+    val innerTubePlayerUrl: String = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+    val innerTubeIosVersion: String = "20.10.4",
+    val innerTubeIosDevice: String = "iPhone16,2",
+    val innerTubeIosOs: String = "18.3.2.22D82",
+    val innerTubeIosAgentOs: String = "18_3_2",
+    /** Plan B automático: lista oficial de servidores públicos de Invidious y unos conocidos por si no responde. */
     val invidiousInstancesUrl: String = "https://api.invidious.io/instances.json?sort_by=health",
     val invidiousFallback: List<String> = listOf("https://yt.chocolatemoo53.com", "https://inv.nadeko.net", "https://invidious.nerdvpn.de"),
-    val pipedInstancesUrl: String = "https://piped-instances.kavin.rocks/",
-    val pipedFallback: List<String> = listOf(
-        "https://api.piped.private.coffee",
-        "https://pipedapi.kavin.rocks",
-        "https://pipedapi.adminforge.de",
-    ),
     /** Título y canal de un video por su id (archivos de y2mate): público y sin clave. */
     val youtubeOembedUrl: String = "https://www.youtube.com/oembed",
     /** Pausa entre canciones para no pasar los límites de esos catálogos. */

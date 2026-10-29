@@ -1,0 +1,122 @@
+package dev.angel.sonora.engine.streaming.provider
+
+import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.net.ApiJson
+import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * Plan C: "YouTube directo". Pide el audio a la API interna de YouTube (InnerTube, `/youtubei/v1/player`) como lo hace
+ * la app de iPhone: ese cliente recibe direcciones de audio directas, sin firma que descifrar. Es independiente del
+ * código de NewPipe (Plan A), así que si un cambio de YouTube rompe a NewPipe este sigue; no depende de servidores de
+ * terceros como el B. Solo reproduce (no busca): las canciones llegan de los catálogos con su id de YouTube.
+ * Si YouTube deja de aceptar esta versión del cliente, se actualiza en [StreamingConfig].
+ */
+@Singleton
+class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, private val config: StreamingConfig) : SourceProvider {
+
+    override val id = ProviderId.INNERTUBE
+
+    override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled && settings.innerTubeEnabled
+
+    override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> {
+        val body = buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", "IOS")
+                    put("clientVersion", config.innerTubeIosVersion)
+                    put("deviceMake", "Apple")
+                    put("deviceModel", config.innerTubeIosDevice)
+                    put("osName", "iPhone")
+                    put("osVersion", config.innerTubeIosOs)
+                    put("hl", "es")
+                }
+            }
+            put("videoId", track.sourceId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
+        }
+        val request = Request.Builder()
+            .url(config.innerTubePlayerUrl)
+            .header("User-Agent", userAgent())
+            .header("X-YouTube-Client-Name", IOS_CLIENT_ID)
+            .header("X-YouTube-Client-Version", config.innerTubeIosVersion)
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+        val player = client.newCall(request).await().use { response ->
+            if (!response.isSuccessful) throw IOException("YouTube respondió HTTP ${response.code}")
+            ApiJson.decodeFromString(InnerTubePlayer.serializer(), response.body.string())
+        }
+        val status = player.playabilityStatus
+        if (status.status != PLAYABLE) throw IOException("YouTube: ${status.status} ${status.reason.orEmpty()}".trim())
+        val audio = player.streamingData.adaptiveFormats
+            .filter { it.mimeType.startsWith("audio/") && !it.url.isNullOrBlank() }
+            .map { format ->
+                val url = format.url.orEmpty()
+                StreamCandidate(
+                    provider = id,
+                    url = url,
+                    mimeType = format.mimeType,
+                    bitrateKbps = ((format.averageBitrate ?: format.bitrate) / BITS_PER_KBIT).toInt().takeIf { it > 0 },
+                    sampleRateHz = format.audioSampleRate?.toIntOrNull(),
+                    sizeBytes = format.contentLength?.toLongOrNull(),
+                    expiresAtMs = youtubeExpiryMs(url),
+                    // Las direcciones del cliente de iPhone se descargan con su mismo agente.
+                    headers = mapOf("User-Agent" to userAgent()),
+                )
+            }
+        if (audio.isEmpty()) throw IOException("YouTube no devolvió audio directo")
+        return YouTubeCommon.sortBest(audio)
+    }
+
+    private fun userAgent(): String =
+        "com.google.ios.youtube/${config.innerTubeIosVersion} (${config.innerTubeIosDevice}; U; CPU iOS ${config.innerTubeIosAgentOs} like Mac OS X;)"
+
+    private companion object {
+        const val IOS_CLIENT_ID = "5"
+        const val PLAYABLE = "OK"
+        const val BITS_PER_KBIT = 1000L
+        val JSON = "application/json".toMediaType()
+    }
+}
+
+@Serializable
+internal data class InnerTubePlayer(
+    val playabilityStatus: InnerTubeStatus = InnerTubeStatus(),
+    val streamingData: InnerTubeStreaming = InnerTubeStreaming(),
+)
+
+@Serializable
+internal data class InnerTubeStatus(val status: String = "", val reason: String? = null)
+
+@Serializable
+internal data class InnerTubeStreaming(val adaptiveFormats: List<InnerTubeFormat> = emptyList())
+
+@Serializable
+internal data class InnerTubeFormat(
+    val url: String? = null,
+    /** "audio/mp4; codecs=\"mp4a.40.2\"". */
+    val mimeType: String = "",
+    val bitrate: Long = 0,
+    val averageBitrate: Long? = null,
+    /** Texto: "44100". */
+    val audioSampleRate: String? = null,
+    /** Texto: tamaño en bytes. */
+    val contentLength: String? = null,
+)

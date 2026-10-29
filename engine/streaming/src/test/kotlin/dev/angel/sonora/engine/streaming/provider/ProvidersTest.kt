@@ -36,7 +36,7 @@ class ProvidersTest {
         val base = server.url("/").toString().trimEnd('/')
         config = StreamingConfig(audiusApiUrl = base, jamendoApiUrl = "$base/v3.0")
         settings.current.value = AppSettings(
-            streaming = StreamingSettings(jamendoClientId = "abc123", pipedUrl = base, ytDlpUrl = base, ytDlpToken = "secreto"),
+            streaming = StreamingSettings(jamendoClientId = "abc123", ytDlpUrl = base, ytDlpToken = "secreto"),
         )
     }
 
@@ -119,47 +119,37 @@ class ProvidersTest {
     }
 
     @Test
-    fun `piped picks the best audio and reads the expiry from the URL`() = runTest {
+    fun `plan C asks youtube directly like the iphone app and keeps only direct audio`() = runTest {
         json(
             """
-            {"title":"x","audioStreams":[
-              {"url":"https://rr1.googlevideo.com/videoplayback?expire=1792900000&itag=140","mimeType":"audio/mp4","bitrate":130000,"videoOnly":false},
-              {"url":"https://rr1.googlevideo.com/videoplayback?expire=1792900000&itag=251","mimeType":"audio/webm","codec":"opus","bitrate":160000,"contentLength":4000000,"videoOnly":false}
-            ]}
+            {"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[
+              {"itag":140,"url":"https://rr1.googlevideo.com/videoplayback?expire=1792900000&itag=140","mimeType":"audio/mp4; codecs=\"mp4a.40.2\"",
+               "bitrate":130000,"averageBitrate":129000,"audioSampleRate":"44100","contentLength":"3000000"},
+              {"itag":251,"signatureCipher":"s=abc&url=https://x","mimeType":"audio/webm; codecs=\"opus\"","bitrate":160000},
+              {"itag":137,"url":"https://rr1.googlevideo.com/v","mimeType":"video/mp4","bitrate":4000000}
+            ]}}
             """.trimIndent(),
         )
-        val candidates = PipedProvider(client, CurrentSettings(settings, integrity), PublicInstances(client, config)).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
+        val base = server.url("/").toString().trimEnd('/')
+        val candidates = InnerTubeProvider(client, config.copy(innerTubePlayerUrl = "$base/youtubei/v1/player"))
+            .resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
 
-        assertTrue(candidates.first().url.contains("itag=251"))
-        assertEquals(160, candidates.first().bitrateKbps)
-        assertEquals(1_792_900_000_000L, candidates.first().expiresAtMs)
-        assertEquals("/streams/dQw4w9WgXcQ", server.takeRequest().url.encodedPath)
+        val audio = candidates.single() // la cifrada y el video no sirven
+        assertEquals(129, audio.bitrateKbps)
+        assertEquals(44_100, audio.sampleRateHz)
+        assertEquals(1_792_900_000_000L, audio.expiresAtMs)
+        assertTrue(audio.headers.getValue("User-Agent").startsWith("com.google.ios.youtube/"))
+        val request = server.takeRequest()
+        assertEquals("5", request.headers["X-YouTube-Client-Name"])
+        assertTrue(request.body?.utf8().orEmpty().contains("\"videoId\":\"dQw4w9WgXcQ\""))
+        assertTrue(UrlPolicy.allows(ProviderId.INNERTUBE, audio.url, StreamingSettings()))
     }
 
     @Test(expected = IOException::class)
-    fun `piped without audio streams is a failure so the chain moves on`() = runTest {
-        json("""{"title":"x","audioStreams":[]}""")
-        PipedProvider(client, CurrentSettings(settings, integrity), PublicInstances(client, config)).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
-    }
-
-    @Test
-    fun `piped search keeps songs and cleans titles and topic channels`() = runTest {
-        json(
-            """
-            {"items":[
-              {"url":"/watch?v=wU26xVT_vBU","type":"stream","title":"One More Time (Official Audio)","uploaderName":"Daft Punk - Topic",
-               "thumbnail":"https://lh3.googleusercontent.com/abc=w120-h120-l90-rw","duration":321},
-              {"url":"/channel/UC123","type":"channel","title":"Daft Punk","duration":-1}
-            ]}
-            """.trimIndent(),
-        )
-        val results = PipedProvider(client, CurrentSettings(settings, integrity), PublicInstances(client, config)).search("one more time", 10)
-
-        assertEquals(1, results.size)
-        assertEquals("wU26xVT_vBU", results.single().sourceId)
-        assertEquals("One More Time", results.single().title)
-        assertEquals("Daft Punk", results.single().artist)
-        assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-l90-rw", results.single().artworkUrl)
+    fun `plan C failing on youtube's side is a failure so the chain moves on`() = runTest {
+        json("""{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""")
+        val base = server.url("/").toString().trimEnd('/')
+        InnerTubeProvider(client, config.copy(innerTubePlayerUrl = "$base/p")).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
     }
 
     @Test
@@ -238,7 +228,7 @@ class ProvidersTest {
     @Test
     fun `audio from public servers is accepted only from their own domains`() {
         PublicInstances(client, StreamingConfig()) // registra los servidores conocidos
-        val automatic = StreamingSettings(ytDlpUrl = "", pipedUrl = "")
+        val automatic = StreamingSettings(ytDlpUrl = "")
         assertTrue(UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/videoplayback?a=1", automatic))
         assertTrue(!UrlPolicy.allows(ProviderId.YTDLP, "https://malicioso.example/a.webm", automatic))
         // Con servicio propio, solo YouTube.
