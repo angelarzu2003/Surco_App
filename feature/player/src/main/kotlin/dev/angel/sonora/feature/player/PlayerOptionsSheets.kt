@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,12 +23,13 @@ import java.text.DateFormat
 import java.text.DecimalFormat
 import java.util.Date
 import kotlin.time.Duration.Companion.minutes
+import dev.angel.sonora.core.ui.component.SonoraSheet
 
 /** Velocidad 0.5×–2× (plan v1). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         SheetContent(stringResource(R.string.player_speed)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SleepTimer.SPEEDS.forEach { speed ->
@@ -49,7 +49,7 @@ internal fun SpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: ()
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SleepTimerSheet(current: SleepTimer?, now: () -> Long, onSelect: (SleepTimer?) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         SheetContent(stringResource(R.string.player_sleep_timer)) {
             current?.let { Text(sleepStatus(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

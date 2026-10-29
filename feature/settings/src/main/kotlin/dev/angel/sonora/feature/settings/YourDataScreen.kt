@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,6 +65,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.ui.component.SonoraDialog
 
 data class YourDataUiState(val summary: TasteSummary? = null, val historyPaused: Boolean = false)
 
@@ -168,7 +168,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
         }
     }
     if (confirmForget) {
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { confirmForget = false },
             title = { Text(stringResource(R.string.your_data_forget_title)) },
             text = { Text(stringResource(R.string.your_data_forget_message)) },

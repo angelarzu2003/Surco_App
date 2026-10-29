@@ -63,6 +63,10 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.theme.Dimens
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
+import dev.angel.sonora.core.ui.component.DelayedSkeleton
+import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,6 +157,7 @@ fun SearchRoute(
                     filter = filter,
                     // Usar un resultado cuenta como búsqueda hecha (aunque no se haya tocado "Buscar").
                     onUsed = { viewModel.remember() },
+                    onRetryOnline = viewModel::retryOnline,
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
@@ -183,6 +188,7 @@ private fun Results(
     online: OnlineState,
     filter: SearchFilter,
     onUsed: () -> Unit,
+    onRetryOnline: () -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
@@ -244,12 +250,12 @@ private fun Results(
                 }
             }
         }
-        if (showOnline) onlineResults(online, actions, onUsed)
+        if (showOnline) onlineResults(online, actions, onUsed, onRetryOnline)
     }
 }
 
 /** Resultados de los catálogos en línea, una sección por fuente (Audius, Jamendo, YouTube). */
-private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActions, onUsed: () -> Unit) {
+private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActions, onUsed: () -> Unit, onRetry: () -> Unit) {
     online.results.bySource.forEach { (source, tracks) ->
         if (tracks.isEmpty()) return@forEach
         item(key = "h_online_${source.key}") { SectionHeader(sourceLabel(source)) }
@@ -265,24 +271,35 @@ private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActio
         }
     }
     when {
-        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(R.string.search_offline)) }
+        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(R.string.search_offline), onRetry) }
 
-        online.loading -> item(key = "online_loading") { OnlineNote(stringResource(R.string.search_online_loading)) }
+        online.loading -> item(key = "online_loading") {
+            DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } }
+        }
 
         online.results.failed.isNotEmpty() -> item(key = "online_failed") {
-            OnlineNote(stringResource(R.string.search_online_failed, online.results.failed.map { sourceLabel(it) }.joinToString()))
+            OnlineNote(stringResource(R.string.search_online_failed, online.results.failed.map { sourceLabel(it) }.joinToString()), onRetry)
         }
     }
 }
 
+private const val ONLINE_SKELETON_ROWS = 3
+
+/** Aviso de la búsqueda en línea (sin red, un catálogo que no respondió) con su "Reintentar". */
 @Composable
-private fun OnlineNote(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
-    )
+private fun OnlineNote(text: String, onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = Dimens.ScreenPadding, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+    }
 }
 
 private const val PREVIEW_PER_SECTION = 5

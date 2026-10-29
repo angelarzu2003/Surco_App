@@ -122,6 +122,7 @@ fun <T> GlassChipGroup(
             options.forEachIndexed { index, option ->
                 val isSelected = index == selectedIndex
                 val colors = MaterialTheme.colorScheme
+                val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .onPlaced { coordinates ->
@@ -129,8 +130,9 @@ fun <T> GlassChipGroup(
                             bounds[index] = ChipBounds(position.x.roundToInt(), coordinates.size.width, coordinates.size.height)
                         }
                         .clip(CircleShape)
+                        .interactionStates(interaction, CircleShape)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = interaction,
                             indication = null,
                             role = Role.Tab,
                         ) { onSelect(option) }

@@ -53,6 +53,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import dev.angel.sonora.core.ui.glass.interactionStates
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -130,6 +132,7 @@ import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
 import kotlin.math.sign
 import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Density
 
 private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
@@ -471,33 +474,40 @@ private fun GlassNavBar(navController: NavHostController) {
                 .clip(CircleShape)
                 .background(GlassDefaults.selectedFill()),
         )
-        Row(Modifier.fillMaxSize()) {
-            TopLevel.entries.forEachIndexed { index, item ->
-                val selected = index == selectedIndex
-                val color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .selectable(
-                            selected = selected,
-                            interactionSource = null,
-                            indication = null,
-                            role = Role.Tab,
-                        ) { navController.openTab(item.route) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(if (selected) item.selected else item.unselected, contentDescription = null, tint = color)
-                    Text(text = stringResource(item.label), style = MaterialTheme.typography.labelSmall, color = color)
+        // La barra mide lo mismo con cualquier tamaño de letra: sus etiquetas crecen hasta 1.3× y no se cortan.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NAV_MAX_FONT_SCALE))) {
+            Row(Modifier.fillMaxSize()) {
+                TopLevel.entries.forEachIndexed { index, item ->
+                    val selected = index == selectedIndex
+                    val color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                    val interaction = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .interactionStates(interaction, CircleShape)
+                            .selectable(
+                                selected = selected,
+                                interactionSource = interaction,
+                                indication = null,
+                                role = Role.Tab,
+                            ) { navController.openTab(item.route) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(if (selected) item.selected else item.unselected, contentDescription = null, tint = color)
+                        Text(text = stringResource(item.label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+                    }
                 }
-            }
+        }
         }
     }
 }
 
 private val NAV_INNER_PADDING = 4.dp
+private const val NAV_MAX_FONT_SCALE = 1.3f
 
 private const val PLAYER_ANIMATION_MS = 250
 private const val SCREEN_ANIMATION_MS = SCREEN_FADE_MS

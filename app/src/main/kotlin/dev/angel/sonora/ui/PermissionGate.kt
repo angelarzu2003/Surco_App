@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +30,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.glass.AmbientBackground
+import dev.angel.sonora.core.ui.component.PrimaryButton
 
 private val audioPermission: String
     get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -77,13 +77,13 @@ fun PermissionGate(onGranted: () -> Unit, content: @Composable () -> Unit) {
             ),
             action = {
                 if (permanentlyDenied) {
-                    Button(onClick = {
+                    PrimaryButton(onClick = {
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                         )
                     }) { Text(stringResource(R.string.action_open_app_settings)) }
                 } else {
-                    Button(onClick = { launcher.launch(audioPermission) }) {
+                    PrimaryButton(onClick = { launcher.launch(audioPermission) }) {
                         Text(stringResource(R.string.action_grant_permission))
                     }
                 }

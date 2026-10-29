@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,6 +85,7 @@ import dev.angel.sonora.core.ui.navigation.fadeWithoutLayer
 import dev.angel.sonora.core.ui.theme.Dimens
 import kotlin.math.sign
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
 
 @Composable
 fun LibraryRoute(
@@ -317,7 +317,7 @@ private val LibraryTab.label: Int
 
 @Composable
 private fun Loading() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    SkeletonTrackList(Modifier.fillMaxSize())
 }
 
 @Composable

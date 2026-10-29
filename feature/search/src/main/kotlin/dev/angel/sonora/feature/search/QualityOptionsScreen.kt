@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
 
 /**
  * "Buscar canción y opciones de calidad" del plan: todas las versiones encontradas, la mejor arriba y resaltada,
@@ -86,17 +86,14 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
     ) { padding ->
         val options = state.options
         when {
-            options == null -> Column(
-                Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                CircularProgressIndicator()
+            // Buscar en todas las fuentes tarda unos segundos: el texto dice qué está pasando.
+            options == null -> Column(Modifier.fillMaxSize().padding(padding)) {
                 Text(
                     stringResource(R.string.options_searching),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
+                SkeletonTrackList(rows = 4)
             }
 
             options.isEmpty() -> EmptyState(

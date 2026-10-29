@@ -61,7 +61,7 @@
     <string name="home_recently_added">Agregadas recientemente</string>
     <string name="home_your_playlists">Tus listas</string>
     <string name="home_empty_title">Aún no hay música</string>
-    <string name="home_empty_message">Copia archivos de música a tu teléfono (FLAC, MP3, AAC, Opus…) y aparecerán aquí.</string>
+    <string name="home_empty_message">Copia música a tu teléfono y aparecerá aquí.</string>
 
     <!-- Biblioteca -->
     <string name="library_playlists">Listas</string>
@@ -87,7 +87,7 @@
     <string name="playlist_description">Descripción (opcional)</string>
     <string name="playlist_deleted">Se eliminó “%s”</string>
     <string name="playlist_entry_removed">Se quitó “%s”</string>
-    <string name="playlist_empty">Esta lista está vacía. Agrega canciones desde el menú ⋮ de cualquier canción.</string>
+    <string name="playlist_empty">Lista vacía. Agrega canciones desde su menú ⋮.</string>
     <string name="playlist_save_to">Guardar en lista</string>
     <string name="playlist_change_cover">Cambiar portada</string>
     <string name="playlist_remove_cover">Quitar portada</string>
@@ -157,7 +157,7 @@
 
     <!-- Permisos -->
     <string name="permission_title">Tu música, en tu teléfono</string>
-    <string name="permission_message">Para mostrar y reproducir tus archivos de audio se necesita el permiso “Música y audio”. No se pide acceso a fotos, contactos ni ubicación.</string>
+    <string name="permission_message">Sonora necesita el permiso “Música y audio” para ver tus canciones. Nada más.</string>
     <string name="permission_denied_message">El permiso está desactivado. Actívalo en Ajustes → Permisos → Música y audio.</string>
 
     <!-- Streaming -->
@@ -168,7 +168,6 @@
     <string name="source_jamendo">Jamendo</string>
     <string name="source_youtube">YouTube</string>
     <string name="filter_online">En línea</string>
-    <string name="search_online_loading">Buscando en línea…</string>
     <string name="search_online_failed">No respondió: %s</string>
     <string name="online_open_error">No se pudo abrir la canción</string>
     <string name="explore_genres">Géneros y ánimos</string>
@@ -199,7 +198,7 @@
     <string name="download_removed">Descarga eliminada</string>
     <string name="settings_online">Fuentes en línea</string>
     <string name="settings_audius_desc">Catálogo abierto de artistas independientes</string>
-    <string name="settings_jamendo_desc">Música Creative Commons. Necesita un client_id gratuito de devportal.jamendo.com</string>
+    <string name="settings_jamendo_desc">Música Creative Commons · necesita un client_id gratuito</string>
     <string name="settings_jamendo_client_id">Client ID de Jamendo</string>
     <string name="settings_youtube_desc">Cadena de respaldo A–D con autorreparación</string>
     <string name="settings_newpipe">Plan A · NewPipe (dentro de la app)</string>
@@ -217,17 +216,17 @@
     <string name="settings_diagnostics_desc">Estado de cada plan de la cadena</string>
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_technical_mode">Modo técnico</string>
-    <string name="settings_technical_mode_desc">Muestra las opciones avanzadas: servidores de YouTube, claves de API, offload, USB bit-perfect, cifrado, caché y diagnóstico.</string>
+    <string name="settings_technical_mode_desc">Muestra servidores, claves de API y opciones de audio avanzadas</string>
     <string name="action_find_artwork">Buscar carátula</string>
     <string name="artwork_found">Carátula de “%s” descargada</string>
     <string name="artwork_not_found">No se encontró la carátula de “%s”</string>
     <string name="settings_find_artwork">Buscar carátulas de todas las canciones</string>
-    <string name="settings_find_artwork_desc">Revisa todas las canciones del teléfono, una por una: reconoce cada una por su nombre (aunque el archivo se llame “y2mate.com - artista_cancion”), descarga su carátula y le pone su nombre original. Las que no se reconozcan se quedan con su propia imagen o con la de Sonora.</string>
+    <string name="settings_find_artwork_desc">Reconoce tus canciones y les pone portada y nombre original</string>
     <string name="settings_find_artwork_starting">Preparando la lista de canciones…</string>
     <string name="settings_find_artwork_running">Canción %1$d de %2$d: %3$s</string>
-    <string name="settings_find_artwork_done">Listo: %1$d reconocidas con su carátula, %2$d con su propia imagen y %3$d con la de Sonora.</string>
-    <string name="settings_find_artwork_done_pending">Listo: %1$d reconocidas con su carátula, %2$d con su propia imagen, %3$d con la de Sonora y %4$d sin revisar por fallas de conexión (toca para reintentarlas).</string>
-    <string name="settings_find_artwork_paused">Pausada en %1$d de %2$d: no hay respuesta de internet. Se reanuda sola en unos minutos (o toca para reintentar).</string>
+    <string name="settings_find_artwork_done">Listo: %1$d con portada · %2$d con su imagen · %3$d sin portada</string>
+    <string name="settings_find_artwork_done_pending">Listo: %1$d con portada · %2$d con su imagen · %3$d sin portada · %4$d pendientes (toca para reintentar)</string>
+    <string name="settings_find_artwork_paused">En pausa (%1$d de %2$d): sin internet. Se reanuda sola o toca para reintentar</string>
     <string name="settings_find_artwork_offline">Sin conexión: conéctate a internet para buscar carátulas.</string>
     <string name="diag_off">Apagado</string>
     <string name="diag_closed">Funcionando</string>
@@ -277,7 +276,7 @@
     <string name="quality_downloaded">descargada</string>
     <string name="quality_codecs_supported">Codecs Bluetooth del teléfono: %s</string>
     <string name="quality_codecs_permission">Ver qué codecs soporta tu teléfono</string>
-    <string name="quality_codec_help">Android elige el codec con tus audífonos; una app no puede forzarlo. Para LDAC o LHDC: Opciones de desarrollador → Códec de audio Bluetooth → LDAC, con “Optimizado para calidad de audio (990 kbps)”.</string>
+    <string name="quality_codec_help">Android elige el códec Bluetooth; Sonora no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>
     <string name="quality_lossy_warning">La calidad real está limitada por el archivo: %s es con pérdida.</string>
     <string name="action_find_better">Buscar mejor versión</string>
     <string name="quality_tap_hint">Ver detalle de calidad</string>
@@ -292,7 +291,6 @@
     <string name="action_quality_options">Opciones de calidad</string>
     <string name="options_offline">Sin conexión: solo se muestra lo que ya está en el teléfono.</string>
     <string name="player_lyrics">Letra</string>
-    <string name="lyrics_loading">Buscando la letra…</string>
     <string name="lyrics_none">No se encontró la letra de esta canción.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_close">Cerrar letra</string>
@@ -303,11 +301,11 @@
     <string name="settings_normalize">Normalizar volumen</string>
     <string name="settings_normalize_desc">Usa la ganancia ReplayGain del archivo para que todas suenen parejo</string>
     <string name="settings_bit_perfect">Salida bit-perfect por USB</string>
-    <string name="settings_bit_perfect_desc">Android 14+ con DAC USB: el audio sale sin mezclar, remuestrear ni efectos (el ecualizador se pausa)</string>
+    <string name="settings_bit_perfect_desc">Con DAC USB (Android 14+): audio sin procesar; pausa el ecualizador</string>
     <string name="eq_enabled">Activar ecualizador</string>
     <string name="eq_preamp">Preamplificación</string>
     <string name="eq_reset">Restablecer</string>
-    <string name="eq_hint">Si subes varias bandas, baja la preamplificación para que no sature. Se aplica en coma flotante, sin bajar la resolución del archivo.</string>
+    <string name="eq_hint">Si subes varias bandas, baja la preamplificación para evitar saturación.</string>
     <string name="eq_db">%s dB</string>
     <string name="eq_band_hz">%s Hz</string>
     <string name="eq_band_khz">%s kHz</string>
@@ -353,7 +351,7 @@
     <string name="mood_focus">Concentración</string>
     <string name="mood_party">Fiesta</string>
     <string name="mood_title">Para %s</string>
-    <string name="mood_empty">Analiza tu biblioteca (Ajustes → Tus datos) para usar los estados de ánimo sin conexión</string>
+    <string name="mood_empty">Analiza tu biblioteca en Ajustes → Tus datos para usar los estados de ánimo</string>
     <string name="home_onboarding_title">Cuéntanos qué te gusta</string>
     <string name="home_onboarding_message">Elige algunos artistas y géneros para tus primeras recomendaciones.</string>
     <string name="home_onboarding_action">Elegir</string>
@@ -411,7 +409,7 @@
     <string name="reason_related">Se parece a %s, que escuchas</string>
     <string name="reason_time_of_day">Lo que sueles oír a esta hora</string>
     <string name="settings_automix">Automix (mezcla tipo DJ)</string>
-    <string name="settings_automix_desc">Mezcla en el pulso justo, iguala el tempo (±8 %) y deja entrar la siguiente sin silencio. Usa el análisis de audio.</string>
+    <string name="settings_automix_desc">Une canciones sin silencio, al ritmo de la música</string>
     <string name="queue_order_for_mix">Ordenar para mezclar</string>
     <string name="settings_ytdlp_pinned">Certificado del servicio fijado</string>
     <string name="settings_ytdlp_forget_pin">Tocar para olvidarlo (solo si lo renovaste)</string>
@@ -456,7 +454,7 @@
     <string name="recap_empty_message">Escucha unas canciones completas y aquí verás tu mes y tu año.</string>
     <string name="recap_period_empty">En este periodo no hay escuchas completas.</string>
     <string name="settings_encrypt_downloads">Cifrar descargas</string>
-    <string name="settings_encrypt_downloads_desc">Las nuevas descargas se guardan cifradas y se descifran al reproducir. Gasta algo más de batería en Hi-Res.</string>
+    <string name="settings_encrypt_downloads_desc">Cifra las nuevas descargas (gasta algo más de batería)</string>
     <string name="theme_pink">Rosa</string>
     <string name="theme_pink_desc">Rosa pastel tierno; elige la combinación abajo</string>
     <string name="search_recent">Búsquedas recientes</string>
@@ -496,14 +494,14 @@
     <string name="settings_licenses_desc">Bibliotecas y datos que hacen posible a Sonora</string>
     <string name="licenses_note">Sonora es de uso personal. Incluye NewPipe Extractor (GPL-3.0): su código fuente está en el enlace de abajo, y el de Sonora en este proyecto.</string>
     <string name="settings_offload">Ahorro de batería al escuchar</string>
-    <string name="settings_offload_desc">El chip de audio reproduce con la pantalla apagada y la CPU dormida (si el teléfono lo admite)</string>
+    <string name="settings_offload_desc">Ahorra batería con la pantalla apagada (si tu teléfono lo admite)</string>
     <string name="settings_offload_blocked">En pausa: apaga el ecualizador y la normalización para usarlo</string>
     <string name="settings_lastfm">Last.fm (clave de API, opcional)</string>
     <string name="settings_lastfm_desc">Más artistas similares para tus recomendaciones</string>
     <string name="visualizer_on">Encender visualizador</string>
     <string name="visualizer_off">Apagar visualizador</string>
     <string name="visualizer_permission_title">Visualizador</string>
-    <string name="visualizer_permission_body">Para dibujar barras que siguen la música, Android pide el permiso de grabar audio: así la app puede leer el sonido que ya está reproduciendo. Sonora no usa el micrófono ni graba nada.</string>
+    <string name="visualizer_permission_body">Android pide el permiso de grabar audio para que el visualizador lea el sonido que ya suena. Sonora no usa el micrófono.</string>
     <string name="visualizer_denied">Sin ese permiso el visualizador no puede funcionar</string>
     <string name="action_continue">Continuar</string>
     <string name="car_mode">Modo coche</string>
@@ -517,7 +515,7 @@
     <string name="tags_listening">Escuchando la canción para reconocerla…</string>
     <string name="tags_applying">Guardando las etiquetas en el archivo…</string>
     <string name="tags_done">Listo: el archivo ya tiene las etiquetas nuevas.</string>
-    <string name="tags_needs_key">Para reconocer canciones por su sonido agrega tu clave gratuita de AcoustID (acoustid.org/new-application) en Ajustes → Fuentes en línea.</string>
+    <string name="tags_needs_key">Agrega tu clave gratuita de AcoustID en Ajustes → Fuentes en línea.</string>
     <string name="tags_not_found">AcoustID no reconoce esta canción.</string>
     <string name="tags_failed">No se pudo: %1$s</string>
     <string name="tags_apply">Aplicar al archivo</string>
@@ -527,4 +525,7 @@
     <string name="settings_key_included">Incluida en Sonora · toca para usar la tuya</string>
     <string name="settings_acoustid_desc">Reconocer canciones por su sonido para corregir etiquetas</string>
     <string name="tags_invalid_key">AcoustID no aceptó la clave: revísala en Ajustes → Fuentes en línea.</string>
+    <string name="a11y_now_playing">Sonando ahora</string>
+    <string name="a11y_unavailable_offline">No disponible sin conexión</string>
+    <string name="a11y_loading">Cargando</string>
 </resources>

@@ -33,12 +33,9 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +87,9 @@ import dev.angel.sonora.core.ui.theme.Dimens
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import dev.angel.sonora.core.ui.component.PrimaryButton
+import dev.angel.sonora.core.ui.component.SecondaryButton
+import dev.angel.sonora.core.ui.component.SkeletonCollection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,7 +210,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     ) { padding ->
         val playlist = state.playlist
         if (state.loading || playlist == null) {
-            Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+            SkeletonCollection(Modifier.padding(padding))
             return@Scaffold
         }
         ReorderableEntries(
@@ -418,11 +418,11 @@ private fun PlaylistHeader(playlist: Playlist, entries: List<PlaylistEntry>, onP
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onPlay, enabled = entries.isNotEmpty()) {
+            PrimaryButton(onClick = onPlay, enabled = entries.isNotEmpty()) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                 Text(stringResource(R.string.action_play), modifier = Modifier.padding(start = 8.dp))
             }
-            FilledTonalButton(onClick = onShuffle, enabled = entries.isNotEmpty()) {
+            SecondaryButton(onClick = onShuffle, enabled = entries.isNotEmpty()) {
                 Icon(Icons.Rounded.Shuffle, contentDescription = null)
                 Text(stringResource(R.string.action_shuffle), modifier = Modifier.padding(start = 8.dp))
             }

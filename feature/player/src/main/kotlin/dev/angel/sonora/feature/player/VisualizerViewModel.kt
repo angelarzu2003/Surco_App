@@ -8,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +46,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.ui.component.SonoraDialog
 
 @HiltViewModel
 class VisualizerViewModel @Inject constructor(private val settings: SettingsRepository, private val spectrum: AudioSpectrum) : ViewModel() {
@@ -98,7 +98,7 @@ internal fun VisualizerButton(viewModel: VisualizerViewModel = hiltViewModel()) 
         tint = if (enabled) MaterialTheme.colorScheme.primary else null,
     )
     if (explaining) {
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { explaining = false },
             title = { Text(stringResource(R.string.visualizer_permission_title)) },
             text = { Text(stringResource(R.string.visualizer_permission_body)) },

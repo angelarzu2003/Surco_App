@@ -18,8 +18,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -58,6 +56,8 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.ui.component.PrimaryButton
+import dev.angel.sonora.core.ui.component.SkeletonLines
 
 /** Resumen mensual y anual (plan, extras de la Fase 6). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,9 +77,7 @@ fun RecapRoute(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) 
         },
     ) { padding ->
         when {
-            state.periods.isEmpty() && state.loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            state.periods.isEmpty() && state.loading -> SkeletonLines(Modifier.padding(padding).padding(24.dp))
 
             state.periods.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.Insights,
@@ -118,7 +116,7 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, m
         item(key = "recap") {
             when {
                 recap == null || (state.loading && recap.period != state.selected) ->
-                    Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator() }
+                    SkeletonLines(Modifier.padding(24.dp), lines = 5)
 
                 recap.isEmpty -> Text(
                     stringResource(R.string.recap_period_empty),
@@ -149,7 +147,7 @@ private fun ShareableRecap(recap: Recap) {
                 drawLayer(layer)
             },
         )
-        Button(
+        PrimaryButton(
             onClick = { scope.launch { shareRecapImage(context, layer.toImageBitmap(), chooserTitle) } },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {

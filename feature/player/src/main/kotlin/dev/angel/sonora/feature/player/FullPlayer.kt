@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -386,18 +387,19 @@ private fun PlayerDetails(
     }
 }
 
+/** Interruptores: TalkBack dice "Me gusta, activado" en vez de un botón que cambia de nombre. */
 @Composable
 private fun FeedbackButtons(feedback: Feedback?, onLike: () -> Unit, onDislike: () -> Unit) {
-    IconButton(onClick = onDislike) {
+    IconToggleButton(checked = feedback == Feedback.DISLIKE, onCheckedChange = { onDislike() }) {
         if (feedback == Feedback.DISLIKE) {
             Icon(Icons.Rounded.ThumbDown, stringResource(R.string.action_dislike))
         } else {
             Icon(Icons.Outlined.ThumbDown, stringResource(R.string.action_dislike))
         }
     }
-    IconButton(onClick = onLike) {
+    IconToggleButton(checked = feedback == Feedback.LIKE, onCheckedChange = { onLike() }) {
         if (feedback == Feedback.LIKE) {
-            Icon(Icons.Rounded.ThumbUp, stringResource(R.string.action_unlike), tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.ThumbUp, stringResource(R.string.action_like), tint = MaterialTheme.colorScheme.primary)
         } else {
             Icon(Icons.Outlined.ThumbUp, stringResource(R.string.action_like))
         }

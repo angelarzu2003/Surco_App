@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,6 +57,9 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.recap.RecapCard
+import dev.angel.sonora.core.ui.component.PrimaryButton
+import dev.angel.sonora.core.ui.component.SkeletonFeed
+import androidx.compose.ui.platform.LocalDensity
 
 @Composable
 fun HomeRoute(
@@ -112,9 +114,7 @@ fun HomeScreen(
         },
     ) { padding ->
         when {
-            state.loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            state.loading -> SkeletonFeed(Modifier.padding(padding))
 
             state.isEmpty -> EmptyState(
                 icon = Icons.Rounded.LibraryMusic,
@@ -125,7 +125,7 @@ fun HomeScreen(
                     if (state.scanning) {
                         CircularProgressIndicator()
                     } else {
-                        Button(onClick = onRescan) { Text(stringResource(R.string.action_rescan)) }
+                        PrimaryButton(onClick = onRescan) { Text(stringResource(R.string.action_rescan)) }
                     }
                 },
             )
@@ -209,9 +209,11 @@ private fun HomeContent(
 @Composable
 internal fun QuickPicks(tracks: List<Track>, onPlay: (Int) -> Unit) {
     val actions = LocalTrackActions.current
+    // Con letra grande (Accesibilidad → Tamaño de fuente) las filas crecen para que quepa el subtítulo.
+    val textGrowth = LocalDensity.current.fontScale.coerceIn(1f, MAX_ROW_GROWTH)
     LazyHorizontalGrid(
         rows = GridCells.Fixed(QUICK_PICK_ROWS),
-        modifier = Modifier.height(QUICK_PICK_ROW_HEIGHT * QUICK_PICK_ROWS),
+        modifier = Modifier.height(QUICK_PICK_ROW_HEIGHT * textGrowth * QUICK_PICK_ROWS),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id.value }) { index, track ->
             TrackRow(
@@ -265,6 +267,7 @@ private fun PlaylistCarousel(playlists: List<Playlist>, onOpen: (PlaylistId) -> 
 
 private const val QUICK_PICK_ROWS = 4
 private val QUICK_PICK_ROW_HEIGHT = 64.dp
+private const val MAX_ROW_GROWTH = 1.7f
 private val QUICK_PICK_WIDTH = 320.dp
 
 private const val DIMMED_ALPHA = 0.38f

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- La versión experimental se distingue en el lanzador: otro nombre y el ícono sobre morado. -->
+    <string name="app_name" translatable="false">Sonora Exp</string>
+    <color name="ic_launcher_background">#5B21B6</color>
+</resources>

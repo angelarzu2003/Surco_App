@@ -76,6 +76,14 @@ android {
             matchingFallbacks += "release"
             proguardFile("benchmark-rules.pro")
         }
+        // Versión experimental (rama experimental/ui): igual que release, pero otra app en el teléfono ("Sonora Exp",
+        // dev.angel.sonora.experimental) que se instala junto a la estable. Volver atrás = desinstalarla.
+        create("experimental") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".experimental"
+            versionNameSuffix = "-exp"
+            matchingFallbacks += "release"
+        }
     }
 }
 

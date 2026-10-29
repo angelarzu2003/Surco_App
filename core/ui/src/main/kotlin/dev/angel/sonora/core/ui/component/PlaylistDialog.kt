@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,12 +37,12 @@ fun PlaylistDialog(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
-                OutlinedTextField(
+                SonoraTextField(
                     value = name,
                     onValueChange = { name = it.take(MAX_NAME_LENGTH) },
                     label = { Text(stringResource(R.string.playlist_name)) },
@@ -53,7 +51,7 @@ fun PlaylistDialog(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                SonoraTextField(
                     value = description,
                     onValueChange = { description = it.take(MAX_DESCRIPTION_LENGTH) },
                     label = { Text(stringResource(R.string.playlist_description)) },

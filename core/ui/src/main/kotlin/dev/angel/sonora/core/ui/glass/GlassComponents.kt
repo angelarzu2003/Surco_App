@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -84,6 +85,7 @@ fun LiquidButton(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
     contentColor: Color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onBackground else Color.White,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -92,7 +94,8 @@ fun LiquidButton(
         Row(
             modifier = modifier
                 .liquidGlass(CircleShape, GlassWeight.Control, tint = tint, pressProgress = press)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+                .interactionStates(interaction, CircleShape, enabled)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
                 .height(Dimens.MinTouchTarget)
                 .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -116,18 +119,18 @@ fun LiquidIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val press = rememberPressProgress(interaction)
-    Box(
-        modifier = modifier
-            .size(size)
-            .liquidGlass(CircleShape, GlassWeight.Control, pressProgress = press)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = (tint ?: MaterialTheme.colorScheme.onBackground).copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
-        )
+    // El vidrio mide 44 dp, pero el área que se puede tocar llega a los 48 dp que pide la accesibilidad.
+    Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .liquidGlass(CircleShape, GlassWeight.Control, pressProgress = press)
+                .interactionStates(interaction, CircleShape, enabled)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = icon, contentDescription = contentDescription, tint = tint ?: MaterialTheme.colorScheme.onBackground)
+        }
     }
 }
 
@@ -147,6 +150,7 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
     }
     Box(
         modifier = base
+            .interactionStates(interaction, CircleShape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
             .heightIn(min = Dimens.MinTouchTarget - 8.dp)
@@ -186,7 +190,6 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 
 private val ICON_BUTTON_SIZE = 44.dp
 private val HAIRLINE = 0.5.dp
-private const val DISABLED_ALPHA = 0.38f
 private const val CARD_FILL_ALPHA = 0.05f
 private const val CARD_BORDER_ALPHA = 0.08f
 private const val CARD_FILL_PASTEL = 0.6f

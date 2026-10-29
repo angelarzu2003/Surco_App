@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -45,6 +44,7 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import java.util.Locale
+import dev.angel.sonora.core.ui.component.SkeletonLines
 
 /** Estado de cada plan de la cadena, para ver qué pasa sin conectar el teléfono a la computadora. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +66,7 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
     ) { padding ->
         val list = statuses
         if (list == null) {
-            Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+            SkeletonLines(Modifier.padding(padding).padding(24.dp), lines = 6)
             return@Scaffold
         }
         LazyColumn(

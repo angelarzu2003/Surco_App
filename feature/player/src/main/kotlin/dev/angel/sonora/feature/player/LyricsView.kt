@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.component.SkeletonLines
 
 /**
  * Letra a pantalla completa (extra "Letras y karaoke" del plan): la línea actual resaltada y centrada,
@@ -65,10 +65,7 @@ internal fun LyricsView(
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (state) {
-                LyricsUiState.Hidden, LyricsUiState.Loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Note(stringResource(R.string.lyrics_loading))
-                }
+                LyricsUiState.Hidden, LyricsUiState.Loading -> SkeletonLines(Modifier.padding(horizontal = 24.dp))
 
                 LyricsUiState.NotFound -> Note(stringResource(R.string.lyrics_none))
 

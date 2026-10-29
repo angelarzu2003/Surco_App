@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -48,10 +50,12 @@ class SearchViewModel @Inject constructor(
         .mapLatest { library.search(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
+    /** Cada "Reintentar" vuelve a preguntar a los catálogos con el mismo texto. */
+    private val onlineRetries = MutableStateFlow(0)
+
     /** Más espera que la local: cada letra no debe ser una petición a cada catálogo. */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-    val online: StateFlow<OnlineState> = query
-        .debounce(ONLINE_DEBOUNCE_MS)
+    val online: StateFlow<OnlineState> = combine(query.debounce(ONLINE_DEBOUNCE_MS), onlineRetries) { text, _ -> text }
         .transformLatest { text ->
             val trimmed = text.trim()
             if (trimmed.length < MIN_ONLINE_QUERY) {
@@ -104,6 +108,10 @@ class SearchViewModel @Inject constructor(
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    fun retryOnline() {
+        onlineRetries.value++
+    }
 
     fun onQueryChange(value: String) {
         savedState[KEY_QUERY] = value

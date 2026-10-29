@@ -20,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +58,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.ui.component.PrimaryButton
+import dev.angel.sonora.core.ui.component.SonoraSheet
 
 sealed interface TagFixState {
     data object Listening : TagFixState
@@ -133,7 +134,7 @@ fun TagFixSheet(track: Track, onDismiss: () -> Unit, viewModel: TagFixViewModel 
     }
     val context = LocalContext.current
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.tags_title),
@@ -161,10 +162,10 @@ fun TagFixSheet(track: Track, onDismiss: () -> Unit, viewModel: TagFixViewModel 
 
                     is TagIdentification.Found -> {
                         result.suggestions.forEach { suggestion -> SuggestionRow(suggestion, suggestion == chosen) { chosen = suggestion } }
-                        Button(
+                        PrimaryButton(
                             enabled = chosen != null,
                             onClick = {
-                                val tags = chosen ?: return@Button
+                                val tags = chosen ?: return@PrimaryButton
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                     val request = MediaStore.createWriteRequest(context.contentResolver, listOf(Uri.parse(track.uri)))
                                     askWrite.launch(IntentSenderRequest.Builder(request.intentSender).build())

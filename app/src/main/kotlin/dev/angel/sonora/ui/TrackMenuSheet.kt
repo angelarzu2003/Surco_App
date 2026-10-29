@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -46,6 +45,7 @@ import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityDescription
 import dev.angel.sonora.core.ui.format.reasonText
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.component.SonoraSheet
 
 /** Menú ⋮ de una canción. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +74,7 @@ fun TrackMenuSheet(
     /** Si la canción vino del recomendador, por qué (se muestra bajo el título). */
     reason: RecommendationReason? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding()) {
             ListItem(
                 headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },

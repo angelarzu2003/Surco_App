@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import dev.angel.sonora.core.ui.format.qualityLevelLabel
 import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.component.SonoraSheet
 
 /**
  * Detalle de la calidad real (plan, "Al tocar la etiqueta"): formato, resolución, tamaño, de dónde viene y por
@@ -61,7 +61,7 @@ internal fun QualityDetailsSheet(
     val codec = track.codec
     val level = track.quality
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.navigationBarsPadding().padding(horizontal = Dimens.ScreenPadding).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

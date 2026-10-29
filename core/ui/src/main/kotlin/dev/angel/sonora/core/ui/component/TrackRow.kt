@@ -21,6 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -112,11 +117,24 @@ private fun TrackRowLayout(
 ) {
     // Seleccionada: un velo translúcido (no un bloque sólido), para que el fondo de vidrio se siga viendo.
     val background = if (selected) MaterialTheme.colorScheme.onBackground.copy(alpha = SELECTED_ALPHA) else Color.Transparent
+    // TalkBack lee la fila como un solo elemento ("Aftermath, Caravan Palace · 3:06, sonando ahora") y ofrece
+    // "Más opciones" como acción de la misma fila, sin tener que buscar el botón.
+    val state = when {
+        isCurrent -> stringResource(R.string.a11y_now_playing)
+        dimmed -> stringResource(R.string.a11y_unavailable_offline)
+        else -> null
+    }
+    val moreLabel = stringResource(R.string.action_more)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(background)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics {
+                state?.let { stateDescription = it }
+                if (selected) this.selected = true
+                onMoreClick?.let { more -> customActions = listOf(CustomAccessibilityAction(moreLabel) { more().let { true } }) }
+            }
             .alpha(if (dimmed) DIMMED_ALPHA else 1f)
             .padding(start = Dimens.ScreenPadding, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

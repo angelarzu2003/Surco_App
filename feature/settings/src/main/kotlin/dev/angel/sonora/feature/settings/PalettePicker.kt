@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -58,6 +57,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
+import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /** Combinaciones del tema Rosa y "Tu color" (rueda de color). */
 @Composable
@@ -145,7 +145,7 @@ private fun ColorWheelDialog(initial: Color, onDismiss: () -> Unit, onConfirm: (
     val preview = remember(chosen) { PastelColors.fromCustom(chosen).scheme }
     val wheelLabel = stringResource(R.string.palette_wheel)
 
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.palette_custom_title)) },
         text = {

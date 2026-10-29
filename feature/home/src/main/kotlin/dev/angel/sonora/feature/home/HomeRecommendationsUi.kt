@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,8 +31,9 @@ import dev.angel.sonora.core.ui.format.mixTitle
 import dev.angel.sonora.core.ui.format.moodLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
-import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
+import dev.angel.sonora.core.ui.component.PrimaryButton
 
 /** Chips de estado de ánimo arriba de Inicio, como en YouTube Music. */
 @Composable
@@ -52,7 +52,7 @@ internal fun MoodSection(state: MoodState) {
     val actions = LocalTrackActions.current
     val mix = state.mix
     when {
-        mix == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
+        mix == null -> SkeletonTrackList(rows = 3)
 
         mix.tracks.isEmpty() -> Text(
             stringResource(R.string.mood_empty),
@@ -80,7 +80,7 @@ internal fun OnboardingCard(onOpen: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            LiquidButton(onClick = onOpen, modifier = Modifier.padding(top = 4.dp)) {
+            PrimaryButton(onClick = onOpen, modifier = Modifier.padding(top = 4.dp)) {
                 Text(stringResource(R.string.home_onboarding_action))
             }
         }

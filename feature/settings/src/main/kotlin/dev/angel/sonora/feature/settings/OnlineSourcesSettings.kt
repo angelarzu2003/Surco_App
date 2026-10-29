@@ -4,14 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +30,8 @@ import dev.angel.sonora.core.domain.model.DownloadStorage
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.format.formatStorage
+import dev.angel.sonora.core.ui.component.SonoraTextField
+import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /** Qué texto se está editando en el diálogo. */
 private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, PIPED_URL, LASTFM_KEY, ACOUSTID_KEY }
@@ -210,11 +210,11 @@ private fun TextFieldDialog(
     var value by remember { mutableStateOf(initial) }
     // Solo HTTPS: el tráfico sin cifrar está bloqueado en toda la app.
     val invalid = isUrl && value.isNotBlank() && !value.trim().startsWith("https://")
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            SonoraTextField(
                 value = value,
                 onValueChange = { value = it },
                 singleLine = true,

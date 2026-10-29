@@ -12,6 +12,10 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,8 +26,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 
 /**
- * Portada con un ícono de respaldo detrás: si la imagen no existe o falla, se ve el ícono
- * sin parpadeos ni estados intermedios.
+ * Portada. Mientras se carga late como esqueleto; si no hay imagen o falla, se ve el ícono [placeholder]. Las que ya
+ * están en memoria aparecen sin pasar por el esqueleto.
  */
 @Composable
 fun Artwork(
@@ -33,27 +37,36 @@ fun Artwork(
     shape: Shape = MaterialTheme.shapes.small,
     placeholder: ImageVector = Icons.Rounded.MusicNote,
 ) {
+    var status by remember(model) { mutableStateOf(if (model == null) ArtworkStatus.MISSING else ArtworkStatus.LOADING) }
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(if (status == ArtworkStatus.LOADING) Modifier.skeleton(RectangleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = placeholder,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (status == ArtworkStatus.MISSING) {
+            Icon(
+                imageVector = placeholder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (model != null) {
             AsyncImage(
                 model = model,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                onLoading = { status = ArtworkStatus.LOADING },
+                onSuccess = { status = ArtworkStatus.SHOWN },
+                onError = { status = ArtworkStatus.MISSING },
             )
         }
     }
 }
+
+private enum class ArtworkStatus { LOADING, SHOWN, MISSING }
 
 /** El collage es de 2×2 portadas. */
 private const val COLLAGE_SIDE = 2

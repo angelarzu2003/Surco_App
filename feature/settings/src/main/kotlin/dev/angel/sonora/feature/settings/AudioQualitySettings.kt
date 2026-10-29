@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
@@ -25,6 +24,7 @@ import dev.angel.sonora.core.domain.model.EqPreset
 import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /**
  * Ajustes → Calidad de audio: un perfil para escuchar en línea y otro para descargar. La descarga del audio al chip
@@ -131,7 +131,7 @@ private fun ProfileRow(title: String, profile: QualityProfile, onClick: () -> Un
 
 @Composable
 private fun ProfileDialog(title: String, selected: QualityProfile, onDismiss: () -> Unit, onSelect: (QualityProfile) -> Unit) {
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

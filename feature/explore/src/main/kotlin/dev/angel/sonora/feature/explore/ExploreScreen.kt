@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -54,6 +53,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
 
 @Composable
 fun ExploreRoute(
@@ -104,7 +104,7 @@ fun ExploreScreen(
     ) { padding ->
         val sources = state.sources
         when {
-            sources == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+            sources == null -> SkeletonTrackList(Modifier.padding(padding))
 
             state.offline -> EmptyState(
                 icon = Icons.Rounded.CloudOff,
@@ -142,7 +142,7 @@ private fun LazyListScope.trendingSection(section: TrendingSection, onRetry: () 
     item(key = "h_${section.source.key}") { SectionHeader(stringResource(R.string.explore_trending, sourceLabel(section.source))) }
     when (val state = section.state) {
         SectionState.Loading -> item(key = "l_${section.source.key}") {
-            Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) }
+            SkeletonTrackList(rows = 4)
         }
 
         SectionState.Failed -> item(key = "f_${section.source.key}") {

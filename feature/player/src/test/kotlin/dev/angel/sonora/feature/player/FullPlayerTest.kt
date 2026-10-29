@@ -1,6 +1,7 @@
 package dev.angel.sonora.feature.player
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -64,7 +65,8 @@ class FullPlayerTest {
 
         compose.onNodeWithContentDescription("Me gusta").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Quitar Me gusta").assertIsDisplayed()
+        // Es un interruptor: TalkBack dice "Me gusta, activado".
+        compose.onNodeWithContentDescription("Me gusta").assertIsOn()
 
         compose.onNodeWithContentDescription("Minimizar reproductor").performClick()
         compose.waitForIdle()

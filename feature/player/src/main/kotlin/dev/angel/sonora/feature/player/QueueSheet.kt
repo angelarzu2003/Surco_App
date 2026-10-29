@@ -60,6 +60,7 @@ import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import dev.angel.sonora.core.ui.component.SonoraSheet
 
 /** "A continuación": ver la cola, reordenar arrastrando y quitar deslizando. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +91,7 @@ internal fun QueueSheet(
     val moveUp = stringResource(R.string.action_move_up)
     val moveDown = stringResource(R.string.action_move_down)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.player_up_next),
@@ -110,7 +111,7 @@ internal fun QueueSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp),
             )
-            return@ModalBottomSheet
+            return@SonoraSheet
         }
         LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
             itemsIndexed(items, key = { _, item -> item.key }) { index, item ->

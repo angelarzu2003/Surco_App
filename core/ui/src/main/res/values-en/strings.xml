@@ -59,7 +59,7 @@
     <string name="home_recently_added">Recently added</string>
     <string name="home_your_playlists">Your playlists</string>
     <string name="home_empty_title">No music yet</string>
-    <string name="home_empty_message">Copy music files to your phone (FLAC, MP3, AAC, Opus…) and they will show up here.</string>
+    <string name="home_empty_message">Copy music to your phone and it will show up here.</string>
 
     <!-- Library -->
     <string name="library_playlists">Playlists</string>
@@ -85,7 +85,7 @@
     <string name="playlist_description">Description (optional)</string>
     <string name="playlist_deleted">Deleted “%s”</string>
     <string name="playlist_entry_removed">Removed “%s”</string>
-    <string name="playlist_empty">This playlist is empty. Add songs from the ⋮ menu of any song.</string>
+    <string name="playlist_empty">Empty playlist. Add songs from their ⋮ menu.</string>
     <string name="playlist_save_to">Save to playlist</string>
     <string name="playlist_change_cover">Change cover</string>
     <string name="playlist_remove_cover">Remove cover</string>
@@ -153,7 +153,7 @@
 
     <!-- Permissions -->
     <string name="permission_title">Your music, on your phone</string>
-    <string name="permission_message">The “Music and audio” permission is needed to show and play your audio files. No access to photos, contacts or location is requested.</string>
+    <string name="permission_message">Sonora needs the “Music and audio” permission to see your songs. Nothing else.</string>
     <string name="permission_denied_message">The permission is off. Turn it on in Settings → Permissions → Music and audio.</string>
 
     <!-- Streaming -->
@@ -164,7 +164,6 @@
     <string name="source_jamendo">Jamendo</string>
     <string name="source_youtube">YouTube</string>
     <string name="filter_online">Online</string>
-    <string name="search_online_loading">Searching online…</string>
     <string name="search_online_failed">Didn’t respond: %s</string>
     <string name="online_open_error">Couldn’t open the song</string>
     <string name="explore_genres">Genres and moods</string>
@@ -195,7 +194,7 @@
     <string name="download_removed">Download removed</string>
     <string name="settings_online">Online sources</string>
     <string name="settings_audius_desc">Open catalog of independent artists</string>
-    <string name="settings_jamendo_desc">Creative Commons music. Needs a free client_id from devportal.jamendo.com</string>
+    <string name="settings_jamendo_desc">Creative Commons music · needs a free client_id</string>
     <string name="settings_jamendo_client_id">Jamendo client ID</string>
     <string name="settings_youtube_desc">Self-healing A–D fallback chain</string>
     <string name="settings_newpipe">Plan A · NewPipe (in the app)</string>
@@ -213,17 +212,17 @@
     <string name="settings_diagnostics_desc">Status of each plan in the chain</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_technical_mode">Technical mode</string>
-    <string name="settings_technical_mode_desc">Shows advanced options: YouTube servers, API keys, offload, bit-perfect USB, encryption, cache and diagnostics.</string>
+    <string name="settings_technical_mode_desc">Shows servers, API keys and advanced audio options</string>
     <string name="action_find_artwork">Find artwork</string>
     <string name="artwork_found">Artwork for “%s” downloaded</string>
     <string name="artwork_not_found">No artwork found for “%s”</string>
     <string name="settings_find_artwork">Find artwork for all songs</string>
-    <string name="settings_find_artwork_desc">Checks every song on the phone, one by one: recognizes each one by its name (even if the file is called “y2mate.com - artist_song”), downloads its artwork and gives it its original name. Songs that aren\'t recognized keep their own picture or get Sonora\'s artwork.</string>
+    <string name="settings_find_artwork_desc">Recognizes your songs and adds their cover and original name</string>
     <string name="settings_find_artwork_starting">Preparing the list of songs…</string>
     <string name="settings_find_artwork_running">Song %1$d of %2$d: %3$s</string>
-    <string name="settings_find_artwork_done">Done: %1$d recognized with their artwork, %2$d with their own picture and %3$d with Sonora\'s artwork.</string>
-    <string name="settings_find_artwork_done_pending">Done: %1$d recognized with their artwork, %2$d with their own picture, %3$d with Sonora\'s artwork and %4$d not checked because of connection errors (tap to retry them).</string>
-    <string name="settings_find_artwork_paused">Paused at %1$d of %2$d: no answer from the internet. It resumes by itself in a few minutes (or tap to retry).</string>
+    <string name="settings_find_artwork_done">Done: %1$d with cover · %2$d with their own picture · %3$d without cover</string>
+    <string name="settings_find_artwork_done_pending">Done: %1$d with cover · %2$d with their own picture · %3$d without cover · %4$d pending (tap to retry)</string>
+    <string name="settings_find_artwork_paused">Paused (%1$d of %2$d): no internet. It resumes by itself, or tap to retry</string>
     <string name="settings_find_artwork_offline">No connection: connect to the internet to find artwork.</string>
     <string name="diag_off">Off</string>
     <string name="diag_closed">Working</string>
@@ -273,7 +272,7 @@
     <string name="quality_downloaded">downloaded</string>
     <string name="quality_codecs_supported">Phone Bluetooth codecs: %s</string>
     <string name="quality_codecs_permission">See which codecs your phone supports</string>
-    <string name="quality_codec_help">Android picks the codec with your headphones; apps can’t force it. For LDAC or LHDC: Developer options → Bluetooth audio codec → LDAC, with “Optimized for audio quality (990 kbps)”.</string>
+    <string name="quality_codec_help">Android picks the Bluetooth codec; Sonora can\'t force it. For LDAC: Developer options → Bluetooth audio codec.</string>
     <string name="quality_lossy_warning">The real quality is limited by the file: %s is lossy.</string>
     <string name="action_find_better">Find a better version</string>
     <string name="quality_tap_hint">Quality details</string>
@@ -288,7 +287,6 @@
     <string name="action_quality_options">Quality options</string>
     <string name="options_offline">Offline: only what’s already on your phone is shown.</string>
     <string name="player_lyrics">Lyrics</string>
-    <string name="lyrics_loading">Looking for the lyrics…</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_close">Close lyrics</string>
@@ -299,11 +297,11 @@
     <string name="settings_normalize">Normalize volume</string>
     <string name="settings_normalize_desc">Uses the file’s ReplayGain so every song plays at a similar volume</string>
     <string name="settings_bit_perfect">Bit-perfect USB output</string>
-    <string name="settings_bit_perfect_desc">Android 14+ with a USB DAC: audio goes out unmixed, unresampled and without effects (the equalizer pauses)</string>
+    <string name="settings_bit_perfect_desc">With a USB DAC (Android 14+): unprocessed audio; pauses the equalizer</string>
     <string name="eq_enabled">Enable equalizer</string>
     <string name="eq_preamp">Preamp</string>
     <string name="eq_reset">Reset</string>
-    <string name="eq_hint">If you raise several bands, lower the preamp so it doesn’t clip. It’s applied in floating point without lowering the file’s resolution.</string>
+    <string name="eq_hint">If you raise several bands, lower the preamp to avoid clipping.</string>
     <string name="eq_db">%s dB</string>
     <string name="eq_band_hz">%s Hz</string>
     <string name="eq_band_khz">%s kHz</string>
@@ -349,7 +347,7 @@
     <string name="mood_focus">Focus</string>
     <string name="mood_party">Party</string>
     <string name="mood_title">For %s</string>
-    <string name="mood_empty">Analyze your library (Settings → Your data) to use moods offline</string>
+    <string name="mood_empty">Analyze your library in Settings → Your data to use moods</string>
     <string name="home_onboarding_title">Tell us what you like</string>
     <string name="home_onboarding_message">Pick a few artists and genres for your first recommendations.</string>
     <string name="home_onboarding_action">Choose</string>
@@ -405,7 +403,7 @@
     <string name="reason_related">Similar to %s, which you listen to</string>
     <string name="reason_time_of_day">What you usually play at this time</string>
     <string name="settings_automix">Automix (DJ-style mixing)</string>
-    <string name="settings_automix_desc">Mixes on the beat, matches tempo (±8%) and brings the next song in without silence. Uses the audio analysis.</string>
+    <string name="settings_automix_desc">Blends songs with no silence, on the beat</string>
     <string name="queue_order_for_mix">Order for mixing</string>
     <string name="settings_ytdlp_pinned">Service certificate pinned</string>
     <string name="settings_ytdlp_forget_pin">Tap to forget it (only if you renewed it)</string>
@@ -448,7 +446,7 @@
     <string name="recap_empty_message">Play a few songs to the end and your month and year will show up here.</string>
     <string name="recap_period_empty">No full plays in this period.</string>
     <string name="settings_encrypt_downloads">Encrypt downloads</string>
-    <string name="settings_encrypt_downloads_desc">New downloads are stored encrypted and decrypted while playing. Uses a bit more battery with Hi-Res.</string>
+    <string name="settings_encrypt_downloads_desc">Encrypts new downloads (uses a bit more battery)</string>
     <string name="theme_pink">Pink</string>
     <string name="theme_pink_desc">Cute pastel pink; pick a combination below</string>
     <string name="search_recent">Recent searches</string>
@@ -488,14 +486,14 @@
     <string name="settings_licenses_desc">Libraries and data that make Sonora possible</string>
     <string name="licenses_note">Sonora is for personal use. It includes NewPipe Extractor (GPL-3.0): its source code is at the link below, and Sonora\'s is in this project.</string>
     <string name="settings_offload">Battery saver while listening</string>
-    <string name="settings_offload_desc">The audio chip plays with the screen off and the CPU asleep (if the phone supports it)</string>
+    <string name="settings_offload_desc">Saves battery with the screen off (if your phone supports it)</string>
     <string name="settings_offload_blocked">On hold: turn off the equalizer and normalization to use it</string>
     <string name="settings_lastfm">Last.fm (API key, optional)</string>
     <string name="settings_lastfm_desc">More similar artists for your recommendations</string>
     <string name="visualizer_on">Turn on visualizer</string>
     <string name="visualizer_off">Turn off visualizer</string>
     <string name="visualizer_permission_title">Visualizer</string>
-    <string name="visualizer_permission_body">To draw bars that follow the music, Android asks for the record audio permission so the app can read the sound it is already playing. Sonora doesn\'t use the microphone or record anything.</string>
+    <string name="visualizer_permission_body">Android asks for the record audio permission so the visualizer can read the sound already playing. Sonora doesn\'t use the microphone.</string>
     <string name="visualizer_denied">The visualizer can\'t work without that permission</string>
     <string name="action_continue">Continue</string>
     <string name="car_mode">Car mode</string>
@@ -509,7 +507,7 @@
     <string name="tags_listening">Listening to the song to recognize it…</string>
     <string name="tags_applying">Saving the tags to the file…</string>
     <string name="tags_done">Done: the file has the new tags.</string>
-    <string name="tags_needs_key">To recognize songs by their sound, add your free AcoustID key (acoustid.org/new-application) in Settings → Online sources.</string>
+    <string name="tags_needs_key">Add your free AcoustID key in Settings → Online sources.</string>
     <string name="tags_not_found">AcoustID doesn\'t recognize this song.</string>
     <string name="tags_failed">Couldn\'t do it: %1$s</string>
     <string name="tags_apply">Apply to the file</string>
@@ -519,4 +517,7 @@
     <string name="settings_key_included">Included with Sonora · tap to use your own</string>
     <string name="settings_acoustid_desc">Recognize songs by their sound to fix tags</string>
     <string name="tags_invalid_key">AcoustID didn\'t accept the key: check it in Settings → Online sources.</string>
+    <string name="a11y_now_playing">Now playing</string>
+    <string name="a11y_unavailable_offline">Unavailable offline</string>
+    <string name="a11y_loading">Loading</string>
 </resources>

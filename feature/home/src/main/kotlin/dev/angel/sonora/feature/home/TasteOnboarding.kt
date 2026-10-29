@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.ui.component.SonoraTextField
 
 data class OnboardingUiState(
     /** Artistas de tu biblioteca (los que más canciones tienen) y los que escribiste. */
@@ -185,7 +185,7 @@ fun TasteOnboardingRoute(onBack: () -> Unit, viewModel: TasteOnboardingViewModel
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.onboarding_artists), style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
+                    SonoraTextField(
                         value = artistInput,
                         onValueChange = { artistInput = it },
                         label = { Text(stringResource(R.string.onboarding_add_artist)) },

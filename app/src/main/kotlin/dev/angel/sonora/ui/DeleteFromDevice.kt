@@ -10,7 +10,6 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +25,7 @@ import dev.angel.sonora.core.ui.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /**
  * Borra del teléfono los archivos de [tracks] (solo canciones locales). Android 11+ muestra su propia confirmación
@@ -76,7 +76,7 @@ internal fun DeleteFromDevice(tracks: List<Track>, onFinished: (deleted: Boolean
         }
         return
     }
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = { onFinished(false) },
         title = { Text(stringResource(R.string.delete_confirm_title)) },
         text = {
