@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.Track
@@ -36,6 +37,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// Una función por control del reproductor (botones, gestos, letra, calidad): separarlas no aclararía nada.
+@Suppress("TooManyFunctions")
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
@@ -145,6 +148,19 @@ class PlayerViewModel @Inject constructor(
     fun togglePlayPause() = controller.togglePlayPause()
     fun skipNext() = controller.skipNext()
     fun skipPrevious() = controller.skipPrevious()
+
+    /**
+     * Deslizar la portada hacia la izquierda: siempre la canción anterior (el botón, pasados 3 s, vuelve al inicio de
+     * la actual). En la primera de la cola va a la última si se repite todo; si no, vuelve al inicio.
+     */
+    fun swipeToPrevious() {
+        val current = state.value
+        when {
+            current.currentIndex > 0 -> controller.playQueueItem(current.currentIndex - 1)
+            current.repeatMode == RepeatMode.ALL && current.queue.size > 1 -> controller.playQueueItem(current.queue.lastIndex)
+            else -> controller.seekTo(0)
+        }
+    }
     fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
     fun toggleShuffle() = controller.toggleShuffle()
     fun cycleRepeatMode() = controller.cycleRepeatMode()
