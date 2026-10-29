@@ -99,6 +99,18 @@ import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.theme.Dimens
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.testTag
 
 /** Reproductor a pantalla completa: portada grande sobre un degradado con el color de la portada. */
 @Composable
@@ -180,7 +192,17 @@ fun FullPlayer(
                             )
                         } else {
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)
-                            Box(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).clip(shape)) {
+                            Box(
+                                Modifier
+                                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                    .testTag(ARTWORK_TAG)
+                                    .swipeToChangeTrack(
+                                        canGoNext = state.hasNext,
+                                        onNext = viewModel::skipNext,
+                                        onPrevious = viewModel::swipeToPrevious,
+                                    )
+                                    .clip(shape),
+                            ) {
                                 Artwork(
                                     model = current?.artworkUri,
                                     contentDescription = stringResource(R.string.artwork_description),
@@ -489,6 +511,60 @@ private fun Controls(
         }
     }
 }
+
+/**
+ * Deslizar la portada cambia de canción: hacia la derecha la siguiente, hacia la izquierda la anterior. La portada
+ * sigue al dedo; si no pasa del umbral (o no hay siguiente), regresa a su lugar. Al cambiar, sale por el lado del
+ * gesto y la nueva entra por el contrario.
+ */
+@Composable
+private fun Modifier.swipeToChangeTrack(canGoNext: Boolean, onNext: () -> Unit, onPrevious: () -> Unit): Modifier {
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
+    val next by rememberUpdatedState(onNext)
+    val previous by rememberUpdatedState(onPrevious)
+    return this
+        .pointerInput(canGoNext) {
+            val width = size.width.toFloat()
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    scope.launch {
+                        val x = offset.value
+                        val action = when {
+                            x > threshold && canGoNext -> next
+                            x < -threshold -> previous
+                            else -> null
+                        }
+                        if (action == null) {
+                            offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                        } else {
+                            val direction = if (x > 0) 1f else -1f
+                            offset.animateTo(direction * width, tween(SWIPE_OUT_MS))
+                            action()
+                            offset.snapTo(-direction * width * SWIPE_ENTER_FRACTION)
+                            offset.animateTo(0f, tween(SWIPE_IN_MS))
+                        }
+                    }
+                },
+                onDragCancel = { scope.launch { offset.animateTo(0f) } },
+            ) { change, dragAmount ->
+                change.consume()
+                scope.launch { offset.snapTo(offset.value + dragAmount) }
+            }
+        }
+        .graphicsLayer {
+            translationX = offset.value
+            alpha = 1f - (abs(offset.value) / size.width.coerceAtLeast(1f) * SWIPE_FADE).coerceIn(0f, SWIPE_FADE)
+        }
+}
+
+internal const val ARTWORK_TAG = "player-artwork"
+private val SWIPE_THRESHOLD = 72.dp
+private const val SWIPE_OUT_MS = 160
+private const val SWIPE_IN_MS = 220
+private const val SWIPE_ENTER_FRACTION = 0.35f
+private const val SWIPE_FADE = 0.6f
 
 /** Deslizar hacia abajo minimiza el reproductor. */
 private fun Modifier.collapseOnSwipeDown(onCollapse: () -> Unit): Modifier = pointerInput(Unit) {

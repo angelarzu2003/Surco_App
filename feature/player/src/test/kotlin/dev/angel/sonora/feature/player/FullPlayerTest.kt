@@ -1,6 +1,10 @@
 package dev.angel.sonora.feature.player
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -69,6 +73,27 @@ class FullPlayerTest {
         compose.onNodeWithContentDescription("Minimizar reproductor").performClick()
         compose.waitForIdle()
         assertTrue(collapsed)
+    }
+
+    @Test
+    @Config(qualifiers = "es-w411dp-h891dp")
+    fun `swiping the cover right plays the next song and left the previous one`() {
+        // En la segunda de tres: hay anterior y siguiente.
+        controller.setQueue(tracks + testTrack(3, title = "Faro"), currentIndex = 1)
+        val viewModel =
+            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
+        compose.setContent { SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer) } }
+
+        val cover = compose.onNodeWithTag(ARTWORK_TAG)
+        cover.performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        cover.performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        // Un toque corto no cambia nada.
+        cover.performTouchInput { swipeRight(startX = centerX, endX = centerX + 20f) }
+        compose.waitForIdle()
+        assertEquals(listOf("skipNext", "playQueueItem(0)"), controller.calls)
     }
 
     @Test

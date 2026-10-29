@@ -145,3 +145,13 @@ con licencia de descarga, o tus archivos).
   `-Psonora.liveSongs`): 30 reconocidas, todas correctas; "YO ESTOY JAPI" no está en ningún catálogo. Más
   "Deat-of.bachelor-" → "Death of a Bachelor" (Panic! At the Disco) y "Nota de voz" sin coincidencia. En el emulador:
   "Canción N de 44" (igual que la biblioteca), nombres y carátulas correctos en la lista y en el reproductor.
+
+## Agregado en 1.1.4: cambiar de canción deslizando la portada
+- En el reproductor grande, la portada sigue al dedo: **hacia la derecha, la siguiente; hacia la izquierda, la
+  anterior** (lo pidió así el usuario). Pasados 72 dp cambia: la portada sale por el lado del gesto y la nueva entra
+  por el contrario; si no llega, o no hay siguiente, vuelve con un rebote.
+- Deslizar a la izquierda siempre va a la canción anterior (`PlayerViewModel.swipeToPrevious`), aunque la actual lleve
+  más de 3 s; el botón ⏮ conserva su comportamiento (volver al inicio). En la primera de la cola va a la última con
+  "Repetir todas", o al inicio de la actual.
+- Con la letra abierta no hay gesto (la letra ocupa el lugar de la portada). Prueba: `FullPlayerTest` (derecha →
+  siguiente, izquierda → anterior, toque corto → nada); en el emulador, Aftermath → Amanecer → Aftermath.
