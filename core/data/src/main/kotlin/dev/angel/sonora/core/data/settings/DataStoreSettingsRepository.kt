@@ -179,6 +179,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
     val defaults = StreamingSettings()
     return StreamingSettings(
         audiusEnabled = audiusEnabled,
+        archiveEnabled = archiveEnabled,
         jamendoEnabled = jamendoEnabled,
         jamendoClientId = jamendoClientId.trim(),
         lastFmApiKey = lastFmApiKey.trim(),
@@ -201,6 +202,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
 
 internal fun StreamingSettings.toStored() = StoredStreaming(
     audiusEnabled = audiusEnabled,
+    archiveEnabled = archiveEnabled,
     jamendoEnabled = jamendoEnabled,
     jamendoClientId = jamendoClientId,
     lastFmApiKey = lastFmApiKey,

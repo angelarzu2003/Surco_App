@@ -18,6 +18,7 @@ import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.PermissionGate
 import dev.angel.sonora.ui.SonoraAppUi
+import android.content.Intent
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         keepSplashUntilThemeIsKnown()
         enableEdgeToEdge()
+        readShared(intent)
         // Tapjacking: se ignoran los toques si otra app dibuja encima (p. ej. sobre DESCARGAR). Aplica a toda la UI.
         window.decorView.filterTouchesWhenObscured = true
         setContent {
@@ -40,10 +42,25 @@ class MainActivity : ComponentActivity() {
             }
             SonoraTheme(settings) {
                 PermissionGate(onGranted = viewModel::onPermissionGranted) {
-                    SonoraAppUi()
+                    val shared by viewModel.sharedText.collectAsStateWithLifecycle()
+                    SonoraAppUi(sharedText = shared, onSharedHandled = viewModel::onSharedHandled)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readShared(intent)
+    }
+
+    /** "Compartir → Sonora": el enlace de una lista llega como texto. */
+    private fun readShared(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
+        intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let(viewModel::onShared)
+        // Una sola vez: al rotar la pantalla no se vuelve a importar.
+        intent.action = null
     }
 
     /**

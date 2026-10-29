@@ -46,12 +46,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.Cache
 import okhttp3.OkHttpClient
+import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
 
 /** Scope de la app para trabajo de streaming que no debe cancelarse con una pantalla. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class StreamingScope
 
+// Un enlace por fuente y servicio: es la lista de lo que el módulo ofrece, no lógica que convenga partir.
+@Suppress("TooManyFunctions")
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class StreamingBindings {
@@ -65,6 +68,10 @@ abstract class StreamingBindings {
     @Binds
     @IntoSet
     abstract fun jamendo(impl: JamendoProvider): SourceProvider
+
+    @Binds
+    @IntoSet
+    abstract fun archive(impl: InternetArchiveProvider): SourceProvider
 
     @Binds
     @IntoSet

@@ -45,6 +45,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
+import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -127,6 +129,9 @@ object DataProvidersModule {
 abstract class UserDataBindingsModule {
     @Binds
     abstract fun bindPlaylistTransfer(impl: ContentPlaylistTransfer): PlaylistTransfer
+
+    @Binds
+    abstract fun bindPlaylistLinkImporter(impl: DefaultPlaylistLinkImporter): PlaylistLinkImporter
 
     @Binds
     abstract fun bindSearchHistoryRepository(impl: DataStoreSettingsRepository): SearchHistoryRepository

@@ -7,6 +7,7 @@ package dev.angel.sonora.core.domain.model
 enum class ProviderId(val key: String, val source: TrackSource?, val plan: String) {
     AUDIUS("audius", TrackSource.AUDIUS, ""),
     JAMENDO("jamendo", TrackSource.JAMENDO, ""),
+    ARCHIVE("archive", TrackSource.ARCHIVE, ""),
     NEWPIPE("newpipe", TrackSource.YOUTUBE, "A"),
     YTDLP("ytdlp", TrackSource.YOUTUBE, "B"),
     PIPED("piped", TrackSource.YOUTUBE, "C"),

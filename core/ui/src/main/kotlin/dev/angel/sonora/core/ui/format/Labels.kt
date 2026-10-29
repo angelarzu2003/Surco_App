@@ -16,6 +16,7 @@ fun sourceLabel(source: TrackSource): String = stringResource(
         TrackSource.AUDIUS -> R.string.source_audius
         TrackSource.JAMENDO -> R.string.source_jamendo
         TrackSource.YOUTUBE -> R.string.source_youtube
+        TrackSource.ARCHIVE -> R.string.source_archive
     },
 )
 
@@ -24,6 +25,7 @@ fun providerLabel(provider: ProviderId): String = stringResource(
     when (provider) {
         ProviderId.AUDIUS -> R.string.provider_audius
         ProviderId.JAMENDO -> R.string.provider_jamendo
+        ProviderId.ARCHIVE -> R.string.source_archive
         ProviderId.NEWPIPE -> R.string.provider_newpipe
         ProviderId.YTDLP -> R.string.provider_ytdlp
         ProviderId.PIPED -> R.string.provider_piped

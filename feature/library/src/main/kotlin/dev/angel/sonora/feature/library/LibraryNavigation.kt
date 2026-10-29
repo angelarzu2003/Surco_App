@@ -32,10 +32,11 @@ fun NavGraphBuilder.libraryScreens(
     onOpenSettings: () -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenCollection: (CollectionType, String?) -> Unit,
+    onImportLink: () -> Unit,
     onBack: () -> Unit,
 ) {
     screen(LIBRARY_ROUTE) {
-        LibraryRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenCollection)
+        LibraryRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenCollection, onImportLink)
     }
     screen(
         route = CollectionArgs.PATTERN,
