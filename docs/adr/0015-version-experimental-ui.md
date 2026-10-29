@@ -34,6 +34,15 @@ perder la estable.
 - **Jerarquía**: 17 textos recortados (Ajustes, estados vacíos, permisos, avisos); los diálogos de confirmación
   conservan su detalle. Un botón principal por pantalla.
 
+## Capturas en los 4 temas
+- Roborazzi 1.76.0 en `:core:ui` (`ComponentScreenshotTest`): una galería de los componentes compartidos (botones en sus
+  estados, chips, botón de ícono, campo de texto, filas de canción, esqueleto y estado vacío) en Oscuro, Claro, Rosa y
+  "Tu color". Las de referencia están en `core/ui/src/test/screenshots`.
+- `gradlew :core:ui:recordRoborazziDebug` las vuelve a guardar; `verifyRoborazziDebug` falla si algo cambió de aspecto.
+- La prueba pone "Quitar animaciones" (escala 0): sin eso, el latido infinito del esqueleto deja la captura esperando.
+- Las capturas encontraron un error: el botón deshabilitado solo atenuaba el texto, no el vidrio. Ahora los estados
+  de interacción van antes del vidrio y lo incluyen.
+
 ## Verificación
-274 pruebas (3 nuevas de accesibilidad y estados), detekt y lint limpios. En el emulador: "Sonora Exp" instalada junto
+279 pruebas (3 de accesibilidad y estados, 4 capturas), detekt y lint limpios. En el emulador: "Sonora Exp" instalada junto
 a la estable, tema oscuro, Ajustes con textos cortos y letra al 200 %.

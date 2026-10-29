@@ -19,7 +19,8 @@ import androidx.compose.ui.unit.dp
  * - **Puntero encima** (mouse, teléfono conectado a una pantalla): un velo leve.
  * - **Deshabilitado**: todo el control a 38 % y sin respuesta (eso último lo pone el `clickable(enabled = …)`).
  * - **Presionado**: lo dibuja el propio vidrio ([rememberPressProgress]).
- * Va antes del `clickable` que comparte [interaction].
+ * Va antes del vidrio (así la transparencia de "deshabilitado" lo incluye y el contorno queda encima) y antes del
+ * `clickable` que comparte [interaction].
  */
 fun Modifier.interactionStates(interaction: InteractionSource, shape: Shape, enabled: Boolean = true): Modifier = composed {
     val focused by interaction.collectIsFocusedAsState()

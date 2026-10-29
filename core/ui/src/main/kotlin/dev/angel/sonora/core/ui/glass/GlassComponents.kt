@@ -93,8 +93,8 @@ fun LiquidButton(
     CompositionLocalProvider(LocalContentColor provides contentColor) {
         Row(
             modifier = modifier
-                .liquidGlass(CircleShape, GlassWeight.Control, tint = tint, pressProgress = press)
                 .interactionStates(interaction, CircleShape, enabled)
+                .liquidGlass(CircleShape, GlassWeight.Control, tint = tint, pressProgress = press)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
                 .height(Dimens.MinTouchTarget)
                 .padding(horizontal = 20.dp),
@@ -124,8 +124,8 @@ fun LiquidIconButton(
         Box(
             modifier = Modifier
                 .size(size)
-                .liquidGlass(CircleShape, GlassWeight.Control, pressProgress = press)
                 .interactionStates(interaction, CircleShape, enabled)
+                .liquidGlass(CircleShape, GlassWeight.Control, pressProgress = press)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -143,14 +143,14 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val press = rememberPressProgress(interaction)
+    val states = modifier.interactionStates(interaction, CircleShape)
     val base = if (selected) {
-        modifier.liquidGlass(CircleShape, GlassWeight.Control, fill = GlassDefaults.selectedFill(), pressProgress = press)
+        states.liquidGlass(CircleShape, GlassWeight.Control, fill = GlassDefaults.selectedFill(), pressProgress = press)
     } else {
-        modifier
+        states
     }
     Box(
         modifier = base
-            .interactionStates(interaction, CircleShape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
             .heightIn(min = Dimens.MinTouchTarget - 8.dp)
