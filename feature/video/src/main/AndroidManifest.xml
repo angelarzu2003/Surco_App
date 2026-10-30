@@ -5,15 +5,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
-        <!-- Videos de YouTube (función oculta). Gira y cambia de tamaño sin recrearse: el video no se corta. -->
+        <!-- Videos de YouTube (función oculta). Gira y cambia de tamaño sin recrearse: el video no se corta. En la misma
+             tarea que Sonora: atrás vuelve a la pantalla de donde se abrió, no sale de la app. -->
         <activity
             android:name=".VideoActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:taskAffinity="dev.angel.sonora.video"
             android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

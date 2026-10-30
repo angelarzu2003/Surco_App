@@ -609,4 +609,15 @@
     <string name="videos_exit_fullscreen">Salir de pantalla completa</string>
     <string name="settings_hidden_videos">Videos de YouTube</string>
     <string name="settings_hidden_videos_desc">Función oculta: ver videos por nombre o enlace, en pantalla completa y eligiendo la calidad. Agrega un botón en Inicio.</string>
+    <string name="settings_skip_sponsors">Saltar patrocinios (SponsorBlock)</string>
+    <string name="settings_skip_sponsors_desc">En los videos, salta solo los patrocinios, la autopromoción y los «suscríbete» que marca la comunidad</string>
+    <string name="videos_skipped_sponsor">Patrocinio saltado</string>
+    <string name="videos_skipped_selfpromo">Autopromoción saltada</string>
+    <string name="videos_skipped_interaction">Recordatorio saltado</string>
+    <string name="videos_audio">Audio</string>
+    <string name="videos_audio_unknown">Idioma desconocido</string>
+    <string name="videos_audio_original">Original</string>
+    <string name="videos_audio_dubbed">Doblaje (puede ser automático de YouTube)</string>
+    <string name="videos_audio_descriptive">Audiodescripción</string>
+    <string name="videos_audio_other">Otra pista</string>
 </resources>

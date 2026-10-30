@@ -25,6 +25,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import kotlinx.coroutines.delay
+import dev.angel.sonora.core.domain.model.SkipCategory
+import androidx.compose.ui.res.stringResource
+import dev.angel.sonora.core.ui.R
 
 /**
  * Búsqueda o video abierto. Pantalla completa: al girar el teléfono, o con el botón del reproductor (que gira la
@@ -63,6 +67,14 @@ internal fun VideoScreen(
     BackHandler(enabled = opened && !fullscreen) { if (state.results.isEmpty()) onFinish() else viewModel.close() }
 
     val qualityLabel = qualityLabel(state)
+    val skipText = state.skipped?.let { skippedText(it.category) }
+    val markers = remember(state.segments) { state.segments.map { it.startMs }.toLongArray() }
+    LaunchedEffect(state.skipped) {
+        if (state.skipped != null) {
+            delay(SKIP_NOTICE_MS)
+            viewModel.dismissSkipNotice()
+        }
+    }
     val openQuality: (() -> Unit)? = if (state.qualities.isNotEmpty()) ({ choosingQuality = true }) else null
     Surface(color = if (opened) Color.Black else MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         when {
@@ -78,6 +90,8 @@ internal fun VideoScreen(
                     onBack = exitFullscreen,
                     qualityLabel = qualityLabel,
                     onQuality = openQuality,
+                    notice = skipText,
+                    markers = markers,
                 )
             }
 
@@ -89,6 +103,8 @@ internal fun VideoScreen(
                         onToggleFullscreen = toggleFullscreen,
                         qualityLabel = qualityLabel,
                         onQuality = openQuality,
+                        notice = skipText,
+                        markers = markers,
                     )
                 }
                 VideoDetailsPane(
@@ -115,7 +131,11 @@ internal fun VideoScreen(
             state = state,
             onChoose = {
                 choosingQuality = false
-                viewModel.chooseQuality(it)
+                viewModel.choose(it)
+            },
+            onChooseAudio = {
+                choosingQuality = false
+                viewModel.choose(if (state.auto) null else state.quality, it)
             },
             onDismiss = { choosingQuality = false },
         )
@@ -138,4 +158,14 @@ private fun rememberVideoSize(player: Player): VideoSize {
     return size
 }
 
+@Composable
+private fun skippedText(category: SkipCategory): String = stringResource(
+    when (category) {
+        SkipCategory.SPONSOR -> R.string.videos_skipped_sponsor
+        SkipCategory.SELF_PROMO -> R.string.videos_skipped_selfpromo
+        SkipCategory.INTERACTION -> R.string.videos_skipped_interaction
+    },
+)
+
 private const val WIDE_RATIO = 16f / 9f
+private const val SKIP_NOTICE_MS = 3_000L

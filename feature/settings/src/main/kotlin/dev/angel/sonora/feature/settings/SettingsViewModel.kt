@@ -86,6 +86,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setHiddenVideos(enabled) }
     }
 
+    fun setSkipSponsors(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSkipSponsors(enabled) }
+    }
+
     fun setTechnicalMode(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setTechnicalMode(enabled) }
     }

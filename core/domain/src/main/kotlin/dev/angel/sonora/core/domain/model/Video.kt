@@ -32,8 +32,20 @@ data class VideoStream(
     }
 }
 
-/** El sonido del video (el de mejor calidad que no sea demasiado pesado). */
-data class VideoAudio(val url: String, val mimeType: String?, val bitrateKbps: Int?)
+/**
+ * Una pista de sonido. Muchos videos traen varias: la original y doblajes (YouTube dobla solo algunos videos con
+ * voz artificial). [language] es el nombre del idioma para mostrar; [trackId] distingue las pistas.
+ */
+data class VideoAudio(
+    val url: String,
+    val mimeType: String?,
+    val bitrateKbps: Int?,
+    val trackId: String? = null,
+    val language: String? = null,
+    val kind: AudioKind = AudioKind.ORIGINAL,
+)
+
+enum class AudioKind { ORIGINAL, DUBBED, DESCRIPTIVE, OTHER }
 
 data class VideoDetails(
     val id: String,
@@ -45,12 +57,15 @@ data class VideoDetails(
     val views: Long?,
     /** Calidades de solo imagen, de mayor a menor. */
     val streams: List<VideoStream>,
+    /** La pista que suena por defecto: la original del video (nunca un doblaje). */
     val audio: VideoAudio?,
     /** Imagen y sonido juntos (suele ser 360p): si no hay audio aparte. */
     val muxed: VideoStream?,
     /** Lista HLS: para videos en vivo y como respaldo. */
     val hlsUrl: String?,
     val related: List<VideoResult>,
+    /** Una por idioma (la original primero); con una sola no hay nada que elegir. */
+    val audioTracks: List<VideoAudio> = listOfNotNull(audio),
 )
 
 /** Reconoce un video de YouTube en un enlace o texto compartido. */
@@ -69,3 +84,9 @@ object VideoLinks {
         return trimmed.takeIf { BARE_ID.matches(it) && it.any { c -> c.isDigit() || c == '-' || c == '_' } && it.any(Char::isUpperCase) }
     }
 }
+
+/** Un tramo del video que la comunidad de SponsorBlock marcó para saltar. */
+data class SkipSegment(val startMs: Long, val endMs: Long, val category: SkipCategory)
+
+/** Las que se saltan solas: patrocinio, autopromoción del canal y "suscríbete / dale like". */
+enum class SkipCategory { SPONSOR, SELF_PROMO, INTERACTION }

@@ -24,6 +24,7 @@ data class StoredSettings(
     val technicalMode: Boolean = false,
     val reorderLocked: Boolean = false,
     val hiddenVideos: Boolean = false,
+    val skipSponsors: Boolean = true,
     val autoBackupFolder: String? = null,
     val excludedFolders: Set<String> = emptySet(),
     val streaming: StoredStreaming = StoredStreaming(),

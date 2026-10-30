@@ -58,6 +58,10 @@ internal fun VideoSurface(
     onBack: (() -> Unit)? = null,
     qualityLabel: String? = null,
     onQuality: (() -> Unit)? = null,
+    /** Aviso corto abajo a la izquierda ("Patrocinio saltado"). */
+    notice: String? = null,
+    /** Inicio de los tramos de SponsorBlock: marcas en la barra de tiempo. */
+    markers: LongArray = LongArray(0),
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     Box(modifier.background(Color.Black)) {
@@ -74,8 +78,11 @@ internal fun VideoSurface(
             update = { view ->
                 view.player = player
                 view.useController = controls
-                view.setFullscreenButtonClickListener { onToggleFullscreen() }
+                // Media3 avisa al oyente también cuando se le dice el estado (setFullscreenButtonState): sin esta
+                // comparación, al entrar a pantalla completa la vista nueva "tocaba" el botón y se salía sola.
+                view.setFullscreenButtonClickListener { wanted -> if (wanted != fullscreen) onToggleFullscreen() }
                 view.setFullscreenButtonState(fullscreen)
+                view.setExtraAdGroupMarkers(markers, BooleanArray(markers.size))
             },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
@@ -110,6 +117,22 @@ internal fun VideoSurface(
                 }
                 if (onQuality != null && qualityLabel != null) QualityChip(qualityLabel, onQuality)
             }
+        }
+        AnimatedVisibility(
+            visible = controls && notice != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 56.dp),
+        ) {
+            Text(
+                notice.orEmpty(),
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = CHIP_ALPHA))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
     }
 }

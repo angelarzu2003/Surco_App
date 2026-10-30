@@ -149,7 +149,11 @@ class VideoActivity : ComponentActivity() {
 
         /** Abre los videos; con [videoId], directo en ese video (p. ej. un enlace compartido a Sonora). */
         fun open(context: Context, videoId: String? = null) {
-            val intent = Intent(context, VideoActivity::class.java).putExtra(EXTRA_VIDEO_ID, videoId)
+            // Si ya hay una pantalla de videos abierta se trae al frente (nunca dos apiladas: atrás no debe
+            // llevar a una pantalla de videos vieja).
+            val intent = Intent(context, VideoActivity::class.java)
+                .putExtra(EXTRA_VIDEO_ID, videoId)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             if (context !is ComponentActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         }

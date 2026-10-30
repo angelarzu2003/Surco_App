@@ -47,6 +47,8 @@ import kotlinx.coroutines.SupervisorJob
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
+import dev.angel.sonora.core.domain.repository.SkipSegments
+import dev.angel.sonora.engine.streaming.video.SponsorBlockSegments
 
 /** Scope de la app para trabajo de streaming que no debe cancelarse con una pantalla. */
 @Qualifier
@@ -60,6 +62,10 @@ annotation class StreamingScope
 abstract class StreamingBindings {
     @Binds
     abstract fun bindDownloadSpace(impl: DeviceDownloadSpace): DownloadSpace
+
+    /** SponsorBlock para los videos de YouTube (función oculta). */
+    @Binds
+    abstract fun bindSkipSegments(impl: SponsorBlockSegments): SkipSegments
 
     @Binds
     @IntoSet

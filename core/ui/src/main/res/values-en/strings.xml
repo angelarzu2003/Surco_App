@@ -601,4 +601,15 @@
     <string name="videos_exit_fullscreen">Exit full screen</string>
     <string name="settings_hidden_videos">YouTube videos</string>
     <string name="settings_hidden_videos_desc">Hidden feature: watch videos by name or link, full screen, choosing the quality. Adds a button to Home.</string>
+    <string name="settings_skip_sponsors">Skip sponsors (SponsorBlock)</string>
+    <string name="settings_skip_sponsors_desc">In videos, automatically skip sponsors, self-promotion and subscribe reminders marked by the community</string>
+    <string name="videos_skipped_sponsor">Sponsor skipped</string>
+    <string name="videos_skipped_selfpromo">Self-promotion skipped</string>
+    <string name="videos_skipped_interaction">Reminder skipped</string>
+    <string name="videos_audio">Audio</string>
+    <string name="videos_audio_unknown">Unknown language</string>
+    <string name="videos_audio_original">Original</string>
+    <string name="videos_audio_dubbed">Dubbed (may be YouTube\'s automatic dub)</string>
+    <string name="videos_audio_descriptive">Audio description</string>
+    <string name="videos_audio_other">Other track</string>
 </resources>

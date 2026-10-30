@@ -8,6 +8,7 @@ import dev.angel.sonora.core.domain.model.VideoStream
 import dev.angel.sonora.core.domain.repository.VideoSource
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.schabi.newpipe.extractor.ServiceList
@@ -18,6 +19,8 @@ import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import dev.angel.sonora.core.domain.model.AudioKind
+import org.schabi.newpipe.extractor.stream.AudioStream
 
 /**
  * Videos de YouTube con NewPipe (el mismo motor del Plan A). YouTube entrega la imagen y el sonido por separado en
@@ -39,10 +42,8 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             // El promedio (lo que de verdad se descarga); el "bitrate" de YouTube es el pico.
             .map { VideoStream(it.height, it.fps, it.codec.orEmpty(), it.content, it.format?.mimeType, it.averageBitrate()) }
             .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
-        val audio = info.audioStreams
-            .filter { it.isDirect() }
-            .maxByOrNull { it.averageBitrate }
-            ?.let { VideoAudio(it.content, it.format?.mimeType, it.averageBitrate.takeIf { kbps -> kbps > 0 }) }
+        val audioTracks = audioTracks(info.audioStreams.filter { it.isDirect() })
+        val audio = audioTracks.firstOrNull()
         val muxed = info.videoStreams
             .filter { it.isDirect() }
             .maxByOrNull { it.height }
@@ -63,7 +64,45 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             muxed = muxed,
             hlsUrl = hls,
             related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
+            audioTracks = audioTracks,
         )
+    }
+
+    /**
+     * La de mejor calidad de cada pista. Primero la original: así un video en español suena en español aunque
+     * YouTube le haya puesto un doblaje automático al inglés (que suele tener más calidad y ganaba antes).
+     */
+    private fun audioTracks(streams: List<AudioStream>): List<VideoAudio> {
+        // Después de la original, el doblaje al idioma del teléfono; luego el resto por nombre.
+        val phone = Locale.getDefault()
+        return streams
+            .groupBy { it.audioTrackId }
+            .values
+            .map { same -> same.maxBy { it.averageBitrate } }
+            .map { stream ->
+                val audio = VideoAudio(
+                    url = stream.content,
+                    mimeType = stream.format?.mimeType,
+                    bitrateKbps = stream.averageBitrate.takeIf { it > 0 },
+                    trackId = stream.audioTrackId,
+                    // "Árabe", "Español (Latinoamérica)": en el idioma del teléfono.
+                    language = stream.audioLocale?.getDisplayName(phone)?.replaceFirstChar(Char::uppercaseChar)
+                        ?: stream.audioTrackName,
+                    kind = when (stream.audioTrackType?.name) {
+                        null, "ORIGINAL" -> AudioKind.ORIGINAL
+                        "DUBBED" -> AudioKind.DUBBED
+                        "DESCRIPTIVE" -> AudioKind.DESCRIPTIVE
+                        else -> AudioKind.OTHER
+                    },
+                )
+                audio to (stream.audioLocale?.language == phone.language)
+            }
+            .sortedWith(
+                compareBy<Pair<VideoAudio, Boolean>> { it.first.kind.ordinal }
+                    .thenBy { !it.second }
+                    .thenBy { it.first.language.orEmpty() },
+            )
+            .map { it.first }
     }
 
     private fun Stream.isDirect() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !content.isNullOrBlank()

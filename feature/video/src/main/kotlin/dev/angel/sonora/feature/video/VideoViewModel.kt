@@ -1,7 +1,6 @@
 package dev.angel.sonora.feature.video
 
 import android.content.Context
-import android.net.ConnectivityManager
 import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,6 +34,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.angel.sonora.core.domain.model.SkipSegment
+import dev.angel.sonora.core.domain.model.SkipCategory
+import dev.angel.sonora.core.domain.repository.SkipSegments
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.first
+import dev.angel.sonora.core.domain.model.VideoAudio
 
 data class VideoUiState(
     val query: String = "",
@@ -54,7 +59,16 @@ data class VideoUiState(
     val quality: VideoStream? = null,
     /** true si la eligió la app (según la conexión), false si la eligió el usuario. */
     val auto: Boolean = true,
+    /** La pista de sonido: la original, salvo que se elija un doblaje en la hoja de calidad. */
+    val audio: VideoAudio? = null,
+    /** Tramos de SponsorBlock de este video (se marcan en la barra de tiempo). */
+    val segments: List<SkipSegment> = emptyList(),
+    /** El último tramo saltado, para avisarlo unos segundos. */
+    val skipped: SkipNotice? = null,
 )
+
+/** "Se saltó un patrocinio": [id] distingue dos saltos seguidos del mismo tipo. */
+data class SkipNotice(val category: SkipCategory, val id: Long)
 
 /**
  * Buscar y ver videos. El reproductor vive aquí (no en la pantalla) para que girar el teléfono o pasar a la ventana
@@ -65,6 +79,8 @@ data class VideoUiState(
 class VideoViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val source: VideoSource,
+    private val skipSegments: SkipSegments,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(VideoUiState())
@@ -109,6 +125,10 @@ class VideoViewModel @Inject constructor(
             )
         }
 
+    private val skipper = SponsorSkipper(player) { segment ->
+        _state.update { it.copy(skipped = SkipNotice(segment.category, System.nanoTime())) }
+    }
+
     fun setQuery(query: String) = _state.update { it.copy(query = query, searched = false) }
 
     /** Un enlace abre el video directamente; un nombre busca. */
@@ -132,18 +152,28 @@ class VideoViewModel @Inject constructor(
         player.stop()
         player.clearMediaItems()
         _state.update {
-            it.copy(opened = id, details = null, loading = true, failed = false, qualities = emptyList(), quality = null)
+            it.copy(opened = id, details = null, loading = true, failed = false, qualities = emptyList(), quality = null, audio = null)
         }
+        skipper.clear()
+        _state.update { it.copy(segments = emptyList(), skipped = null) }
         openJob = viewModelScope.launch {
+            launch { loadSegments(id) }
             val details = attempt { source.details(id) }
             if (details == null) {
                 _state.update { it.copy(loading = false, failed = true) }
                 return@launch
             }
             val options = withContext(Dispatchers.Default) { VideoQualities.options(details.streams, decoders::canPlay) }
-            val chosen = preferredHeight?.let { VideoQualities.closest(options, it) } ?: VideoQualities.auto(options, autoHeight())
+            val chosen = preferredHeight?.let { VideoQualities.closest(options, it) } ?: VideoQualities.auto(options, autoHeight(context))
             _state.update {
-                it.copy(details = details, loading = false, qualities = options, quality = chosen, auto = preferredHeight == null)
+                it.copy(
+                    details = details,
+                    loading = false,
+                    qualities = options,
+                    quality = chosen,
+                    auto = preferredHeight == null,
+                    audio = details.audio,
+                )
             }
             play(details, chosen, positionMs = 0)
         }
@@ -153,18 +183,29 @@ class VideoViewModel @Inject constructor(
         state.value.opened?.let(::open)
     }
 
-    /** null = automática. Sigue desde el mismo segundo. */
-    fun chooseQuality(stream: VideoStream?) {
+    /** Calidad (null = automática) y pista de sonido; sigue desde el mismo segundo. */
+    fun choose(stream: VideoStream?, audio: VideoAudio? = state.value.audio) {
         val details = state.value.details ?: return
         preferredHeight = stream?.height
-        val chosen = stream ?: VideoQualities.auto(state.value.qualities, autoHeight())
-        _state.update { it.copy(quality = chosen, auto = stream == null, failed = false) }
+        val chosen = stream ?: VideoQualities.auto(state.value.qualities, autoHeight(context))
+        _state.update { it.copy(quality = chosen, auto = stream == null, audio = audio, failed = false) }
         play(details, chosen, player.currentPosition)
+    }
+
+    fun dismissSkipNotice() = _state.update { it.copy(skipped = null) }
+
+    /** SponsorBlock en paralelo con el video: si llega después de que empezó, los saltos se ponen en ese momento. */
+    private suspend fun loadSegments(id: String) {
+        if (!settings.settings.first().skipSponsors) return
+        val segments = skipSegments.forVideo(id)
+        _state.update { it.copy(segments = segments) }
+        skipper.set(segments)
     }
 
     /** Volver a la búsqueda: el video se detiene. */
     fun close() {
         openJob?.cancel()
+        skipper.clear()
         player.stop()
         player.clearMediaItems()
         attempts.clear()
@@ -173,7 +214,7 @@ class VideoViewModel @Inject constructor(
 
     private fun play(details: VideoDetails, stream: VideoStream?, positionMs: Long) {
         attempts.clear()
-        val audio = details.audio
+        val audio = state.value.audio ?: details.audio
         if (stream != null && audio != null) {
             attempts += { MergingMediaSource(true, true, progressive(stream.url), progressive(audio.url)) }
         }
@@ -187,16 +228,11 @@ class VideoViewModel @Inject constructor(
         player.setMediaSource(next(), positionMs)
         player.prepare()
         player.playWhenReady = true
+        skipper.schedule()
         return true
     }
 
     private fun progressive(url: String): MediaSource = ProgressiveMediaSource.Factory(chunked).createMediaSource(MediaItem.fromUri(url))
-
-    /** Con Wi-Fi hasta 1080p; con datos móviles 480p para no gastar el plan. */
-    private fun autoHeight(): Int {
-        val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
-        return if (metered) METERED_HEIGHT else UNMETERED_HEIGHT
-    }
 
     private suspend fun <T> attempt(block: suspend () -> T): T? = try {
         block()
@@ -216,8 +252,6 @@ class VideoViewModel @Inject constructor(
     private companion object {
         const val USER_AGENT = "Sonora/0.1 (Android; ExoPlayer)"
         const val SEEK_STEP_MS = 10_000L
-        const val METERED_HEIGHT = 480
-        const val UNMETERED_HEIGHT = 1080
 
         /** 4 MB: YouTube entrega rápido hasta ~10 MB por pedido; más grande, lo frena. */
         const val CHUNK_BYTES = 4L * 1024 * 1024

@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.video
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import dev.angel.sonora.core.domain.model.VideoStream
+import android.content.Context
+import android.net.ConnectivityManager
 
 /**
  * Qué calidades ofrecer. YouTube da cada resolución en varios códecs; se deja uno por resolución: H.264 primero (todos
@@ -40,6 +42,15 @@ object VideoQualities {
 
     private const val OTHER_CODEC = 3
 }
+
+/** "Automática": con Wi-Fi hasta 1080p; con datos móviles 480p para no gastar el plan. */
+internal fun autoHeight(context: Context): Int {
+    val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+    return if (metered) METERED_HEIGHT else UNMETERED_HEIGHT
+}
+
+private const val METERED_HEIGHT = 480
+private const val UNMETERED_HEIGHT = 1080
 
 /** Pregunta a los decodificadores del teléfono si pueden con ese códec, tamaño y cuadros por segundo. */
 class DeviceDecoders {

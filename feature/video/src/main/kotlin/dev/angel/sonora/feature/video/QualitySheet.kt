@@ -23,11 +23,18 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.domain.model.VideoAudio
+import dev.angel.sonora.core.domain.model.AudioKind
 
 /** Calidades del video: "Automática" (según la conexión) y cada resolución que el teléfono puede reproducir. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun QualitySheet(state: VideoUiState, onChoose: (VideoStream?) -> Unit, onDismiss: () -> Unit) {
+internal fun QualitySheet(
+    state: VideoUiState,
+    onChoose: (VideoStream?) -> Unit,
+    onChooseAudio: (VideoAudio) -> Unit,
+    onDismiss: () -> Unit,
+) {
     SonoraSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
@@ -48,6 +55,23 @@ internal fun QualitySheet(state: VideoUiState, onChoose: (VideoStream?) -> Unit,
                     selected = !state.auto && stream == state.quality,
                     onClick = { onChoose(stream) },
                 )
+            }
+            // Doblajes: solo si el video trae más de una pista. La original queda elegida por defecto.
+            val tracks = state.details?.audioTracks.orEmpty()
+            if (tracks.size > 1) {
+                Text(
+                    stringResource(R.string.videos_audio),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding, top = 16.dp, bottom = 4.dp),
+                )
+                tracks.forEach { track ->
+                    QualityRow(
+                        title = track.language ?: stringResource(R.string.videos_audio_unknown),
+                        detail = audioKindLabel(track.kind),
+                        selected = track.trackId == state.audio?.trackId,
+                        onClick = { onChooseAudio(track) },
+                    )
+                }
             }
         }
     }
@@ -70,6 +94,16 @@ internal fun qualityLabel(state: VideoUiState): String? {
     val label = state.quality?.label ?: return null
     return if (state.auto) stringResource(R.string.videos_quality_auto_short, label) else label
 }
+
+@Composable
+private fun audioKindLabel(kind: AudioKind): String = stringResource(
+    when (kind) {
+        AudioKind.ORIGINAL -> R.string.videos_audio_original
+        AudioKind.DUBBED -> R.string.videos_audio_dubbed
+        AudioKind.DESCRIPTIVE -> R.string.videos_audio_descriptive
+        AudioKind.OTHER -> R.string.videos_audio_other
+    },
+)
 
 private fun codecName(codec: String): String = when {
     codec.startsWith("avc") -> "H.264"

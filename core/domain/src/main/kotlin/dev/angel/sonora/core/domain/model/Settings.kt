@@ -28,6 +28,8 @@ data class AppSettings(
     val reorderLocked: Boolean = false,
     /** Función oculta (Ajustes → Avanzado, con el modo técnico): ver videos de YouTube; agrega un botón en Inicio. */
     val hiddenVideos: Boolean = false,
+    /** En los videos, saltar patrocinios, autopromoción y "suscríbete" marcados en SponsorBlock. */
+    val skipSponsors: Boolean = true,
     /** Carpeta (URI de árbol con permiso guardado) para la copia semanal de Me gusta y listas; null = apagada. */
     val autoBackupFolder: String? = null,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */

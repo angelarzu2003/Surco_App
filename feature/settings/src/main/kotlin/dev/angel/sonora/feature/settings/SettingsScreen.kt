@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.OndemandVideo
+import androidx.compose.material.icons.rounded.FastForward
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,6 +240,18 @@ fun SettingsRoute(
                             colors = TransparentItem,
                             modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHiddenVideos(!state.settings.hiddenVideos) },
                         )
+                        if (state.settings.hiddenVideos) {
+                            ListItem(
+                                headlineContent = { Text(stringResource(R.string.settings_skip_sponsors)) },
+                                supportingContent = { Text(stringResource(R.string.settings_skip_sponsors_desc)) },
+                                leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
+                                trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
+                                colors = TransparentItem,
+                                modifier = Modifier.clickable(role = Role.Switch) {
+                                    viewModel.setSkipSponsors(!state.settings.skipSponsors)
+                                },
+                            )
+                        }
                     }
                 }
             }
