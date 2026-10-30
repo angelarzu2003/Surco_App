@@ -135,6 +135,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Density
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import dev.angel.sonora.core.domain.model.VideoLinks
+import dev.angel.sonora.feature.video.VideoActivity
 
 private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
@@ -392,9 +396,13 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}, up
         }
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
+        val context = LocalContext.current
+        val videosEnabled = LocalVideosEnabled.current
         LaunchedEffect(sharedText) {
             if (sharedText != null) {
-                linkImport = sharedText
+                // Con los videos activados, un enlace a un video (no a una lista) se abre en el reproductor de videos.
+                val videoId = VideoLinks.videoId(sharedText)?.takeIf { videosEnabled && "list=" !in sharedText }
+                if (videoId != null) VideoActivity.open(context, videoId) else linkImport = sharedText
                 onSharedHandled()
             }
         }
@@ -416,6 +424,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
     val back: () -> Unit = { navController.popBackStack() }
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
     val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
+    val context = LocalContext.current
 
     NavHost(
         navController = navController,
@@ -433,6 +442,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenOnboarding = navController::navigateToTasteOnboarding,
             onOpenRecap = navController::navigateToRecap,
             onBack = back,
+            onOpenVideos = { VideoActivity.open(context) },
         )
         exploreScreens(
             onOpenSearch = openSearch,

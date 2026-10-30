@@ -586,4 +586,27 @@
     <string name="update_available">Versión nueva: %s</string>
     <string name="update_open">Ver</string>
     <string name="update_hint">Toca para abrir la página y descargar el APK</string>
+    <string name="videos_title">Videos</string>
+    <string name="videos_search_hint">Nombre o enlace de YouTube</string>
+    <string name="videos_paste">Pegar enlace</string>
+    <string name="videos_empty_title">Mira videos de YouTube</string>
+    <string name="videos_empty_message">Escribe un nombre o pega un enlace. Gira el teléfono para verlo en pantalla completa.</string>
+    <string name="videos_no_results">Sin resultados</string>
+    <string name="videos_search_failed">No se pudo buscar</string>
+    <string name="videos_search_failed_desc">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="videos_failed">No se pudo reproducir este video</string>
+    <string name="videos_failed_desc">Puede ser privado o con restricción de edad, o YouTube cambió algo.</string>
+    <string name="videos_quality">Calidad</string>
+    <string name="videos_quality_auto">Automática</string>
+    <string name="videos_quality_auto_desc">Hasta 1080p con Wi-Fi; 480p con datos móviles</string>
+    <string name="videos_quality_auto_short">Auto · %s</string>
+    <string name="videos_mb_per_minute">≈ %d MB/min</string>
+    <string name="videos_related">Relacionados</string>
+    <string name="videos_views">%s vistas</string>
+    <string name="videos_live">EN VIVO</string>
+    <string name="videos_open_youtube">Abrir en YouTube</string>
+    <string name="videos_search_other">Buscar otro</string>
+    <string name="videos_exit_fullscreen">Salir de pantalla completa</string>
+    <string name="settings_hidden_videos">Videos de YouTube</string>
+    <string name="settings_hidden_videos_desc">Función oculta: ver videos por nombre o enlace, en pantalla completa y eligiendo la calidad. Agrega un botón en Inicio.</string>
 </resources>

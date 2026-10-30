@@ -145,6 +145,7 @@ interface SettingsRepository {
     suspend fun setVisualizer(enabled: Boolean)
     suspend fun setTechnicalMode(enabled: Boolean)
     suspend fun setReorderLocked(locked: Boolean)
+    suspend fun setHiddenVideos(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
     suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)

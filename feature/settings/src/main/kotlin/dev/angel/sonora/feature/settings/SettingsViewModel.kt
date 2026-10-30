@@ -82,6 +82,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setReorderLocked(locked) }
     }
 
+    fun setHiddenVideos(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHiddenVideos(enabled) }
+    }
+
     fun setTechnicalMode(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setTechnicalMode(enabled) }
     }

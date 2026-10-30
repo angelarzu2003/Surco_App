@@ -17,9 +17,10 @@ fun NavGraphBuilder.homeScreen(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onBack: () -> Unit,
+    onOpenVideos: () -> Unit = {},
 ) {
     screen(HOME_ROUTE) {
-        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, onOpenRecap)
+        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, onOpenRecap, onOpenVideos)
     }
     screen(ONBOARDING_ROUTE) { TasteOnboardingRoute(onBack) }
     screen(RECAP_ROUTE) { RecapRoute(onBack) }

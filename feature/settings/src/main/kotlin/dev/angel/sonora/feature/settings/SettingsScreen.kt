@@ -62,6 +62,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.OndemandVideo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -228,6 +229,17 @@ fun SettingsRoute(
                         colors = TransparentItem,
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setTechnicalMode(!state.settings.technicalMode) },
                     )
+                    // Función oculta: solo se ve con el modo técnico (o si ya está encendida, para poder apagarla).
+                    if (state.settings.technicalMode || state.settings.hiddenVideos) {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_hidden_videos)) },
+                            supportingContent = { Text(stringResource(R.string.settings_hidden_videos_desc)) },
+                            leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
+                            trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
+                            colors = TransparentItem,
+                            modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHiddenVideos(!state.settings.hiddenVideos) },
+                        )
+                    }
                 }
             }
 

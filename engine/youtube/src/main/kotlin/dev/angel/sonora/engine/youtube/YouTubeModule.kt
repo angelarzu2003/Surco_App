@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
+import dev.angel.sonora.core.domain.repository.VideoSource
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -19,4 +20,8 @@ abstract class YouTubeModule {
     @Binds
     @IntoSet
     abstract fun linkReader(impl: LinkPlaylistReader): PlaylistLinkReader
+
+    /** Videos de YouTube (función oculta). */
+    @Binds
+    abstract fun videos(impl: NewPipeVideoSource): VideoSource
 }

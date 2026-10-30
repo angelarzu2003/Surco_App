@@ -26,6 +26,8 @@ data class AppSettings(
     val technicalMode: Boolean = false,
     /** Sin arrastrar canciones en listas, "Me gusta" y la cola; se mueven desde el menú ⋮. */
     val reorderLocked: Boolean = false,
+    /** Función oculta (Ajustes → Avanzado, con el modo técnico): ver videos de YouTube; agrega un botón en Inicio. */
+    val hiddenVideos: Boolean = false,
     /** Carpeta (URI de árbol con permiso guardado) para la copia semanal de Me gusta y listas; null = apagada. */
     val autoBackupFolder: String? = null,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */

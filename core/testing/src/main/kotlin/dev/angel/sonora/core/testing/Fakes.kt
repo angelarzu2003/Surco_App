@@ -227,6 +227,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setVisualizer(enabled: Boolean) = current.update { it.copy(visualizer = enabled) }
     override suspend fun setTechnicalMode(enabled: Boolean) = current.update { it.copy(technicalMode = enabled) }
     override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }
+    override suspend fun setHiddenVideos(enabled: Boolean) = current.update { it.copy(hiddenVideos = enabled) }
     override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }
     override suspend fun setPastelPalette(id: String, customColor: Int?) =
         current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }

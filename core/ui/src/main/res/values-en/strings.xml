@@ -578,4 +578,27 @@
     <string name="update_available">New version: %s</string>
     <string name="update_open">View</string>
     <string name="update_hint">Tap to open the page and download the APK</string>
+    <string name="videos_title">Videos</string>
+    <string name="videos_search_hint">Name or YouTube link</string>
+    <string name="videos_paste">Paste link</string>
+    <string name="videos_empty_title">Watch YouTube videos</string>
+    <string name="videos_empty_message">Type a name or paste a link. Turn your phone to watch full screen.</string>
+    <string name="videos_no_results">No results</string>
+    <string name="videos_search_failed">Couldn\'t search</string>
+    <string name="videos_search_failed_desc">Check your connection and try again.</string>
+    <string name="videos_failed">Couldn\'t play this video</string>
+    <string name="videos_failed_desc">It may be private or age-restricted, or YouTube changed something.</string>
+    <string name="videos_quality">Quality</string>
+    <string name="videos_quality_auto">Auto</string>
+    <string name="videos_quality_auto_desc">Up to 1080p on Wi-Fi; 480p on mobile data</string>
+    <string name="videos_quality_auto_short">Auto · %s</string>
+    <string name="videos_mb_per_minute">≈ %d MB/min</string>
+    <string name="videos_related">Related</string>
+    <string name="videos_views">%s views</string>
+    <string name="videos_live">LIVE</string>
+    <string name="videos_open_youtube">Open in YouTube</string>
+    <string name="videos_search_other">Search</string>
+    <string name="videos_exit_fullscreen">Exit full screen</string>
+    <string name="settings_hidden_videos">YouTube videos</string>
+    <string name="settings_hidden_videos_desc">Hidden feature: watch videos by name or link, full screen, choosing the quality. Adds a button to Home.</string>
 </resources>

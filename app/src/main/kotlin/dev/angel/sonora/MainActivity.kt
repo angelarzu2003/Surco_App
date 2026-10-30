@@ -21,6 +21,7 @@ import dev.angel.sonora.ui.SonoraAppUi
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
+import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -43,7 +44,10 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             SonoraTheme(settings) {
-                CompositionLocalProvider(LocalReorderLocked provides settings.reorderLocked) {
+                CompositionLocalProvider(
+                    LocalReorderLocked provides settings.reorderLocked,
+                    LocalVideosEnabled provides settings.hiddenVideos,
+                ) {
                     PermissionGate(onGranted = viewModel::onPermissionGranted) {
                         val shared by viewModel.sharedText.collectAsStateWithLifecycle()
                         val update by viewModel.update.collectAsStateWithLifecycle()

@@ -71,6 +71,10 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(reorderLocked = locked) }
     }
 
+    override suspend fun setHiddenVideos(enabled: Boolean) {
+        store.updateData { it.copy(hiddenVideos = enabled) }
+    }
+
     override suspend fun setAutoBackupFolder(folder: String?) {
         store.updateData { it.copy(autoBackupFolder = folder) }
     }
@@ -152,6 +156,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
         visualizer = visualizer,
         technicalMode = technicalMode,
         reorderLocked = reorderLocked,
+        hiddenVideos = hiddenVideos,
         autoBackupFolder = autoBackupFolder,
         excludedFolders = excludedFolders,
         streaming = streaming.toDomain(),

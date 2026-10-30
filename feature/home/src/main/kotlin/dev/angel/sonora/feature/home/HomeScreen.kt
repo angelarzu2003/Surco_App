@@ -60,6 +60,8 @@ import dev.angel.sonora.feature.home.recap.RecapCard
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SkeletonFeed
 import androidx.compose.ui.platform.LocalDensity
+import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import androidx.compose.material.icons.rounded.OndemandVideo
 
 @Composable
 fun HomeRoute(
@@ -68,6 +70,7 @@ fun HomeRoute(
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
+    onOpenVideos: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +83,7 @@ fun HomeRoute(
         onSelectMood = viewModel::selectMood,
         onOpenOnboarding = onOpenOnboarding,
         onOpenRecap = onOpenRecap,
+        onOpenVideos = onOpenVideos,
     )
 }
 
@@ -94,7 +98,9 @@ fun HomeScreen(
     onSelectMood: (Mood) -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
+    onOpenVideos: () -> Unit = {},
 ) {
+    val videos = LocalVideosEnabled.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -107,6 +113,7 @@ fun HomeScreen(
                     )
                 },
                 actions = {
+                    if (videos) LiquidIconButton(Icons.Rounded.OndemandVideo, stringResource(R.string.videos_title), onClick = onOpenVideos)
                     LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
                     LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
                 },

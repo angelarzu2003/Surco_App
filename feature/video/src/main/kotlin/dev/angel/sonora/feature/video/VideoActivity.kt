@@ -1,0 +1,163 @@
+package dev.angel.sonora.feature.video
+
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Bundle
+import android.util.Rational
+import android.view.OrientationEventListener
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.ui.theme.SonoraTheme
+import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
+import javax.inject.Inject
+
+/**
+ * Videos de YouTube (función oculta). Pantalla propia: gira sin recrearse, oculta las barras del sistema en pantalla
+ * completa y, si se sale de la app con un video sonando, sigue en una ventana flotante.
+ */
+@AndroidEntryPoint
+class VideoActivity : ComponentActivity() {
+
+    @Inject lateinit var settingsRepository: SettingsRepository
+
+    private val viewModel: VideoViewModel by viewModels()
+    private var inPictureInPicture by mutableStateOf(false)
+
+    /** Al salir de pantalla completa se fija vertical; cuando el teléfono vuelve a estar vertical, se suelta. */
+    private val orientationWatcher by lazy {
+        object : OrientationEventListener(this) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees != ORIENTATION_UNKNOWN && (degrees < UPRIGHT_MARGIN || degrees > FULL_TURN - UPRIGHT_MARGIN)) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    disable()
+                }
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
+        setContent {
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
+            val dark = isAppInDarkTheme(settings)
+            DisposableEffect(dark) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            SonoraTheme(settings) {
+                VideoScreen(
+                    viewModel = viewModel,
+                    inPictureInPicture = inPictureInPicture,
+                    onFinish = ::finish,
+                    onSystemBarsHidden = ::setSystemBarsHidden,
+                    onRequestLandscape = ::requestLandscape,
+                    onRequestPortrait = ::requestPortrait,
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
+    }
+
+    /** Botón de inicio o cambiar de app con un video sonando: ventana flotante. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (viewModel.player.isPlaying) enterFloatingWindow()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPictureInPicture = isInPictureInPictureMode
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Cerrar la ventana flotante (o salir sin ella) detiene el video; no sigue sonando escondido.
+        if (!isInPictureInPictureMode) viewModel.player.pause()
+    }
+
+    override fun onDestroy() {
+        orientationWatcher.disable()
+        super.onDestroy()
+    }
+
+    private fun enterFloatingWindow() {
+        val size = viewModel.player.videoSize
+        val ratio = if (size.width > 0 && size.height > 0) {
+            Rational(size.width, size.height).coerceIn(MIN_RATIO, MAX_RATIO)
+        } else {
+            Rational(WIDE, TALL)
+        }
+        val params = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        runCatching { enterPictureInPictureMode(params.build()) }
+    }
+
+    private fun setSystemBarsHidden(hidden: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (hidden) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun requestLandscape() {
+        orientationWatcher.disable()
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    private fun requestPortrait() {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (orientationWatcher.canDetectOrientation()) orientationWatcher.enable()
+    }
+
+    companion object {
+        private const val EXTRA_VIDEO_ID = "video_id"
+        private const val UPRIGHT_MARGIN = 25
+        private const val FULL_TURN = 360
+        private const val WIDE = 16
+        private const val TALL = 9
+
+        // Android no acepta ventanas flotantes más alargadas que 2.39:1.
+        private val MIN_RATIO = Rational(100, 239)
+        private val MAX_RATIO = Rational(239, 100)
+
+        /** Abre los videos; con [videoId], directo en ese video (p. ej. un enlace compartido a Sonora). */
+        fun open(context: Context, videoId: String? = null) {
+            val intent = Intent(context, VideoActivity::class.java).putExtra(EXTRA_VIDEO_ID, videoId)
+            if (context !is ComponentActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
+}
+
+private fun Rational.coerceIn(min: Rational, max: Rational): Rational = when {
+    this < min -> min
+    this > max -> max
+    else -> this
+}
