@@ -25,6 +25,8 @@ import dev.angel.sonora.core.database.entity.TasteSeedEntity
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.database.entity.TrackFeaturesEntity
 import dev.angel.sonora.core.database.entity.TrackFtsEntity
+import dev.angel.sonora.core.database.entity.VideoHistoryEntity
+import dev.angel.sonora.core.database.dao.VideoHistoryDao
 
 @Database(
     entities = [
@@ -44,12 +46,13 @@ import dev.angel.sonora.core.database.entity.TrackFtsEntity
         BanditArmEntity::class,
         ServedRecommendationEntity::class,
         ArtworkOverrideEntity::class,
+        VideoHistoryEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     // v2 (streaming), v3 (letras), v4 (recomendador), v5 (puntos de Automix), v6 (carátulas encontradas), v7 (orden
-    // de "Me gusta"), v8 (nombre original de las canciones reconocidas) y v9 (enlace de las listas importadas) solo
-    // agregan tablas o columnas opcionales, así que Room genera las migraciones.
+    // de "Me gusta"), v8 (nombre original de las canciones reconocidas), v9 (enlace de las listas importadas) y v10
+    // (historial de videos) solo agregan tablas o columnas opcionales, así que Room genera las migraciones.
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -59,6 +62,7 @@ import dev.angel.sonora.core.database.entity.TrackFtsEntity
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class SonoraDatabase : RoomDatabase() {
@@ -68,6 +72,7 @@ abstract class SonoraDatabase : RoomDatabase() {
     abstract fun streamingDao(): StreamingDao
     abstract fun recommenderDao(): RecommenderDao
     abstract fun recapDao(): RecapDao
+    abstract fun videoHistoryDao(): VideoHistoryDao
 
     companion object {
         const val NAME = "sonora.db"

@@ -30,6 +30,8 @@ data class AppSettings(
     val hiddenVideos: Boolean = false,
     /** En los videos, saltar patrocinios, autopromoción y "suscríbete" marcados en SponsorBlock. */
     val skipSponsors: Boolean = true,
+    /** Videos: al apagar la pantalla o salir, sigue sonando el audio (con notificación) en vez de pausar. */
+    val videoBackgroundAudio: Boolean = false,
     /** Carpeta (URI de árbol con permiso guardado) para la copia semanal de Me gusta y listas; null = apagada. */
     val autoBackupFolder: String? = null,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */

@@ -38,14 +38,29 @@ import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import dev.angel.sonora.core.domain.model.WatchedVideo
+import dev.angel.sonora.core.ui.component.SectionHeader
 
 /** Buscar por nombre o pegar un enlace (con el botón de pegar si el portapapeles tiene uno). */
 @Composable
 internal fun VideoSearch(
-    state: VideoUiState,
+    state: VideoSearchState,
+    watched: List<WatchedVideo>,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onLoadMore: () -> Unit,
     onOpen: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClearHistory: () -> Unit,
     onBack: () -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -99,19 +114,65 @@ internal fun VideoSearch(
                     message = stringResource(R.string.videos_empty_message),
                 )
 
+            state.results.isEmpty() && watched.isNotEmpty() -> History(watched, onOpen, onRemove, onClearHistory)
+
             state.results.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.OndemandVideo,
                 title = stringResource(R.string.videos_empty_title),
                 message = stringResource(R.string.videos_empty_message),
             )
 
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(state.results, key = { it.id }) { video -> VideoRow(video, onClick = { onOpen(video.id) }) }
-                item { Column(Modifier.navigationBarsPadding()) {} }
-            }
+            else -> Results(state, onOpen, onLoadMore)
         }
     }
 }
+
+/** Resultados; al acercarse al final se piden los siguientes (como desplazarse en YouTube). */
+@Composable
+private fun Results(state: VideoSearchState, onOpen: (String) -> Unit, onLoadMore: () -> Unit) {
+    val list = rememberLazyListState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= list.layoutInfo.totalItemsCount - LOAD_MORE_AHEAD
+        }
+    }
+    LaunchedEffect(nearEnd, state.hasMore, state.results.size) {
+        if (nearEnd && state.hasMore) onLoadMore()
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 16.dp)) {
+        items(state.results, key = { it.id }) { video -> VideoRow(video, onClick = { onOpen(video.id) }) }
+        if (state.loadingMore) {
+            item(key = "more") {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+        }
+        item { Column(Modifier.navigationBarsPadding()) {} }
+    }
+}
+
+/** "Seguir viendo": lo último que se vio, con la barrita de cuánto se vio y para quitarlo. */
+@Composable
+private fun History(watched: List<WatchedVideo>, onOpen: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item(key = "header") {
+            SectionHeader(stringResource(R.string.videos_history)) {
+                TextButton(onClick = onClear) { Text(stringResource(R.string.videos_history_clear)) }
+            }
+        }
+        items(watched, key = { "h_${it.video.id}" }) { entry ->
+            VideoRow(
+                video = entry.video,
+                onClick = { onOpen(entry.video.id) },
+                progress = entry.progress,
+                onRemove = { onRemove(entry.video.id) },
+            )
+        }
+        item { Column(Modifier.navigationBarsPadding()) {} }
+    }
+}
+
+private const val LOAD_MORE_AHEAD = 4
 
 private fun clipboardText(context: Context): String? = context.getSystemService(ClipboardManager::class.java)
     ?.primaryClip

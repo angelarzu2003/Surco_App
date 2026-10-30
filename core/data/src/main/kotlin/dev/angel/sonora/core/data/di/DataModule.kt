@@ -51,12 +51,18 @@ import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.data.backup.AutoBackup
 import dev.angel.sonora.core.domain.repository.AutoBackupControl
+import dev.angel.sonora.core.data.video.RoomVideoHistory
+import dev.angel.sonora.core.domain.repository.VideoHistory
 
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataBindingsModule {
     @Binds
     abstract fun bindLibraryRepository(impl: RoomLibraryRepository): LibraryRepository
+
+    /** Historial de videos (función oculta). */
+    @Binds
+    abstract fun bindVideoHistory(impl: RoomVideoHistory): VideoHistory
 
     @Binds
     abstract fun bindLibraryScanner(impl: MediaStoreLibraryScanner): LibraryScanner

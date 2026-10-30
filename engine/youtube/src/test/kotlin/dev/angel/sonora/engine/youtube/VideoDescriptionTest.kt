@@ -10,4 +10,15 @@ class VideoDescriptionTest {
         val html = "The official video for &quot;Never&quot;<br><br>Out now! <a href=\"https://x.y\">x.y</a> R&amp;B<br/>Fin"
         assertEquals("The official video for \"Never\"\n\nOut now! x.y R&B\nFin", NewPipeVideoSource.plainText(html))
     }
+
+    @Test
+    fun `subtitles listed as TTML are asked as WebVTT`() {
+        assertEquals("https://y/api/timedtext?v=x&fmt=vtt&lang=es", NewPipeVideoSource.asWebVtt("https://y/api/timedtext?v=x&fmt=ttml&lang=es"))
+        assertEquals("https://y/api/timedtext?v=x&fmt=vtt", NewPipeVideoSource.asWebVtt("https://y/api/timedtext?v=x"))
+    }
+
+    @Test
+    fun `apostrophes and numeric entities too`() {
+        assertEquals("you'll be a programmer 🔗 it's", NewPipeVideoSource.plainText("you&apos;ll be a programmer &#128279; it&#x27;s"))
+    }
 }

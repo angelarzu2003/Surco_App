@@ -13,4 +13,11 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.ui)
+    // Solo audio con la pantalla apagada: servicio con su notificación de reproducción.
+    implementation(libs.androidx.media3.session)
+    // Descargas de videos: trabajo de Android con notificación de progreso.
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.okhttp)
 }

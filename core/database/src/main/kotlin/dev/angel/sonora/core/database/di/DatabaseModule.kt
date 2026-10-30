@@ -21,6 +21,7 @@ import dev.angel.sonora.core.security.PassphraseVault
 import java.io.File
 import javax.inject.Singleton
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import dev.angel.sonora.core.database.dao.VideoHistoryDao
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -70,4 +71,7 @@ object DatabaseModule {
 
     @Provides
     fun provideRecapDao(db: SonoraDatabase): RecapDao = db.recapDao()
+
+    @Provides
+    fun provideVideoHistoryDao(db: SonoraDatabase): VideoHistoryDao = db.videoHistoryDao()
 }

@@ -25,6 +25,8 @@ import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.core.domain.model.VideoAudio
 import dev.angel.sonora.core.domain.model.AudioKind
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 
 /** Calidades del video: "Automática" (según la conexión) y cada resolución que el teléfono puede reproducir. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,6 +35,7 @@ internal fun QualitySheet(
     state: VideoUiState,
     onChoose: (VideoStream?) -> Unit,
     onChooseAudio: (VideoAudio) -> Unit,
+    onBackgroundAudio: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SonoraSheet(onDismissRequest = onDismiss) {
@@ -56,6 +59,14 @@ internal fun QualitySheet(
                     onClick = { onChoose(stream) },
                 )
             }
+            // Seguir oyendo el video con la pantalla apagada o usando otra app (como un podcast).
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.videos_background_audio)) },
+                supportingContent = { Text(stringResource(R.string.videos_background_audio_desc)) },
+                trailingContent = { Switch(checked = state.backgroundAudio, onCheckedChange = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.toggleable(value = state.backgroundAudio, role = Role.Switch, onValueChange = onBackgroundAudio),
+            )
             // Doblajes: solo si el video trae más de una pista. La original queda elegida por defecto.
             val tracks = state.details?.audioTracks.orEmpty()
             if (tracks.size > 1) {

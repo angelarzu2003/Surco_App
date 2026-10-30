@@ -21,6 +21,16 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import dev.angel.sonora.core.domain.model.AudioKind
 import org.schabi.newpipe.extractor.stream.AudioStream
+import dev.angel.sonora.core.domain.model.VideoPage
+import dev.angel.sonora.core.domain.model.VideoSubtitle
+import dev.angel.sonora.core.domain.model.VideoChapter
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.stream.SubtitlesStream
+import dev.angel.sonora.core.domain.model.VideoText
+import org.schabi.newpipe.extractor.localization.Localization
 
 /**
  * Videos de YouTube con NewPipe (el mismo motor del Plan A). YouTube entrega la imagen y el sonido por separado en
@@ -29,11 +39,28 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 @Singleton
 class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvider) : VideoSource {
 
-    override suspend fun search(query: String): List<VideoResult> = newPipe.blocking {
-        val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
+    override suspend fun search(query: String): VideoPage = newPipe.blocking {
+        val extractor = searchExtractor(query)
         extractor.fetchPage()
-        extractor.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() }
+        page(query, extractor.initialPage)
     }
+
+    /** Lo siguiente de la misma búsqueda: YouTube da ~20 por página y una continuación para pedir más. */
+    override suspend fun more(page: VideoPage): VideoPage {
+        val next = page.next as? SearchContinuation ?: return VideoPage(emptyList(), null)
+        return newPipe.blocking { page(next.query, searchExtractor(next.query).getPage(next.page)) }
+    }
+
+    private fun searchExtractor(query: String) =
+        ServiceList.YouTube.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
+
+    private fun page(query: String, items: ListExtractor.InfoItemsPage<InfoItem>) = VideoPage(
+        items = items.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
+        next = items.nextPage?.takeIf { Page.isValid(it) }?.let { SearchContinuation(query, it) },
+    )
+
+    /** Por dónde seguir una búsqueda (lo guarda [VideoPage.next]; para el resto de la app es opaco). */
+    private data class SearchContinuation(val query: String, val page: Page)
 
     override suspend fun details(id: String): VideoDetails = newPipe.blocking {
         val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$id")
@@ -42,7 +69,8 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             // El promedio (lo que de verdad se descarga); el "bitrate" de YouTube es el pico.
             .map { VideoStream(it.height, it.fps, it.codec.orEmpty(), it.content, it.format?.mimeType, it.averageBitrate()) }
             .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
-        val audioTracks = audioTracks(info.audioStreams.filter { it.isDirect() })
+        val directAudio = info.audioStreams.filter { it.isDirect() }
+        val audioTracks = audioTracks(directAudio)
         val audio = audioTracks.firstOrNull()
         val muxed = info.videoStreams
             .filter { it.isDirect() }
@@ -65,7 +93,50 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             hlsUrl = hls,
             related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
             audioTracks = audioTracks,
+            subtitles = subtitles(info.subtitles),
+            chapters = info.streamSegments.map { VideoChapter(it.title, it.startTimeSeconds * MS_PER_SECOND) },
+            allAudio = allAudio(directAudio),
         )
+    }
+
+    /** Se pide de nuevo la página del video, pero en su idioma: así llegan el título y la descripción sin traducir. */
+    override suspend fun text(id: String, languageCode: String): VideoText? = runCatching {
+        newPipe.blocking {
+            val locale = Locale.forLanguageTag(languageCode)
+            val extractor = ServiceList.YouTube.getStreamExtractor("$WATCH_URL$id")
+            extractor.forceLocalization(Localization(locale.language, locale.country.ifBlank { null }))
+            extractor.fetchPage()
+            val description = extractor.description
+            VideoText(
+                title = extractor.name,
+                description = if (description.type == Description.HTML) plainText(description.content) else description.content,
+            )
+        }
+    }.getOrNull()
+
+    /**
+     * Un subtítulo por idioma en WebVTT (el que entiende el reproductor): primero los del canal, luego los automáticos;
+     * dentro de cada grupo, el idioma del teléfono primero. NewPipe suele listarlos en TTML; YouTube entrega el mismo
+     * subtítulo en WebVTT cambiando `fmt` en la dirección.
+     */
+    private fun subtitles(streams: List<SubtitlesStream>): List<VideoSubtitle> {
+        val phone = Locale.getDefault()
+        return streams
+            .filter { it.isUrl && (it.format == MediaFormat.VTT || it.format == MediaFormat.TTML) && !it.content.isNullOrBlank() }
+            .distinctBy { it.languageTag to it.isAutoGenerated }
+            .sortedWith(
+                compareBy<SubtitlesStream> { it.isAutoGenerated }
+                    .thenBy { it.locale?.language != phone.language }
+                    .thenBy { it.languageTag },
+            )
+            .map { stream ->
+                VideoSubtitle(
+                    url = if (stream.format == MediaFormat.VTT) stream.content else asWebVtt(stream.content),
+                    languageCode = stream.languageTag,
+                    label = stream.locale?.getDisplayName(phone)?.replaceFirstChar(Char::uppercaseChar) ?: stream.languageTag,
+                    autoGenerated = stream.isAutoGenerated,
+                )
+            }
     }
 
     /**
@@ -79,30 +150,42 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             .groupBy { it.audioTrackId }
             .values
             .map { same -> same.maxBy { it.averageBitrate } }
-            .map { stream ->
-                val audio = VideoAudio(
-                    url = stream.content,
-                    mimeType = stream.format?.mimeType,
-                    bitrateKbps = stream.averageBitrate.takeIf { it > 0 },
-                    trackId = stream.audioTrackId,
-                    // "Árabe", "Español (Latinoamérica)": en el idioma del teléfono.
-                    language = stream.audioLocale?.getDisplayName(phone)?.replaceFirstChar(Char::uppercaseChar)
-                        ?: stream.audioTrackName,
-                    kind = when (stream.audioTrackType?.name) {
-                        null, "ORIGINAL" -> AudioKind.ORIGINAL
-                        "DUBBED" -> AudioKind.DUBBED
-                        "DESCRIPTIVE" -> AudioKind.DESCRIPTIVE
-                        else -> AudioKind.OTHER
-                    },
-                )
-                audio to (stream.audioLocale?.language == phone.language)
-            }
             .sortedWith(
-                compareBy<Pair<VideoAudio, Boolean>> { it.first.kind.ordinal }
-                    .thenBy { !it.second }
-                    .thenBy { it.first.language.orEmpty() },
+                compareBy<AudioStream> { kindOf(it).ordinal }
+                    .thenBy { it.audioLocale?.language != phone.language }
+                    .thenBy { languageOf(it, phone).orEmpty() },
             )
-            .map { it.first }
+            .map { it.toVideoAudio(phone) }
+    }
+
+    /** Para descargar: la mejor de cada pista en cada formato (MP4 necesita AAC; WebM, Opus). */
+    private fun allAudio(streams: List<AudioStream>): List<VideoAudio> {
+        val phone = Locale.getDefault()
+        return streams
+            .groupBy { it.audioTrackId to it.format?.mimeType }
+            .values
+            .map { same -> same.maxBy { it.averageBitrate }.toVideoAudio(phone) }
+    }
+
+    private fun AudioStream.toVideoAudio(phone: Locale) = VideoAudio(
+        url = content,
+        mimeType = format?.mimeType,
+        bitrateKbps = averageBitrate.takeIf { it > 0 },
+        trackId = audioTrackId,
+        language = languageOf(this, phone),
+        kind = kindOf(this),
+        languageCode = audioLocale?.toLanguageTag(),
+    )
+
+    /** "Árabe", "Español (Latinoamérica)": en el idioma del teléfono. */
+    private fun languageOf(stream: AudioStream, phone: Locale): String? =
+        stream.audioLocale?.getDisplayName(phone)?.replaceFirstChar(Char::uppercaseChar) ?: stream.audioTrackName
+
+    private fun kindOf(stream: AudioStream): AudioKind = when (stream.audioTrackType?.name) {
+        null, "ORIGINAL" -> AudioKind.ORIGINAL
+        "DUBBED" -> AudioKind.DUBBED
+        "DESCRIPTIVE" -> AudioKind.DESCRIPTIVE
+        else -> AudioKind.OTHER
     }
 
     private fun Stream.isDirect() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !content.isNullOrBlank()
@@ -132,6 +215,9 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             .replace(TAG, "")
             .replace("&quot;", "\"")
             .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace(DECIMAL_ENTITY) { it.groupValues[1].toIntOrNull()?.let(::codePoint) ?: it.value }
+            .replace(HEX_ENTITY) { it.groupValues[1].toIntOrNull(HEX)?.let(::codePoint) ?: it.value }
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&nbsp;", " ")
@@ -140,6 +226,17 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
 
         private val BREAK = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
         private val TAG = Regex("<[^>]+>")
+        private val DECIMAL_ENTITY = Regex("""&#(\d+);""")
+        private val HEX_ENTITY = Regex("&#[xX]([0-9a-fA-F]+);")
+        private const val HEX = 16
+
+        private fun codePoint(code: Int): String = String(Character.toChars(code))
+
+        /** La misma dirección de subtítulos de YouTube pero pidiendo WebVTT (`fmt=vtt`). */
+        fun asWebVtt(url: String): String =
+            if (FORMAT_PARAM.containsMatchIn(url)) url.replace(FORMAT_PARAM, "$1fmt=vtt") else "$url&fmt=vtt"
+
+        private val FORMAT_PARAM = Regex("""([?&])fmt=[^&]*""")
         private const val WATCH_URL = "https://www.youtube.com/watch?v="
         private const val MS_PER_SECOND = 1000L
         private const val BITS_PER_KBIT = 1000

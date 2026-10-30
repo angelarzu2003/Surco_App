@@ -41,6 +41,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import dev.angel.sonora.core.ui.R
+import android.os.SystemClock
+import android.view.GestureDetector
+import android.view.MotionEvent
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 
 /**
  * El video con los controles de Media3 (reproducir, barra, tiempo, velocidad, subtítulos y pantalla completa). Arriba,
@@ -58,12 +64,21 @@ internal fun VideoSurface(
     onBack: (() -> Unit)? = null,
     qualityLabel: String? = null,
     onQuality: (() -> Unit)? = null,
+    /** Pasar a la ventana flotante (el video sigue en un cuadrito en una esquina). */
+    onFloatingWindow: (() -> Unit)? = null,
     /** Aviso corto abajo a la izquierda ("Patrocinio saltado"). */
     notice: String? = null,
     /** Inicio de los tramos de SponsorBlock: marcas en la barra de tiempo. */
     markers: LongArray = LongArray(0),
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
+    var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
+    LaunchedEffect(seekFeedback) {
+        if (seekFeedback != null) {
+            delay(SEEK_FEEDBACK_MS)
+            seekFeedback = null
+        }
+    }
     Box(modifier.background(Color.Black)) {
         AndroidView(
             factory = { context ->
@@ -73,6 +88,16 @@ internal fun VideoSurface(
                     setShowSubtitleButton(true)
                     keepScreenOn = true
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { controlsVisible = it == View.VISIBLE })
+                    // Doble toque: a la izquierda atrasa 10 s, a la derecha adelanta; más toques seguidos suman.
+                    val seeker = DoubleTapSeeker(this) { forward ->
+                        val step = if (forward) VideoPlayerHolder.SEEK_STEP_MS else -VideoPlayerHolder.SEEK_STEP_MS
+                        val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                        player.seekTo((player.currentPosition + step).coerceIn(0, duration))
+                        val previous = seekFeedback?.takeIf { it.forward == forward }
+                        seekFeedback = SeekFeedback(forward, (previous?.seconds ?: 0) + SEEK_STEP_SECONDS)
+                    }
+                    val detector = GestureDetector(context, seeker)
+                    setOnTouchListener { _, event -> controls && detector.onTouchEvent(event) }
                 }
             },
             update = { view ->
@@ -115,8 +140,26 @@ internal fun VideoSurface(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
+                onFloatingWindow?.let {
+                    IconButton(onClick = it) {
+                        Icon(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.videos_floating_window), tint = Color.White)
+                    }
+                }
                 if (onQuality != null && qualityLabel != null) QualityChip(qualityLabel, onQuality)
             }
+        }
+        seekFeedback?.let { feedback ->
+            Text(
+                stringResource(if (feedback.forward) R.string.videos_seek_forward else R.string.videos_seek_back, feedback.seconds),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .align(if (feedback.forward) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 32.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = CHIP_ALPHA))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
         AnimatedVisibility(
             visible = controls && notice != null,
@@ -154,4 +197,54 @@ private fun QualityChip(label: String, onClick: () -> Unit) {
     }
 }
 
+/** Cuánto se lleva adelantado o atrasado con los toques seguidos ("+30 s"). */
+private data class SeekFeedback(val forward: Boolean, val seconds: Int)
+
+/**
+ * Toques sobre el video: uno muestra u oculta los controles (como siempre); dos seguidos adelantan o atrasan, y
+ * cada toque extra mientras se ve el aviso suma otros 10 s, como en YouTube.
+ */
+private class DoubleTapSeeker(private val view: View, private val onSeek: (forward: Boolean) -> Unit) :
+    GestureDetector.SimpleOnGestureListener() {
+
+    private var lastSeekAt = 0L
+
+    /** En el segundo toque Android llama primero a onDoubleTap y luego a onDown: ese onDown no debe sumar otra vez. */
+    private var skipNextDown = false
+
+    override fun onDoubleTap(e: MotionEvent): Boolean {
+        seek(e)
+        skipNextDown = true
+        return true
+    }
+
+    /** Tercer toque y siguientes (mientras se ve el aviso): cada uno suma otros 10 s. */
+    override fun onDown(e: MotionEvent): Boolean {
+        if (skipNextDown) {
+            skipNextDown = false
+        } else if (recentlySeeked()) {
+            seek(e)
+        }
+        return true
+    }
+
+    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+        if (!recentlySeeked()) view.performClick()
+        return true
+    }
+
+    private fun recentlySeeked() = SystemClock.uptimeMillis() - lastSeekAt < CONTINUE_MS
+
+    private fun seek(e: MotionEvent) {
+        lastSeekAt = SystemClock.uptimeMillis()
+        onSeek(e.x > view.width / 2f)
+    }
+
+    private companion object {
+        const val CONTINUE_MS = 800L
+    }
+}
+
 private const val CHIP_ALPHA = 0.55f
+private const val SEEK_FEEDBACK_MS = 800L
+private const val SEEK_STEP_SECONDS = 10

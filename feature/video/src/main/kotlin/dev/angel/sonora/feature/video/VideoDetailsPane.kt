@@ -55,17 +55,16 @@ import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.vector.ImageVector
 
-/** Debajo del video: título, canal, calidad, descripción y videos relacionados. */
+/** Debajo del video: título, canal, botones, descripción, capítulos y videos relacionados. */
 @Composable
-internal fun VideoDetailsPane(
-    state: VideoUiState,
-    qualityLabel: String?,
-    onQuality: (() -> Unit)?,
-    onRetry: () -> Unit,
-    onOpen: (String) -> Unit,
-    onSearch: () -> Unit,
-) {
+internal fun VideoDetailsPane(state: VideoUiState, actions: DetailsActions) {
     val uriHandler = LocalUriHandler.current
     val details = state.details
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -79,7 +78,7 @@ internal fun VideoDetailsPane(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        PrimaryButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                        PrimaryButton(onClick = actions.onRetry) { Text(stringResource(R.string.action_retry)) }
                     }
 
                     details == null -> SkeletonLines(lines = 3)
@@ -93,32 +92,63 @@ internal fun VideoDetailsPane(
                         )
                     }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onQuality != null && qualityLabel != null) {
-                        SecondaryButton(onClick = onQuality) {
-                            Icon(Icons.Rounded.Tune, contentDescription = null)
-                            Text(qualityLabel, Modifier.padding(start = 8.dp))
-                        }
-                    }
-                    SecondaryButton(onClick = onSearch) {
-                        Icon(Icons.Rounded.Search, contentDescription = null)
-                        Text(stringResource(R.string.videos_search_other), Modifier.padding(start = 8.dp))
-                    }
-                    state.opened?.let { id ->
-                        SecondaryButton(onClick = { uriHandler.openUri("https://www.youtube.com/watch?v=$id") }) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null)
-                            Text(stringResource(R.string.videos_open_youtube), Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
+                ActionsRow(state, actions, onOpenYouTube = { id -> uriHandler.openUri("https://www.youtube.com/watch?v=$id") })
                 details?.description?.takeIf { it.isNotBlank() }?.let { Description(it) }
+            }
+        }
+        if (details != null && details.chapters.isNotEmpty()) {
+            item(key = "chapters") { SectionHeader(stringResource(R.string.videos_chapters)) }
+            items(details.chapters, key = { "c_${it.startMs}" }) { chapter ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { actions.onSeek(chapter.startMs) }
+                        .padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        formatDuration(chapter.startMs),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(chapter.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                }
             }
         }
         if (details != null && details.related.isNotEmpty()) {
             item(key = "related") { SectionHeader(stringResource(R.string.videos_related)) }
-            items(details.related, key = { "r_${it.id}" }) { video -> VideoRow(video, onClick = { onOpen(video.id) }) }
+            items(details.related, key = { "r_${it.id}" }) { video -> VideoRow(video, onClick = { actions.onOpen(video.id) }) }
         }
         item(key = "end") { Box(Modifier.navigationBarsPadding()) }
+    }
+}
+
+/** Calidad y opciones, ventana flotante, descargar, "Desde el inicio" (si se siguió donde se quedó), buscar y YouTube. */
+@Composable
+private fun ActionsRow(state: VideoUiState, actions: DetailsActions, onOpenYouTube: (String) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (actions.onQuality != null && actions.qualityLabel != null) {
+            ActionButton(Icons.Rounded.Tune, actions.qualityLabel, actions.onQuality)
+        }
+        if (state.resumedFromMs != null) {
+            ActionButton(Icons.Rounded.Replay, stringResource(R.string.videos_from_start)) { actions.onSeek(0) }
+        }
+        ActionButton(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.videos_floating_window), actions.onFloatingWindow)
+        if (state.details?.streams?.isNotEmpty() == true) {
+            ActionButton(Icons.Rounded.Download, stringResource(R.string.videos_download), actions.onDownload)
+        }
+        ActionButton(Icons.Rounded.Search, stringResource(R.string.videos_search_other), actions.onSearch)
+        state.opened?.let { id ->
+            ActionButton(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.videos_open_youtube)) { onOpenYouTube(id) }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    SecondaryButton(onClick = onClick) {
+        Icon(icon, contentDescription = null)
+        Text(label, Modifier.padding(start = 8.dp))
     }
 }
 
@@ -144,7 +174,14 @@ private fun Description(text: String) {
 
 /** Miniatura 16:9 con la duración, título, canal y vistas. */
 @Composable
-internal fun VideoRow(video: VideoResult, onClick: () -> Unit) {
+internal fun VideoRow(
+    video: VideoResult,
+    onClick: () -> Unit,
+    /** Cuánto se vio (barrita roja bajo la miniatura, como en YouTube). */
+    progress: Float? = null,
+    /** Quitar del historial. */
+    onRemove: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -177,6 +214,17 @@ internal fun VideoRow(video: VideoResult, onClick: () -> Unit) {
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                 )
             }
+            progress?.takeIf { it > 0f }?.let { watched ->
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = BADGE_ALPHA)),
+                ) {
+                    Box(Modifier.fillMaxWidth(watched).height(3.dp).background(LIVE_RED))
+                }
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(video.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -187,6 +235,9 @@ internal fun VideoRow(video: VideoResult, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        onRemove?.let {
+            IconButton(onClick = it) { Icon(Icons.Rounded.Close, stringResource(R.string.videos_history_remove)) }
         }
     }
 }

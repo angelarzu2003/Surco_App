@@ -28,6 +28,11 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import javax.inject.Inject
+import android.os.Build
+import androidx.lifecycle.Lifecycle
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import java.lang.ref.WeakReference
 
 /**
  * Videos de YouTube (función oculta). Pantalla propia: gira sin recrearse, oculta las barras del sistema en pantalla
@@ -38,8 +43,18 @@ class VideoActivity : ComponentActivity() {
 
     @Inject lateinit var settingsRepository: SettingsRepository
 
+    @Inject lateinit var holder: VideoPlayerHolder
+
     private val viewModel: VideoViewModel by viewModels()
+    private val searchViewModel: VideoSearchViewModel by viewModels()
     private var inPictureInPicture by mutableStateOf(false)
+
+    /** Con Android 12+ la ventana flotante entra sola al salir (más fiable que esperar el aviso de "saliste"). */
+    private val autoFloating = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updateFloatingParams()
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) = updateFloatingParams()
+    }
 
     /** Al salir de pantalla completa se fija vertical; cuando el teléfono vuelve a estar vertical, se suelta. */
     private val orientationWatcher by lazy {
@@ -55,6 +70,7 @@ class VideoActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = WeakReference(this)
         enableEdgeToEdge()
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
         setContent {
@@ -68,14 +84,17 @@ class VideoActivity : ComponentActivity() {
             SonoraTheme(settings) {
                 VideoScreen(
                     viewModel = viewModel,
+                    searchViewModel = searchViewModel,
                     inPictureInPicture = inPictureInPicture,
-                    onFinish = ::finish,
+                    onFinish = ::leaveToSonora,
                     onSystemBarsHidden = ::setSystemBarsHidden,
                     onRequestLandscape = ::requestLandscape,
                     onRequestPortrait = ::requestPortrait,
+                    onFloatingWindow = ::enterFloatingWindow,
                 )
             }
         }
+        viewModel.player.addListener(autoFloating)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -83,37 +102,94 @@ class VideoActivity : ComponentActivity() {
         intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
     }
 
-    /** Botón de inicio o cambiar de app con un video sonando: ventana flotante. */
+    /** Botón de inicio o cambiar de app con un video sonando: ventana flotante (antes de Android 12). */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (viewModel.player.isPlaying) enterFloatingWindow()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && viewModel.player.isPlaying) enterFloatingWindow()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPictureInPicture = isInPictureInPictureMode
+        // Se cerró la ventana flotante con la ✕ (la pantalla ya estaba detenida): el video se detiene.
+        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
+            viewModel.player.pause()
+            viewModel.saveProgress()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        holder.setVideoEnabled(true)
     }
 
     override fun onStop() {
         super.onStop()
-        // Cerrar la ventana flotante (o salir sin ella) detiene el video; no sigue sonando escondido.
-        if (!isInPictureInPictureMode) viewModel.player.pause()
+        viewModel.saveProgress()
+        if (isInPictureInPictureMode) return
+        // Pantalla apagada u otra app: sigue solo el audio si así se eligió; si no, el video se pausa.
+        if (viewModel.state.value.backgroundAudio && viewModel.player.isPlaying) {
+            holder.setVideoEnabled(false)
+        } else {
+            viewModel.player.pause()
+        }
     }
 
     override fun onDestroy() {
         orientationWatcher.disable()
+        viewModel.player.removeListener(autoFloating)
+        if (current?.get() === this) current = null
         super.onDestroy()
     }
 
+    /**
+     * La ventana flotante vive en su propia tarea: para volver a verla grande se trae esa tarea al frente (abrir otra
+     * pantalla de videos crearía una segunda que compartiría el mismo reproductor).
+     */
+    private fun showFromFloating(videoId: String?) {
+        videoId?.let(viewModel::open)
+        // Abrirla desde su propia tarea (la flotante): Android la encuentra ahí y la vuelve a pantalla completa.
+        startActivity(
+            Intent(this, VideoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+    }
+
+    /**
+     * Salir de los videos: la pantalla vive en su propia tarea, así que atrás no lleva sola a Sonora. Se trae Sonora
+     * al frente (donde estaba, como al tocar su ícono) y se cierra esta.
+     */
+    private fun leaveToSonora() {
+        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+        }
+        finish()
+    }
+
+    /** El cuadrito en una esquina: el video sigue mientras se usa otra app. También con el botón del reproductor. */
     private fun enterFloatingWindow() {
+        runCatching { enterPictureInPictureMode(floatingParams()) }
+    }
+
+    private fun updateFloatingParams() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { setPictureInPictureParams(floatingParams()) }
+    }
+
+    private fun floatingParams(): PictureInPictureParams {
         val size = viewModel.player.videoSize
         val ratio = if (size.width > 0 && size.height > 0) {
             Rational(size.width, size.height).coerceIn(MIN_RATIO, MAX_RATIO)
         } else {
             Rational(WIDE, TALL)
         }
-        val params = PictureInPictureParams.Builder().setAspectRatio(ratio)
-        runCatching { enterPictureInPictureMode(params.build()) }
+        return PictureInPictureParams.Builder()
+            .setAspectRatio(ratio)
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setAutoEnterEnabled(viewModel.player.isPlaying)
+                    setSeamlessResizeEnabled(true)
+                }
+            }
+            .build()
     }
 
     private fun setSystemBarsHidden(hidden: Boolean) {
@@ -147,8 +223,19 @@ class VideoActivity : ComponentActivity() {
         private val MIN_RATIO = Rational(100, 239)
         private val MAX_RATIO = Rational(239, 100)
 
+        /** La pantalla de videos abierta (para traer de vuelta la ventana flotante y no abrir otra). */
+        private var current: WeakReference<VideoActivity>? = null
+
+        /** Hay un video en la ventana flotante: cerrar Sonora no debe detenerlo. */
+        internal val isFloating: Boolean get() = current?.get()?.let { !it.isFinishing && it.isInPictureInPictureMode } == true
+
         /** Abre los videos; con [videoId], directo en ese video (p. ej. un enlace compartido a Sonora). */
         fun open(context: Context, videoId: String? = null) {
+            val floating = current?.get()?.takeIf { !it.isFinishing && it.isInPictureInPictureMode }
+            if (floating != null) {
+                floating.showFromFloating(videoId)
+                return
+            }
             // Si ya hay una pantalla de videos abierta se trae al frente (nunca dos apiladas: atrás no debe
             // llevar a una pantalla de videos vieja).
             val intent = Intent(context, VideoActivity::class.java)
