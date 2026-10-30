@@ -11,6 +11,7 @@
 # Usa las credenciales de GitHub que git ya tiene guardadas (las mismas de "git push"); no hace falta gh ni un token.
 # El código sigue en el repositorio privado: al público solo va el APK.
 set -euo pipefail
+export PYTHONIOENCODING=utf-8
 cd "$(dirname "$0")/.."
 
 REPO="angelarzu2003/sonora-releases"
@@ -40,7 +41,8 @@ BODY=$(mktemp)
 python - "$VERSION" "$NOTES" > "$BODY" <<'EOF'
 import json, sys
 version, notes = sys.argv[1], sys.argv[2]
-print(json.dumps({"tag_name": f"v{version}", "name": f"Sonora {version}", "body": notes}, ensure_ascii=False))
+# Solo ASCII (los acentos van escapados): el Python de Windows no escribe UTF-8 por defecto.
+print(json.dumps({"tag_name": f"v{version}", "name": f"Sonora {version}", "body": notes}, ensure_ascii=True))
 EOF
 RELEASE_ID=$(api -X POST -H "Content-Type: application/json; charset=utf-8" --data-binary @"$BODY" \
     "https://api.github.com/repos/$REPO/releases" | python -c "import json,sys; print(json.load(sys.stdin)['id'])")
