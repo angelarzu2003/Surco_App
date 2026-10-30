@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Sonora</string>
+    <string name="widget_name">Sonora</string>
+    <string name="widget_description">Lo que suena y sus controles</string>
+    <string name="widget_idle">Nada sonando</string>
+    <string name="widget_artwork">Portada</string>
+    <string name="widget_previous">Anterior</string>
+    <string name="widget_play">Reproducir o pausar</string>
+    <string name="widget_next">Siguiente</string>
+    <string name="tile_play">Sonora</string>
+    <string name="tile_timer">Temporizador</string>
+    <string name="tile_timer_off">Apagado</string>
+    <string name="tile_timer_minutes">%d min</string>
 </resources>

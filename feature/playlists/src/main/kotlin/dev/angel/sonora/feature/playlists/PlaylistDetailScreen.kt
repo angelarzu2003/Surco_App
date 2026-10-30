@@ -90,6 +90,10 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SkeletonCollection
+import dev.angel.sonora.core.ui.actions.LocalReorderLocked
+import dev.angel.sonora.core.ui.actions.moveActions
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.ContentCopy
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,6 +111,11 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     val coverFailedText = stringResource(R.string.playlist_cover_failed)
 
     val exportedText = stringResource(R.string.playlist_exported)
+    val refreshedText = stringResource(R.string.playlist_refreshed)
+    val upToDateText = stringResource(R.string.playlist_up_to_date)
+    val refreshFailedText = stringResource(R.string.link_import_unreadable)
+    val duplicatesRemovedText = stringResource(R.string.playlist_duplicates_removed)
+    val noDuplicatesText = stringResource(R.string.playlist_no_duplicates)
     val exportFailedText = stringResource(R.string.playlist_export_failed)
     fun exportTo(format: PlaylistFormat, uri: Uri?) {
         if (uri == null) return
@@ -158,6 +167,37 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                     Box {
                         LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menuOpen = true })
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            // Importada de YouTube Music o Spotify: se puede traer lo que le agregaron allá.
+                            if (state.playlist?.sourceUrl != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.playlist_refresh)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Sync, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        scope.launch {
+                                            val added = viewModel.refreshFromLink()
+                                            messenger.show(
+                                                when (added) {
+                                                    null -> refreshFailedText
+                                                    0 -> upToDateText
+                                                    else -> refreshedText.format(added)
+                                                },
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_remove_duplicates)) },
+                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    scope.launch {
+                                        val removed = viewModel.removeDuplicates()
+                                        messenger.show(if (removed == 0) noDuplicatesText else duplicatesRemovedText.format(removed))
+                                    }
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.playlist_change_cover)) },
                                 leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
@@ -255,6 +295,8 @@ private fun ReorderableEntries(
     val removeLabel = stringResource(R.string.action_remove_from_playlist)
     val moveUpLabel = stringResource(R.string.action_move_up)
     val moveDownLabel = stringResource(R.string.action_move_down)
+    val locked = LocalReorderLocked.current
+    val moves = moveActions()
 
     // Copia local para que el arrastre se vea fluido; al soltar se guarda una sola posición en Room.
     var items by remember { mutableStateOf(entries) }
@@ -320,17 +362,23 @@ private fun ReorderableEntries(
                         // Al arrastrar se levanta con fondo propio; en reposo es transparente.
                         color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
                     ) {
+                        // Menú ⋮: también para mover la canción (así se cambia el orden con el arrastre bloqueado).
+                        val openMenu = {
+                            actions.openMenu(
+                                entry.track,
+                                moves.forPosition(index, items.lastIndex) { onMove(entry.entryId, it) } +
+                                    MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(entry) },
+                            )
+                        }
                         TrackRow(
                             track = entry.track,
                             onClick = { onPlay(index) },
-                            onMoreClick = {
-                                actions.openMenu(
-                                    entry.track,
-                                    listOf(MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(entry) }),
-                                )
-                            },
+                            onMoreClick = openMenu,
+                            // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
+                            onLongClick = if (locked) openMenu else null,
                             modifier = Modifier
                                 .longPressDraggableHandle(
+                                    enabled = !locked,
                                     onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                     onDragStopped = { commit(entry.entryId) },
                                 )
@@ -351,15 +399,19 @@ private fun ReorderableEntries(
                                         },
                                     )
                                 },
-                            trailing = {
-                                IconButton(
-                                    onClick = {},
-                                    modifier = Modifier.draggableHandle(
-                                        onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                        onDragStopped = { commit(entry.entryId) },
-                                    ),
-                                ) {
-                                    Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                            trailing = if (locked) {
+                                null
+                            } else {
+                                {
+                                    IconButton(
+                                        onClick = {},
+                                        modifier = Modifier.draggableHandle(
+                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStopped = { commit(entry.entryId) },
+                                        ),
+                                    ) {
+                                        Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                                    }
                                 }
                             },
                         )

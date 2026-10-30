@@ -63,4 +63,13 @@ interface PlaylistLinkImporter {
 
     /** Vuelve a [LinkImportState.Idle] (al cerrar la hoja). */
     fun reset()
+
+    /**
+     * Mantiene al día una lista importada: vuelve a leer su enlace y agrega al final las canciones nuevas (no quita
+     * nada: el usuario pudo haberla editado). Devuelve cuántas agregó; [java.io.IOException] si no se pudo leer.
+     */
+    suspend fun refresh(id: PlaylistId): Int
+
+    /** [refresh] de todas las listas importadas (el trabajo semanal); devuelve cuántas canciones agregó en total. */
+    suspend fun refreshAll(): Int
 }

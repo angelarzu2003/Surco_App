@@ -133,6 +133,8 @@ import dev.angel.sonora.feature.settings.settingsScreens
 import kotlin.math.sign
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Density
+import dev.angel.sonora.core.domain.repository.AppUpdate
+import androidx.compose.ui.platform.LocalUriHandler
 
 private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
@@ -146,13 +148,15 @@ private enum class TopLevel(val route: String, val label: Int, val selected: Ima
 
 /** Estructura de la app: navegación, barra inferior con mini reproductor y reproductor a pantalla completa. */
 @Composable
-fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
+fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}, update: AppUpdate? = null) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     // Hoja "Importar desde un enlace": null cerrada; "" para pegar el enlace; si no, el enlace compartido.
     var linkImport by rememberSaveable { mutableStateOf<String?>(null) }
     // Hoja "Elegir carátula" de una canción (menú ⋮ o el aviso de "no se encontró").
     var artworkPicker by remember { mutableStateOf<Track?>(null) }
+    // Diálogo "Editar datos…" de una canción del teléfono.
+    var editing by remember { mutableStateOf<Track?>(null) }
     val appScope = rememberCoroutineScope()
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     val menuRequest = remember { mutableStateOf<MenuRequest?>(null) }
@@ -340,11 +344,23 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
                 onFixTags = if (track.isRemote) null else ({ tagFix = track }),
                 onFindArtwork = if (track.isRemote) null else ({ actionsViewModel.findArtwork(track) }),
                 onPickArtwork = if (track.isRemote) null else ({ artworkPicker = track }),
+                onEditInfo = if (track.isRemote) null else ({ editing = track }),
                 onDeleteFromDevice = if (track.isRemote) null else ({ trackActions.deleteFromDevice(listOf(track)) }),
                 reason = reason,
             )
         }
         tagFix?.let { TagFixSheet(it, onDismiss = { tagFix = null }) }
+        editing?.let { track ->
+            val savedText = stringResource(R.string.edit_track_saved)
+            EditTrackDialog(
+                track = track,
+                onDismiss = { editing = null },
+                onSaved = {
+                    editing = null
+                    messenger.show(savedText)
+                },
+            )
+        }
         artworkPicker?.let { track ->
             val chosenText = stringResource(R.string.artwork_found, track.title)
             ArtworkPickerSheet(
@@ -365,6 +381,14 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
                 deleteRequest.value = null
                 if (deleted) actionsViewModel.onDeletedFromDevice(tracks)
             }
+        }
+
+        // Versión nueva publicada: se avisa una vez, con "Ver" para abrir la página de descarga.
+        val uriHandler = LocalUriHandler.current
+        val updateText = update?.let { stringResource(R.string.update_available, it.version) }
+        val updateAction = stringResource(R.string.update_open)
+        LaunchedEffect(update) {
+            if (update != null && updateText != null) messenger.show(updateText, updateAction) { uriHandler.openUri(update.url) }
         }
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.

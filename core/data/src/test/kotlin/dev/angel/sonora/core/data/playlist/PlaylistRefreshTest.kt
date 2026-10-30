@@ -1,0 +1,64 @@
+package dev.angel.sonora.core.data.playlist
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.data.DatabaseTest
+import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
+import dev.angel.sonora.core.domain.model.ExploreGenre
+import dev.angel.sonora.core.domain.model.OnlineSearchResults
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.LinkImportState
+import dev.angel.sonora.core.domain.repository.LinkedPlaylist
+import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.testing.FakeNetworkStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** "Actualizar desde el enlace" con la base real: solo se agregan las canciones nuevas, al final. */
+@RunWith(AndroidJUnit4::class)
+class PlaylistRefreshTest : DatabaseTest() {
+
+    private var remoteSongs = listOf("v1" to "Glimpse of Us", "v2" to "Run")
+
+    private val reader = object : PlaylistLinkReader {
+        override fun supports(link: String) = link.startsWith("https://lista/")
+        override suspend fun read(link: String, onProgress: suspend (done: Int, total: Int) -> Unit) = LinkedPlaylist(
+            name = "pato",
+            found = remoteSongs.map { (id, title) -> RemoteTrack(TrackSource.YOUTUBE, id, title, "Joji", durationMs = 200_000) },
+            total = remoteSongs.size,
+        )
+    }
+
+    private fun catalog(): OnlineCatalog {
+        val remote = RoomRemoteTrackRepository(db, db.trackDao(), Dispatchers.IO)
+        return object : OnlineCatalog {
+            override val availableSources: Flow<Set<TrackSource>> = flowOf(emptySet())
+            override suspend fun search(query: String) = OnlineSearchResults(query, emptyMap())
+            override suspend fun trending(source: TrackSource, genre: ExploreGenre?): List<RemoteTrack> = emptyList()
+            override suspend fun save(tracks: List<RemoteTrack>): List<Track> = remote.upsert(tracks)
+        }
+    }
+
+    @Test
+    fun `an imported playlist remembers its link and later adds only the new songs`() = runTest {
+        val importer = DefaultPlaylistLinkImporter(setOf(reader), catalog(), playlists, FakeNetworkStatus(true), this)
+        importer.start("https://lista/pato")
+        // La base corre en hilos de verdad: se espera a que termine.
+        val id = (importer.state.first { it is LinkImportState.Done } as LinkImportState.Done).playlistId
+        assertEquals("https://lista/pato", playlists.observePlaylist(id).first()?.sourceUrl)
+        assertEquals(0, importer.refresh(id))
+
+        // En YouTube Music le agregaron una canción.
+        remoteSongs = remoteSongs + ("v3" to "Sanctuary")
+        assertEquals(1, importer.refreshAll())
+        assertEquals(listOf("Glimpse of Us", "Run", "Sanctuary"), playlists.getEntries(id).map { it.track.title })
+    }
+}

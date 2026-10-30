@@ -61,6 +61,10 @@ class RoomPlaylistRepository @Inject constructor(
         PlaylistId(id)
     }
 
+    override suspend fun setSource(id: PlaylistId, sourceUrl: String?) = withContext(io) {
+        playlistDao.updateSource(id.value, sourceUrl)
+    }
+
     override suspend fun update(id: PlaylistId, name: String, description: String) = withContext(io) {
         playlistDao.updatePlaylist(id.value, name.trim(), description.trim(), now())
     }
@@ -92,7 +96,7 @@ class RoomPlaylistRepository @Inject constructor(
         db.withTransaction {
             val p = snapshot.playlist
             playlistDao.restorePlaylist(
-                PlaylistEntity(p.id.value, p.name, p.description, p.coverUri, p.createdAtMs, p.updatedAtMs),
+                PlaylistEntity(p.id.value, p.name, p.description, p.coverUri, p.createdAtMs, p.updatedAtMs, p.sourceUrl),
             )
             // Si alguna canción desapareció del teléfono mientras tanto, se omite.
             val stillThere = snapshot.entries.map { it.track.id.value }.distinct()

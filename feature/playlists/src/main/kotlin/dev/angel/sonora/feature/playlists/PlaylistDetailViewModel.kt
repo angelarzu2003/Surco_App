@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
+import kotlinx.coroutines.CancellationException
 
 data class PlaylistDetailUiState(
     val loading: Boolean = true,
@@ -32,6 +34,7 @@ class PlaylistDetailViewModel @Inject constructor(
     private val repository: PlaylistRepository,
     private val coverStore: PlaylistCoverStore,
     private val transfer: PlaylistTransfer,
+    private val linkImporter: PlaylistLinkImporter,
 ) : ViewModel() {
 
     private val id = PlaylistId(checkNotNull(savedState.get<Long>(PLAYLIST_ID_ARG)))
@@ -40,6 +43,25 @@ class PlaylistDetailViewModel @Inject constructor(
         combine(repository.observePlaylist(id), repository.observeEntries(id)) { playlist, entries ->
             PlaylistDetailUiState(loading = false, playlist = playlist, entries = entries)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PlaylistDetailUiState())
+
+    /** Deja una sola vez cada canción (la primera); devuelve cuántas repetidas quitó. */
+    suspend fun removeDuplicates(): Int {
+        val entries = repository.getEntries(id)
+        val repeated = entries.groupBy { it.track.id }.values.flatMap { it.drop(1) }
+        repeated.forEach { repository.removeEntry(id, it.entryId) }
+        return repeated.size
+    }
+
+    /** Vuelve a leer la lista de YouTube Music o Spotify y agrega las nuevas; null si no se pudo leer. */
+    suspend fun refreshFromLink(): Int? = try {
+        linkImporter.refresh(id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+    ) {
+        null
+    }
 
     /** Escribe la lista en el archivo elegido; null si falló. */
     suspend fun export(format: PlaylistFormat, uri: String): Int? = try {

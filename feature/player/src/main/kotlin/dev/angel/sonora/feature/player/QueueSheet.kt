@@ -61,6 +61,15 @@ import dev.angel.sonora.core.ui.theme.Dimens
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import dev.angel.sonora.core.ui.component.SonoraSheet
+import dev.angel.sonora.core.ui.actions.LocalReorderLocked
+import dev.angel.sonora.core.ui.actions.moveActions
+import dev.angel.sonora.core.ui.actions.MenuAction
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.QueuePlayNext
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.combinedClickable
 
 /** "A continuación": ver la cola, reordenar arrastrando y quitar deslizando. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +99,10 @@ internal fun QueueSheet(
     }
     val moveUp = stringResource(R.string.action_move_up)
     val moveDown = stringResource(R.string.action_move_down)
+    val locked = LocalReorderLocked.current
+    val moves = moveActions()
+    val playNextLabel = stringResource(R.string.action_play_next)
+    val removeLabel = stringResource(R.string.player_queue_remove)
 
     SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -150,12 +163,26 @@ internal fun QueueSheet(
                                 BottomSheetDefaults.ContainerColor
                             },
                         ) {
+                            // Con el orden bloqueado: un menú para mover la canción a propósito (sin arrastrar).
+                            var menuOpen by remember { mutableStateOf(false) }
+                            val current = state.currentIndex
+                            // "Reproducir siguiente": justo después de la que suena (quitarla de antes corre una posición).
+                            val nextTarget = if (index < current) current else current + 1
+                            val menu: List<MenuAction> = buildList {
+                                if (index != current && nextTarget != index) {
+                                    add(MenuAction(playNextLabel, Icons.Rounded.QueuePlayNext) { onMove(index, nextTarget) })
+                                }
+                                addAll(moves.forPosition(index, items.lastIndex) { onMove(index, it) })
+                                if (index != current) add(MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(index) })
+                            }
                             QueueRow(
                                 item = item,
                                 isCurrent = item.key == state.current?.key,
                                 onClick = { state.queue.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let(onPlay) },
+                                onLongClick = if (locked) ({ menuOpen = true }) else null,
                                 // Mantener pulsada la fila también la mueve (no solo el asa).
                                 modifier = Modifier.longPressDraggableHandle(
+                                    enabled = !locked,
                                     onDragStarted = {
                                         dragStart = items.indexOfFirst { it.key == item.key }
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -179,6 +206,26 @@ internal fun QueueSheet(
                                     )
                                 },
                                 handle = {
+                                    if (locked) {
+                                        Box {
+                                            IconButton(onClick = { menuOpen = true }) {
+                                                Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_more))
+                                            }
+                                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                                menu.forEach { action ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(action.label) },
+                                                        leadingIcon = { Icon(action.icon, contentDescription = null) },
+                                                        onClick = {
+                                                            menuOpen = false
+                                                            action.onClick()
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        return@QueueRow
+                                    }
                                     IconButton(
                                         onClick = {},
                                         modifier = Modifier.draggableHandle(
@@ -212,11 +259,12 @@ private fun QueueRow(
     onClick: () -> Unit,
     handle: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = Dimens.ScreenPadding, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

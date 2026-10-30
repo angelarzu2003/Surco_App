@@ -68,6 +68,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SkeletonCollection
+import dev.angel.sonora.core.ui.actions.LocalReorderLocked
+import dev.angel.sonora.core.ui.actions.moveActions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +116,8 @@ fun CollectionRoute(onBack: () -> Unit, viewModel: CollectionViewModel = hiltVie
             val index = items.indexOfFirst { it.id == track.id }
             if (index >= 0) viewModel.moveLiked(track, index)
         }
+        val locked = LocalReorderLocked.current
+        val moves = moveActions()
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             state = listState,
@@ -151,23 +155,33 @@ fun CollectionRoute(onBack: () -> Unit, viewModel: CollectionViewModel = hiltVie
                         shadowElevation = elevation,
                         color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
                     ) {
+                        val openMenu = {
+                            actions.openMenu(track, moves.forPosition(index, items.lastIndex) { viewModel.moveLiked(track, it) })
+                        }
                         TrackRow(
                             track = track,
                             onClick = { actions.play(items, index) },
-                            onMoreClick = { actions.openMenu(track) },
+                            onMoreClick = openMenu,
+                            // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
+                            onLongClick = if (locked) openMenu else null,
                             modifier = Modifier.longPressDraggableHandle(
+                                enabled = !locked,
                                 onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                 onDragStopped = { commit(track) },
                             ),
-                            trailing = {
-                                IconButton(
-                                    onClick = {},
-                                    modifier = Modifier.draggableHandle(
-                                        onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                        onDragStopped = { commit(track) },
-                                    ),
-                                ) {
-                                    Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                            trailing = if (locked) {
+                                null
+                            } else {
+                                {
+                                    IconButton(
+                                        onClick = {},
+                                        modifier = Modifier.draggableHandle(
+                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStopped = { commit(track) },
+                                        ),
+                                    ) {
+                                        Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                                    }
                                 }
                             },
                         )

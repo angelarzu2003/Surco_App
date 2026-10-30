@@ -49,6 +49,8 @@ import dev.angel.sonora.core.data.backup.FileLibraryBackup
 import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
+import dev.angel.sonora.core.data.backup.AutoBackup
+import dev.angel.sonora.core.domain.repository.AutoBackupControl
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -137,6 +139,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindLibraryBackup(impl: FileLibraryBackup): LibraryBackup
+
+    @Binds
+    abstract fun bindAutoBackup(impl: AutoBackup): AutoBackupControl
 
     @Binds
     abstract fun bindSearchHistoryRepository(impl: DataStoreSettingsRepository): SearchHistoryRepository

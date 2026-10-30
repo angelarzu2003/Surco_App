@@ -83,6 +83,9 @@ interface PlaylistRepository {
     suspend fun getEntries(id: PlaylistId): List<PlaylistEntry>
     suspend fun create(name: String, description: String = ""): PlaylistId
     suspend fun update(id: PlaylistId, name: String, description: String)
+
+    /** Guarda de qué lista de otra app viene (para "Actualizar desde el enlace"). */
+    suspend fun setSource(id: PlaylistId, sourceUrl: String?)
     suspend fun setCover(id: PlaylistId, coverUri: String?)
 
     /** Borra y devuelve lo necesario para "Deshacer". */
@@ -141,6 +144,8 @@ interface SettingsRepository {
     suspend fun setAutomix(enabled: Boolean)
     suspend fun setVisualizer(enabled: Boolean)
     suspend fun setTechnicalMode(enabled: Boolean)
+    suspend fun setReorderLocked(locked: Boolean)
+    suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
     suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)
     suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings)

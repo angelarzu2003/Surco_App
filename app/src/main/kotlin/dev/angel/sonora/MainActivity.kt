@@ -19,6 +19,8 @@ import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.PermissionGate
 import dev.angel.sonora.ui.SonoraAppUi
 import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -41,9 +43,12 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             SonoraTheme(settings) {
-                PermissionGate(onGranted = viewModel::onPermissionGranted) {
-                    val shared by viewModel.sharedText.collectAsStateWithLifecycle()
-                    SonoraAppUi(sharedText = shared, onSharedHandled = viewModel::onSharedHandled)
+                CompositionLocalProvider(LocalReorderLocked provides settings.reorderLocked) {
+                    PermissionGate(onGranted = viewModel::onPermissionGranted) {
+                        val shared by viewModel.sharedText.collectAsStateWithLifecycle()
+                        val update by viewModel.update.collectAsStateWithLifecycle()
+                        SonoraAppUi(sharedText = shared, onSharedHandled = viewModel::onSharedHandled, update = update)
+                    }
                 }
             }
         }

@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import dev.angel.sonora.core.data.playlist.PlaylistSync
+import dev.angel.sonora.core.domain.repository.UpdateNotice
+import dev.angel.sonora.core.domain.repository.AppUpdate
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -33,7 +36,12 @@ class MainViewModel @Inject constructor(
     streamingConfig: StreamingConfig,
     private val analysis: AnalysisScheduler,
     private val library: LibraryRepository,
+    private val playlistSync: PlaylistSync,
+    private val updates: UpdateNotice,
 ) : ViewModel() {
+
+    /** Versión nueva publicada (se revisa una vez al arrancar). */
+    val update: StateFlow<AppUpdate?> = updates.available
 
     init {
         // Limpieza barata en segundo plano: un DELETE con subconsultas sobre tablas indexadas.
@@ -72,6 +80,9 @@ class MainViewModel @Inject constructor(
         if (libraryStarted) return
         libraryStarted = true
         scanner.startWatching()
+        // Las listas importadas se mantienen al día una vez por semana.
+        playlistSync.schedule()
+        updates.check()
         viewModelScope.launch {
             scanner.scan()
             // Análisis de audio: periódico (cargando y en reposo) y una pasada ahora para lo que falte.

@@ -177,6 +177,9 @@ interface TrackDao {
     @Query("SELECT * FROM artwork_overrides")
     suspend fun artworkOverrides(): List<ArtworkOverrideEntity>
 
+    @Query("SELECT * FROM artwork_overrides WHERE sourceId = :sourceId")
+    suspend fun artworkOverride(sourceId: String): ArtworkOverrideEntity?
+
     @Upsert
     suspend fun upsertArtworkOverride(override: ArtworkOverrideEntity)
 

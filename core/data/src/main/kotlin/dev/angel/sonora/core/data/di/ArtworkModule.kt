@@ -12,6 +12,8 @@ import dev.angel.sonora.core.data.library.RetrieverArtworkProbe
 import dev.angel.sonora.core.data.library.SoundRecognition
 import dev.angel.sonora.core.data.library.WorkManagerArtworkScheduler
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
+import dev.angel.sonora.core.data.library.OverrideTrackEditor
+import dev.angel.sonora.core.domain.repository.TrackEditor
 
 /** "Buscar carátulas de todas las canciones" (ADR 0014). */
 @Module
@@ -28,4 +30,7 @@ abstract class ArtworkModule {
 
     @Binds
     abstract fun bindSoundRecognition(impl: AcoustIdSoundRecognition): SoundRecognition
+
+    @Binds
+    abstract fun bindTrackEditor(impl: OverrideTrackEditor): TrackEditor
 }

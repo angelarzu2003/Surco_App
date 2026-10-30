@@ -45,11 +45,11 @@ import dev.angel.sonora.core.database.entity.TrackFtsEntity
         ServedRecommendationEntity::class,
         ArtworkOverrideEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     // v2 (streaming), v3 (letras), v4 (recomendador), v5 (puntos de Automix), v6 (carátulas encontradas), v7 (orden
-    // de "Me gusta") y v8 (nombre original de las canciones reconocidas) solo agregan tablas o columnas opcionales, así
-    // que Room genera las migraciones.
+    // de "Me gusta"), v8 (nombre original de las canciones reconocidas) y v9 (enlace de las listas importadas) solo
+    // agregan tablas o columnas opcionales, así que Room genera las migraciones.
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -58,6 +58,7 @@ import dev.angel.sonora.core.database.entity.TrackFtsEntity
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class SonoraDatabase : RoomDatabase() {

@@ -58,6 +58,10 @@ import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.PastelPresets
 import kotlin.math.roundToInt
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material.icons.rounded.SystemUpdate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +95,21 @@ fun SettingsRoute(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
         ) {
+            item(key = "update") {
+                val update by viewModel.update.collectAsStateWithLifecycle()
+                val uriHandler = LocalUriHandler.current
+                update?.let { available ->
+                    GlassCard(Modifier.padding(bottom = 8.dp)) {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.update_available, available.version)) },
+                            supportingContent = { Text(stringResource(R.string.update_hint)) },
+                            leadingContent = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
+                            colors = TransparentItem,
+                            modifier = Modifier.clickable { uriHandler.openUri(available.url) },
+                        )
+                    }
+                }
+            }
             item { SectionHeader(stringResource(R.string.settings_appearance)) }
             item(key = "appearance") {
                 GlassCard {
@@ -254,6 +273,22 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         modifier = Modifier.clickable(enabled = !scanning, onClick = viewModel::rescan),
     )
     FindArtworkRow(viewModel)
+    var duplicates by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.duplicates_title)) },
+        supportingContent = { Text(stringResource(R.string.duplicates_desc)) },
+        trailingContent = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable { duplicates = true },
+    )
+    if (duplicates) DuplicatesSheet(onDismiss = { duplicates = false })
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_reorder_locked)) },
+        supportingContent = { Text(stringResource(R.string.settings_reorder_locked_desc)) },
+        trailingContent = { Switch(checked = state.settings.reorderLocked, onCheckedChange = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setReorderLocked(!state.settings.reorderLocked) },
+    )
     Text(
         text = stringResource(
             if (state.folders.isEmpty()) R.string.settings_folders_empty else R.string.settings_folders_desc,

@@ -13,6 +13,8 @@ data class Playlist(
     val updatedAtMs: Long,
     /** Hasta 4 portadas distintas para el collage de la cabecera. */
     val previewArtwork: List<String>,
+    /** Enlace de la lista de YouTube Music o Spotify de la que se importó; null si es propia. */
+    val sourceUrl: String? = null,
 ) {
     /** Lo que se muestra: la portada elegida por el usuario o, si no hay, el collage. */
     val artwork: List<String> get() = coverUri?.let(::listOf) ?: previewArtwork

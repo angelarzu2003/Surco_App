@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -47,6 +49,7 @@ import dev.angel.sonora.core.ui.format.qualityDescription
 import dev.angel.sonora.core.ui.format.reasonText
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.core.ui.component.SonoraSheet
+import androidx.compose.material.icons.rounded.Edit
 
 /** Menú ⋮ de una canción. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,13 +74,14 @@ fun TrackMenuSheet(
     /** Solo canciones del teléfono: buscar su carátula en internet por el nombre, descargarla y ligarla. */
     onFindArtwork: (() -> Unit)? = null,
     onPickArtwork: (() -> Unit)? = null,
+    onEditInfo: (() -> Unit)? = null,
     /** Solo canciones del teléfono: borrar el archivo (p. ej. notas de voz que se colaron en la biblioteca). */
     onDeleteFromDevice: (() -> Unit)? = null,
     /** Si la canción vino del recomendador, por qué (se muestra bajo el título). */
     reason: RecommendationReason? = null,
 ) {
     SonoraSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             ListItem(
                 headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
@@ -97,6 +101,9 @@ fun TrackMenuSheet(
                 onDismiss()
                 action()
             }
+            // Lo propio de donde se abrió (mover, quitar de la lista) va primero: es a lo que se vino.
+            extraActions.forEach { MenuRow(it.icon, it.label, close(it.onClick)) }
+            if (extraActions.isNotEmpty()) HorizontalDivider()
             MenuRow(Icons.Rounded.Radio, stringResource(R.string.action_start_radio), close(onStartRadio))
             MenuRow(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), close(onPlayNext))
             MenuRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), close(onAddToQueue))
@@ -124,9 +131,9 @@ fun TrackMenuSheet(
             onFixTags?.let { MenuRow(Icons.Rounded.AutoFixHigh, stringResource(R.string.tags_title), close(it)) }
             onFindArtwork?.let { MenuRow(Icons.Rounded.ImageSearch, stringResource(R.string.action_find_artwork), close(it)) }
             onPickArtwork?.let { MenuRow(Icons.Rounded.Image, stringResource(R.string.artwork_picker_title), close(it)) }
+            onEditInfo?.let { MenuRow(Icons.Rounded.Edit, stringResource(R.string.edit_track_title), close(it)) }
             onGoToAlbum?.let { MenuRow(Icons.Rounded.Album, stringResource(R.string.action_go_to_album), close(it)) }
             onGoToArtist?.let { MenuRow(Icons.Rounded.Person, stringResource(R.string.action_go_to_artist), close(it)) }
-            extraActions.forEach { MenuRow(it.icon, it.label, close(it.onClick)) }
             onDeleteFromDevice?.let {
                 MenuRow(Icons.Rounded.DeleteForever, stringResource(R.string.action_delete_from_device), close(it), destructive = true)
             }

@@ -24,6 +24,10 @@ data class AppSettings(
     val visualizer: Boolean = false,
     /** Muestra en Ajustes lo avanzado (servidores de YouTube, claves, códecs, caché, diagnóstico). */
     val technicalMode: Boolean = false,
+    /** Sin arrastrar canciones en listas, "Me gusta" y la cola; se mueven desde el menú ⋮. */
+    val reorderLocked: Boolean = false,
+    /** Carpeta (URI de árbol con permiso guardado) para la copia semanal de Me gusta y listas; null = apagada. */
+    val autoBackupFolder: String? = null,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */
     val excludedFolders: Set<String> = emptySet(),
     val streaming: StreamingSettings = StreamingSettings(),

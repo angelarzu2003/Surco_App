@@ -89,6 +89,9 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET name = :name, description = :description, updatedAt = :now WHERE id = :id")
     suspend fun updatePlaylist(id: Long, name: String, description: String, now: Long)
 
+    @Query("UPDATE playlists SET sourceUrl = :sourceUrl WHERE id = :id")
+    suspend fun updateSource(id: Long, sourceUrl: String?)
+
     @Query("UPDATE playlists SET coverUri = :coverUri, updatedAt = :now WHERE id = :id")
     suspend fun updateCover(id: Long, coverUri: String?, now: Long)
 

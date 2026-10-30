@@ -61,6 +61,8 @@ data class PlaylistEntity(
     val coverUri: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Enlace de la lista de YouTube Music o Spotify de la que se importó (para mantenerla al día); null si es propia. */
+    val sourceUrl: String? = null,
 )
 
 @Entity(
@@ -240,6 +242,7 @@ data class SourceIdPair(val id: Long, val sourceId: String)
  * - [title], [artist], [album]: el nombre original, para archivos sin etiquetas ("y2mate.com - caravan_palace…");
  *   null = el del archivo.
  * - [version]: con qué versión de la búsqueda se revisó; las de una versión anterior se revisan de nuevo.
+ * - [userEdited]: el nombre lo escribió el usuario ("Editar datos…"); la búsqueda puede cambiar la portada, no el nombre.
  */
 @Entity(tableName = "artwork_overrides")
 data class ArtworkOverrideEntity(
@@ -251,6 +254,8 @@ data class ArtworkOverrideEntity(
     val artist: String? = null,
     val album: String? = null,
     @ColumnInfo(defaultValue = "0") val version: Int = 0,
+    /** El usuario escribió el nombre a mano: "Buscar carátulas" no lo cambia. */
+    @ColumnInfo(defaultValue = "0") val userEdited: Boolean = false,
 )
 
 /** Lo que hace falta para buscar la carátula de una canción del teléfono. */

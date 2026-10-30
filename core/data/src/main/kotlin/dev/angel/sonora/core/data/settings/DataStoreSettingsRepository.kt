@@ -67,6 +67,14 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(technicalMode = enabled) }
     }
 
+    override suspend fun setReorderLocked(locked: Boolean) {
+        store.updateData { it.copy(reorderLocked = locked) }
+    }
+
+    override suspend fun setAutoBackupFolder(folder: String?) {
+        store.updateData { it.copy(autoBackupFolder = folder) }
+    }
+
     override suspend fun setAutomix(enabled: Boolean) {
         store.updateData { it.copy(automix = enabled) }
     }
@@ -143,6 +151,8 @@ internal fun StoredSettings.toDomain(): AppSettings {
         automix = automix,
         visualizer = visualizer,
         technicalMode = technicalMode,
+        reorderLocked = reorderLocked,
+        autoBackupFolder = autoBackupFolder,
         excludedFolders = excludedFolders,
         streaming = streaming.toDomain(),
         audio = audio.toDomain(),

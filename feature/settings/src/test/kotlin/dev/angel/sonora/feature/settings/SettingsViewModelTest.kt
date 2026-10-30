@@ -6,6 +6,7 @@ import dev.angel.sonora.core.testing.FakeArtworkFixer
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.core.testing.FakeUpdateNotice
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,7 +21,7 @@ class SettingsViewModelTest {
     private val settings = FakeSettingsRepository()
     private val scanner = FakeLibraryScanner()
     private val artwork = FakeArtworkFixer()
-    private val viewModel by lazy { SettingsViewModel(settings, scanner, FakeLibraryRepository(), StreamingConfig(), artwork) }
+    private val viewModel by lazy { SettingsViewModel(settings, scanner, FakeLibraryRepository(), StreamingConfig(), artwork, FakeUpdateNotice()) }
 
     @Test
     fun `excluding a folder saves it and rescans the library`() {

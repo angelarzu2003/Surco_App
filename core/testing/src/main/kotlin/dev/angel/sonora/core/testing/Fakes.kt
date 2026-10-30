@@ -126,6 +126,8 @@ class FakePlaylistRepository : PlaylistRepository {
         return id
     }
     override suspend fun update(id: PlaylistId, name: String, description: String) = Unit
+    override suspend fun setSource(id: PlaylistId, sourceUrl: String?) =
+        playlists.update { list -> list.map { if (it.id == id) it.copy(sourceUrl = sourceUrl) else it } }
     override suspend fun setCover(id: PlaylistId, coverUri: String?) {
         covers[id] = coverUri
     }
@@ -224,6 +226,8 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setAutomix(enabled: Boolean) = current.update { it.copy(automix = enabled) }
     override suspend fun setVisualizer(enabled: Boolean) = current.update { it.copy(visualizer = enabled) }
     override suspend fun setTechnicalMode(enabled: Boolean) = current.update { it.copy(technicalMode = enabled) }
+    override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }
+    override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }
     override suspend fun setPastelPalette(id: String, customColor: Int?) =
         current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }
     override suspend fun setFolderExcluded(path: String, excluded: Boolean) = current.update {
@@ -413,4 +417,23 @@ class FakePlaylistTransfer : PlaylistTransfer {
 class FakeAudioSpectrum(override var permissionGranted: Boolean = false) : AudioSpectrum {
     val levels = MutableStateFlow(FloatArray(0))
     override fun bands(count: Int): Flow<FloatArray> = levels
+}
+
+/** "Importar desde un enlace" que no hace nada (las pantallas que solo lo muestran). */
+class FakePlaylistLinkImporter : dev.angel.sonora.core.domain.repository.PlaylistLinkImporter {
+    override val state = MutableStateFlow<dev.angel.sonora.core.domain.repository.LinkImportState>(
+        dev.angel.sonora.core.domain.repository.LinkImportState.Idle,
+    )
+    var refreshes = 0
+    override fun findLink(text: String): String? = null
+    override fun start(link: String) = Unit
+    override fun reset() = Unit
+    override suspend fun refresh(id: PlaylistId): Int = 0.also { refreshes++ }
+    override suspend fun refreshAll(): Int = 0
+}
+
+/** Aviso de versión nueva controlable desde la prueba. */
+class FakeUpdateNotice : dev.angel.sonora.core.domain.repository.UpdateNotice {
+    override val available = MutableStateFlow<dev.angel.sonora.core.domain.repository.AppUpdate?>(null)
+    override fun check() = Unit
 }

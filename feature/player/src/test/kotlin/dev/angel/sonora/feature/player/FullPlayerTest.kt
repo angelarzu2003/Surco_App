@@ -27,6 +27,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import dev.angel.sonora.core.domain.model.PlaybackState
+import dev.angel.sonora.core.domain.model.QueueItem
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "es")
@@ -111,5 +118,25 @@ class FullPlayerTest {
         compose.onNodeWithText("Marea alta").performClick()
         compose.waitForIdle()
         assertTrue(expanded)
+    }
+
+    @Test
+    fun `with the order locked the queue cannot be dragged but songs move from their menu`() {
+        val queue = PlaybackState(
+            queue = (1..3).map { QueueItem("k$it", TrackId(it.toLong()), "Canción $it", "Artista", null, 1_000) },
+            currentIndex = 0,
+        )
+        val moves = mutableListOf<Pair<Int, Int>>()
+        compose.setContent {
+            SonoraTheme {
+                CompositionLocalProvider(LocalReorderLocked provides true) {
+                    QueueSheet(state = queue, onPlay = {}, onMove = { from, to -> moves += from to to }, onRemove = {}, onDismiss = {})
+                }
+            }
+        }
+        compose.onAllNodesWithContentDescription("Arrastrar para reordenar").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Más opciones")[2].performClick()
+        compose.onNodeWithText("Mover al principio").performClick()
+        assertEquals(listOf(2 to 0), moves)
     }
 }

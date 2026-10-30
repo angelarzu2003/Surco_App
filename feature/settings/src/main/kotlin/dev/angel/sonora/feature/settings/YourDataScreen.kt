@@ -78,6 +78,12 @@ import dev.angel.sonora.core.domain.repository.BackupSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Backup
+import dev.angel.sonora.core.domain.repository.AutoBackupControl
 
 data class YourDataUiState(val summary: TasteSummary? = null, val historyPaused: Boolean = false)
 
@@ -95,7 +101,22 @@ class YourDataViewModel @Inject constructor(
     private val scheduler: AnalysisScheduler,
     private val searches: SearchHistoryRepository,
     private val backup: LibraryBackup,
+    private val autoBackup: AutoBackupControl,
 ) : ViewModel() {
+
+    val autoBackupFolder: StateFlow<String?> = settings.settings.map { it.autoBackupFolder }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** [folder]: URI de árbol con permiso ya guardado; null la apaga. */
+    fun setAutoBackupFolder(folder: String?) {
+        viewModelScope.launch {
+            settings.setAutoBackupFolder(folder)
+            autoBackup.schedule(folder != null)
+            if (folder != null) autoBackup.runNow()
+        }
+    }
+
+    fun backupNow() = autoBackup.runNow()
 
     /** Resultado de exportar o importar la copia de Me gusta y listas (null: nada que avisar). */
     private val _backupResult = MutableStateFlow<BackupResult?>(null)
@@ -158,6 +179,17 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.importBackup(it.toString()) }
     }
+    val context = LocalContext.current
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        // El permiso sobre la carpeta se guarda para que el trabajo semanal pueda escribir sin preguntar.
+        context.contentResolver.takePersistableUriPermission(
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+        viewModel.setAutoBackupFolder(uri.toString())
+    }
+    val autoFolder by viewModel.autoBackupFolder.collectAsStateWithLifecycle()
     val backupResult by viewModel.backupResult.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val resources = LocalResources.current
@@ -225,6 +257,29 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                         colors = Transparent,
                         modifier = Modifier.clickable { exportFile.launch(BACKUP_FILE_NAME) },
                     )
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.backup_auto)) },
+                        supportingContent = {
+                            Text(
+                                autoFolder?.let { stringResource(R.string.backup_auto_on, folderName(it)) }
+                                    ?: stringResource(R.string.backup_auto_off),
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
+                        trailingContent = { Switch(checked = autoFolder != null, onCheckedChange = null) },
+                        colors = Transparent,
+                        modifier = Modifier.clickable(role = Role.Switch) {
+                            if (autoFolder == null) pickFolder.launch(null) else viewModel.setAutoBackupFolder(null)
+                        },
+                    )
+                    if (autoFolder != null) {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.backup_now)) },
+                            leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
+                            colors = Transparent,
+                            modifier = Modifier.clickable(onClick = viewModel::backupNow),
+                        )
+                    }
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.backup_import)) },
                         leadingContent = { Icon(Icons.Rounded.Download, contentDescription = null) },
@@ -349,3 +404,7 @@ private val Transparent @Composable get() = ListItemDefaults.colors(containerCol
 
 private const val BACKUP_MIME = "application/json"
 private const val BACKUP_FILE_NAME = "sonora-respaldo.json"
+
+/** "primary:Música/Respaldos" → "Música/Respaldos": lo legible de la carpeta elegida. */
+private fun folderName(treeUri: String): String =
+    Uri.decode(treeUri.substringAfterLast("/tree/")).substringAfter(':').ifBlank { "/" }

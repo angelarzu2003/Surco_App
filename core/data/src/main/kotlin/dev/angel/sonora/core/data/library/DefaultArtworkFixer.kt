@@ -270,7 +270,10 @@ class DefaultArtworkFixer @Inject constructor(
         link(override)
     }
 
-    private suspend fun link(override: ArtworkOverrideEntity) {
+    private suspend fun link(found: ArtworkOverrideEntity) {
+        // Un nombre escrito a mano se respeta: la búsqueda solo cambia la portada.
+        val edited = trackDao.artworkOverride(found.sourceId)?.takeIf { it.userEdited }
+        val override = edited?.let { found.copy(title = it.title, artist = it.artist, album = it.album, userEdited = true) } ?: found
         trackDao.upsertArtworkOverride(override)
         trackDao.setLocalArtwork(override.sourceId, override.artworkUri)
         val title = override.title

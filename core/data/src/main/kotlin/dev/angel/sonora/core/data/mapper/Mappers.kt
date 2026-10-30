@@ -61,6 +61,7 @@ internal fun PlaylistWithCount.toDomain(previewArtwork: List<String>) = Playlist
     createdAtMs = playlist.createdAt,
     updatedAtMs = playlist.updatedAt,
     previewArtwork = previewArtwork,
+    sourceUrl = playlist.sourceUrl,
 )
 
 internal fun AlbumRow.toDomain() = AlbumSummary(id, title, artist, trackCount, year, artworkUri)
