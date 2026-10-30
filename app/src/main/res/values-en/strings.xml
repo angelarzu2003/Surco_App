@@ -11,4 +11,7 @@
     <string name="tile_timer">Sleep timer</string>
     <string name="tile_timer_off">Off</string>
     <string name="tile_timer_minutes">%d min</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_notification_title">Sonora %s available</string>
+    <string name="update_notification_text">Tap to update</string>
 </resources>

@@ -584,8 +584,8 @@
     <string name="backup_auto_off">Apagada · elige una carpeta para activarla</string>
     <string name="backup_now">Hacer una copia ahora</string>
     <string name="update_available">Versión nueva: %s</string>
-    <string name="update_open">Ver</string>
-    <string name="update_hint">Toca para abrir la página y descargar el APK</string>
+    <string name="update_open">Actualizar</string>
+    <string name="update_hint">Toca para descargar e instalar</string>
     <string name="videos_title">Videos</string>
     <string name="videos_search_hint">Nombre o enlace de YouTube</string>
     <string name="videos_paste">Pegar enlace</string>
@@ -644,4 +644,8 @@
     <string name="videos_download_joining">Uniendo imagen y sonido…</string>
     <string name="videos_download_done">Video descargado · toca para verlo</string>
     <string name="videos_download_failed">No se pudo descargar el video</string>
+    <string name="update_downloading_start">Descargando la actualización…</string>
+    <string name="update_downloading">Descargando… %d %%</string>
+    <string name="update_permission">Permite que Sonora instale apps y vuelve a tocar Actualizar</string>
+    <string name="update_failed">No se pudo descargar la actualización</string>
 </resources>

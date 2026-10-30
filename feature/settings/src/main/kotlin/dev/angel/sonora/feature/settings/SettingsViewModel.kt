@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.AppUpdate
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
@@ -38,11 +39,14 @@ class SettingsViewModel @Inject constructor(
     library: LibraryRepository,
     streamingConfig: StreamingConfig,
     private val artworkFixer: ArtworkFixer,
-    updates: UpdateNotice,
+    private val updates: UpdateNotice,
 ) : ViewModel() {
 
     /** Versión nueva publicada: tarjeta arriba de Ajustes. */
     val update: StateFlow<AppUpdate?> = updates.available
+    val updateProgress: StateFlow<UpdateProgress> = updates.progress
+
+    fun installUpdate() = updates.install()
 
     /** Progreso de "Buscar carátulas de todas las canciones" (sigue aunque se cierre Ajustes). */
     val artworkState: StateFlow<ArtworkFixState> = artworkFixer.state

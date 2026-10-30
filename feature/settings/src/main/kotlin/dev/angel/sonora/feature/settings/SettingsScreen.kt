@@ -60,10 +60,10 @@ import dev.angel.sonora.core.ui.theme.PastelPresets
 import kotlin.math.roundToInt
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.FastForward
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,15 +99,24 @@ fun SettingsRoute(
         ) {
             item(key = "update") {
                 val update by viewModel.update.collectAsStateWithLifecycle()
-                val uriHandler = LocalUriHandler.current
+                val progress by viewModel.updateProgress.collectAsStateWithLifecycle()
                 update?.let { available ->
                     GlassCard(Modifier.padding(bottom = 8.dp)) {
                         ListItem(
                             headlineContent = { Text(stringResource(R.string.update_available, available.version)) },
-                            supportingContent = { Text(stringResource(R.string.update_hint)) },
+                            supportingContent = {
+                                Text(
+                                    when (val current = progress) {
+                                        is UpdateProgress.Downloading -> stringResource(R.string.update_downloading, current.percent)
+                                        UpdateProgress.NeedsPermission -> stringResource(R.string.update_permission)
+                                        UpdateProgress.Failed -> stringResource(R.string.update_failed)
+                                        UpdateProgress.Idle -> stringResource(R.string.update_hint)
+                                    },
+                                )
+                            },
                             leadingContent = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
                             colors = TransparentItem,
-                            modifier = Modifier.clickable { uriHandler.openUri(available.url) },
+                            modifier = Modifier.clickable(onClick = viewModel::installUpdate),
                         )
                     }
                 }

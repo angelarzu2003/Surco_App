@@ -134,11 +134,11 @@ import kotlin.math.sign
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Density
 import dev.angel.sonora.core.domain.repository.AppUpdate
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.feature.video.VideoActivity
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
@@ -152,7 +152,13 @@ private enum class TopLevel(val route: String, val label: Int, val selected: Ima
 
 /** Estructura de la app: navegación, barra inferior con mini reproductor y reproductor a pantalla completa. */
 @Composable
-fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}, update: AppUpdate? = null) {
+fun SonoraAppUi(
+    sharedText: String? = null,
+    onSharedHandled: () -> Unit = {},
+    update: AppUpdate? = null,
+    updateProgress: UpdateProgress = UpdateProgress.Idle,
+    onInstallUpdate: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     // Hoja "Importar desde un enlace": null cerrada; "" para pegar el enlace; si no, el enlace compartido.
@@ -387,12 +393,23 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}, up
             }
         }
 
-        // Versión nueva publicada: se avisa una vez, con "Ver" para abrir la página de descarga.
-        val uriHandler = LocalUriHandler.current
+        // Versión nueva publicada: se avisa una vez, con "Actualizar" (descarga el APK y abre el instalador).
         val updateText = update?.let { stringResource(R.string.update_available, it.version) }
         val updateAction = stringResource(R.string.update_open)
         LaunchedEffect(update) {
-            if (update != null && updateText != null) messenger.show(updateText, updateAction) { uriHandler.openUri(update.url) }
+            if (update != null && updateText != null) messenger.show(updateText, updateAction) { onInstallUpdate() }
+        }
+        val downloadingText = stringResource(R.string.update_downloading_start)
+        val permissionText = stringResource(R.string.update_permission)
+        val failedText = stringResource(R.string.update_failed)
+        val startedDownload = updateProgress is UpdateProgress.Downloading
+        LaunchedEffect(startedDownload, updateProgress is UpdateProgress.NeedsPermission, updateProgress is UpdateProgress.Failed) {
+            when (updateProgress) {
+                is UpdateProgress.Downloading -> messenger.show(downloadingText)
+                UpdateProgress.NeedsPermission -> messenger.show(permissionText, updateAction) { onInstallUpdate() }
+                UpdateProgress.Failed -> messenger.show(failedText, updateAction) { onInstallUpdate() }
+                UpdateProgress.Idle -> Unit
+            }
         }
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.

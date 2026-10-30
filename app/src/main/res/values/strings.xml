@@ -12,4 +12,7 @@
     <string name="tile_timer">Temporizador</string>
     <string name="tile_timer_off">Apagado</string>
     <string name="tile_timer_minutes">%d min</string>
+    <string name="update_channel">Actualizaciones</string>
+    <string name="update_notification_title">Sonora %s disponible</string>
+    <string name="update_notification_text">Toca para actualizar</string>
 </resources>

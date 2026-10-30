@@ -438,5 +438,12 @@ class FakePlaylistLinkImporter : dev.angel.sonora.core.domain.repository.Playlis
 /** Aviso de versión nueva controlable desde la prueba. */
 class FakeUpdateNotice : dev.angel.sonora.core.domain.repository.UpdateNotice {
     override val available = MutableStateFlow<dev.angel.sonora.core.domain.repository.AppUpdate?>(null)
+    override val progress = MutableStateFlow<dev.angel.sonora.core.domain.repository.UpdateProgress>(
+        dev.angel.sonora.core.domain.repository.UpdateProgress.Idle,
+    )
+    var installs = 0
     override fun check() = Unit
+    override fun install() {
+        installs++
+    }
 }

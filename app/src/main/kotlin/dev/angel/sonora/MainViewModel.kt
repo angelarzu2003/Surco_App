@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import dev.angel.sonora.core.data.playlist.PlaylistSync
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.AppUpdate
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -40,8 +41,11 @@ class MainViewModel @Inject constructor(
     private val updates: UpdateNotice,
 ) : ViewModel() {
 
-    /** Versión nueva publicada (se revisa una vez al arrancar). */
+    /** Versión nueva publicada (se revisa al arrancar y una vez al día). */
     val update: StateFlow<AppUpdate?> = updates.available
+    val updateProgress: StateFlow<UpdateProgress> = updates.progress
+
+    fun installUpdate() = updates.install()
 
     init {
         // Limpieza barata en segundo plano: un DELETE con subconsultas sobre tablas indexadas.

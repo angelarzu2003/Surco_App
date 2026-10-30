@@ -22,6 +22,7 @@ import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import dev.angel.sonora.update.UpdateCheckWorker
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
         keepSplashUntilThemeIsKnown()
         enableEdgeToEdge()
         readShared(intent)
+        readUpdate(intent)
         // Tapjacking: se ignoran los toques si otra app dibuja encima (p. ej. sobre DESCARGAR). Aplica a toda la UI.
         window.decorView.filterTouchesWhenObscured = true
         setContent {
@@ -51,7 +53,14 @@ class MainActivity : ComponentActivity() {
                     PermissionGate(onGranted = viewModel::onPermissionGranted) {
                         val shared by viewModel.sharedText.collectAsStateWithLifecycle()
                         val update by viewModel.update.collectAsStateWithLifecycle()
-                        SonoraAppUi(sharedText = shared, onSharedHandled = viewModel::onSharedHandled, update = update)
+                        val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
+                        SonoraAppUi(
+                            sharedText = shared,
+                            onSharedHandled = viewModel::onSharedHandled,
+                            update = update,
+                            updateProgress = updateProgress,
+                            onInstallUpdate = viewModel::installUpdate,
+                        )
                     }
                 }
             }
@@ -62,6 +71,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readShared(intent)
+        readUpdate(intent)
+    }
+
+    /** Tocar la notificación "Sonora X disponible": empieza a descargar e instalar. */
+    private fun readUpdate(intent: Intent?) {
+        if (intent?.action != UpdateCheckWorker.ACTION_UPDATE) return
+        viewModel.installUpdate()
+        intent.action = null
     }
 
     /** "Compartir → Sonora": el enlace de una lista llega como texto. */

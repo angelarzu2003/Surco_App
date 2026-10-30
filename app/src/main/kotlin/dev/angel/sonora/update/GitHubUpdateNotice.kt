@@ -1,54 +1,94 @@
 package dev.angel.sonora.update
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.BuildConfig
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.UpdateNotice
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.engine.streaming.net.await
+import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
 /**
- * Aviso de versión nueva: pregunta a GitHub por el último "Release" del repositorio de Sonora y lo compara con la
- * versión instalada. El repositorio es privado: sin una clave de lectura (`githubToken` en secrets.properties) GitHub
- * responde "no existe" y no se avisa nada. Una vez por arranque como mucho.
+ * Versiones nuevas de Sonora: se publican como "Release" con su APK en el repositorio público `sonora-releases` (el
+ * código sigue privado; ver `tools/publicar.sh`). Se revisa al abrir la app y una vez al día ([UpdateCheckWorker],
+ * con notificación). "Actualizar" descarga el APK y abre el instalador de Android.
  */
 @Singleton
-class GitHubUpdateNotice @Inject constructor(private val client: OkHttpClient) : UpdateNotice {
+class GitHubUpdateNotice @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val client: OkHttpClient,
+) : UpdateNotice {
 
     private val _available = MutableStateFlow<AppUpdate?>(null)
     override val available: StateFlow<AppUpdate?> = _available.asStateFlow()
 
+    private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
+    override val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var checked = false
+    private var installJob: Job? = null
 
     override fun check() {
+        UpdateCheckWorker.schedule(context)
         if (checked) return
         checked = true
-        scope.launch {
-            _available.value = try {
-                latest()?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
+        scope.launch { _available.value = newer() }
+    }
+
+    /** La versión publicada si es más nueva que la instalada; null si no, o si no se pudo preguntar. */
+    suspend fun newer(): AppUpdate? = try {
+        latest()?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }?.also { _available.value = it }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        // Sin red o GitHub caído: no hay nada que avisar.
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+    ) {
+        null
+    }
+
+    override fun install() {
+        if (installJob?.isActive == true) return
+        installJob = scope.launch {
+            val update = available.value ?: newer() ?: return@launch
+            val apkUrl = update.apkUrl ?: return@launch openPage(update.url)
+            try {
+                val apk = download(apkUrl, update.version)
+                openInstaller(apk)
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                // Sin red, sin clave o GitHub caído: no hay nada que avisar.
+                // Sin red o el archivo se cortó: se avisa y se puede volver a tocar Actualizar.
                 @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
             ) {
-                null
+                _progress.value = UpdateProgress.Failed
             }
         }
     }
@@ -57,21 +97,89 @@ class GitHubUpdateNotice @Inject constructor(private val client: OkHttpClient) :
         val request = Request.Builder()
             .url("https://api.github.com/repos/$REPOSITORY/releases/latest")
             .header("Accept", "application/vnd.github+json")
-            .apply { BuildConfig.GITHUB_TOKEN.takeIf { it.isNotBlank() }?.let { header("Authorization", "Bearer $it") } }
             .build()
         return client.newCall(request).await().use { response ->
             if (!response.isSuccessful) return null
-            val release = JSONObject(response.body.string())
-            AppUpdate(
-                version = release.getString("tag_name").removePrefix("v"),
-                url = release.getString("html_url"),
-                notes = release.optString("body"),
-            )
+            parseRelease(response.body.string())
         }
     }
 
+    /** Se baja una sola vez por versión: si ya está completo (p. ej. faltaba el permiso), se usa el mismo. */
+    private suspend fun download(url: String, version: String): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
+        val apk = File(dir, "Sonora-$version.apk")
+        val done = File(dir, "Sonora-$version.ok")
+        if (apk.exists() && done.exists()) return@withContext apk
+        dir.listFiles()?.forEach { it.delete() }
+        _progress.value = UpdateProgress.Downloading(0)
+        client.newCall(Request.Builder().url(url).build()).await().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            val total = response.body.contentLength()
+            response.body.byteStream().use { input ->
+                apk.outputStream().use { output ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    var written = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        written += read
+                        if (total > 0) _progress.value = UpdateProgress.Downloading((written * PERCENT / total).toInt())
+                    }
+                }
+            }
+        }
+        done.createNewFile()
+        apk
+    }
+
+    /**
+     * Android pide una vez permitir que Sonora instale apps: se abre ese ajuste y, al volver, se toca Actualizar de
+     * nuevo (el APK ya está bajado).
+     */
+    private fun openInstaller(apk: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            _progress.value = UpdateProgress.NeedsPermission
+            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            context.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        _progress.value = UpdateProgress.Idle
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
+        val install = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, APK_MIME)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(install)
+    }
+
+    private fun openPage(url: String) {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     internal companion object {
-        const val REPOSITORY = "angelarzu2003/sonara-app-mussic"
+        const val REPOSITORY = "angelarzu2003/sonora-releases"
+        private const val UPDATES_DIR = "updates"
+        private const val APK_MIME = "application/vnd.android.package-archive"
+        private const val BUFFER_BYTES = 64 * 1024
+        private const val PERCENT = 100
+
+        /** El Release de GitHub: versión (sin la "v" de la etiqueta), página, notas y el primer APK adjunto. */
+        fun parseRelease(json: String): AppUpdate {
+            val release = JSONObject(json)
+            val apk = release.optJSONArray("assets")?.let { assets ->
+                (0 until assets.length())
+                    .map { assets.getJSONObject(it) }
+                    .firstOrNull { it.optString("name").endsWith(".apk") }
+                    ?.optString("browser_download_url")
+                    ?.takeIf { it.isNotBlank() }
+            }
+            return AppUpdate(
+                version = release.getString("tag_name").removePrefix("v"),
+                url = release.getString("html_url"),
+                notes = release.optString("body"),
+                apkUrl = apk,
+            )
+        }
 
         /** "1.3.0" contra "1.2.1-exp": se comparan los números, sin el sufijo. */
         fun isNewer(candidate: String, installed: String): Boolean {

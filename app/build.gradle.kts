@@ -13,14 +13,12 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 160
-        versionName = "1.6.0"
+        versionCode = 170
+        versionName = "1.7.0"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
         buildConfigField("String", "LASTFM_API_KEY", "\"${sonoraSecret("lastFmApiKey")}\"")
-        // Aviso de versión nueva: clave de solo lectura del repositorio (privado) en GitHub, también de secrets.properties.
-        buildConfigField("String", "GITHUB_TOKEN", "\"${sonoraSecret("githubToken")}\"")
     }
 
     compileOptions {
@@ -90,6 +88,10 @@ android {
 }
 
 dependencies {
+    // Pruebas que usan clases de Android (p. ej. org.json al leer el Release de GitHub).
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
     // Instala el Baseline Profile (rutas precompiladas: arranque y desplazamiento más rápidos).
     implementation(libs.androidx.profileinstaller)
     implementation(project(":core:domain"))

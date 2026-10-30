@@ -576,8 +576,8 @@
     <string name="backup_auto_off">Off · choose a folder to turn it on</string>
     <string name="backup_now">Back up now</string>
     <string name="update_available">New version: %s</string>
-    <string name="update_open">View</string>
-    <string name="update_hint">Tap to open the page and download the APK</string>
+    <string name="update_open">Update</string>
+    <string name="update_hint">Tap to download and install</string>
     <string name="videos_title">Videos</string>
     <string name="videos_search_hint">Name or YouTube link</string>
     <string name="videos_paste">Paste link</string>
@@ -636,4 +636,8 @@
     <string name="videos_download_joining">Joining picture and sound…</string>
     <string name="videos_download_done">Video downloaded · tap to watch</string>
     <string name="videos_download_failed">Couldn\'t download the video</string>
+    <string name="update_downloading_start">Downloading the update…</string>
+    <string name="update_downloading">Downloading… %d %%</string>
+    <string name="update_permission">Allow Sonora to install apps, then tap Update again</string>
+    <string name="update_failed">Couldn\'t download the update</string>
 </resources>
