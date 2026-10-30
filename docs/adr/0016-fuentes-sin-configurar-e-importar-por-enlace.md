@@ -33,3 +33,11 @@ enlace.
   importador (lista creada, sin red, privada, enlace ajeno) y enlaces de YouTube Music y Spotify.
 - En vivo: la lista del usuario "pato 🦆" de YouTube Music, 359 canciones leídas y 358 en la lista (una repetida);
   "Today's Top Hits" de Spotify, 49 de 50 encontradas. En el emulador: compartir el enlace creó la lista y suena.
+
+## Corregido en 1.2.1 ("No se pudo leer la lista" en el teléfono)
+En la versión final (R8) las listas de YouTube Music de más de una página fallaban: NewPipe pide las páginas
+siguientes con mensajes protobuf-lite (`…youtube.protos.playlist.PlaylistProtobufContinuation`), que leen sus campos
+por reflexión, y R8 los había quitado. En el emulador funcionaba porque se probó la compilación de depuración. Se
+agregaron reglas en `engine/youtube/consumer-rules.pro` y se probó con la variante `benchmark` (misma reducción que la
+final): la lista "pato 🦆" (358 de 359) y "Today's Top Hits" de Spotify (50 de 50), con la app abierta y cerrada.
+Las funciones que dependen de reflexión se prueban desde ahora también en `benchmark` antes de entregar.

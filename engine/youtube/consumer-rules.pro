@@ -12,3 +12,7 @@
 
 # Patrones de fechas relativas que NewPipe carga por nombre.
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+# Listas largas: las páginas siguientes de una lista se piden con mensajes protobuf-lite, que leen sus campos por
+# reflexión. Sin esto, la versión final (R8) no puede leer listas de más de una página ("No se pudo leer la lista").
+-keep class org.schabi.newpipe.extractor.services.youtube.protos.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
