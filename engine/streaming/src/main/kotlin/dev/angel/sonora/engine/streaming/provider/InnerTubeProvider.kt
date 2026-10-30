@@ -60,11 +60,12 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
             .post(body.toString().toRequestBody(JSON))
             .build()
         val player = client.newCall(request).await().use { response ->
-            if (!response.isSuccessful) throw IOException("YouTube respondió HTTP ${response.code}")
-            ApiJson.decodeFromString(InnerTubePlayer.serializer(), response.body.string())
+            response.takeIf { it.isSuccessful }?.let { ApiJson.decodeFromString(InnerTubePlayer.serializer(), it.body.string()) }
         }
-        val status = player.playabilityStatus
-        if (status.status != PLAYABLE) throw IOException("YouTube: ${status.status} ${status.reason.orEmpty()}".trim())
+        val status = player?.playabilityStatus
+        if (player == null || status?.status != PLAYABLE) {
+            throw IOException("YouTube no entregó el audio: ${status?.status.orEmpty()} ${status?.reason.orEmpty()}".trim())
+        }
         val audio = player.streamingData.adaptiveFormats
             .filter { it.mimeType.startsWith("audio/") && !it.url.isNullOrBlank() }
             .map { format ->
@@ -81,8 +82,7 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
                     headers = mapOf("User-Agent" to userAgent()),
                 )
             }
-        if (audio.isEmpty()) throw IOException("YouTube no devolvió audio directo")
-        return YouTubeCommon.sortBest(audio)
+        return YouTubeCommon.sortBest(audio).ifEmpty { throw IOException("YouTube no devolvió audio directo") }
     }
 
     private fun userAgent(): String =

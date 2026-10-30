@@ -546,4 +546,15 @@
     <string name="settings_innertube">Plan C · YouTube directo</string>
     <string name="settings_innertube_desc">Pide el audio a YouTube como la app de iPhone; sin servidores de terceros</string>
     <string name="provider_innertube">C · YouTube directo</string>
+    <string name="artwork_picker_title">Elegir carátula…</string>
+    <string name="artwork_picker_hint">Cómo se llama (artista y canción)</string>
+    <string name="artwork_picker_failed">No se pudo buscar: revisa tu conexión.</string>
+    <string name="artwork_picker_empty">Sin resultados: prueba con otro nombre.</string>
+    <string name="artwork_picker_action">Elegir</string>
+    <string name="backup_export">Exportar Me gusta y listas</string>
+    <string name="backup_export_desc">Para pasarlos a otra versión de Sonora o a otro teléfono</string>
+    <string name="backup_import">Importar Me gusta y listas</string>
+    <string name="backup_exported">Copia guardada: %1$d Me gusta y %2$d listas</string>
+    <string name="backup_imported">Importados: %1$d Me gusta y %2$d listas (%3$d canciones no se encontraron)</string>
+    <string name="backup_failed">No se pudo: el archivo no es una copia de Sonora o no se pudo leer.</string>
 </resources>

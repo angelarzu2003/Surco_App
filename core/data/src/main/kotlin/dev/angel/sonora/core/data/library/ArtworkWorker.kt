@@ -21,6 +21,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.R
+import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -41,15 +42,18 @@ class ArtworkWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         promote(0, 0)
         val since = inputData.getLong(KEY_SINCE, 0)
-        val finished = fixer.runAll(since) { done, total -> if (done % PROGRESS_STEP == 0 || done == total) promote(done, total) }
+        // Cada canción actualiza la notificación con su nombre ("12 de 300 · Caravan Palace · Aftermath").
+        val finished = fixer.runAll(since) { done, total ->
+            promote(done, total, (fixer.state.value as? ArtworkFixState.Running)?.current.orEmpty())
+        }
         return if (finished) Result.success() else Result.retry()
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(0, 0)
 
-    private suspend fun promote(done: Int, total: Int) {
+    private suspend fun promote(done: Int, total: Int, current: String = "") {
         try {
-            setForeground(foregroundInfo(done, total))
+            setForeground(foregroundInfo(done, total, current))
         } catch (
             // Android 12+ no deja abrir un servicio en primer plano desde segundo plano (p. ej. en un reintento):
             // el trabajo sigue igual, solo que sin notificación.
@@ -59,7 +63,7 @@ class ArtworkWorker @AssistedInject constructor(
         }
     }
 
-    private fun foregroundInfo(done: Int, total: Int): ForegroundInfo {
+    private fun foregroundInfo(done: Int, total: Int, current: String = ""): ForegroundInfo {
         val context = applicationContext
         NotificationManagerCompat.from(context).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -69,7 +73,13 @@ class ArtworkWorker @AssistedInject constructor(
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(context.getString(R.string.artwork_notification_title))
-            .setContentText(if (total > 0) context.getString(R.string.artwork_notification_progress, done, total) else null)
+            .setContentText(
+                when {
+                    total == 0 -> null
+                    current.isBlank() -> context.getString(R.string.artwork_notification_progress, done, total)
+                    else -> context.getString(R.string.artwork_notification_song, done, total, current)
+                },
+            )
             .setProgress(total, done, total == 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -86,7 +96,6 @@ class ArtworkWorker @AssistedInject constructor(
         const val KEY_SINCE = "since"
         private const val CHANNEL_ID = "artwork"
         private const val NOTIFICATION_ID = 4_201
-        private const val PROGRESS_STEP = 5
     }
 }
 

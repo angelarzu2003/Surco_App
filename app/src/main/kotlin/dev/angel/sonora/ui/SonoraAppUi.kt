@@ -151,6 +151,8 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
     val snackbarHostState = remember { SnackbarHostState() }
     // Hoja "Importar desde un enlace": null cerrada; "" para pegar el enlace; si no, el enlace compartido.
     var linkImport by rememberSaveable { mutableStateOf<String?>(null) }
+    // Hoja "Elegir carátula" de una canción (menú ⋮ o el aviso de "no se encontró").
+    var artworkPicker by remember { mutableStateOf<Track?>(null) }
     val appScope = rememberCoroutineScope()
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     val menuRequest = remember { mutableStateOf<MenuRequest?>(null) }
@@ -229,12 +231,18 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
                 is ActionEvent.Deleted -> resources.getQuantityString(R.plurals.deleted_from_device, event.count, event.count)
 
                 is ActionEvent.Artwork -> when (event.result) {
-                    ArtworkLookup.FOUND -> resources.getString(R.string.artwork_found, event.title)
-                    ArtworkLookup.NOT_FOUND -> resources.getString(R.string.artwork_not_found, event.title)
+                    ArtworkLookup.FOUND -> resources.getString(R.string.artwork_found, event.track.title)
+                    ArtworkLookup.NOT_FOUND -> resources.getString(R.string.artwork_not_found, event.track.title)
                     ArtworkLookup.OFFLINE -> resources.getString(R.string.settings_find_artwork_offline)
                 }
             }
-            messenger.show(message)
+            // Si no se encontró sola, se ofrece elegirla a mano.
+            val notFound = (event as? ActionEvent.Artwork)?.takeIf { it.result == ArtworkLookup.NOT_FOUND }
+            if (notFound != null) {
+                messenger.show(message, resources.getString(R.string.artwork_picker_action)) { artworkPicker = notFound.track }
+            } else {
+                messenger.show(message)
+            }
         }
     }
 
@@ -331,11 +339,22 @@ fun SonoraAppUi(sharedText: String? = null, onSharedHandled: () -> Unit = {}) {
                 onStartRadio = { trackActions.startRadio(track) },
                 onFixTags = if (track.isRemote) null else ({ tagFix = track }),
                 onFindArtwork = if (track.isRemote) null else ({ actionsViewModel.findArtwork(track) }),
+                onPickArtwork = if (track.isRemote) null else ({ artworkPicker = track }),
                 onDeleteFromDevice = if (track.isRemote) null else ({ trackActions.deleteFromDevice(listOf(track)) }),
                 reason = reason,
             )
         }
         tagFix?.let { TagFixSheet(it, onDismiss = { tagFix = null }) }
+        artworkPicker?.let { track ->
+            val chosenText = stringResource(R.string.artwork_found, track.title)
+            ArtworkPickerSheet(
+                track = track,
+                onDone = { chosen ->
+                    artworkPicker = null
+                    if (chosen) messenger.show(chosenText)
+                },
+            )
+        }
 
         saveRequest.value?.let { tracks ->
             SaveToPlaylistSheet(tracks = tracks, onDismiss = { saveRequest.value = null })

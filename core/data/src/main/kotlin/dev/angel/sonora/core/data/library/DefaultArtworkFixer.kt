@@ -63,9 +63,11 @@ fun interface ArtworkScheduler {
  *    busca en Deezer, YouTube Music e iTunes y confirma por título, artista y duración).
  * 2. Descarga su portada, la guarda en el teléfono ([ArtworkStore]) y la liga a la canción con un `file://`: se ve en
  *    la biblioteca y en el reproductor, también sin red.
- * 3. Si el archivo no traía etiquetas, le pone su nombre original ("Caravan Palace · Aftermath").
- * 4. Si no se reconoce, se queda con la imagen que trae el archivo (guardada aparte: Android la compartiría con toda
- *    la carpeta) o con la de Sonora.
+ * 3. Si el archivo no traía etiquetas, o su nombre se ve "sucio" aunque las tenga ("Artista - Canción (Official
+ *    Video)"), le pone su nombre original ("Caravan Palace · Aftermath").
+ * 4. Si el nombre no sirve, se reconoce por cómo suena ([SoundRecognition]: huella acústica y AcoustID).
+ * 5. Si tampoco, se queda con la imagen que trae el archivo (guardada aparte: Android la compartiría con toda la
+ *    carpeta) o con la de Sonora. Desde el menú ⋮ se puede elegir a mano ([choose]).
  * Se saltan las ya reconocidas y las bien etiquetadas que traen su propia carátula. Las canciones de un mismo álbum
  * comparten la consulta y la imagen. Una canción que falla (red, límite de consultas) queda para la próxima; con
  * [MAX_FAILURES_IN_A_ROW] seguidas se pausa todo. Si el sistema corta el trabajo, al reanudarse sigue donde iba.
@@ -79,6 +81,7 @@ class DefaultArtworkFixer @Inject constructor(
     private val network: NetworkStatus,
     private val config: StreamingConfig,
     private val scheduler: ArtworkScheduler,
+    private val sound: SoundRecognition,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ArtworkFixer {
 
@@ -99,8 +102,13 @@ class DefaultArtworkFixer @Inject constructor(
     override suspend fun findFor(track: Track): ArtworkLookup = withContext(io) {
         if (track.isRemote) return@withContext ArtworkLookup.NOT_FOUND
         if (!network.canStream.value) return@withContext ArtworkLookup.OFFLINE
+        // En las canciones del teléfono el id de MediaStore es el final del URI (content://media/…/audio/media/123).
+        val sourceId = track.uri.substringAfterLast('/')
         val match = try {
-            search.identify(SongQuery(track.title, track.artist, track.album, track.durationMs))
+            (
+                search.identify(SongQuery(track.title, track.artist, track.album, track.durationMs))
+                    ?: sound.identify(sourceId, track.durationMs)
+                )
                 ?.let { it to download(it.artworkUrl) }
         } catch (e: CancellationException) {
             throw e
@@ -109,10 +117,25 @@ class DefaultArtworkFixer @Inject constructor(
         ) {
             return@withContext ArtworkLookup.OFFLINE
         } ?: return@withContext ArtworkLookup.NOT_FOUND
-        // En las canciones del teléfono el id de MediaStore es el final del URI (content://media/…/audio/media/123).
-        val sourceId = track.uri.substringAfterLast('/')
-        val rename = track.artist.isBlank() || trackDao.artworkOverrides().any { it.sourceId == sourceId && it.title != null }
+        val renamed = trackDao.artworkOverrides().any { it.sourceId == sourceId && it.title != null }
+        val rename = track.artist.isBlank() || match.first.renameSuggested || renamed
         linkFound(sourceId, match.second, match.first.takeIf { rename })
+        ArtworkLookup.FOUND
+    }
+
+    override suspend fun choose(track: Track, match: SongMatch): ArtworkLookup = withContext(io) {
+        if (track.isRemote) return@withContext ArtworkLookup.NOT_FOUND
+        val artwork = try {
+            download(match.artworkUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            return@withContext ArtworkLookup.OFFLINE
+        }
+        // Elegida por el usuario: es esa canción, así que también lleva su nombre.
+        linkFound(track.uri.substringAfterLast('/'), artwork, match)
         ArtworkLookup.FOUND
     }
 
@@ -194,11 +217,12 @@ class DefaultArtworkFixer @Inject constructor(
         delay(config.artworkLookupInterval)
         val album = track.album.takeIf { hasRealAlbum(track) }.orEmpty()
         val match = search.identify(SongQuery(track.title, track.artist, album, track.durationMs))
+            ?: sound.identify(track.sourceId, track.durationMs)
         if (match != null) {
             val artwork = download(match.artworkUrl)
             if (albumKey != null) byAlbum[albumKey] = artwork
-            // Con etiquetas de verdad se respeta el nombre que puso el usuario; sin ellas, el del catálogo.
-            linkFound(track.sourceId, artwork, match.takeIf { track.artist.isBlank() })
+            // Con etiquetas de verdad y un nombre limpio se respeta el que puso el usuario; si no, el del catálogo.
+            linkFound(track.sourceId, artwork, match.takeIf { track.artist.isBlank() || it.renameSuggested })
             return Outcome.FOUND
         }
         val embedded = probe.embeddedArtwork(track.uri)
@@ -259,10 +283,11 @@ class DefaultArtworkFixer @Inject constructor(
         const val MAX_FAILURES_IN_A_ROW = 10
 
         /**
-         * Versión de la búsqueda. 2: reconoce nombres de archivo "sucios" y corrige el nombre; lo revisado por la 1
-         * (que solo buscaba "Artista - Título" exactos) se revisa de nuevo.
+         * Versión de la búsqueda; lo revisado por una anterior se revisa de nuevo. 2: reconoce nombres de archivo
+         * "sucios" y corrige el nombre (la 1 solo buscaba "Artista - Título" exactos). 3: reconoce por el sonido las
+         * que no se encuentran por nombre y renombra también las etiquetadas con nombre "sucio".
          */
-        const val VERSION = 2
+        const val VERSION = 3
 
         const val EMBEDDED_KEY = "embedded:"
     }

@@ -53,6 +53,17 @@ class SongNameParserTest {
     }
 
     @Test
+    fun `messy names are told apart from clean ones even with tags`() {
+        assertTrue(SongNameParser.looksMessy("Despacito (Official Video)", "Luis Fonsi"))
+        assertTrue(SongNameParser.looksMessy("y2mate.com - caravan_palace_aftermath_imCd-m32oAs", ""))
+        assertTrue(SongNameParser.looksMessy("Zedd - Candyman", "Zedd"))
+        assertTrue(SongNameParser.looksMessy("Zero Lyrics Letra", "Imagine Dragons"))
+        assertFalse(SongNameParser.looksMessy("Vía Láctea", "Zoé"))
+        assertFalse(SongNameParser.looksMessy("Video Killed the Radio Star", "The Buggles"))
+        assertFalse(SongNameParser.looksMessy("Lucky Boy (Outlines Remix)", "DJ Mehdi"))
+    }
+
+    @Test
     fun `a featured artist without brackets gets a search without it`() {
         val queries = SongNameParser.parse("y2mate.com - caravan_palace_ft_charles_x_about_you_lyricssub_espaol_EXU-i6IWtik", "").queries
         assertTrue(queries.toString(), "caravan palace about you" in queries)

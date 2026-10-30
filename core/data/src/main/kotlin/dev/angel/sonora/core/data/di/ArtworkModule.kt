@@ -4,10 +4,12 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.data.library.AcoustIdSoundRecognition
 import dev.angel.sonora.core.data.library.ArtworkScheduler
 import dev.angel.sonora.core.data.library.DefaultArtworkFixer
 import dev.angel.sonora.core.data.library.EmbeddedArtworkProbe
 import dev.angel.sonora.core.data.library.RetrieverArtworkProbe
+import dev.angel.sonora.core.data.library.SoundRecognition
 import dev.angel.sonora.core.data.library.WorkManagerArtworkScheduler
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 
@@ -23,4 +25,7 @@ abstract class ArtworkModule {
 
     @Binds
     abstract fun bindArtworkScheduler(impl: WorkManagerArtworkScheduler): ArtworkScheduler
+
+    @Binds
+    abstract fun bindSoundRecognition(impl: AcoustIdSoundRecognition): SoundRecognition
 }

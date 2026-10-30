@@ -84,7 +84,11 @@ internal fun OnlineSourcesSettings(
                 }
             }
         }
-        SwitchRow(stringResource(R.string.settings_innertube), stringResource(R.string.settings_innertube_desc), settings.innerTubeEnabled) {
+        SwitchRow(
+            stringResource(R.string.settings_innertube),
+            stringResource(R.string.settings_innertube_desc),
+            settings.innerTubeEnabled,
+        ) {
             onUpdate { s -> s.copy(innerTubeEnabled = it) }
         }
     }

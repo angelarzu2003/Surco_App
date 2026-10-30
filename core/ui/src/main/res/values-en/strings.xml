@@ -538,4 +538,15 @@
     <string name="settings_innertube">Plan C · Direct YouTube</string>
     <string name="settings_innertube_desc">Asks YouTube for the audio like the iPhone app; no third-party servers</string>
     <string name="provider_innertube">C · Direct YouTube</string>
+    <string name="artwork_picker_title">Choose artwork…</string>
+    <string name="artwork_picker_hint">What it\'s called (artist and song)</string>
+    <string name="artwork_picker_failed">Couldn\'t search: check your connection.</string>
+    <string name="artwork_picker_empty">No results: try another name.</string>
+    <string name="artwork_picker_action">Choose</string>
+    <string name="backup_export">Export likes and playlists</string>
+    <string name="backup_export_desc">To move them to another Sonora version or phone</string>
+    <string name="backup_import">Import likes and playlists</string>
+    <string name="backup_exported">Backup saved: %1$d likes and %2$d playlists</string>
+    <string name="backup_imported">Imported: %1$d likes and %2$d playlists (%3$d songs not found)</string>
+    <string name="backup_failed">Couldn\'t do it: the file isn\'t a Sonora backup or couldn\'t be read.</string>
 </resources>

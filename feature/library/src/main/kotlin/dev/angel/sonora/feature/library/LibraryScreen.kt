@@ -88,6 +88,11 @@ import kotlinx.coroutines.launch
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.runtime.remember
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemKey
+import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 
 @Composable
 fun LibraryRoute(
@@ -169,11 +174,12 @@ fun LibraryRoute(
                         }
 
                         LibraryTab.SONGS -> {
-                            val songs by viewModel.songs.collectAsStateWithLifecycle()
+                            val songs = viewModel.songPages.collectAsLazyPagingItems()
                             val sort by viewModel.sort.collectAsStateWithLifecycle()
                             val hiResOnly by viewModel.hiResOnly.collectAsStateWithLifecycle()
                             SongsTab(
                                 songs = songs,
+                                allSongs = viewModel::allSongs,
                                 sort = sort,
                                 hiResOnly = hiResOnly,
                                 onToggleHiRes = viewModel::toggleHiResOnly,
@@ -390,7 +396,8 @@ private fun PlaylistsTab(
 
 @Composable
 private fun SongsTab(
-    songs: List<Track>?,
+    songs: LazyPagingItems<Track>,
+    allSongs: suspend () -> List<Track>,
     sort: TrackSort,
     hiResOnly: Boolean,
     onToggleHiRes: () -> Unit,
@@ -398,8 +405,9 @@ private fun SongsTab(
     onSort: (TrackSort) -> Unit,
     onToggleSelection: (TrackId) -> Unit,
 ) {
-    if (songs == null) return Loading()
+    if (songs.itemCount == 0 && songs.loadState.refresh is LoadState.Loading) return Loading()
     val actions = LocalTrackActions.current
+    val scope = rememberCoroutineScope()
     val selecting = selection.isNotEmpty()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
         item(key = "sort") {
@@ -408,12 +416,14 @@ private fun SongsTab(
                 GlassChip(selected = hiResOnly, onClick = onToggleHiRes, label = stringResource(R.string.filter_hi_res))
             }
         }
-        itemsIndexed(songs, key = { _, track -> track.id.value }) { index, track ->
+        items(count = songs.itemCount, key = songs.itemKey { it.id.value }) { index ->
+            // Con la página aún sin cargar, la fila se ve como esqueleto un instante.
+            val track = songs[index] ?: return@items SkeletonTrackRow()
             TrackRow(
                 track = track,
                 selected = track.id in selection,
                 onClick = {
-                    if (selecting) onToggleSelection(track.id) else actions.play(songs, index)
+                    if (selecting) onToggleSelection(track.id) else scope.launch { actions.play(allSongs(), index) }
                 },
                 onLongClick = { onToggleSelection(track.id) },
                 onMoreClick = if (selecting) null else ({ actions.openMenu(track) }),

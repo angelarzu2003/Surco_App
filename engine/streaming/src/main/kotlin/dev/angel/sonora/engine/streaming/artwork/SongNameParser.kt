@@ -74,6 +74,26 @@ internal object SongNameParser {
 
     fun isNoise(word: String): Boolean = word in NOISE_WORDS
 
+    /**
+     * ¿El nombre se ve "sucio" aunque el archivo tenga etiquetas? Sitio de descarga, id de video, calidad, guiones
+     * bajos, adornos de video ("(Official Video)", "Lyrics") o el artista repetido en el título ("Zedd - Candyman" con
+     * artista "Zedd").
+     */
+    fun looksMessy(title: String, artist: String): Boolean {
+        val trimmed = title.trim()
+        val normalized = Normalizer.normalize(trimmed, Normalizer.Form.NFKC)
+        val artistWords = words(artist).filter { it.length > 1 }
+        val repeatsArtist = artistWords.isNotEmpty() && trimmed.contains(" - ") &&
+            words(trimmed.substringBefore(" - ")).containsAll(artistWords)
+        // "Video", "Audio" o "Music" pueden ser parte de un título; "Lyrics", "Letra" u "Official" no.
+        val noise = words(trimmed).filter(::isNoise)
+        return clean(normalized) != normalized.replace(SPACES, " ") ||
+            noise.any { it in NEVER_IN_TITLES } || noise.size >= 2 ||
+            NOISE_PHRASES.containsMatchIn(normalized) ||
+            BRACKETS.findAll(normalized).any { isNoisy(it.value.drop(1).dropLast(1)) } ||
+            repeatsArtist
+    }
+
     /** Lo que nunca es parte del nombre: extensión, sitio de descargas, calidad, id del video y separadores. */
     private fun clean(text: String): String = cleanAndVideoId(text).first
 
@@ -187,6 +207,12 @@ internal object SongNameParser {
         "\\b(official music video|music video|lyric video|album version|original mix|with lyrics|con letra|tv size|" +
             "(?:op|opening|ending|ed) full|full (?:version|ver)|video oficial|clip officiel)\\b",
         RegexOption.IGNORE_CASE,
+    )
+
+    /** Adornos que nunca forman parte del título de una canción. */
+    private val NEVER_IN_TITLES = setOf(
+        "official", "oficial", "officiel", "lyric", "lyrics", "letra", "letras", "sub", "subs", "subtitulado",
+        "legendado", "legendada", "traducida", "espaol", "hd", "hq", "4k", "1080p", "720p", "mv", "y2mate", "mp3", "kbps",
     )
 
     /** Si un paréntesis trae alguna de estas, todo el paréntesis es adorno ("(Official Music Video)", "[Sub Español]"). */

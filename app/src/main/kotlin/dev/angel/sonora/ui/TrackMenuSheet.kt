@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
@@ -69,6 +70,7 @@ fun TrackMenuSheet(
     onFixTags: (() -> Unit)? = null,
     /** Solo canciones del teléfono: buscar su carátula en internet por el nombre, descargarla y ligarla. */
     onFindArtwork: (() -> Unit)? = null,
+    onPickArtwork: (() -> Unit)? = null,
     /** Solo canciones del teléfono: borrar el archivo (p. ej. notas de voz que se colaron en la biblioteca). */
     onDeleteFromDevice: (() -> Unit)? = null,
     /** Si la canción vino del recomendador, por qué (se muestra bajo el título). */
@@ -121,6 +123,7 @@ fun TrackMenuSheet(
             MenuRow(Icons.Rounded.HighQuality, stringResource(R.string.action_quality_options), close(onQualityOptions))
             onFixTags?.let { MenuRow(Icons.Rounded.AutoFixHigh, stringResource(R.string.tags_title), close(it)) }
             onFindArtwork?.let { MenuRow(Icons.Rounded.ImageSearch, stringResource(R.string.action_find_artwork), close(it)) }
+            onPickArtwork?.let { MenuRow(Icons.Rounded.Image, stringResource(R.string.artwork_picker_title), close(it)) }
             onGoToAlbum?.let { MenuRow(Icons.Rounded.Album, stringResource(R.string.action_go_to_album), close(it)) }
             onGoToArtist?.let { MenuRow(Icons.Rounded.Person, stringResource(R.string.action_go_to_artist), close(it)) }
             extraActions.forEach { MenuRow(it.icon, it.label, close(it.onClick)) }

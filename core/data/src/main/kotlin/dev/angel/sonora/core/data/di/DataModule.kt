@@ -45,7 +45,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import dev.angel.sonora.core.data.backup.FileLibraryBackup
 import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
+import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 
 @Module
@@ -132,6 +134,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindPlaylistLinkImporter(impl: DefaultPlaylistLinkImporter): PlaylistLinkImporter
+
+    @Binds
+    abstract fun bindLibraryBackup(impl: FileLibraryBackup): LibraryBackup
 
     @Binds
     abstract fun bindSearchHistoryRepository(impl: DataStoreSettingsRepository): SearchHistoryRepository

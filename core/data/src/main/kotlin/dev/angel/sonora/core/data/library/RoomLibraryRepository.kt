@@ -29,6 +29,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.map
+import androidx.sqlite.db.SupportSQLiteQuery
 
 @Singleton
 class RoomLibraryRepository @Inject constructor(
@@ -39,7 +44,15 @@ class RoomLibraryRepository @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : LibraryRepository {
 
-    override fun observeTracks(filter: TrackFilter, sort: TrackSort): Flow<List<Track>> {
+    override fun observeTracks(filter: TrackFilter, sort: TrackSort): Flow<List<Track>> =
+        trackDao.observeRows(tracksQuery(filter, sort)).map { it.toDomain() }
+
+    override fun pageTracks(filter: TrackFilter, sort: TrackSort): Flow<PagingData<Track>> =
+        Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = true)) { trackDao.pageRows(tracksQuery(filter, sort)) }
+            .flow
+            .map { page -> page.map { it.toDomain() } }
+
+    private fun tracksQuery(filter: TrackFilter, sort: TrackSort): SupportSQLiteQuery {
         val order = when {
             filter is TrackFilter.Album -> TrackQueries.Order.ALBUM_TRACK
             filter is TrackFilter.Liked -> TrackQueries.Order.LIKED
@@ -56,7 +69,7 @@ class RoomLibraryRepository @Inject constructor(
             is TrackFilter.Genre -> TrackQueries.tracks(TrackQueries.Filter.GENRE, filter.name, order)
             is TrackFilter.Folder -> TrackQueries.tracks(TrackQueries.Filter.FOLDER, filter.path, order)
         }
-        return trackDao.observeRows(query).map { it.toDomain() }
+        return query
     }
 
     override fun observeTrack(id: TrackId): Flow<Track?> = trackDao.observeTrack(id.value).map { it?.toDomain() }
@@ -133,6 +146,8 @@ class RoomLibraryRepository @Inject constructor(
     }
 
     private companion object {
+        /** Unas tres pantallas de canciones por página. */
+        const val PAGE_SIZE = 60
         /** SQLite limita los parámetros por consulta; se piden en bloques. */
         const val SQL_CHUNK = 500
     }

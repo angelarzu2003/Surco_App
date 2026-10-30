@@ -19,6 +19,7 @@ import dev.angel.sonora.core.database.entity.SourceIdPair
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.database.entity.TrackRow
 import kotlinx.coroutines.flow.Flow
+import androidx.paging.PagingSource
 
 @Dao
 interface TrackDao {
@@ -26,6 +27,10 @@ interface TrackDao {
     /** Lista filtrada y ordenada; la consulta la arma [dev.angel.sonora.core.database.TrackQueries]. */
     @RawQuery(observedEntities = [TrackEntity::class, FeedbackEntity::class, PlayEventEntity::class, DownloadEntity::class])
     fun observeRows(query: SupportSQLiteQuery): Flow<List<TrackRow>>
+
+    /** La misma lista por páginas: con miles de canciones solo se lee lo que se ve. */
+    @RawQuery(observedEntities = [TrackEntity::class, FeedbackEntity::class, PlayEventEntity::class, DownloadEntity::class])
+    fun pageRows(query: SupportSQLiteQuery): PagingSource<Int, TrackRow>
 
     @Query(
         """

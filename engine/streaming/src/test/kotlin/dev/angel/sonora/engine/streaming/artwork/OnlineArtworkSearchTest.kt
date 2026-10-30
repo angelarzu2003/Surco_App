@@ -83,7 +83,7 @@ class OnlineArtworkSearchTest {
         deezer = """{"data":[${deezerTrack("Judas (Remix)", "Lady Gaga", 250, "https://x/remix.jpg")},
             ${deezerTrack("Judas", "Lady Gaga", 249, "https://x/born-this-way.jpg")}],"total":2}"""
         val match = identify("y2mate.com - lady_gaga_judas_lyrics_sub_espanol", durationMs = 251_000)
-        assertEquals(SongMatch("Judas", "Lady Gaga", "Álbum", "https://x/born-this-way.jpg"), match)
+        assertEquals(SongMatch("Judas", "Lady Gaga", "Álbum", "https://x/born-this-way.jpg", renameSuggested = true), match)
         assertEquals("deezer lady gaga judas", asked.first())
     }
 
@@ -164,6 +164,24 @@ class OnlineArtworkSearchTest {
 
         itunes = """{"resultCount":0,"results":[]}"""
         assertNull(identify("Lady Gaga - Judas"))
+    }
+
+    @Test
+    fun `choosing by hand lists every catalog's results without duplicates`() = runTest {
+        deezer = """{"data":[${deezerTrack("Yo Estoy Happy", "Barak", 200, "https://x/barak.jpg")},
+            ${deezerTrack("Yo Estoy Happy", "Barak", 200, "https://x/barak2.jpg")}]}"""
+        youtube = listOf(RemoteTrack(TrackSource.YOUTUBE, "v", "Japi", "Otro", durationMs = 1, artworkUrl = "https://yt/japi"))
+        val choices = search.candidates("YO ESTOY JAPI", 10)
+        assertEquals(listOf("Yo Estoy Happy", "Japi"), choices.map { it.title })
+        assertEquals("deezer YO ESTOY JAPI", asked.first())
+    }
+
+    @Test
+    fun `a messy file name suggests renaming even when tagged`() = runTest {
+        settings.updateStreaming { it.copy(youtubeEnabled = false) }
+        deezer = """{"data":[${deezerTrack("Despacito", "Luis Fonsi", 229, "https://x/vida.jpg")}]}"""
+        assertEquals(true, search.identify(SongQuery("Despacito (Official Video)", "Luis Fonsi", "", 230_000))?.renameSuggested)
+        assertEquals(false, search.identify(SongQuery("Despacito", "Luis Fonsi", "", 230_000))?.renameSuggested)
     }
 
     @Test

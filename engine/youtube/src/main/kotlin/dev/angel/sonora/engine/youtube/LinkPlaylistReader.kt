@@ -80,11 +80,20 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         return LinkedPlaylist(name = name, found = found, total = wanted.size)
     }
 
-    /** La misma canción en YouTube Music: título, artista y duración parecidos; si no, título y duración casi exacta. */
+    /**
+     * La misma canción en YouTube Music: título, artista y duración parecidos; si no, título y duración casi exacta. Si
+     * no aparece, se busca otra vez con el título simplificado ("Canción (feat. X) - Remastered 2011" → "Canción").
+     */
     private suspend fun findOnYouTubeMusic(reference: RemoteTrack): RemoteTrack? {
         val mainArtist = reference.artist.substringBefore(',').trim()
+        val simple = reference.title.substringBefore(" (").substringBefore(" - ").substringBefore(" [").trim()
+        return find(reference, "$mainArtist ${reference.title}")
+            ?: simple.takeIf { it.isNotBlank() && it != reference.title }?.let { find(reference.copy(title = it), "$mainArtist $it") }
+    }
+
+    private suspend fun find(reference: RemoteTrack, query: String): RemoteTrack? {
         val results = try {
-            newPipe.search("$mainArtist ${reference.title}", SEARCH_RESULTS)
+            newPipe.search(query, SEARCH_RESULTS)
         } catch (e: CancellationException) {
             throw e
         } catch (

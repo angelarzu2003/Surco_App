@@ -31,13 +31,16 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import kotlinx.coroutines.flow.first
 
 enum class LibraryTab { PLAYLISTS, SONGS, ALBUMS, ARTISTS, GENRES, FOLDERS }
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
-    library: LibraryRepository,
+    private val library: LibraryRepository,
     private val playlistRepository: PlaylistRepository,
     private val transfer: PlaylistTransfer,
 ) : ViewModel() {
@@ -53,10 +56,22 @@ class LibraryViewModel @Inject constructor(
     // Cada lista solo se consulta mientras su pestaña está visible (WhileSubscribed).
     val playlists: StateFlow<List<Playlist>?> = playlistRepository.observePlaylists().asState()
 
+    /** La lista completa: solo la pide la barra de selección (y "reproducir desde aquí", una vez). */
     @OptIn(ExperimentalCoroutinesApi::class)
     val songs: StateFlow<List<Track>?> = combine(sort, hiResOnly) { sort, hiRes -> sort to hiRes }
-        .flatMapLatest { (sort, hiRes) -> library.observeTracks(if (hiRes) TrackFilter.HiRes else TrackFilter.All, sort) }
+        .flatMapLatest { (sort, hiRes) -> library.observeTracks(songsFilter(hiRes), sort) }
         .asState()
+
+    /** La pestaña Canciones por páginas: con miles de canciones solo se lee lo que se ve. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val songPages: Flow<PagingData<Track>> = combine(sort, hiResOnly) { sort, hiRes -> sort to hiRes }
+        .flatMapLatest { (sort, hiRes) -> library.pageTracks(songsFilter(hiRes), sort) }
+        .cachedIn(viewModelScope)
+
+    /** Al tocar una canción la cola es toda la lista (en el orden que se ve). */
+    suspend fun allSongs(): List<Track> = library.observeTracks(songsFilter(hiResOnly.value), sort.value).first()
+
+    private fun songsFilter(hiRes: Boolean): TrackFilter = if (hiRes) TrackFilter.HiRes else TrackFilter.All
     val albums: StateFlow<List<AlbumSummary>?> = library.observeAlbums().asState()
     val artists: StateFlow<List<ArtistSummary>?> = library.observeArtists().asState()
     val genres: StateFlow<List<GenreSummary>?> = library.observeGenres().asState()

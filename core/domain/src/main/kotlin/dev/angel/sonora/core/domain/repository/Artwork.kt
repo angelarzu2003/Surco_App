@@ -9,8 +9,18 @@ import kotlinx.coroutines.flow.StateFlow
  */
 data class SongQuery(val title: String, val artist: String, val album: String, val durationMs: Long)
 
-/** La canción reconocida en un catálogo (Deezer, YouTube Music, iTunes): su nombre original y su portada. */
-data class SongMatch(val title: String, val artist: String, val album: String, val artworkUrl: String)
+/**
+ * La canción reconocida en un catálogo (Deezer, YouTube Music, iTunes): su nombre original y su portada.
+ * [renameSuggested]: el nombre del archivo se ve "sucio" ("Artista - Canción (Official Video)", "y2mate…") aunque
+ * tenga etiquetas, así que conviene ponerle el original.
+ */
+data class SongMatch(
+    val title: String,
+    val artist: String,
+    val album: String,
+    val artworkUrl: String,
+    val renameSuggested: Boolean = false,
+)
 
 /** Reconoce canciones en catálogos públicos para ponerles su carátula y su nombre original. */
 interface ArtworkSearch {
@@ -23,6 +33,12 @@ interface ArtworkSearch {
 
     /** Descarga la imagen (solo imágenes y de tamaño razonable); [java.io.IOException] si no se pudo. */
     suspend fun download(url: String): ByteArray
+
+    /**
+     * Para elegir a mano: lo que los catálogos devuelven al buscar [text], sin exigir que coincida con un archivo (el
+     * usuario decide cuál es). Vacío si nada; [java.io.IOException] si no se pudo preguntar.
+     */
+    suspend fun candidates(text: String, limit: Int): List<SongMatch>
 }
 
 /** Progreso de "Buscar carátulas de todas las canciones". */
@@ -71,4 +87,7 @@ interface ArtworkFixer {
 
     /** Una sola canción, aunque ya tenga carátula: la elegida por el usuario la reemplaza si se encuentra. */
     suspend fun findFor(track: Track): ArtworkLookup
+
+    /** La canción que el usuario eligió a mano: descarga su portada, la liga y le pone ese nombre. */
+    suspend fun choose(track: Track, match: SongMatch): ArtworkLookup
 }

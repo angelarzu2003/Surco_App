@@ -78,16 +78,51 @@ class OnlineArtworkSearch @Inject constructor(
                 }
                 judged.filter { it.second.accepted && it.second.artistConfirmed }
                     .maxByOrNull { it.second.score }
-                    ?.let { return it.first.toMatch() }
+                    ?.let { return it.first.toMatch(query) }
                 sameTitle += judged
             }
         }
-        onlyTitleMatch(sameTitle)?.let { return it.toMatch() }
+        onlyTitleMatch(sameTitle)?.let { return it.toMatch(query) }
         if (!answered && lastError != null) throw IOException("Ningún catálogo respondió", lastError)
         return null
     }
 
-    private fun SongCandidate.toMatch() = SongMatch(title, artist, album, artworkUrl)
+    private fun SongCandidate.toMatch(query: SongQuery? = null) = SongMatch(
+        title = title,
+        artist = artist,
+        album = album,
+        artworkUrl = artworkUrl,
+        renameSuggested = query != null && SongNameParser.looksMessy(query.title, query.artist),
+    )
+
+    /** Para elegir a mano: los primeros resultados de cada catálogo, sin filtrar por coincidencia; sin repetidos. */
+    override suspend fun candidates(text: String, limit: Int): List<SongMatch> {
+        val query = SongNameParser.parse(text, "").queries.firstOrNull() ?: return emptyList()
+        val youtube = youtubeMusic()
+        val catalogs = listOfNotNull<suspend () -> List<SongCandidate>>(
+            { deezer(query) },
+            youtube?.let { provider -> suspend { youtube(provider, query) } },
+            { itunes(query) },
+        )
+        var lastError: Exception? = null
+        val found = catalogs.flatMap { catalog ->
+            try {
+                catalog().take(PER_CATALOG)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                lastError = e
+                emptyList()
+            }
+        }
+        if (found.isEmpty() && lastError != null) throw IOException("Ningún catálogo respondió", lastError)
+        return found.filter { it.artworkUrl.isNotBlank() }
+            .distinctBy { "${SongNameParser.words(it.title).joinToString(" ")}|${SongNameParser.words(it.artist).joinToString(" ")}" }
+            .take(limit)
+            .map { it.toMatch() }
+    }
 
     /**
      * Sin el artista en el nombre: la de duración casi idéntica, si ningún otro artista tiene esa canción con una
@@ -202,6 +237,9 @@ class OnlineArtworkSearch @Inject constructor(
         const val MAX_IMAGE_BYTES = 2L * 1024 * 1024
         const val MS_PER_SECOND = 1000L
         const val RANK_PENALTY = 0.01
+
+        /** Resultados de cada catálogo al elegir a mano. */
+        const val PER_CATALOG = 6
 
         val JAPANESE = setOf(Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HAN)
 

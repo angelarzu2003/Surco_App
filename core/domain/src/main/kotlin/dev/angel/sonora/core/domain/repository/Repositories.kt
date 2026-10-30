@@ -36,9 +36,13 @@ import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.model.TrackSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.paging.PagingData
 
 interface LibraryRepository {
     fun observeTracks(filter: TrackFilter, sort: TrackSort = TrackSort.TITLE): Flow<List<Track>>
+
+    /** Igual que [observeTracks], por páginas (para las listas que pueden tener miles de canciones). */
+    fun pageTracks(filter: TrackFilter, sort: TrackSort = TrackSort.TITLE): Flow<PagingData<Track>>
     fun observeTrack(id: TrackId): Flow<Track?>
     fun observeAlbums(): Flow<List<AlbumSummary>>
     fun observeArtists(): Flow<List<ArtistSummary>>

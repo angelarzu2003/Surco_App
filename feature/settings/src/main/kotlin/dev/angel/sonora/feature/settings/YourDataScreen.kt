@@ -66,8 +66,26 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import dev.angel.sonora.core.ui.component.SonoraDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
+import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.domain.repository.LibraryBackup
+import dev.angel.sonora.core.domain.repository.BackupSummary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class YourDataUiState(val summary: TasteSummary? = null, val historyPaused: Boolean = false)
+
+sealed interface BackupResult {
+    data class Ok(val exported: Boolean, val summary: BackupSummary) : BackupResult
+
+    data object Failed : BackupResult
+}
 
 /** "Tus datos" (plan): qué sabe la app de ti, pausar el historial o borrarlo; todo vive en el teléfono. */
 @HiltViewModel
@@ -76,7 +94,34 @@ class YourDataViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scheduler: AnalysisScheduler,
     private val searches: SearchHistoryRepository,
+    private val backup: LibraryBackup,
 ) : ViewModel() {
+
+    /** Resultado de exportar o importar la copia de Me gusta y listas (null: nada que avisar). */
+    private val _backupResult = MutableStateFlow<BackupResult?>(null)
+    val backupResult: StateFlow<BackupResult?> = _backupResult.asStateFlow()
+
+    fun exportBackup(destination: String) = runBackup(exported = true) { backup.export(destination) }
+
+    fun importBackup(source: String) = runBackup(exported = false) { backup.import(source) }
+
+    fun onBackupResultShown() {
+        _backupResult.value = null
+    }
+
+    private fun runBackup(exported: Boolean, block: suspend () -> BackupSummary) {
+        viewModelScope.launch {
+            _backupResult.value = try {
+                BackupResult.Ok(exported, block())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            ) {
+                BackupResult.Failed
+            }
+        }
+    }
 
     val uiState: StateFlow<YourDataUiState> = combine(
         recommender.observeSummary(),
@@ -107,6 +152,29 @@ class YourDataViewModel @Inject constructor(
 fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: YourDataViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
+        uri?.let { viewModel.exportBackup(it.toString()) }
+    }
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.importBackup(it.toString()) }
+    }
+    val backupResult by viewModel.backupResult.collectAsStateWithLifecycle()
+    val messenger = LocalMessenger.current
+    val resources = LocalResources.current
+    LaunchedEffect(backupResult) {
+        val result = backupResult ?: return@LaunchedEffect
+        messenger.show(
+            when (result) {
+                BackupResult.Failed -> resources.getString(R.string.backup_failed)
+                is BackupResult.Ok -> if (result.exported) {
+                    resources.getString(R.string.backup_exported, result.summary.likes, result.summary.playlists)
+                } else {
+                    resources.getString(R.string.backup_imported, result.summary.likes, result.summary.playlists, result.summary.missing)
+                }
+            },
+        )
+        viewModel.onBackupResultShown()
+    }
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -148,6 +216,20 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                         trailingContent = { Switch(checked = state.historyPaused, onCheckedChange = null) },
                         colors = Transparent,
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHistoryPaused(!state.historyPaused) },
+                    )
+                    // Copia de Me gusta y listas: para pasarlos a la versión experimental, de vuelta, o a otro teléfono.
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.backup_export)) },
+                        supportingContent = { Text(stringResource(R.string.backup_export_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.Upload, contentDescription = null) },
+                        colors = Transparent,
+                        modifier = Modifier.clickable { exportFile.launch(BACKUP_FILE_NAME) },
+                    )
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.backup_import)) },
+                        leadingContent = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                        colors = Transparent,
+                        modifier = Modifier.clickable { importFile.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) },
                     )
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.your_data_change_taste)) },
@@ -264,3 +346,6 @@ private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
 }
 
 private val Transparent @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+private const val BACKUP_MIME = "application/json"
+private const val BACKUP_FILE_NAME = "sonora-respaldo.json"

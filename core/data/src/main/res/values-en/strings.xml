@@ -3,4 +3,5 @@
     <string name="artwork_channel">Artwork</string>
     <string name="artwork_notification_title">Finding artwork</string>
     <string name="artwork_notification_progress">%1$d of %2$d songs</string>
+    <string name="artwork_notification_song">%1$d of %2$d · %3$s</string>
 </resources>

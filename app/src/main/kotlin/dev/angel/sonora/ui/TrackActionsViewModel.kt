@@ -36,7 +36,7 @@ sealed interface ActionEvent {
     data class RadioStarted(val title: String) : ActionEvent
     data object RadioEmpty : ActionEvent
     data class Deleted(val count: Int) : ActionEvent
-    data class Artwork(val title: String, val result: ArtworkLookup) : ActionEvent
+    data class Artwork(val track: Track, val result: ArtworkLookup) : ActionEvent
 }
 
 /** Implementa las acciones sobre canciones que cualquier pantalla puede pedir. */
@@ -141,7 +141,7 @@ class TrackActionsViewModel @Inject constructor(
 
     /** Busca la carátula de esta canción en internet, la descarga y la liga (reemplaza la que tenga). */
     fun findArtwork(track: Track) {
-        viewModelScope.launch { _events.send(ActionEvent.Artwork(track.title, artwork.findFor(track))) }
+        viewModelScope.launch { _events.send(ActionEvent.Artwork(track, artwork.findFor(track))) }
     }
 
     /** Ya se borraron los archivos: salen de la cola (sonarían a un archivo que no existe) y de la biblioteca. */

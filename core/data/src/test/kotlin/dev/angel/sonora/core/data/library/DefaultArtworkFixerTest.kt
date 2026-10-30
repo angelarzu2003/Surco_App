@@ -52,7 +52,12 @@ class DefaultArtworkFixerTest : DatabaseTest() {
         }
 
         override suspend fun download(url: String): ByteArray = url.toByteArray()
+
+        override suspend fun candidates(text: String, limit: Int): List<SongMatch> = emptyList()
     }
+
+    /** Lo que "escucha" el reconocimiento por sonido, por id de MediaStore. */
+    private val heard = mutableMapOf<String, SongMatch>()
 
     private var scheduled = mutableListOf<Long>()
 
@@ -65,6 +70,7 @@ class DefaultArtworkFixerTest : DatabaseTest() {
         network = FakeNetworkStatus(online),
         config = StreamingConfig(artworkLookupInterval = Duration.ZERO),
         scheduler = { scheduled += it },
+        sound = { sourceId, _ -> heard[sourceId] },
         io = Dispatchers.IO,
     )
 
@@ -121,6 +127,35 @@ class DefaultArtworkFixerTest : DatabaseTest() {
         assertEquals(listOf(1 to 2, 2 to 2), progress)
         assertEquals(ArtworkFixState.Done(found = 2, defaulted = 0), fixer.state.value)
         assertEquals(listOf("Judas"), asked)
+    }
+
+    @Test
+    fun `a song whose name says nothing is recognized by its sound, and gets its original name`() = runTest {
+        sync.replace(listOf(entity("1", title = "YO ESTOY JAPI", artist = "", album = "")))
+        heard["1"] = SongMatch("Yo Estoy Happy", "Barak", "Single", "https://cdn/barak.jpg", renameSuggested = true)
+        val fixer = fixer()
+        fixer.run()
+        assertEquals(ArtworkFixState.Done(found = 1, defaulted = 0), fixer.state.value)
+        assertEquals("Yo Estoy Happy" to "Barak", song("1").title to song("1").artist)
+        assertArrayEquals("https://cdn/barak.jpg".toByteArray(), savedFile("1").readBytes())
+    }
+
+    @Test
+    fun `a tagged song with a messy name is renamed too, a clean one is not`() = runTest {
+        sync.replace(listOf(entity("1", title = "Judas", album = ""), entity("2", title = "Despacito (Official Video)", album = "")))
+        heard["2"] = SongMatch("Despacito", "Luis Fonsi", "Vida", "https://cdn/vida.jpg", renameSuggested = true)
+        fixer().run()
+        assertEquals("Judas" to "Artista", song("1").title to song("1").artist)
+        assertEquals("Despacito" to "Luis Fonsi", song("2").title to song("2").artist)
+    }
+
+    @Test
+    fun `a song chosen by hand gets that cover and that name`() = runTest {
+        val (mix) = seed(entity("1", title = "Mix A 120", artist = ""))
+        val chosen = SongMatch("Aftermath", "Caravan Palace", "<|°_°|>", "https://cdn/robot-face.jpg")
+        assertEquals(ArtworkLookup.FOUND, fixer().choose(mix, chosen))
+        assertEquals("Aftermath" to "Caravan Palace", song("1").title to song("1").artist)
+        assertArrayEquals("https://cdn/robot-face.jpg".toByteArray(), savedFile("1").readBytes())
     }
 
     @Test

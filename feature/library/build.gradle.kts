@@ -11,4 +11,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // "Me gusta": mover canciones manteniéndolas pulsadas.
     implementation(libs.reorderable)
+    // Canciones por partes: con miles, la lista no se carga entera.
+    implementation(libs.androidx.paging.compose)
 }

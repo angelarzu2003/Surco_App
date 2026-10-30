@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import androidx.paging.PagingData
 
 /** Biblioteca en memoria. Las pruebas cambian [tracks], [mostPlayed], etc. y los flujos emiten. */
 class FakeLibraryRepository : LibraryRepository {
@@ -80,6 +81,7 @@ class FakeLibraryRepository : LibraryRepository {
     val searchQueries = mutableListOf<String>()
 
     override fun observeTracks(filter: TrackFilter, sort: TrackSort): Flow<List<Track>> = tracks
+    override fun pageTracks(filter: TrackFilter, sort: TrackSort): Flow<PagingData<Track>> = tracks.map { PagingData.from(it) }
     override fun observeTrack(id: TrackId): Flow<Track?> = tracks.map { list -> list.firstOrNull { it.id == id } }
     override fun observeAlbums(): Flow<List<AlbumSummary>> = flowOf(emptyList())
     override fun observeArtists(): Flow<List<ArtistSummary>> = flowOf(emptyList())
@@ -347,6 +349,9 @@ class FakeArtworkFixer : ArtworkFixer {
     override suspend fun runAll(since: Long, onProgress: suspend (done: Int, total: Int) -> Unit): Boolean = true
 
     override suspend fun findFor(track: Track): ArtworkLookup = ArtworkLookup.NOT_FOUND
+
+    override suspend fun choose(track: Track, match: dev.angel.sonora.core.domain.repository.SongMatch): ArtworkLookup =
+        ArtworkLookup.FOUND
 }
 
 /** Red controlable desde la prueba. */
