@@ -20,8 +20,14 @@ class LinkPlaylistReaderTest {
 
     @Test
     fun `spotify playlist links`() {
-        assertEquals("37i9dQZF1DXcBWIGoYBM5M", LinkPlaylistReader.spotifyPlaylistId("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"))
-        assertEquals("37i9dQZF1DXcBWIGoYBM5M", LinkPlaylistReader.spotifyPlaylistId("https://open.spotify.com/intl-es/playlist/37i9dQZF1DXcBWIGoYBM5M"))
+        assertEquals(
+            "37i9dQZF1DXcBWIGoYBM5M",
+            LinkPlaylistReader.spotifyPlaylistId("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"),
+        )
+        assertEquals(
+            "37i9dQZF1DXcBWIGoYBM5M",
+            LinkPlaylistReader.spotifyPlaylistId("https://open.spotify.com/intl-es/playlist/37i9dQZF1DXcBWIGoYBM5M"),
+        )
         assertNull(LinkPlaylistReader.spotifyPlaylistId("https://open.spotify.com/track/2sFepQNyl1WjpROruP8bJ0"))
     }
 }

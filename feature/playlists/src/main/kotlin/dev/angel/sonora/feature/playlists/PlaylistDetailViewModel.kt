@@ -10,17 +10,17 @@ import dev.angel.sonora.core.domain.model.PlaylistFormat
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.PlaylistSnapshot
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
+import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
-import kotlinx.coroutines.CancellationException
 
 data class PlaylistDetailUiState(
     val loading: Boolean = true,

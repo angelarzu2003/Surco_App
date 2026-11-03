@@ -342,9 +342,14 @@ class PlaybackService : MediaLibraryService() {
             page: Int,
             pageSize: Int,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            val found = searchResults[query] ?: autoTree.search(query).map { it.toMediaItem(MediaIds.track(it.id)) }
-            LibraryResult.ofItemList(ImmutableList.copyOf(found.page(page, pageSize)), params)
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            if (!canBrowse(browser)) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            return scope.future {
+                val found = searchResults[query] ?: autoTree.search(query).map { it.toMediaItem(MediaIds.track(it.id)) }
+                LibraryResult.ofItemList(ImmutableList.copyOf(found.page(page, pageSize)), params)
+            }
         }
 
         /** Tocar una canción dentro de una carpeta del auto pone toda la carpeta desde ahí. */
@@ -356,11 +361,12 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val expanded = mediaItems.singleOrNull()?.let { autoTree.expand(it) }
+            val requested = fromOutside(controller, mediaItems)
+            val expanded = requested.singleOrNull()?.let { autoTree.expand(it) }
             if (expanded != null) {
                 MediaSession.MediaItemsWithStartPosition(resolve(expanded.first), expanded.second, startPositionMs)
             } else {
-                MediaSession.MediaItemsWithStartPosition(resolve(mediaItems), startIndex, startPositionMs)
+                MediaSession.MediaItemsWithStartPosition(resolve(requested), startIndex, startPositionMs)
             }
         }
 
@@ -368,7 +374,21 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> = scope.future { resolve(mediaItems).toMutableList() }
+        ): ListenableFuture<MutableList<MediaItem>> = scope.future { resolve(fromOutside(controller, mediaItems)).toMutableList() }
+
+        /**
+         * Una dirección de audio solo la puede dar la propia app. Los demás (Android Auto, el asistente) piden canciones
+         * por su id o con una búsqueda, y los botones del sistema y los widgets no cambian la cola.
+         */
+        private fun fromOutside(controller: MediaSession.ControllerInfo, items: List<MediaItem>): List<MediaItem> =
+            if (controller.packageName == packageName) {
+                items
+            } else {
+                items.map { item ->
+                    val metadata = item.requestMetadata.buildUpon().setMediaUri(null).build()
+                    MediaItem.Builder().setMediaId(item.mediaId).setMediaMetadata(item.mediaMetadata).setRequestMetadata(metadata).build()
+                }
+            }
 
         /**
          * Completa los MediaItem que llegan sin URI: desde requestMetadata, buscando la canción por id o, si traen una

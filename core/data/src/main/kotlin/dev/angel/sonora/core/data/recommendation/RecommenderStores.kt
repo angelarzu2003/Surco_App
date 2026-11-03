@@ -132,7 +132,11 @@ class RoomTasteStore @Inject constructor(private val dao: RecommenderDao, @IoDis
     }
 
     override suspend fun served(id: TrackId): ServedRecommendation? = withContext(io) {
-        dao.served(id.value)?.let { ServedRecommendation(TrackId(it.trackId), it.arm, ReasonCodec.decode(it.reason), it.servedAt) }
+        dao.served(id.value)?.toDomain()
+    }
+
+    override suspend fun servedSince(sinceMs: Long): List<ServedRecommendation> = withContext(io) {
+        dao.servedSince(sinceMs).map { it.toDomain() }
     }
 
     override suspend fun clearAll() = withContext(io) { dao.clearProfile() }
@@ -212,6 +216,8 @@ private fun TrackFeatures.toEntity() = TrackFeaturesEntity(
     mixOutMs = mixOutMs,
     mixFadeMs = mixFadeMs,
 )
+
+private fun ServedRecommendationEntity.toDomain() = ServedRecommendation(TrackId(trackId), arm, ReasonCodec.decode(reason), servedAt)
 
 private fun TasteClusterEntity.toDomain() = TasteCluster(id, VectorCodec.decode(centroid), weight, label, updatedAt)
 

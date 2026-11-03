@@ -1,10 +1,10 @@
 package dev.angel.sonora.feature.video
 
+import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
-import dev.angel.sonora.core.domain.model.VideoStream
-import android.content.Context
 import android.net.ConnectivityManager
+import dev.angel.sonora.core.domain.model.VideoStream
 
 /**
  * Qué calidades ofrecer. YouTube da cada resolución en varios códecs; se deja uno por resolución: H.264 primero (todos

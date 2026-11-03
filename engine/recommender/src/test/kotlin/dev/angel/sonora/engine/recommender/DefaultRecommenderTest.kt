@@ -17,6 +17,7 @@ import dev.angel.sonora.core.testing.FakeAudioAnalyzer
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeNetworkStatus
 import dev.angel.sonora.core.testing.FakeOnlineCatalog
+import dev.angel.sonora.core.testing.FakeRelatedTracks
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeSignalStore
 import dev.angel.sonora.core.testing.FakeSimilarArtists
@@ -54,6 +55,7 @@ class DefaultRecommenderTest {
     private val settings = FakeSettingsRepository()
     private val vectors = FakeVectorEngine()
     private val similar = FakeSimilarArtists()
+    private val related = FakeRelatedTracks()
 
     private val rock = (1L..6L).map {
         testTrack(
@@ -117,6 +119,7 @@ class DefaultRecommenderTest {
         ),
         catalog = catalog,
         similarArtists = similar,
+        relatedTracks = setOf(related),
         network = FakeNetworkStatus(online),
         signals = signals,
         taste = taste,
@@ -282,6 +285,214 @@ class DefaultRecommenderTest {
         assertTrue(items.any { it.reason == RecommendationReason.RelatedArtist("Soda Stereo", "Faros") })
         // "Ruta" ya está en tu perfil: no se busca como artista "nuevo" (solo como uno de tus top).
         assertEquals(1, catalog.searches.count { it == "Ruta" })
+    }
+
+    private fun remote(id: String, title: String, artist: String, duration: Long = 200_000) =
+        RemoteTrack(TrackSource.AUDIUS, id, title, artist, durationMs = duration)
+
+    /** Cinco canciones en línea por artista: alcanza para que cada lista se llene. */
+    private fun onlineCatalog(vararg artists: String) {
+        catalog.results[TrackSource.AUDIUS] = artists.flatMap { artist ->
+            (1..5).map { remote("${artist}_$it", "$artist en línea $it", artist) }
+        }
+    }
+
+    @Test
+    fun `with internet nothing on the phone is recommended, only online music`() = runTest {
+        listenToRock()
+        onlineCatalog("Faros", "Ruta", "Soda Stereo")
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val home = recommender.observeHome().first()
+
+        val mixes = listOfNotNull(home.forYou, home.similarTo, home.discoveries) + home.clusterMixes
+        assertTrue(mixes.isNotEmpty())
+        assertTrue(home.forYou!!.tracks.isNotEmpty())
+        mixes.flatMap { it.tracks }.forEach { track ->
+            assertTrue("${track.title} viene del teléfono", track.source == TrackSource.AUDIUS)
+        }
+        assertFalse(home.fromPhone)
+    }
+
+    @Test
+    fun `a song you already have is not recommended even from another source with another name`() = runTest {
+        listenToRock()
+        catalog.results[TrackSource.AUDIUS] = listOf(
+            remote("dup1", "Ruta - Rock 1 (Official Video)", "Ruta VEVO"),
+            remote("dup2", "ROCK 2 [Lyrics]", "Faros"),
+            remote("new1", "Faros en vivo nueva", "Faros"),
+        )
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val titles = recommender.observeHome().first().forYou!!.tracks.map { it.title }
+
+        assertEquals(listOf("Faros en vivo nueva"), titles)
+    }
+
+    @Test
+    fun `your mixes and similar to are made of online music from your taste`() = runTest {
+        listenToRock()
+        onlineCatalog("Faros", "Ruta")
+        related.related["Rock 1"] = (1..6).map { remote("next$it", "Siguiente $it", "Banda Nueva $it") }
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val home = recommender.observeHome().first()
+
+        assertTrue(home.clusterMixes.isNotEmpty())
+        assertTrue(home.clusterMixes.flatMap { it.tracks }.all { it.isRemote })
+        val similarTo = home.similarTo!!
+        assertEquals("Rock 1", similarTo.label)
+        assertTrue(similarTo.tracks.all { it.isRemote })
+        assertTrue(similarTo.tracks.any { it.title.startsWith("Siguiente") })
+    }
+
+    @Test
+    fun `what the platform suggests after your songs comes with its reason`() = runTest {
+        listenToRock()
+        related.related["Rock 1"] = listOf(remote("n1", "Siguiente", "Banda Nueva"))
+        val recommender = recommender(online = true)
+        recommender.refresh()
+
+        assertTrue("Rock 1" in related.asked)
+        val item = recommender.observeHome().first().forYou!!.items.single { it.track.title == "Siguiente" }
+        assertTrue(item.reason is RecommendationReason.SimilarTo)
+    }
+
+    @Test
+    fun `a song suggested by several of your queries beats one suggested by a single query`() = runTest {
+        listenToRock()
+        related.related["Rock 1"] = listOf(remote("a", "Faros varias", "Faros"), remote("b", "Una sola", "Otra Banda"))
+        catalog.results[TrackSource.AUDIUS] = listOf(remote("a", "Faros varias", "Faros"))
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val titles = recommender.observeHome().first().forYou!!.tracks.map { it.title }
+
+        assertTrue(titles.indexOf("Faros varias") < titles.indexOf("Una sola"))
+    }
+
+    @Test
+    fun `hour long compilations, trailers and karaokes are not recommended`() = runTest {
+        listenToRock()
+        catalog.results[TrackSource.AUDIUS] = listOf(
+            remote("h", "Faros 2 horas", "Faros", duration = 7_200_000),
+            remote("t", "Faros avance", "Faros", duration = 15_000),
+            remote("k", "Faros karaoke version", "Faros"),
+            remote("a", "Faros full album", "Faros"),
+            remote("ok", "Faros canción", "Faros"),
+        )
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        assertEquals(listOf("Faros canción"), recommender.observeHome().first().forYou!!.tracks.map { it.title })
+    }
+
+    @Test
+    fun `one artist does not take over the list while others have songs`() = runTest {
+        listenToRock()
+        onlineCatalog("Faros", "Ruta", "Zeta")
+        catalog.results[TrackSource.AUDIUS] = catalog.results.getValue(TrackSource.AUDIUS) +
+            (6..12).map { remote("Faros_$it", "Faros en línea $it", "Faros") }
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val byArtist = recommender.observeHome().first().forYou!!.tracks.groupingBy { it.artist }.eachCount()
+
+        assertTrue(byArtist.toString(), byArtist.getValue("Faros") <= 3)
+    }
+
+    @Test
+    fun `an artist you always skip or dislike is not recommended`() = runTest {
+        listenToRock()
+        signals.feedback[TrackId(7)] = Feedback.DISLIKE to now - day
+        signals.feedback[TrackId(9)] = Feedback.DISLIKE to now - day
+        catalog.results[TrackSource.AUDIUS] = listOf(remote("x", "Lluvia nueva", "Lluvia"), remote("y", "Faros nueva", "Faros"))
+        val recommender = recommender(online = true)
+        recommender.refresh()
+
+        assertEquals(listOf("Faros nueva"), recommender.observeHome().first().forYou!!.tracks.map { it.title })
+    }
+
+    @Test
+    fun `when no catalog answers the phone is used and the screen is told`() = runTest {
+        listenToRock()
+        catalog.failing = setOf(TrackSource.AUDIUS)
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val home = recommender.observeHome().first()
+
+        assertTrue(home.fromPhone)
+        assertTrue(home.forYou!!.tracks.isNotEmpty())
+        assertTrue(home.forYou!!.tracks.all { it.source == TrackSource.LOCAL })
+    }
+
+    @Test
+    fun `what was recommended and ignored makes room for something else`() = runTest {
+        listenToRock()
+        // Más canciones de tus artistas de las que caben en todas las listas: hay por cuál rotar.
+        catalog.results[TrackSource.AUDIUS] = listOf("Faros", "Ruta").flatMap { artist ->
+            (1..20).map { remote("${artist}_$it", "$artist en línea $it", artist) }
+        }
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val first = recommender.observeHome().first().forYou!!.tracks.map { it.id }
+
+        recommender.refresh()
+        val second = recommender.observeHome().first().forYou!!.tracks.map { it.id }
+
+        assertTrue("Inicio no cambió: $first y $second; recordadas ${taste.servedSince(0).size}", first.toSet() != second.toSet())
+    }
+
+    @Test
+    fun `when opening the app the last online recommendations show while catalogs answer`() = runTest {
+        listenToRock()
+        onlineCatalog("Faros", "Ruta", "Zeta")
+        val previous = recommender(online = true)
+        previous.refresh()
+        val shown = taste.served.keys
+        // La base guarda las canciones en línea que se recomendaron.
+        library.extra.value = previous.observeHome().first().let { home ->
+            listOfNotNull(home.forYou, home.similarTo, home.discoveries).plus(home.clusterMixes).flatMap { it.tracks }.distinctBy { it.id }
+        }
+
+        val loader = TasteModelLoader(
+            library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
+            FakeNetworkStatus(true), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+        )
+        val config = RecommenderConfig(mixSize = 6)
+        loader.load(now, rebuildClusters = false).use { model ->
+            val last = MixBuilder(model, config.baseWeights, config, externalOnly = true).lastServed()!!
+            assertTrue(last.tracks.all { it.id in shown && it.isRemote })
+        }
+    }
+
+    @Test
+    fun `with mobile data fewer queries are made`() = runTest {
+        listenToRock()
+        val onWifi = FakeOnlineCatalog().also { it.results[TrackSource.AUDIUS] = emptyList() }
+        val metered = FakeNetworkStatus(online = true, metered = true)
+        val build = { network: FakeNetworkStatus, source: FakeOnlineCatalog ->
+            DefaultRecommender(
+                loader = TasteModelLoader(
+                    library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
+                    network, RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+                ),
+                catalog = source,
+                similarArtists = similar,
+                relatedTracks = setOf(related),
+                network = network,
+                signals = signals,
+                taste = taste,
+                featureStore = features,
+                analyzer = FakeAudioAnalyzer(),
+                settings = settings,
+                config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6, seedArtists = 4),
+                environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+                scope = backgroundScope,
+            )
+        }
+        val onData = FakeOnlineCatalog().also { it.results[TrackSource.AUDIUS] = emptyList() }
+        build(metered, onData).refresh()
+        build(FakeNetworkStatus(online = true), onWifi).refresh()
+
+        assertTrue("${onData.searches} contra ${onWifi.searches}", onData.searches.size <= onWifi.searches.size)
     }
 
     @Test

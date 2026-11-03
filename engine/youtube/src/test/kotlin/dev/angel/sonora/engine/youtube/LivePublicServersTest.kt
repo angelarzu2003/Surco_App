@@ -5,9 +5,10 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.FakeDeviceIntegrity
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.engine.streaming.chain.OpenSourcePolicy
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
-import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
 import dev.angel.sonora.engine.streaming.provider.InnerTubeProvider
+import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
 import dev.angel.sonora.engine.streaming.provider.PublicInstances
 import dev.angel.sonora.engine.streaming.provider.YtDlpProvider
 import java.io.File
@@ -31,7 +32,7 @@ class LivePublicServersTest {
         val config = StreamingConfig()
         val settings = FakeSettingsRepository()
         val current = CurrentSettings(settings, FakeDeviceIntegrity())
-        val instances = PublicInstances(client, config)
+        val instances = PublicInstances(client, config, OpenSourcePolicy)
         val report = StringBuilder()
         val song = RemoteTrack(TrackSource.YOUTUBE, "imCd-m32oAs", "Aftermath", "Caravan Palace", durationMs = 187_000)
 
@@ -44,7 +45,9 @@ class LivePublicServersTest {
         )
             .execute().use { "HTTP ${it.code} ${it.body.contentType()} ${it.body.bytes().size} bytes" }
 
-        check("Plan B búsqueda") { YtDlpProvider(client, current, settings, instances).search("caravan palace aftermath", 3).map { it.title } }
+        check("Plan B búsqueda") {
+            YtDlpProvider(client, current, settings, instances).search("caravan palace aftermath", 3).map { it.title }
+        }
         check("Plan B audio") {
             val best = YtDlpProvider(client, current, settings, instances).resolve(song).first()
             listOf(best.url.take(60), "${best.mimeType} ${best.bitrateKbps} kbps", firstBytes(best.url))

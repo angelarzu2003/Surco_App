@@ -47,13 +47,13 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.format.genreLabel
 import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.component.SkeletonTrackList
 
 @Composable
 fun ExploreRoute(

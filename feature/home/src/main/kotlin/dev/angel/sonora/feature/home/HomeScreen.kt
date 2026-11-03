@@ -17,12 +17,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,11 +46,14 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.MediaCard
+import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.SkeletonFeed
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.mixTitle
@@ -57,11 +63,6 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.recap.RecapCard
-import dev.angel.sonora.core.ui.component.PrimaryButton
-import dev.angel.sonora.core.ui.component.SkeletonFeed
-import androidx.compose.ui.platform.LocalDensity
-import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
-import androidx.compose.material.icons.rounded.OndemandVideo
 
 @Composable
 fun HomeRoute(
@@ -152,6 +153,8 @@ private fun HomeContent(
     modifier: Modifier = Modifier,
 ) {
     val actions = LocalTrackActions.current
+    // Con red, "Selección rápida" (lo del teléfono) no ocupa el lugar de las recomendaciones mientras llegan.
+    val canStream = LocalCanStream.current
     val recs = state.recommendations
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
         item(key = "moods") { MoodChips(state.mood?.mood, onSelectMood) }
@@ -160,12 +163,22 @@ private fun HomeContent(
             item(key = "onboarding") { OnboardingCard(onOpenOnboarding) }
         }
         val forYou = recs.forYou
+        if (recs.fromPhone && forYou != null) {
+            item(key = "from_phone") {
+                Text(
+                    text = stringResource(R.string.home_recommendations_from_phone),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp),
+                )
+            }
+        }
         if (forYou != null) {
             item(key = "for_you") {
                 SectionHeader(mixTitle(forYou), action = { PlayAllButton { actions.playRecommended(forYou.tracks) } })
                 QuickPicks(forYou.tracks) { index -> actions.playRecommended(forYou.tracks, index) }
             }
-        } else if (state.quickPicks.isNotEmpty()) {
+        } else if (state.quickPicks.isNotEmpty() && !canStream) {
             item(key = "quick_picks") {
                 SectionHeader(stringResource(R.string.home_quick_picks))
                 QuickPicks(state.quickPicks) { index -> actions.play(state.quickPicks, index) }

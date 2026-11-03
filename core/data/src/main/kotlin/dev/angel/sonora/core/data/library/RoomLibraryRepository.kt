@@ -1,5 +1,10 @@
 package dev.angel.sonora.core.data.library
 
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.map
+import androidx.sqlite.db.SupportSQLiteQuery
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.data.mapper.toDomain
 import dev.angel.sonora.core.data.mapper.toFolder
@@ -29,11 +34,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import androidx.paging.Pager
-import androidx.paging.PagingConfig
-import androidx.paging.PagingData
-import androidx.paging.map
-import androidx.sqlite.db.SupportSQLiteQuery
 
 @Singleton
 class RoomLibraryRepository @Inject constructor(
@@ -148,6 +148,7 @@ class RoomLibraryRepository @Inject constructor(
     private companion object {
         /** Unas tres pantallas de canciones por página. */
         const val PAGE_SIZE = 60
+
         /** SQLite limita los parámetros por consulta; se piden en bloques. */
         const val SQL_CHUNK = 500
     }

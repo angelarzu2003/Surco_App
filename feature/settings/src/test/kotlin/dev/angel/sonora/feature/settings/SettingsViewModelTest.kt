@@ -1,6 +1,7 @@
 package dev.angel.sonora.feature.settings
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.testing.FakeArtworkFixer
 import dev.angel.sonora.core.testing.FakeLibraryRepository
@@ -21,7 +22,9 @@ class SettingsViewModelTest {
     private val settings = FakeSettingsRepository()
     private val scanner = FakeLibraryScanner()
     private val artwork = FakeArtworkFixer()
-    private val viewModel by lazy { SettingsViewModel(settings, scanner, FakeLibraryRepository(), StreamingConfig(), artwork, FakeUpdateNotice()) }
+    private val viewModel by lazy {
+        SettingsViewModel(settings, scanner, FakeLibraryRepository(), StreamingConfig(), artwork, FakeUpdateNotice())
+    }
 
     @Test
     fun `excluding a folder saves it and rescans the library`() {
@@ -40,6 +43,22 @@ class SettingsViewModelTest {
         viewModel.setCrossfadeSeconds(8)
         assertEquals(ThemeMode.SYSTEM, settings.current.value.themeMode)
         assertEquals(8, settings.current.value.crossfadeSeconds)
+    }
+
+    @Test
+    fun `music folders go through the scanner`() {
+        viewModel.addFolder("tree-a")
+        viewModel.replaceFolder("tree-a", "tree-b")
+        viewModel.removeFolder("tree-b")
+        assertEquals(listOf("tree-a"), scanner.added)
+        assertEquals(listOf("tree-a" to "tree-b"), scanner.replaced)
+        assertEquals(listOf("tree-b"), scanner.removed)
+    }
+
+    @Test
+    fun `performance mode is saved`() {
+        viewModel.setPerformanceMode(PerformanceMode.ECO)
+        assertEquals(PerformanceMode.ECO, settings.current.value.performanceMode)
     }
 
     @Test

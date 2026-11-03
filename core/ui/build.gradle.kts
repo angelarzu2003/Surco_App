@@ -16,6 +16,8 @@ dependencies {
     // Portadas de los catálogos en línea (Coil 3 no trae red por defecto; se registra solo).
     implementation(libs.coil.network.okhttp)
     api(libs.backdrop)
+    // Selector de carpetas del sistema y permiso de música (FolderAccess.kt).
+    implementation(libs.androidx.activity.compose)
     // Destinos con desvanecido barato (`screen`, ver ScreenTransitions.kt).
     implementation(libs.androidx.navigation.compose)
     testImplementation(project(":core:testing"))

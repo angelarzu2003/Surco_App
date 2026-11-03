@@ -9,6 +9,7 @@ import dev.angel.sonora.core.database.dao.RecommenderDao
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
+import dev.angel.sonora.core.database.dao.VideoHistoryDao
 import dev.angel.sonora.core.database.entity.AnalysisFailureEntity
 import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
 import dev.angel.sonora.core.database.entity.BanditArmEntity
@@ -26,7 +27,6 @@ import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.database.entity.TrackFeaturesEntity
 import dev.angel.sonora.core.database.entity.TrackFtsEntity
 import dev.angel.sonora.core.database.entity.VideoHistoryEntity
-import dev.angel.sonora.core.database.dao.VideoHistoryDao
 
 @Database(
     entities = [

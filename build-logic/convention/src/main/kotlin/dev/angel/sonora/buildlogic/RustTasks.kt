@@ -109,6 +109,8 @@ abstract class CargoHostTask : DefaultTask() {
         val crate = crateDir.get().asFile
         exec.exec {
             workingDir = crate
+            // UniFFI lee la interfaz de los símbolos de esta librería y en Linux `strip` los borra. No va en la app.
+            environment("CARGO_PROFILE_RELEASE_STRIP", "false")
             commandLine(cargoExecutable(), "build", "--release", "--lib")
         }
         val name = hostLibraryName(crateName.get())

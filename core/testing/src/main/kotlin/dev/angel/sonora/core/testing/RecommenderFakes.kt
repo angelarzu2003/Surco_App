@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SignatureState
 import dev.angel.sonora.core.domain.model.TasteCluster
 import dev.angel.sonora.core.domain.model.TasteSeed
@@ -28,6 +29,7 @@ import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.recommendation.VectorEngine
 import dev.angel.sonora.core.domain.recommendation.VectorSpace
+import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.Flow
@@ -207,6 +209,7 @@ class FakeTasteStore : TasteStore {
         served.forEach { this.served[it.trackId] = it }
     }
     override suspend fun served(id: TrackId) = served[id]
+    override suspend fun servedSince(sinceMs: Long) = served.values.filter { it.servedAtMs >= sinceMs }.sortedByDescending { it.servedAtMs }
     override suspend fun clearAll() {
         clusters.value = emptyList()
         seeds.value = emptyList()
@@ -268,6 +271,16 @@ class FakeRecommender : Recommender {
 
 class FakeSimilarArtists(val similar: MutableMap<String, List<String>> = mutableMapOf()) : SimilarArtistsSource {
     override suspend fun similarTo(artist: String, limit: Int): List<String> = similar[artist].orEmpty().take(limit)
+}
+
+/** "A continuación" por título de la canción semilla. */
+class FakeRelatedTracks(val related: MutableMap<String, List<RemoteTrack>> = mutableMapOf()) : RelatedTracksSource {
+    val asked = mutableListOf<String>()
+
+    override suspend fun relatedTo(track: Track, limit: Int): List<RemoteTrack> {
+        asked += track.title
+        return related[track.title].orEmpty().take(limit)
+    }
 }
 
 class FakeDeviceIntegrity(

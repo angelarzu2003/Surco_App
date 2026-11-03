@@ -9,8 +9,24 @@ enum class ThemeMode {
     SYSTEM,
 }
 
+/** Cuánto esfuerzo gráfico hace la app. */
+enum class PerformanceMode {
+    /** Modo Eco solo en teléfonos con poca memoria. */
+    AUTO,
+
+    /** Sin vidrio, desenfoques ni transiciones; el análisis de audio espera a que el teléfono cargue. */
+    ECO,
+
+    /** Todos los efectos aunque el teléfono sea modesto. */
+    FULL,
+    ;
+
+    fun ecoActive(lowEndDevice: Boolean): Boolean = this == ECO || (this == AUTO && lowEndDevice)
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val performanceMode: PerformanceMode = PerformanceMode.AUTO,
     val dynamicColor: Boolean = false,
     /** Combinación del tema Rosa (id de la paleta) o "custom" para [customColor]. */
     val pastelPalette: String = DEFAULT_PASTEL_PALETTE,
@@ -34,8 +50,14 @@ data class AppSettings(
     val videoBackgroundAudio: Boolean = false,
     /** Carpeta (URI de árbol con permiso guardado) para la copia semanal de Me gusta y listas; null = apagada. */
     val autoBackupFolder: String? = null,
+    /** Ya se ofreció recuperar un respaldo (solo se pregunta una vez, al iniciar desde cero). */
+    val restoreOffered: Boolean = false,
+    /** Ya se pidió acceso a la música al entrar: si dijo que no, se puede dar desde Biblioteca → Carpetas. */
+    val phoneAccessAsked: Boolean = false,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */
     val excludedFolders: Set<String> = emptySet(),
+    /** Carpetas de música elegidas en el selector del sistema (URIs de árbol con permiso guardado). */
+    val musicFolders: Set<String> = emptySet(),
     val streaming: StreamingSettings = StreamingSettings(),
     val audio: AudioEffectsSettings = AudioEffectsSettings(),
     val recommendations: RecommendationSettings = RecommendationSettings(),
@@ -79,6 +101,8 @@ data class StreamingSettings(
      * respondió (plan: "pinning de clave pública hacia tu servicio del Plan B, con un pin de respaldo").
      */
     val ytDlpPins: Set<String> = emptySet(),
+    /** Sin servicio propio, el Plan B usa servidores públicos de voluntarios: ven qué canción se pide. */
+    val publicServersAllowed: Boolean = true,
     /** Plan C: pedir el audio directo a YouTube como la app de iPhone. */
     val innerTubeEnabled: Boolean = true,
     val downloadOnWifiOnly: Boolean = true,

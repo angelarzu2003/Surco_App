@@ -63,6 +63,8 @@ ktlint = "1.8.0"
 detekt = "2.0.0-alpha.6"
 
 [libraries]
+jsoup = { group = "org.jsoup", name = "jsoup", version = "1.23.2" }
+guava = { group = "com.google.guava", name = "guava", version = "33.7.2-android" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }

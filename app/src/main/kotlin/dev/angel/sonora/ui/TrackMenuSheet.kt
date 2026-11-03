@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.HighQuality
@@ -43,13 +44,12 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityDescription
 import dev.angel.sonora.core.ui.format.reasonText
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.component.SonoraSheet
-import androidx.compose.material.icons.rounded.Edit
 
 /** Menú ⋮ de una canción. */
 @OptIn(ExperimentalMaterial3Api::class)

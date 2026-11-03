@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.data.backup.AutoBackup
+import dev.angel.sonora.core.data.backup.FileLibraryBackup
 import dev.angel.sonora.core.data.history.RoomPlaybackHistoryRepository
 import dev.angel.sonora.core.data.history.RoomRecapRepository
 import dev.angel.sonora.core.data.library.MediaStoreLibraryScanner
@@ -14,12 +16,14 @@ import dev.angel.sonora.core.data.online.RoomLyricsCache
 import dev.angel.sonora.core.data.online.RoomProviderHealthStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.playlist.ContentPlaylistTransfer
+import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
 import dev.angel.sonora.core.data.playlist.FilePlaylistCoverStore
 import dev.angel.sonora.core.data.playlist.RoomPlaylistRepository
 import dev.angel.sonora.core.data.recommendation.RoomSignalStore
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.data.recommendation.RoomTrackFeaturesStore
 import dev.angel.sonora.core.data.settings.DataStoreSettingsRepository
+import dev.angel.sonora.core.data.video.RoomVideoHistory
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.RecommenderConfig
@@ -27,12 +31,15 @@ import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.recommendation.SignalStore
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
+import dev.angel.sonora.core.domain.repository.AutoBackupControl
 import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.LyricsCache
 import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
+import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import dev.angel.sonora.core.domain.repository.ProviderHealthStore
@@ -40,19 +47,12 @@ import dev.angel.sonora.core.domain.repository.RecapRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.repository.VideoHistory
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import dev.angel.sonora.core.data.backup.FileLibraryBackup
-import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
-import dev.angel.sonora.core.domain.repository.LibraryBackup
-import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
-import dev.angel.sonora.core.data.backup.AutoBackup
-import dev.angel.sonora.core.domain.repository.AutoBackupControl
-import dev.angel.sonora.core.data.video.RoomVideoHistory
-import dev.angel.sonora.core.domain.repository.VideoHistory
 
 @Module
 @InstallIn(SingletonComponent::class)

@@ -34,6 +34,7 @@ import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +47,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.ui.component.SonoraDialog
 
 @HiltViewModel
 class VisualizerViewModel @Inject constructor(private val settings: SettingsRepository, private val spectrum: AudioSpectrum) : ViewModel() {

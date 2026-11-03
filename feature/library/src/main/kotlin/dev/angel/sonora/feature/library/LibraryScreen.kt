@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -46,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +59,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.Track
@@ -70,6 +76,8 @@ import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.CollectionRow
 import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.PlaylistDialog
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
+import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -85,14 +93,6 @@ import dev.angel.sonora.core.ui.navigation.fadeWithoutLayer
 import dev.angel.sonora.core.ui.theme.Dimens
 import kotlin.math.sign
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.ui.component.SkeletonTrackList
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.runtime.remember
-import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.LoadState
-import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.itemKey
-import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 
 @Composable
 fun LibraryRoute(
@@ -226,12 +226,10 @@ fun LibraryRoute(
                         }
 
                         LibraryTab.FOLDERS -> {
-                            val folders by viewModel.folders.collectAsStateWithLifecycle()
-                            GroupList(
-                                items = folders?.map { GroupItem(it.path, it.name, songCount(it.trackCount), null, folder = true) },
-                                grid = grid,
-                                onClick = { onOpenCollection(CollectionType.FOLDER, it) },
-                            )
+                            FoldersTab(
+                                viewModel = viewModel,
+                                onOpenFolder = { onOpenCollection(CollectionType.FOLDER, it) },
+                            ) { items, onClick -> GroupList(items, grid, onClick) }
                         }
                     }
                 }

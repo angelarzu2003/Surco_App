@@ -10,10 +10,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** [TrackEditor] sobre la tabla de lo que Sonora corrige de cada archivo (la misma de "Buscar carátulas"). */
-class OverrideTrackEditor @Inject constructor(
-    private val trackDao: TrackDao,
-    @IoDispatcher private val io: CoroutineDispatcher,
-) : TrackEditor {
+class OverrideTrackEditor @Inject constructor(private val trackDao: TrackDao, @IoDispatcher private val io: CoroutineDispatcher) :
+    TrackEditor {
 
     override suspend fun rename(track: Track, title: String, artist: String, album: String) = withContext(io) {
         if (track.isRemote) return@withContext

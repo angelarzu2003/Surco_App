@@ -110,6 +110,9 @@ interface TasteStore {
     /** Recuerda qué se recomendó, con qué brazo y por qué (para premiar o castigar y para explicarlo). */
     suspend fun recordServed(served: List<ServedRecommendation>)
     suspend fun served(id: TrackId): ServedRecommendation?
+
+    /** Lo recomendado desde [sinceMs], para rotar Inicio y mostrar algo al abrir mientras responden los catálogos. */
+    suspend fun servedSince(sinceMs: Long): List<ServedRecommendation>
     suspend fun clearAll()
 }
 

@@ -2,8 +2,13 @@ package dev.angel.sonora.feature.player
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,8 +50,8 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +62,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,8 +74,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -78,6 +88,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.angel.sonora.core.domain.model.Feedback
@@ -99,19 +111,11 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.liquidGlass
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import androidx.compose.ui.platform.testTag
 
 /** Reproductor a pantalla completa: portada grande sobre un degradado con el color de la portada. */
 @Composable
@@ -122,7 +126,6 @@ fun FullPlayer(
     visualizer: VisualizerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
     // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
     val track by viewModel.displayTrack.collectAsStateWithLifecycle()
     val stream by viewModel.stream.collectAsStateWithLifecycle()
@@ -154,14 +157,16 @@ fun FullPlayer(
 
     // El reproductor tiene su propia fuente de vidrio: la cápsula de controles difumina este fondo.
     val playerBackdrop = rememberLayerBackdrop()
+    val liveGlass = GlassDefaults.liveGlass()
+    val eco = LocalEcoMode.current
     Box(Modifier.fillMaxSize().collapseOnSwipeDown(onCollapse)) {
         PlayerBackdrop(
             artworkUri = current?.artworkUri,
             tint = dominant,
             background = background,
-            modifier = Modifier.fillMaxSize().layerBackdrop(playerBackdrop),
+            modifier = Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(playerBackdrop) else Modifier),
         )
-        CompositionLocalProvider(LocalBackdrop provides playerBackdrop) {
+        CompositionLocalProvider(LocalBackdrop provides playerBackdrop.takeIf { liveGlass }) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -184,7 +189,9 @@ fun FullPlayer(
                 val artwork: @Composable (Modifier) -> Unit = { modifier ->
                     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
                         if (lyricsOpen) {
-                            // La letra ocupa el lugar de la portada; título y controles siguen abajo.
+                            // La letra ocupa el lugar de la portada; título y controles siguen abajo. El avance se lee
+                            // solo aquí y en la barra: el resto del reproductor no se recompone a cada instante.
+                            val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
                             LyricsView(
                                 state = lyrics,
                                 positionMs = progress.positionMs,
@@ -211,7 +218,7 @@ fun FullPlayer(
                                     modifier = Modifier.matchParentSize(),
                                 )
                                 // Visualizador (si está encendido): barras que siguen la música sobre la portada.
-                                VisualizerOverlay(Modifier.matchParentSize(), visualizer)
+                                if (!eco) VisualizerOverlay(Modifier.matchParentSize(), visualizer)
                             }
                         }
                     }
@@ -220,7 +227,6 @@ fun FullPlayer(
                     PlayerDetails(
                         state = state,
                         track = track,
-                        progress = progress,
                         feedback = feedback,
                         viewModel = viewModel,
                         visualizer = visualizer,
@@ -307,10 +313,12 @@ fun FullPlayer(
  */
 @Composable
 private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, modifier: Modifier = Modifier) {
+    val context = LocalPlatformContext.current
     Box(modifier.background(Brush.verticalGradient(listOf(tint, background)))) {
-        if (artworkUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (artworkUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !LocalEcoMode.current) {
             AsyncImage(
-                model = artworkUri,
+                // Muy difuminada no se nota la resolución; una miniatura pesa una fracción en memoria.
+                model = remember(artworkUri) { ImageRequest.Builder(context).data(artworkUri).size(BACKDROP_ART_PX).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(BACKDROP_BLUR).alpha(BACKDROP_ART_ALPHA),
@@ -329,7 +337,6 @@ private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, 
 private fun PlayerDetails(
     state: PlaybackState,
     track: Track?,
-    progress: PlaybackProgress,
     feedback: Feedback?,
     viewModel: PlayerViewModel,
     visualizer: VisualizerViewModel,
@@ -377,7 +384,7 @@ private fun PlayerDetails(
         )
         Spacer(Modifier.height(16.dp))
 
-        SeekBar(progress, onSeek = viewModel::seekTo)
+        SeekBar(viewModel.progress, onSeek = viewModel::seekTo)
         Spacer(Modifier.height(8.dp))
 
         Controls(
@@ -396,7 +403,7 @@ private fun PlayerDetails(
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_up_next), onClick = onOpenQueue)
             LiquidIconButton(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), onClick = onToggleLyrics)
-            VisualizerButton(visualizer)
+            if (!LocalEcoMode.current) VisualizerButton(visualizer)
             LiquidIconButton(
                 icon = if (state.sleepTimer != null) Icons.Rounded.Bedtime else Icons.Outlined.Bedtime,
                 contentDescription = state.sleepTimer?.let { sleepStatus(it) } ?: stringResource(R.string.player_sleep_timer),
@@ -429,7 +436,8 @@ private fun FeedbackButtons(feedback: Feedback?, onLike: () -> Unit, onDislike: 
 }
 
 @Composable
-private fun SeekBar(progress: PlaybackProgress, onSeek: (Long) -> Unit) {
+private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit) {
+    val progress by progressFlow.collectAsStateWithLifecycle(PlaybackProgress())
     // Mientras se arrastra se muestra la posición del dedo, no la del reproductor.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: progress.fraction
@@ -584,6 +592,7 @@ private fun Modifier.collapseOnSwipeDown(onCollapse: () -> Unit): Modifier = poi
 private const val BACKDROP_ART_ALPHA = 0.55f
 private const val BACKDROP_SCRIM_ALPHA = 0.85f
 private val BACKDROP_BLUR = 80.dp
+private const val BACKDROP_ART_PX = 128
 private val PLAYER_PADDING = 24.dp
 private val CONTROL_SIZE = 56.dp
 private val PLAY_BUTTON_SIZE = 72.dp

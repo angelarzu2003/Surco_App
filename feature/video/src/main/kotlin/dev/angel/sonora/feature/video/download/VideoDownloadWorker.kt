@@ -33,16 +33,15 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.domain.model.VideoDownloadRequest
 import dev.angel.sonora.core.domain.repository.VideoDownloads
+import dev.angel.sonora.core.domain.streaming.RangedReply
+import dev.angel.sonora.core.domain.streaming.RangedTransfer
 import dev.angel.sonora.core.ui.R
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.OutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -106,33 +105,29 @@ class VideoDownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun download(url: String, file: File, onProgress: suspend (Long) -> Unit): Long = withContext(Dispatchers.IO) {
-        var written = 0L
         var lastReport = 0L
         FileOutputStream(file).use { sink ->
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val chunk = fetchChunk(url, written, sink)
-                written += chunk
-                if (written - lastReport >= REPORT_EVERY_BYTES) {
-                    lastReport = written
-                    onProgress(written)
-                }
-                if (chunk < CHUNK_BYTES) break
-            }
+            RangedTransfer(chunkBytes = CHUNK_BYTES).copyTo(
+                sink = sink,
+                open = { start, end -> openChunk(url, start, end) },
+                write = { input, out, offset ->
+                    val written = offset + input.copyTo(out)
+                    if (written - lastReport >= REPORT_EVERY_BYTES) {
+                        lastReport = written
+                        onProgress(written)
+                    }
+                },
+            )
         }
-        if (written == 0L) throw IOException("Descarga vacía")
-        written
     }
 
-    private fun fetchChunk(url: String, start: Long, sink: OutputStream): Long {
-        val request = Request.Builder().url(url).header("Range", "bytes=$start-${start + CHUNK_BYTES - 1}").build()
-        return client.newCall(request).execute().use { response ->
-            when (response.code) {
-                HTTP_RANGE_NOT_SATISFIABLE -> 0L
-                HTTP_OK, HTTP_PARTIAL -> response.body.byteStream().use { it.copyTo(sink) }
-                else -> throw IOException("HTTP ${response.code}")
-            }
+    private fun openChunk(url: String, start: Long, end: Long): RangedReply {
+        val response = client.newCall(Request.Builder().url(url).header("Range", "bytes=$start-$end").build()).execute()
+        if (response.code != HTTP_OK && response.code != HTTP_PARTIAL && response.code != HTTP_RANGE_NOT_SATISFIABLE) {
+            response.close()
+            throw IOException("HTTP ${response.code}")
         }
+        return RangedReply(response.code, response.header("Content-Range"), response.body.contentLength(), response.body.byteStream())
     }
 
     /** A Películas/Sonora; desde Android 10 por MediaStore (sin permisos), antes directo a la carpeta. */

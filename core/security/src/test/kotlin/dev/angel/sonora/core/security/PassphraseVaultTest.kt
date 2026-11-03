@@ -5,9 +5,12 @@ import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.PredefinedAeadParameters
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +28,8 @@ class PassphraseVaultTest {
             .build()
             .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
+
+    private fun openWithoutWaiting(open: () -> Aead): Aead = openWithKeystore(sleep = {}, open = open)
 
     @Test
     fun `first call creates a 32 byte passphrase and later calls return the same one`() {
@@ -59,5 +64,50 @@ class PassphraseVaultTest {
         val recovered = PassphraseVault(file, { newAead() }).getOrCreate()
         assertTrue(recovered is PassphraseVault.Result.Created)
         assertFalse(original.contentEquals(recovered.passphrase))
+        assertTrue("la clave ilegible se aparta, no se borra", tmp.root.resolve("db.key.lost").exists())
+    }
+
+    @Test
+    fun `a transient Keystore failure keeps the same passphrase`() {
+        val aead = newAead()
+        val file = tmp.root.resolve("db.key")
+        val original = PassphraseVault(file, { aead }).getOrCreate().passphrase
+
+        var calls = 0
+        val flaky = {
+            if (calls++ == 0) throw GeneralSecurityException("Keystore no disponible")
+            aead
+        }
+        val result = PassphraseVault(file, flaky, openAead = ::openWithoutWaiting).getOrCreate()
+
+        assertTrue(result is PassphraseVault.Result.Existing)
+        assertArrayEquals(original, result.passphrase)
+    }
+
+    @Test
+    fun `a Keystore that keeps failing touches nothing and the key survives until it returns`() {
+        val aead = newAead()
+        val file = tmp.root.resolve("db.key")
+        val original = PassphraseVault(file, { aead }).getOrCreate().passphrase
+        val stored = file.readBytes()
+
+        listOf(GeneralSecurityException("caído"), ProviderException("caído")).forEach { failure ->
+            val broken = PassphraseVault(file, { throw failure }, openAead = ::openWithoutWaiting)
+            assertThrows(KeystoreUnavailableException::class.java) { broken.getOrCreate() }
+            assertArrayEquals(stored, file.readBytes())
+        }
+
+        val back = PassphraseVault(file, { aead }).getOrCreate()
+        assertTrue(back is PassphraseVault.Result.Existing)
+        assertArrayEquals(original, back.passphrase)
+    }
+
+    @Test
+    fun `without a working Keystore no first passphrase is invented`() {
+        val file = tmp.root.resolve("db.key")
+        val broken = PassphraseVault(file, { throw GeneralSecurityException("caído") }, openAead = ::openWithoutWaiting)
+
+        assertThrows(KeystoreUnavailableException::class.java) { broken.getOrCreate() }
+        assertFalse(file.exists())
     }
 }

@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- "Actualizar": instalar la versión nueva de Sonora que se descargó (Android pide permiso la primera vez). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: actualizarse a sí misma (misma firma) sin la pregunta "¿Actualizar?". -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
@@ -60,6 +62,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_player_info" />
+        </receiver>
+
+        <!-- Resultado de instalar una actualización: solo lo manda el instalador de Android a este Intent explícito. -->
+        <receiver
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- Recién actualizada: volver a abrir la app. Solo el sistema envía esta acción, y solo a esta app. -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
         <!-- Ajustes rápidos: reproducir o pausar, y temporizador para dormir. -->

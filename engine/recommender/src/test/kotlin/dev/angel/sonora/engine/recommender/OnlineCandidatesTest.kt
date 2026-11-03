@@ -1,0 +1,79 @@
+package dev.angel.sonora.engine.recommender
+
+import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.testing.testTrack
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OnlineCandidatesTest {
+
+    @Test
+    fun `the same song is recognized despite decorations, accents and channel names`() {
+        val base = SongIdentity.key("De música ligera", "Soda Stereo")
+        assertEquals(base, SongIdentity.key("Soda Stereo - De Música Ligera (Official Video)", "Soda Stereo"))
+        assertEquals(base, SongIdentity.key("De Musica Ligera [Remastered]", "Soda Stereo VEVO"))
+        assertEquals(base, SongIdentity.key("DE MÚSICA LIGERA", "Soda Stereo - Topic"))
+        assertEquals(base, SongIdentity.key("De música ligera feat. Alguien", "Soda Stereo"))
+    }
+
+    @Test
+    fun `different songs stay different`() {
+        val base = SongIdentity.key("De música ligera", "Soda Stereo")
+        assertTrue(base != SongIdentity.key("Persiana americana", "Soda Stereo"))
+        assertTrue(base != SongIdentity.key("De música ligera", "Otra Banda"))
+    }
+
+    @Test
+    fun `collaborators count on their own and keep the whole name`() {
+        assertEquals(setOf("a", "b", "c", "a b feat c"), SongIdentity.artists("A, B feat. C"))
+        assertTrue("tyler the creator" in SongIdentity.artists("Tyler, The Creator"))
+    }
+
+    @Test
+    fun `the phone recognizes a song it already has`() {
+        val phone = PhoneLibrary(listOf(testTrack(1, title = "Persiana americana", artist = "Soda Stereo")))
+        assertTrue(phone.contains("Soda Stereo - Persiana Americana (Live)", "Soda Stereo"))
+        assertTrue(phone.contains("Persiana Americana", "Soda Stereo, Cerati"))
+        assertFalse(phone.contains("Persiana Americana", "Otra Banda"))
+        assertFalse(phone.contains("Otra canción", "Soda Stereo"))
+    }
+
+    @Test
+    fun `only real songs of a reasonable length are recommendable`() {
+        val config = RecommenderConfig()
+        assertTrue(Recommendable.allows("Canción", 200_000, config))
+        assertTrue("sin duración conocida", Recommendable.allows("Canción", 0, config))
+        assertFalse(Recommendable.allows("Avance", 20_000, config))
+        assertFalse(Recommendable.allows("Mix", 3_600_000, config))
+        assertFalse(Recommendable.allows("Éxitos - Álbum Completo", 200_000, config))
+        assertFalse(Recommendable.allows("Canción (Karaoke)", 200_000, config))
+    }
+
+    @Test
+    fun `fusion rewards what several lists agree on and merges sources`() {
+        val shared = testTrack(1, title = "Compartida", artist = "A")
+        val sameInOtherSource = testTrack(2, title = "A - Compartida (Audio)", artist = "A")
+        val lone = testTrack(3, title = "Sola", artist = "B")
+        val fused = CandidateFusion.fuse(
+            listOf(
+                SeedList(RecommendationReason.Artist("B"), 1f, listOf(lone, shared)),
+                SeedList(RecommendationReason.Artist("A"), 1f, listOf(sameInOtherSource)),
+            ),
+        )
+        assertEquals(2, fused.size)
+        assertEquals(1L, fused.first().track.id.value)
+        assertEquals(1f, fused.first().evidence, 0f)
+        assertTrue(fused[1].evidence < 1f)
+        // El motivo es el de la lista que más aportó: ahí iba de primera.
+        assertEquals(RecommendationReason.Artist("A"), fused.first().reason)
+    }
+
+    @Test
+    fun `a list that weighs nothing adds nothing`() {
+        val fused = CandidateFusion.fuse(listOf(SeedList(RecommendationReason.Popular, 0f, listOf(testTrack(1)))))
+        assertTrue(fused.isEmpty())
+    }
+}

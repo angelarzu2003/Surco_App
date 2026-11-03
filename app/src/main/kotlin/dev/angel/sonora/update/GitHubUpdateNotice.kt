@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -18,6 +17,7 @@ import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -40,10 +40,8 @@ import org.json.JSONObject
  * con notificación). "Actualizar" descarga el APK y abre el instalador de Android.
  */
 @Singleton
-class GitHubUpdateNotice @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val client: OkHttpClient,
-) : UpdateNotice {
+class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val context: Context, private val client: OkHttpClient) :
+    UpdateNotice {
 
     private val _available = MutableStateFlow<AppUpdate?>(null)
     override val available: StateFlow<AppUpdate?> = _available.asStateFlow()
@@ -78,9 +76,15 @@ class GitHubUpdateNotice @Inject constructor(
         if (installJob?.isActive == true) return
         installJob = scope.launch {
             val update = available.value ?: newer() ?: return@launch
-            val apkUrl = update.apkUrl ?: return@launch openPage(update.url)
+            val apkUrl = update.apkUrl?.takeIf(::isOfficialApk) ?: return@launch openPage(update.url)
             try {
                 val apk = download(apkUrl, update.version)
+                try {
+                    ApkTrust.check(context, apk)
+                } catch (e: IOException) {
+                    apk.delete()
+                    throw e
+                }
                 openInstaller(apk)
             } catch (e: CancellationException) {
                 throw e
@@ -92,6 +96,9 @@ class GitHubUpdateNotice @Inject constructor(
             }
         }
     }
+
+    /** Sin límite total (con internet lento el APK tarda minutos); solo se corta si deja de llegar. */
+    private val downloadClient: OkHttpClient by lazy { withoutTotalLimit(client) }
 
     private suspend fun latest(): AppUpdate? {
         val request = Request.Builder()
@@ -112,7 +119,7 @@ class GitHubUpdateNotice @Inject constructor(
         if (apk.exists() && done.exists()) return@withContext apk
         dir.listFiles()?.forEach { it.delete() }
         _progress.value = UpdateProgress.Downloading(0)
-        client.newCall(Request.Builder().url(url).build()).await().use { response ->
+        downloadClient.newCall(Request.Builder().url(url).build()).await().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             val total = response.body.contentLength()
             response.body.byteStream().use { input ->
@@ -144,12 +151,13 @@ class GitHubUpdateNotice @Inject constructor(
             context.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        _progress.value = UpdateProgress.Idle
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
-        val install = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, APK_MIME)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(install)
+        _progress.value = UpdateProgress.Installing
+        SelfInstaller.install(context, apk)
+    }
+
+    /** Android no pudo instalarla (espacio, archivo dañado o se canceló su pregunta): el cuadro lo dice y se puede reintentar. */
+    fun onInstallFailed(@Suppress("UNUSED_PARAMETER") status: Int) {
+        _progress.value = UpdateProgress.Failed
     }
 
     private fun openPage(url: String) {
@@ -159,14 +167,14 @@ class GitHubUpdateNotice @Inject constructor(
     internal companion object {
         const val REPOSITORY = "angelarzu2003/sonora-releases"
         private const val UPDATES_DIR = "updates"
-        private const val APK_MIME = "application/vnd.android.package-archive"
         private const val BUFFER_BYTES = 64 * 1024
         private const val PERCENT = 100
 
         /** El Release de GitHub: versión (sin la "v" de la etiqueta), página, notas y el primer APK adjunto. */
         fun parseRelease(json: String): AppUpdate {
             val release = JSONObject(json)
-            val apk = release.optJSONArray("assets")?.let { assets ->
+            val notes = release.optString("body")
+            val attached = release.optJSONArray("assets")?.let { assets ->
                 (0 until assets.length())
                     .map { assets.getJSONObject(it) }
                     .firstOrNull { it.optString("name").endsWith(".apk") }
@@ -176,10 +184,24 @@ class GitHubUpdateNotice @Inject constructor(
             return AppUpdate(
                 version = release.getString("tag_name").removePrefix("v"),
                 url = release.getString("html_url"),
-                notes = release.optString("body"),
-                apkUrl = apk,
+                notes = notes,
+                // Desde 1.8.1 el APK va enlazado en las notas y no adjunto: así la 1.7.1 (otra firma) abre la página con
+                // los pasos en vez de bajar algo que Android rechazaría. Solo vale un enlace a este mismo repositorio.
+                apkUrl = attached ?: LINKED_APK.find(notes)?.value,
             )
         }
+
+        private val LINKED_APK = Regex("""https://github\.com/${Regex.escape(REPOSITORY)}/releases/download/[\w.-]+/[\w.-]+\.apk""")
+
+        fun withoutTotalLimit(client: OkHttpClient): OkHttpClient = client.newBuilder()
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .readTimeout(DOWNLOAD_STALL_SECONDS, TimeUnit.SECONDS)
+            .build()
+
+        private const val DOWNLOAD_STALL_SECONDS = 30L
+
+        /** Solo se instala lo adjunto a un Release de este repositorio; otra dirección abre la página, sin instalar. */
+        fun isOfficialApk(url: String): Boolean = url.startsWith("https://github.com/$REPOSITORY/releases/download/")
 
         /** "1.3.0" contra "1.2.1-exp": se comparan los números, sin el sufijo. */
         fun isNewer(candidate: String, installed: String): Boolean {

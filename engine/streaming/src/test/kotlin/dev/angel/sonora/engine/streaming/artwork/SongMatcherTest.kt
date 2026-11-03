@@ -8,8 +8,11 @@ import org.junit.Test
 
 class SongMatcherTest {
 
-    private fun judge(fileName: String, durationMs: Long, title: String, artist: String, seconds: Int) =
-        SongMatcher.judge(SongNameParser.parse(fileName, ""), durationMs, SongCandidate(title, artist, "", seconds * 1000L, "https://x/a.jpg"))
+    private fun judge(fileName: String, durationMs: Long, title: String, artist: String, seconds: Int) = SongMatcher.judge(
+        SongNameParser.parse(fileName, ""),
+        durationMs,
+        SongCandidate(title, artist, "", seconds * 1000L, "https://x/a.jpg"),
+    )
 
     @Test
     fun `a typo or a glued word is still the same word`() {

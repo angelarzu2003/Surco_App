@@ -69,6 +69,35 @@ class UpdateCheckWorker @AssistedInject constructor(
     }
 
     companion object {
+        /** Tras actualizarse, por si Android no deja volver a abrir la app sola: tocarla la abre. */
+        @SuppressLint("MissingPermission")
+        fun notifyUpdated(context: Context) {
+            val manager = NotificationManagerCompat.from(context)
+            // Canal propio de importancia alta: el aviso aparece arriba de la pantalla, no solo en la barra.
+            manager.createNotificationChannel(
+                NotificationChannelCompat.Builder(UPDATED_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)
+                    .setName(context.getString(dev.angel.sonora.core.ui.R.string.update_done_title))
+                    .build(),
+            )
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+            val open = PendingIntent.getActivity(context, 1, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val notification = NotificationCompat.Builder(context, UPDATED_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentTitle(context.getString(dev.angel.sonora.core.ui.R.string.update_done_title))
+                .setContentText(context.getString(dev.angel.sonora.core.ui.R.string.update_done_text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            runCatching { manager.notify(UPDATED_NOTIFICATION_ID, notification) }
+        }
+
+        /** Al abrir la app ya no hace falta el aviso de "se actualizó". */
+        fun clearUpdated(context: Context) = NotificationManagerCompat.from(context).cancel(UPDATED_NOTIFICATION_ID)
+
+        private const val UPDATED_NOTIFICATION_ID = 3_004
+        private const val UPDATED_CHANNEL_ID = "update_done"
+
         /** La notificación abre la app con esta acción: MainActivity empieza a actualizar. */
         const val ACTION_UPDATE = "dev.angel.sonora.action.UPDATE"
         private const val WORK_NAME = "update-check"

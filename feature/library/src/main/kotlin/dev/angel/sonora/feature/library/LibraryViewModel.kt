@@ -3,19 +3,24 @@ package dev.angel.sonora.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.PlaylistImportResult
+import dev.angel.sonora.core.domain.model.ScanProgress
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import java.io.IOException
@@ -27,15 +32,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import androidx.paging.PagingData
-import androidx.paging.cachedIn
-import kotlinx.coroutines.flow.first
 
-enum class LibraryTab { PLAYLISTS, SONGS, ALBUMS, ARTISTS, GENRES, FOLDERS }
+enum class LibraryTab { SONGS, PLAYLISTS, ALBUMS, ARTISTS, GENRES, FOLDERS }
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
@@ -43,9 +46,10 @@ class LibraryViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val playlistRepository: PlaylistRepository,
     private val transfer: PlaylistTransfer,
+    private val scanner: LibraryScanner,
 ) : ViewModel() {
 
-    val tab: StateFlow<LibraryTab> = savedState.getStateFlow(KEY_TAB, LibraryTab.PLAYLISTS)
+    val tab: StateFlow<LibraryTab> = savedState.getStateFlow(KEY_TAB, LibraryTab.SONGS)
     val sort: StateFlow<TrackSort> = savedState.getStateFlow(KEY_SORT, TrackSort.TITLE)
     val gridView: StateFlow<Boolean> = savedState.getStateFlow(KEY_GRID, false)
     val hiResOnly: StateFlow<Boolean> = savedState.getStateFlow(KEY_HI_RES, false)
@@ -76,6 +80,25 @@ class LibraryViewModel @Inject constructor(
     val artists: StateFlow<List<ArtistSummary>?> = library.observeArtists().asState()
     val genres: StateFlow<List<GenreSummary>?> = library.observeGenres().asState()
     val folders: StateFlow<List<FolderSummary>?> = library.observeFolders().asState()
+    val musicFolders: StateFlow<List<MusicFolder>> = scanner.musicFolders
+    val phoneAccess: StateFlow<Boolean> = scanner.phoneAccess
+    val scanProgress: StateFlow<ScanProgress?> = scanner.scanProgress
+
+    fun addFolder(uri: String) {
+        viewModelScope.launch { scanner.addFolder(uri) }
+    }
+
+    fun removeFolder(uri: String) {
+        viewModelScope.launch { scanner.removeFolder(uri) }
+    }
+
+    fun replaceFolder(old: String, new: String) {
+        viewModelScope.launch { scanner.replaceFolder(old, new) }
+    }
+
+    fun rescan() {
+        viewModelScope.launch { scanner.scan() }
+    }
 
     fun selectTab(tab: LibraryTab) {
         savedState[KEY_TAB] = tab

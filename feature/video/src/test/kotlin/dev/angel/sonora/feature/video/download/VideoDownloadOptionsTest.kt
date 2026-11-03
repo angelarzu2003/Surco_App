@@ -11,8 +11,7 @@ class VideoDownloadOptionsTest {
 
     private fun video(height: Int, codec: String, kbps: Int) = VideoStream(height, 30, codec, "v$height$codec", null, kbps)
 
-    private fun audio(mime: String, track: String, kind: AudioKind, kbps: Int) =
-        VideoAudio("a$mime$track", mime, kbps, track, track, kind)
+    private fun audio(mime: String, track: String, kind: AudioKind, kbps: Int) = VideoAudio("a$mime$track", mime, kbps, track, track, kind)
 
     private val originalOpus = audio("audio/webm", "es", AudioKind.ORIGINAL, 160)
     private val originalAac = audio("audio/mp4", "es", AudioKind.ORIGINAL, 128)

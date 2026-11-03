@@ -3,6 +3,7 @@ package dev.angel.sonora.ui
 import android.app.Activity
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -49,6 +50,8 @@ import dev.angel.sonora.core.domain.recommendation.AudioFingerprinter
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.streaming.TagLookup
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.PrimaryButton
+import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import java.io.IOException
@@ -58,8 +61,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.ui.component.PrimaryButton
-import dev.angel.sonora.core.ui.component.SonoraSheet
 
 sealed interface TagFixState {
     data object Listening : TagFixState
@@ -166,7 +167,9 @@ fun TagFixSheet(track: Track, onDismiss: () -> Unit, viewModel: TagFixViewModel 
                             enabled = chosen != null,
                             onClick = {
                                 val tags = chosen ?: return@PrimaryButton
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                // En una carpeta elegida el permiso ya se dio al elegirla; Android solo pregunta por MediaStore.
+                                val inChosenFolder = DocumentsContract.isDocumentUri(context, Uri.parse(track.uri))
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !inChosenFolder) {
                                     val request = MediaStore.createWriteRequest(context.contentResolver, listOf(Uri.parse(track.uri)))
                                     askWrite.launch(IntentSenderRequest.Builder(request.intentSender).build())
                                 } else {

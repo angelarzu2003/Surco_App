@@ -43,8 +43,8 @@ import dev.angel.sonora.core.domain.model.LyricLine
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.ui.R
-import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.component.SkeletonLines
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
 
 /**
  * Letra a pantalla completa (extra "Letras y karaoke" del plan): la línea actual resaltada y centrada,
@@ -66,9 +66,7 @@ internal fun LyricsView(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (state) {
                 LyricsUiState.Hidden, LyricsUiState.Loading -> SkeletonLines(Modifier.padding(horizontal = 24.dp))
-
                 LyricsUiState.NotFound -> Note(stringResource(R.string.lyrics_none))
-
                 is LyricsUiState.Ready -> LyricsContent(state.lyrics, positionMs, onSeek)
             }
         }

@@ -1,0 +1,78 @@
+# Avisos revisados de osv-scanner. Ninguno llega al APK (revisado con :app:dependencies, configuracion releaseRuntimeClasspath).
+# Al subir una version de AGP o de una herramienta, quita lo que ya no aparezca.
+
+[[IgnoredVulns]]
+id = "GHSA-jhq6-gfmj-v8fx"
+reason = "ch.qos.logback:logback-core 1.3.16: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-p47f-322f-whfh"
+reason = "ch.qos.logback:logback-core 1.3.16: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-qqpg-mvqg-649v"
+reason = "ch.qos.logback:logback-core 1.3.16: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-xxph-c9ww-hj94"
+reason = "com.google.guava:guava 33.3.1-android: solo en pruebas; el APK usa la version corregida por la restriccion de app/build.gradle.kts."
+
+[[IgnoredVulns]]
+id = "GHSA-w33c-445m-f8w7"
+reason = "com.squareup.okio:okio 2.10.0: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-9rm7-3qhh-h2mc"
+reason = "com.squareup.wire:wire-runtime 6.4.0: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-j288-q9x7-2f5v"
+reason = "org.apache.commons:commons-lang3 3.16.0: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-7r82-7xv7-xcpj"
+reason = "org.apache.httpcomponents:httpclient 4.5.6: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-3677-xxcr-wjqv"
+reason = "org.bitbucket.b_c:jose4j 0.9.5: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-wg6q-6289-32hp"
+reason = "org.bouncycastle:bcpkix-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-9pwp-9qqc-pr26"
+reason = "org.bouncycastle:bcprov-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-c3fc-8qff-9hwx"
+reason = "org.bouncycastle:bcprov-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-qp49-qgx5-5m26"
+reason = "org.bouncycastle:bcprov-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-2363-cqg2-863c"
+reason = "org.jdom:jdom2 2.0.6: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-r937-wjx7-w2jp"
+reason = "org.jetbrains.kotlin:kotlin-gradle-plugin 2.3.21: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
+
+[[IgnoredVulns]]
+id = "GHSA-65r4-943x-97jj"
+reason = "org.jsoup:jsoup 1.22.2: solo en pruebas; el APK usa la version corregida por la restriccion de app/build.gradle.kts."
+
+[[IgnoredVulns]]
+id = "GHSA-pmhh-3w7g-xqp8"
+reason = "org.jsoup:jsoup 1.22.2: solo en pruebas; el APK usa la version corregida por la restriccion de app/build.gradle.kts."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0374"
+reason = "basic-toml sin mantenimiento, sin correccion publicada; misma excepcion razonada que engine/audio-analysis/rust/deny.toml."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+reason = "paste sin mantenimiento, sin correccion publicada; misma excepcion razonada que engine/audio-analysis/rust/deny.toml."

@@ -26,14 +26,14 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.MediaCard
+import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.format.mixTitle
 import dev.angel.sonora.core.ui.format.moodLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.component.SkeletonTrackList
-import dev.angel.sonora.core.ui.component.PrimaryButton
 
 /** Chips de estado de ánimo arriba de Inicio, como en YouTube Music. */
 @Composable

@@ -1,7 +1,13 @@
 package dev.angel.sonora.core.data.backup
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.domain.model.Feedback
@@ -9,6 +15,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.BackupPreview
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.LibraryRepository
@@ -42,28 +49,68 @@ class FileLibraryBackup @Inject constructor(
         BackupSummary(likes = file.likes.size, playlists = file.playlists.size)
     }
 
-    override suspend fun import(source: String): BackupSummary = withContext(io) {
-        val text = context.contentResolver.openInputStream(Uri.parse(source))?.use { input ->
-            // Una copia pesa unos KB: algo enorme no es una copia (y no se carga entero en memoria).
-            val bytes = ByteArrayOutputStream()
-            val buffer = ByteArray(BUFFER_BYTES)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                bytes.write(buffer, 0, read)
-                if (bytes.size() > MAX_FILE_BYTES) throw IOException("Archivo demasiado grande")
-            }
-            bytes.toByteArray().decodeToString()
-        } ?: throw IOException("No se pudo leer")
-        val file = try {
-            JSON.decodeFromString(BackupFile.serializer(), text)
-        } catch (
-            @Suppress("SwallowedException") e: SerializationException,
-        ) {
-            throw IOException("No es una copia de Sonora")
+    override val canSaveToDevice: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override suspend fun saveToDevice(): BackupSummary = withContext(io) {
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        // Solo la que guardó esta instalación: MediaStore no muestra las de otras, así que después de reinstalar se crea otra.
+        val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} = ?"
+        val args = arrayOf(FILE_NAME, DEVICE_FOLDER)
+        val existing = resolver.query(collection, arrayOf(MediaStore.Downloads._ID), selection, args, null)?.use { cursor ->
+            if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
         }
-        restore(file)
+        val target = existing ?: resolver.insert(
+            collection,
+            ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, FILE_NAME)
+                put(MediaStore.Downloads.MIME_TYPE, MIME)
+                put(MediaStore.Downloads.RELATIVE_PATH, DEVICE_FOLDER)
+            },
+        ) ?: throw IOException("No se pudo crear la copia")
+        export(target.toString())
     }
+
+    override suspend fun inspect(source: String): BackupPreview = withContext(io) {
+        val file = read(source)
+        val all = file.likes + file.playlists.flatMap { it.tracks }
+        BackupPreview(
+            likes = file.likes.size,
+            playlists = file.playlists.size,
+            phoneSongs = all.filter { it.source == TrackSource.LOCAL.key }.distinctBy { it.id }.size,
+        )
+    }
+
+    override suspend fun import(source: String): BackupSummary = withContext(io) { restore(read(source)) }
+
+    private fun read(source: String): BackupFile {
+        val text = readText(source)
+        // Otro JSON se lee sin error (todo es opcional). No sirve mirar "app": las copias de hasta 1.8.0 no lo escriben.
+        return if (CONTENT_KEYS.any(text::contains)) parse(text) else throw IOException("No es una copia de Sonora")
+    }
+
+    private fun parse(text: String): BackupFile = try {
+        JSON.decodeFromString(BackupFile.serializer(), text)
+    } catch (
+        @Suppress("SwallowedException") e: SerializationException,
+    ) {
+        throw IOException("No es una copia de Sonora")
+    }
+
+    private fun readText(source: String): String = context.contentResolver.openInputStream(Uri.parse(source))?.use { input ->
+        // Una copia pesa unos KB: algo enorme no es una copia (y no se carga entero en memoria).
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(BUFFER_BYTES)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            bytes.write(buffer, 0, read)
+            if (bytes.size() > MAX_FILE_BYTES) throw IOException("Archivo demasiado grande")
+        }
+        bytes.toByteArray().decodeToString()
+    } ?: throw IOException("No se pudo leer")
 
     internal suspend fun snapshot(): BackupFile {
         val liked = library.observeTracks(TrackFilter.Liked).first()
@@ -119,7 +166,12 @@ class FileLibraryBackup @Inject constructor(
         val JSON = Json {
             prettyPrint = true
             ignoreUnknownKeys = true
+            encodeDefaults = true
         }
+        val CONTENT_KEYS = listOf("\"likes\"", "\"playlists\"")
+        const val FILE_NAME = "sonora-respaldo.json"
+        const val MIME = "application/json"
+        val DEVICE_FOLDER = "${Environment.DIRECTORY_DOWNLOADS}/Sonora/"
         const val MAX_FILE_BYTES = 10 * 1024 * 1024
         const val BUFFER_BYTES = 8 * 1024
         const val DURATION_TOLERANCE_MS = 3_000L

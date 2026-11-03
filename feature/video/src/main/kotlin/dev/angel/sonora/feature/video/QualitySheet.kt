@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,15 +20,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.angel.sonora.core.domain.model.AudioKind
+import dev.angel.sonora.core.domain.model.VideoAudio
 import dev.angel.sonora.core.domain.model.VideoStream
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.domain.model.VideoAudio
-import dev.angel.sonora.core.domain.model.AudioKind
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.selection.toggleable
 
 /** Calidades del video: "Automática" (según la conexión) y cada resolución que el teléfono puede reproducir. */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,0 +1,73 @@
+package dev.angel.sonora.engine.recommender
+
+import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.model.Track
+import java.text.Normalizer
+
+/**
+ * Identidad de una canción sin importar de dónde venga: "Soda Stereo - De Música Ligera (Official Video)" del canal
+ * "Soda Stereo VEVO" y "De música ligera" de Soda Stereo en tu teléfono son la misma.
+ */
+internal object SongIdentity {
+    private val MARKS = Regex("\\p{Mn}+")
+    private val DECORATIONS = Regex("[(\\[{][^)\\]}]*[)\\]}]")
+    private val FEATURING = Regex("\\b(feat|ft|featuring)\\b.*$")
+    private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+    private val CHANNEL_SUFFIX = Regex("(\\s*-\\s*topic|\\s*vevo|\\s*official|\\s*oficial)$")
+    private val ARTIST_SEPARATORS = Regex(",|&|/|;|\\bfeat\\b\\.?|\\bft\\b\\.?|\\bfeaturing\\b")
+
+    fun plain(text: String) = MARKS.replace(Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD), "")
+
+    /** Título sin adornos, "(feat. …)" ni el artista repetido al principio. */
+    fun title(title: String, artist: String): String {
+        val cleaned = NOT_WORD.replace(FEATURING.replace(DECORATIONS.replace(plain(title), " "), " "), " ").trim()
+        val name = artist(artist)
+        return if (name.isNotBlank() && cleaned.startsWith("$name ")) cleaned.removePrefix("$name ").trim() else cleaned
+    }
+
+    /** Nombre comparable: sin acentos ni el sufijo del canal ("Soda Stereo VEVO", "Soda Stereo - Topic"). */
+    fun artist(artist: String): String = NOT_WORD.replace(CHANNEL_SUFFIX.replace(plain(artist).trim(), ""), " ").trim()
+
+    /** Cada persona de "A, B feat. C". El nombre completo también cuenta ("Tyler, The Creator"). */
+    fun artists(artist: String): Set<String> {
+        val parts = plain(artist).split(ARTIST_SEPARATORS).map(::artist).filter { it.isNotBlank() }
+        return (parts + artist(artist)).filter { it.isNotBlank() }.toSet()
+    }
+
+    fun key(title: String, artist: String): String = "${artist(artist)}|${title(title, artist)}"
+
+    fun key(track: Track): String = key(track.title, track.artist)
+}
+
+/** Lo que ya tienes en el teléfono (archivos y descargas): eso no se recomienda, lo guardaste por algo. */
+internal class PhoneLibrary(tracks: List<Track>) {
+    val ids = tracks.mapTo(HashSet()) { it.id }
+
+    private val byTitle: Map<String, List<Set<String>>> = tracks.groupBy(
+        keySelector = { SongIdentity.title(it.title, it.artist) },
+        valueTransform = { SongIdentity.artists(it.artist) },
+    )
+
+    fun contains(track: Track): Boolean = track.id in ids || contains(track.title, track.artist)
+
+    fun contains(title: String, artist: String): Boolean {
+        val found = byTitle[SongIdentity.title(title, artist)] ?: return false
+        val wanted = SongIdentity.artists(artist)
+        return found.any { names -> names.isEmpty() || wanted.isEmpty() || names.any { it in wanted } }
+    }
+}
+
+/** Qué vale la pena recomendar de un catálogo: canciones, no recopilaciones de horas, karaokes ni tutoriales. */
+internal object Recommendable {
+    private val NOISE = Regex(
+        "\\b(full album|album completo|disco completo|\\d+ hours?|\\d+ horas?|karaoke|reaction|reaccion|tutorial|playlist|" +
+            "compilation|compilado)\\b",
+    )
+
+    fun allows(title: String, durationMs: Long, config: RecommenderConfig): Boolean {
+        // 0 = la fuente no dio duración (no por eso se descarta).
+        val rightLength = durationMs == 0L ||
+            durationMs in config.minRecommendedDuration.inWholeMilliseconds..config.maxRecommendedDuration.inWholeMilliseconds
+        return rightLength && !NOISE.containsMatchIn(SongIdentity.plain(title))
+    }
+}

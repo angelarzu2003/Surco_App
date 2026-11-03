@@ -1,16 +1,22 @@
 package dev.angel.sonora.feature.player
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.swipeRight
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.domain.model.PlaybackState
+import dev.angel.sonora.core.domain.model.QueueItem
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.testing.FakeAudioRouteMonitor
 import dev.angel.sonora.core.testing.FakeAudioSpectrum
 import dev.angel.sonora.core.testing.FakeLibraryRepository
@@ -20,6 +26,7 @@ import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeStreamResolver
 import dev.angel.sonora.core.testing.FakeTrackFeaturesStore
 import dev.angel.sonora.core.testing.testTrack
+import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,13 +34,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import dev.angel.sonora.core.domain.model.PlaybackState
-import dev.angel.sonora.core.domain.model.QueueItem
-import dev.angel.sonora.core.domain.model.TrackId
-import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "es")

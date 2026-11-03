@@ -17,6 +17,9 @@ sealed interface UpdateProgress {
     /** Android pide permitir que Sonora instale apps: se abrió ese ajuste; al volver, tocar Actualizar otra vez. */
     data object NeedsPermission : UpdateProgress
 
+    /** Descargada y verificada: Android la está instalando (al terminar cierra la app y la vuelve a abrir). */
+    data object Installing : UpdateProgress
+
     data object Failed : UpdateProgress
 }
 

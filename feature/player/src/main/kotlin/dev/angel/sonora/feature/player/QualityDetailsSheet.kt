@@ -31,6 +31,7 @@ import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.formatKhz
 import dev.angel.sonora.core.ui.format.formatMegabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -39,7 +40,6 @@ import dev.angel.sonora.core.ui.format.qualityLevelLabel
 import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.component.SonoraSheet
 
 /**
  * Detalle de la calidad real (plan, "Al tocar la etiqueta"): formato, resolución, tamaño, de dónde viene y por

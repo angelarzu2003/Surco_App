@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.DownloadSpaceProblem
 import dev.angel.sonora.core.domain.model.DownloadedFile
+import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.QualityClassifier
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -19,6 +20,8 @@ import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.RangedReply
+import dev.angel.sonora.core.domain.streaming.RangedTransfer
 import dev.angel.sonora.core.security.DownloadCipher
 import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.toRemote
@@ -55,6 +58,8 @@ class DownloadWorker @AssistedInject constructor(
     private val space: DownloadSpace,
 ) : CoroutineWorker(context, params) {
 
+    private var lastProvider: ProviderId? = null
+
     override suspend fun doWork(): Result {
         val id = TrackId(inputData.getLong(KEY_TRACK_ID, -1))
         val track = library.getTracks(listOf(id)).firstOrNull()
@@ -74,6 +79,7 @@ class DownloadWorker @AssistedInject constructor(
                 store.markFailed(id, problem.message)
                 return Result.failure()
             }
+            lastProvider = candidate.provider
             store.markRunning(id, candidate.provider, candidate.sizeBytes)
             val file = download(track, remote, candidate)
             store.markDone(id, file)
@@ -83,13 +89,15 @@ class DownloadWorker @AssistedInject constructor(
             throw e
         } catch (e: IOException) {
             files.partial(remote.source, remote.sourceId).delete()
-            if (runAttemptCount + 1 < MAX_ATTEMPTS && e !is HttpStatusException && e !is NoSpaceException) {
-                Result.retry()
-            } else {
-                store.markFailed(id, e.message?.take(MAX_ERROR_LENGTH))
-                Result.failure()
-            }
+            failed(id, e)
         }
+    }
+
+    private suspend fun failed(id: TrackId, e: IOException): Result {
+        if (e is RejectedFileException) lastProvider?.let { chain.reportBadContent(it, e.message.orEmpty()) }
+        if (runAttemptCount + 1 < MAX_ATTEMPTS && e !is HttpStatusException && e !is NoSpaceException) return Result.retry()
+        store.markFailed(id, e.message?.take(MAX_ERROR_LENGTH))
+        return Result.failure()
     }
 
     /**
@@ -118,6 +126,7 @@ class DownloadWorker @AssistedInject constructor(
             val sink = if (encrypt) cipher.encrypting(file, DownloadFiles.baseName(remote.source, remote.sourceId)) else file
             sink.use { downloadInChunks(candidate, it, track) }
         }
+        if (AudioContent.isTooSmall(written, track.durationMs)) throw RejectedFileException("El archivo no es la canción completa")
         val mime = candidate.mimeType
         val target = files.target(remote.source, remote.sourceId, mime, encrypted = encrypt)
         if (!partial.renameTo(target)) throw IOException("No se pudo guardar la descarga")
@@ -133,57 +142,55 @@ class DownloadWorker @AssistedInject constructor(
 
     /**
      * Pide el archivo en bloques con `Range` (como yt-dlp): YouTube limita la velocidad de una sola
-     * petición larga, y así una falla de red solo repite un bloque. Si el servidor ignora el rango (200),
-     * se lee completo de una vez.
+     * petición larga. [RangedTransfer] continúa tras una falla de red y comprueba que el archivo quedó completo.
      */
-    private suspend fun downloadInChunks(candidate: StreamCandidate, sink: OutputStream, track: Track): Long {
-        var written = 0L
-        var total = candidate.sizeBytes
-        do {
-            currentCoroutineContext().ensureActive()
-            val chunk = fetchChunk(candidate, written, total, sink, track)
-            written += chunk.bytes
-            total = chunk.total
-        } while (!chunk.finished)
-        if (written == 0L) throw IOException("Descarga vacía")
-        return written
-    }
+    private suspend fun downloadInChunks(candidate: StreamCandidate, sink: OutputStream, track: Track): Long = RangedTransfer(
+        chunkBytes = CHUNK_BYTES,
+        expectedBytes = candidate.sizeBytes,
+        canResume = { it !is HttpStatusException && it !is NoSpaceException && it !is RejectedFileException },
+    ).copyTo(
+        sink = sink,
+        open = { start, end -> openChunk(candidate, start, end) },
+        onTotal = { total -> if (total != candidate.sizeBytes) store.markRunning(track.id, candidate.provider, total) },
+        write = { input, out, offset -> copy(input, out, track.id, offset) },
+    )
 
-    private data class Chunk(val bytes: Long, val total: Long?, val finished: Boolean)
-
-    /** Un bloque de [CHUNK_BYTES] desde [start]. Un 200 (sin soporte de rangos) trae el archivo completo. */
-    private suspend fun fetchChunk(candidate: StreamCandidate, start: Long, knownTotal: Long?, sink: OutputStream, track: Track): Chunk {
+    private suspend fun openChunk(candidate: StreamCandidate, start: Long, end: Long): RangedReply {
         val request = Request.Builder()
             .url(candidate.url)
             .apply { candidate.headers.forEach { (k, v) -> header(k, v) } }
-            .header("Range", "bytes=$start-${start + CHUNK_BYTES - 1}")
+            .header("Range", "bytes=$start-$end")
             .build()
-        return downloadClient.newCall(request).await().use { response ->
-            checkResponse(response, knownTotal)
-            when (response.code) {
-                HTTP_PARTIAL -> {
-                    val total = knownTotal ?: response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
-                    if (knownTotal == null && total != null) store.markRunning(track.id, candidate.provider, total)
-                    val bytes = copy(response.body.byteStream(), sink, track.id, start)
-                    Chunk(bytes, total, finished = bytes < CHUNK_BYTES || (total != null && start + bytes >= total))
-                }
-
-                HTTP_OK -> Chunk(copy(response.body.byteStream(), sink, track.id, start), knownTotal, finished = true)
-
-                HTTP_RANGE_NOT_SATISFIABLE -> Chunk(0, knownTotal, finished = true)
-
-                else -> throw HttpStatusException(response.code, "HTTP ${response.code}")
-            }
+        val response = downloadClient.newCall(request).await()
+        try {
+            if (response.code !in ACCEPTED_CODES) throw HttpStatusException(response.code, "HTTP ${response.code}")
+            checkResponse(response, candidate.sizeBytes)
+        } catch (e: IOException) {
+            response.close()
+            throw e
         }
+        return RangedReply(
+            code = response.code,
+            contentRange = response.header("Content-Range"),
+            contentLength = response.body.contentLength(),
+            body = response.body.byteStream(),
+        )
     }
 
     /** Solo audio y de tamaño razonable: una página de error o un archivo enorme no se guardan como canción. */
-    private fun checkResponse(response: okhttp3.Response, knownTotal: Long?) {
+    private fun checkResponse(response: okhttp3.Response, announced: Long?) {
         if (response.code != HTTP_OK && response.code != HTTP_PARTIAL) return
-        val total = knownTotal ?: response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
+        // El tamaño del servidor antes que el anunciado por la fuente, que puede ser aproximado.
+        val total = response.header("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: announced
         val type = response.header("Content-Type")?.substringBefore(';')?.trim()?.lowercase()
-        if (type != null && !type.startsWith("audio/") && type !in ALLOWED_TYPES) throw IOException("Tipo no permitido: $type")
-        if (total != null && total > config.maxDownloadBytes) throw IOException("Archivo demasiado grande")
+        if (type != null && !type.startsWith("audio/") && type !in ALLOWED_TYPES) throw RejectedFileException("Tipo no permitido: $type")
+        if (total != null && total > config.maxDownloadBytes) throw RejectedFileException("Archivo demasiado grande")
+    }
+
+    /** Antes de escribir nada: una página de error no llega al archivo aunque el servidor diga que es audio. */
+    private fun checkIsAudio(buffer: ByteArray, read: Int) {
+        val head = buffer.copyOf(minOf(read, AudioContent.HEAD_BYTES))
+        if (AudioContent.isClearlyNotAudio(head)) throw RejectedFileException("El archivo no es audio")
     }
 
     private suspend fun copy(input: InputStream, sink: OutputStream, id: TrackId, offset: Long): Long {
@@ -195,9 +202,10 @@ class DownloadWorker @AssistedInject constructor(
                 currentCoroutineContext().ensureActive()
                 val read = source.read(buffer)
                 if (read < 0) break
+                if (offset == 0L && written == 0L) checkIsAudio(buffer, read)
                 sink.write(buffer, 0, read)
                 written += read
-                if (offset + written > config.maxDownloadBytes) throw IOException("Archivo demasiado grande")
+                if (offset + written > config.maxDownloadBytes) throw RejectedFileException("Archivo demasiado grande")
                 if (written - reported >= PROGRESS_STEP_BYTES) {
                     // Otra app pudo llenar el teléfono mientras baja: se corta antes de quedarse sin espacio.
                     if (files.directory.usableSpace < config.downloadReserveBytes) throw NoSpaceException()
@@ -225,6 +233,7 @@ class DownloadWorker @AssistedInject constructor(
         private const val HTTP_OK = 200
         private const val HTTP_PARTIAL = 206
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
+        private val ACCEPTED_CODES = setOf(HTTP_OK, HTTP_PARTIAL, HTTP_RANGE_NOT_SATISFIABLE)
 
         /** YouTube sirve audio WebM como "video/webm" en algunos itags; octet-stream es genérico. */
         private val ALLOWED_TYPES = setOf("application/octet-stream", "video/webm", "video/mp4", "binary/octet-stream")
@@ -233,6 +242,9 @@ class DownloadWorker @AssistedInject constructor(
 
 /** El teléfono llegó a la reserva de espacio libre: no tiene sentido reintentar. */
 private class NoSpaceException : IOException(DownloadSpaceProblem.LOW_SPACE.message)
+
+/** La respuesta no es una canción que se pueda guardar: pedirla otra vez dentro de la misma descarga no la cambia. */
+private class RejectedFileException(message: String) : IOException(message)
 
 /** Se guarda como motivo del fallo (lo muestra Descargas). */
 private val DownloadSpaceProblem.message: String

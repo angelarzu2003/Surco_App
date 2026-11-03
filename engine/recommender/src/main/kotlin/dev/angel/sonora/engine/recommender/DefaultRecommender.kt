@@ -1,5 +1,6 @@
 package dev.angel.sonora.engine.recommender
 
+import dev.angel.sonora.core.domain.config.RankWeights
 import dev.angel.sonora.core.domain.config.RecommenderConfig
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
@@ -25,9 +26,11 @@ import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -35,6 +38,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -54,15 +58,20 @@ import kotlinx.coroutines.withTimeoutOrNull
 class RecommenderEnvironment(val nowMs: () -> Long, val random: Random, val zone: ZoneId = ZoneId.systemDefault())
 
 /**
- * Recomendador en el teléfono (sección "Motor de recomendación" del plan): perfil con grupos de gusto y sesión,
- * candidatas locales y en línea, ranking con pesos que ajusta un bandido y MMR. Nada sale del teléfono salvo las
- * búsquedas a los catálogos abiertos (artista o género, nunca el historial).
+ * Recomendador en el teléfono (sección "Motor de recomendación" del plan): el gusto se aprende de todo lo que escuchas,
+ * también de tus archivos, pero lo que se recomienda es música en línea que no tengas ya: lo del teléfono ya lo elegiste.
+ * Solo sin conexión (o si ningún catálogo responde) las listas se arman con el teléfono.
+ *
+ * Las candidatas salen de tus artistas, de sus parientes, de lo que la plataforma sugiere después de tus canciones y de
+ * tus géneros; se fusionan por puntos en común ([CandidateFusion]) y se ordenan con los pesos que ajusta un bandido.
+ * Nada sale del teléfono salvo esas consultas (un artista, una canción o un género; nunca el historial).
  */
 @Singleton
 class DefaultRecommender @Inject internal constructor(
     private val loader: TasteModelLoader,
     private val catalog: OnlineCatalog,
     private val similarArtists: SimilarArtistsSource,
+    private val relatedTracks: Set<@JvmSuppressWildcards RelatedTracksSource>,
     private val network: NetworkStatus,
     private val signals: SignalStore,
     private val taste: TasteStore,
@@ -93,13 +102,20 @@ class DefaultRecommender @Inject internal constructor(
         loader.load(now, rebuildClusters = true).use { model ->
             topArtists.value = model.topArtists(TOP_ARTISTS)
             val arm = bandit.choose(taste.banditArms())
+            val weights = bandit.arms.getValue(arm)
             val needsOnboarding = !settings.settings.first().recommendations.onboardingDone && !model.hasProfile
-            // Al abrir la app, Inicio no espera a internet (cada fuente puede tardar segundos): primero lo del teléfono.
+            // Al abrir la app, Inicio no espera a internet (cada fuente puede tardar segundos): lo último recomendado.
             if (home.value == null && network.canStream.value) {
-                home.value = buildHome(MixBuilder(model, bandit.arms.getValue(arm), config), RemotePool.EMPTY, needsOnboarding)
-                    .copy(provisional = true)
+                MixBuilder(model, weights, config, externalOnly = true).lastServed()?.let { last ->
+                    home.value = HomeRecommendations(forYou = last, needsOnboarding = needsOnboarding, provisional = true)
+                }
             }
-            val result = buildHome(MixBuilder(model, bandit.arms.getValue(arm), config), remotePool(model), needsOnboarding)
+            val pool = remotePool(model)
+            val result = if (pool.isEmpty) {
+                phoneHome(MixBuilder(model, weights, config), needsOnboarding)
+            } else {
+                externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
+            }
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
             home.value = result
             lastRefreshMs = now
@@ -107,27 +123,33 @@ class DefaultRecommender @Inject internal constructor(
         }
     }
 
-    override suspend fun radio(seed: Track): Mix = withModel { model, builder, arm ->
-        val remote = if (network.canStream.value) remoteForSeed(seed) else emptyList()
-        builder.radio(seed, remote).also { serve(arm, listOf(it), model.nowMs) }
+    override suspend fun radio(seed: Track): Mix = withModel { model, arm, weights ->
+        val remote = if (network.canStream.value) coroutineScope { remoteForSeed(seed, Queries(model, this)) } else emptyList()
+        // Sin nada en línea (sin red o sin respuesta), el radio sigue con lo del teléfono.
+        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).radio(seed, remote)
+            .also { serve(arm, listOf(it), model.nowMs) }
     }
 
-    override suspend fun mood(mood: Mood): Mix = withModel { model, builder, arm ->
+    override suspend fun mood(mood: Mood): Mix = withModel { model, arm, weights ->
         val remote = if (network.canStream.value) {
-            Genres.forMood(mood).firstNotNullOfOrNull { genre ->
-                trending(genre).takeIf { it.isNotEmpty() }
-                    ?.map { RemoteCandidate(it.first, it.second, it.third, RecommendationReason.Discovery(genre.name)) }
-            }.orEmpty()
+            coroutineScope {
+                val queries = Queries(model, this)
+                Genres.forMood(mood).firstNotNullOfOrNull { genre ->
+                    queries.genre(genre).takeIf { it.isNotEmpty() }
+                        ?.let { tracks -> CandidateFusion.fuse(listOf(SeedList(RecommendationReason.Discovery(genre.name), 1f, tracks))) }
+                }.orEmpty()
+            }
         } else {
             emptyList()
         }
-        builder.mood(mood, remote).also { serve(arm, listOf(it), model.nowMs) }
+        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).mood(mood, remote)
+            .also { serve(arm, listOf(it), model.nowMs) }
     }
 
-    private suspend fun <T> withModel(block: suspend (TasteModel, MixBuilder, String) -> T): T =
+    private suspend fun <T> withModel(block: suspend (TasteModel, String, RankWeights) -> T): T =
         loader.load(environment.nowMs(), rebuildClusters = false).use { model ->
             val arm = bandit.choose(taste.banditArms())
-            block(model, MixBuilder(model, bandit.arms.getValue(arm), config), arm)
+            block(model, arm, bandit.arms.getValue(arm))
         }
 
     /** Premio = no se saltó antes de la mitad. Cada pocas escuchas se rehace Inicio para seguir la sesión. */
@@ -188,65 +210,96 @@ class DefaultRecommender @Inject internal constructor(
         taste.recordServed(served)
     }
 
-    private fun buildHome(builder: MixBuilder, pool: RemotePool, needsOnboarding: Boolean) = HomeRecommendations(
-        forYou = builder.forYou(pool.affinity, pool.exploration),
+    /** Sin red o sin respuesta de los catálogos: mejor lo del teléfono que un Inicio vacío, y se avisa en pantalla. */
+    private fun phoneHome(builder: MixBuilder, needsOnboarding: Boolean) = HomeRecommendations(
+        forYou = builder.forYou(emptyList(), emptyList()),
         clusterMixes = builder.clusterMixes(),
         similarTo = builder.similarTo(),
-        discoveries = builder.discoveries(pool.exploration + pool.affinity.filter { it.reason is RecommendationReason.Artist }),
+        discoveries = builder.discoveries(emptyList()),
         needsOnboarding = needsOnboarding,
+        fromPhone = true,
     )
 
-    private class RemotePool(val affinity: List<RemoteCandidate>, val exploration: List<RemoteCandidate>) {
+    private fun externalHome(builder: MixBuilder, pool: RemotePool, needsOnboarding: Boolean): HomeRecommendations {
+        val forYou = builder.forYou(pool.affinity, pool.exploration)
+        val shown = forYou?.items.orEmpty().mapTo(HashSet()) { it.track.id }
+        // Descubrir: géneros vecinos y artistas nuevos para ti, sin repetir lo que ya sale en "Para ti".
+        val toDiscover = pool.exploration + pool.affinity.filter { it.reason is RecommendationReason.RelatedArtist }
+        return HomeRecommendations(
+            forYou = forYou,
+            clusterMixes = builder.externalMixes(pool.affinity),
+            similarTo = pool.similarSeed?.let { builder.similarToExternal(it, pool.similar) },
+            discoveries = builder.discoveries(toDiscover.filterNot { it.track.id in shown }.ifEmpty { toDiscover }),
+            needsOnboarding = needsOnboarding,
+        )
+    }
+
+    private class RemotePool(
+        val affinity: List<RemoteCandidate>,
+        val exploration: List<RemoteCandidate>,
+        val similarSeed: Track?,
+        val similar: List<RemoteCandidate>,
+    ) {
+        val isEmpty: Boolean get() = affinity.isEmpty() && exploration.isEmpty() && similar.isEmpty()
+
         companion object {
-            val EMPTY = RemotePool(emptyList(), emptyList())
+            val EMPTY = RemotePool(emptyList(), emptyList(), null, emptyList())
         }
     }
 
     /**
-     * En línea: canciones de tus artistas top y semillas (búsqueda por nombre) y tendencias de tus géneros;
-     * exploración con tendencias de géneros vecinos. Cada consulta tiene tiempo límite y las que fallan se omiten.
+     * En línea, de más a menos confianza: lo que la plataforma sugiere después de tus canciones, tus artistas (con los de
+     * cada grupo de gusto), los parientes de tus favoritos y tus géneros; la exploración, de géneros vecinos. Cada
+     * consulta tiene tiempo límite y las que fallan se omiten. Con datos móviles se hacen menos.
      */
     private suspend fun remotePool(model: TasteModel): RemotePool = coroutineScope {
         if (!network.canStream.value) return@coroutineScope RemotePool.EMPTY
+        val metered = network.isMetered.value
+        val artistBudget = if (metered) (config.seedArtists / 2).coerceAtLeast(1) else config.seedArtists
         val artists = (
-            model.seeds.filter {
-                it.kind == TasteSeed.Kind.ARTIST
-            }.map { it.value } + model.topArtists(TOP_ARTISTS)
-            ).distinctBy { it.key() }.take(TOP_ARTISTS)
+            model.seeds.filter { it.kind == TasteSeed.Kind.ARTIST }.map { it.value } +
+                // El favorito de cada grupo de gusto, para que cada mix tenga de dónde sacar canciones.
+                model.clusterArtists.values.mapNotNull { it.firstOrNull() } +
+                model.sampleArtists(artistBudget, environment.random)
+            ).distinctBy { it.key() }.take(artistBudget)
         val genres = (model.topGenres(TOP_GENRES)).ifEmpty { listOf(ExploreGenre.POP) }
         val neighbors = genres.flatMap(Genres::neighbors).distinct().filterNot { it in genres }
         val explore = (neighbors.ifEmpty { ExploreGenre.entries - genres.toSet() }).shuffled(environment.random).take(EXPLORE_GENRES)
+        val seedTracks = model.seedTracks(if (metered) 1 else config.seedTracks)
+        val similarSeed = model.similarSeed()
+        val queries = Queries(model, this)
 
-        val byArtist = artists.map { artist ->
-            async { searchArtist(artist).map { RemoteCandidate(it.first, it.second, it.third, reasonForArtist(model, artist)) } }
+        val following = seedTracks.map { seed ->
+            async { SeedList(RecommendationReason.SimilarTo(seed.title, seed.artist), FOLLOWING_WEIGHT, queries.following(seed)) }
         }
-        val related = artists.take(RELATED_SOURCES).map { artist -> async { relatedTo(model, artist) } }
+        val byArtist = artists.map { artist ->
+            async { SeedList(reasonForArtist(model, artist), ARTIST_WEIGHT * artistConfidence(model, artist), queries.artist(artist)) }
+        }
+        val related = artists.take(RELATED_SOURCES).map { artist -> async { relatedTo(model, artist, queries) } }
         val byGenre = genres.map { genre ->
-            async { trending(genre).map { RemoteCandidate(it.first, it.second, it.third, RecommendationReason.Popular) } }
+            async { SeedList(RecommendationReason.Popular, GENRE_WEIGHT, queries.genre(genre)) }
         }
         val exploring = explore.map { genre ->
-            async { trending(genre).map { RemoteCandidate(it.first, it.second, it.third, RecommendationReason.Discovery(genre.name)) } }
+            async { SeedList(RecommendationReason.Discovery(genre.name), GENRE_WEIGHT, queries.genre(genre)) }
         }
-        val affinity = (byArtist.awaitAll().flatten() + related.awaitAll().flatten() + byGenre.awaitAll().flatten())
-            .filterNot { it.track.id in model.disliked }
-        RemotePool(affinity.distinctBy { it.track.id }, exploring.awaitAll().flatten().filterNot { it.track.id in model.disliked })
+        val forSimilar = async { similarSeed?.let { remoteForSeed(it, queries) }.orEmpty() }
+        val affinity = CandidateFusion.fuse(following.awaitAll() + byArtist.awaitAll() + related.awaitAll().flatten() + byGenre.awaitAll())
+        RemotePool(affinity, CandidateFusion.fuse(exploring.awaitAll()), similarSeed, forSimilar.await())
     }
 
+    /** Tus favoritos pesan más; un artista elegido en el primer uso o sin historial pesa lo mismo que uno medio. */
+    private fun artistConfidence(model: TasteModel, artist: String): Float =
+        ARTIST_BASE_CONFIDENCE + (1f - ARTIST_BASE_CONFIDENCE) * model.artistAffinity(artist).coerceAtLeast(0f)
+
     /** Artistas que la gente escucha junto a [artist] (ListenBrainz) y que todavía no están en tu perfil. */
-    private suspend fun relatedTo(model: TasteModel, artist: String): List<RemoteCandidate> = coroutineScope {
+    private suspend fun relatedTo(model: TasteModel, artist: String, queries: Queries): List<SeedList> = coroutineScope {
         val known = model.artistWeights.keys
+        val weight = RELATED_WEIGHT * artistConfidence(model, artist)
         guarded { similarArtists.similarTo(artist, RELATED_PER_ARTIST + known.size) }
             .filterNot { it.key() in known }
             .take(RELATED_PER_ARTIST)
-            .map { name ->
-                async {
-                    searchArtist(name).map {
-                        RemoteCandidate(it.first, it.second, it.third, RecommendationReason.RelatedArtist(name, artist))
-                    }
-                }
-            }
+            .map { name -> async { SeedList(RecommendationReason.RelatedArtist(name, artist), weight, queries.artist(name)) } }
             .awaitAll()
-            .flatten()
     }
 
     private fun reasonForArtist(model: TasteModel, artist: String): RecommendationReason =
@@ -256,40 +309,78 @@ class DefaultRecommender @Inject internal constructor(
             RecommendationReason.Artist(artist)
         }
 
-    private suspend fun remoteForSeed(seed: Track): List<RemoteCandidate> = coroutineScope {
+    /** Radio y "Similar a…": qué sigue después de la canción, y música de su artista, de sus parientes y de su género. */
+    private suspend fun remoteForSeed(seed: Track, queries: Queries): List<RemoteCandidate> = coroutineScope {
         val reason = RecommendationReason.SimilarTo(seed.title, seed.artist)
-        val byArtist = async { seed.artist.takeIf { it.isNotBlank() }?.let { searchArtist(it) }.orEmpty() }
-        val byGenre = async { Genres.classify(seed.genre)?.let { trending(it) }.orEmpty() }
+        val next = async { queries.following(seed) }
+        val byArtist = async { seed.artist.takeIf { it.isNotBlank() }?.let { queries.artist(it) }.orEmpty() }
+        val byGenre = async { Genres.classify(seed.genre)?.let { queries.genre(it) }.orEmpty() }
         val byRelated = async {
-            val names = seed.artist.takeIf {
-                it.isNotBlank()
-            }?.let { guarded { similarArtists.similarTo(it, RELATED_PER_ARTIST) } }.orEmpty()
-            names.flatMap { searchArtist(it) }
+            val names = seed.artist.takeIf { it.isNotBlank() }
+                ?.let { guarded { similarArtists.similarTo(it, RELATED_PER_ARTIST) } }
+                .orEmpty()
+            names.map { name -> async { queries.artist(name) } }.awaitAll().flatten()
         }
-        (byArtist.await() + byRelated.await() + byGenre.await()).filter {
-            it.first.id != seed.id
-        }.map { RemoteCandidate(it.first, it.second, it.third, reason) }
+        val seedKey = SongIdentity.key(seed)
+        CandidateFusion.fuse(
+            listOf(
+                SeedList(reason, FOLLOWING_WEIGHT, next.await()),
+                SeedList(reason, ARTIST_WEIGHT, byArtist.await()),
+                SeedList(reason, RELATED_WEIGHT, byRelated.await()),
+                SeedList(reason, GENRE_WEIGHT, byGenre.await()),
+            ),
+        ).filter { it.track.id != seed.id && SongIdentity.key(it.track) != seedKey }
     }
 
-    /** Resultados de una búsqueda por nombre de artista (todas las fuentes activas), ya guardados con id. */
-    private suspend fun searchArtist(artist: String): List<Triple<Track, Int, Int>> = guarded {
-        val results = catalog.search(artist).bySource.values.flatten()
-        val matching = results.filter { it.artist.key().contains(artist.key()) || artist.key().contains(it.artist.key()) }
-        save(matching.ifEmpty { results }.take(config.remoteCandidatesPerQuery))
-    }
+    /**
+     * Las consultas de una actualización: cada una se hace una sola vez aunque varias listas la pidan (tu artista favorito
+     * puede ser también el de la canción semilla), y solo se guarda lo que se puede recomendar.
+     */
+    private inner class Queries(private val model: TasteModel, private val scope: CoroutineScope) {
+        private val done = ConcurrentHashMap<String, Deferred<List<Track>>>()
 
-    private suspend fun trending(genre: ExploreGenre): List<Triple<Track, Int, Int>> = guarded {
-        // Sin género equivalente en Audius, su lista sería la general (cualquier cosa): ahí solo Jamendo.
-        val sources = catalog.availableSources.first()
-            .filter { (it == TrackSource.AUDIUS && genre.audiusGenre != null) || it == TrackSource.JAMENDO }
-        val tracks = sources.flatMap { source -> guarded { catalog.trending(source, genre) } }
-        save(tracks.take(config.remoteCandidatesPerQuery))
-    }
+        private suspend fun once(key: String, query: suspend () -> List<RemoteTrack>): List<Track> =
+            done.computeIfAbsent(key) { scope.async { guarded { save(query()) } } }.await()
 
-    private suspend fun save(tracks: List<RemoteTrack>): List<Triple<Track, Int, Int>> {
-        if (tracks.isEmpty()) return emptyList()
-        val saved = catalog.save(tracks)
-        return saved.mapIndexed { i, track -> Triple(track, i, saved.size) }
+        /** Lo que las plataformas sugieren después de [seed]. También sirve una de tu teléfono: se busca por su nombre. */
+        suspend fun following(seed: Track): List<Track> = once("next:${seed.id.value}") {
+            coroutineScope {
+                relatedTracks
+                    .map { source -> async { guarded { source.relatedTo(seed, config.remoteCandidatesPerQuery) } } }
+                    .awaitAll()
+                    .flatten()
+            }
+        }
+
+        /** Resultados de una búsqueda por nombre de artista (todas las fuentes activas). */
+        suspend fun artist(artist: String): List<Track> = once("artist:${artist.key()}") {
+            val results = catalog.search(artist).bySource.values.flatten()
+            results.filter { it.artist.key().contains(artist.key()) || artist.key().contains(it.artist.key()) }.ifEmpty { results }
+        }
+
+        suspend fun genre(genre: ExploreGenre): List<Track> = once("genre:${genre.name}") {
+            val available = catalog.availableSources.first()
+            // Sin género equivalente en Audius, su lista sería la general (cualquier cosa): ahí solo Jamendo.
+            val sources = available.filter { (it == TrackSource.AUDIUS && genre.audiusGenre != null) || it == TrackSource.JAMENDO }
+            val trending = sources.flatMap { source -> guarded { catalog.trending(source, genre) } }
+            // YouTube no tiene tendencias por género: se busca.
+            val searched = if (TrackSource.YOUTUBE in available) {
+                guarded { catalog.search(Genres.searchQuery(genre)).bySource[TrackSource.YOUTUBE].orEmpty() }
+            } else {
+                emptyList()
+            }
+            trending + searched
+        }
+
+        /** Ni lo que ya tienes, ni lo que rechazaste, ni lo que no es una canción. */
+        private suspend fun save(tracks: List<RemoteTrack>): List<Track> {
+            val wanted = tracks.filter { track ->
+                Recommendable.allows(track.title, track.durationMs, config) &&
+                    !model.phone.contains(track.title, track.artist) &&
+                    !model.rejects(track.title, track.artist)
+            }.take(config.remoteCandidatesPerQuery)
+            return if (wanted.isEmpty()) emptyList() else catalog.save(wanted).filterNot { it.id in model.disliked }
+        }
     }
 
     private suspend fun <T> guarded(block: suspend () -> List<T>): List<T> = try {
@@ -306,7 +397,7 @@ class DefaultRecommender @Inject internal constructor(
     private companion object {
         val STALE_AFTER = 30.minutes
         val REMOTE_TIMEOUT = 8.seconds
-        const val TOP_ARTISTS = 3
+        const val TOP_ARTISTS = 10
         const val TOP_GENRES = 2
         const val EXPLORE_GENRES = 2
         const val SKIP_FRACTION = 0.5f
@@ -315,5 +406,12 @@ class DefaultRecommender @Inject internal constructor(
         const val RELATED_SOURCES = 2
         const val RELATED_PER_ARTIST = 3
         const val REFRESH_EVERY_PLAYS = 5
+
+        /** Cuánto se confía en cada tipo de consulta al fusionarlas. */
+        const val FOLLOWING_WEIGHT = 1.2f
+        const val ARTIST_WEIGHT = 1f
+        const val RELATED_WEIGHT = 0.7f
+        const val GENRE_WEIGHT = 0.35f
+        const val ARTIST_BASE_CONFIDENCE = 0.5f
     }
 }

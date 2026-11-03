@@ -55,6 +55,7 @@ class StreamChain @Inject constructor(
     private val config: ResilienceConfig,
     private val clock: Clock,
     private val network: NetworkStatus,
+    private val policy: SourcePolicySource,
     @StreamingScope private val scope: CoroutineScope,
 ) : StreamResolver {
 
@@ -92,6 +93,7 @@ class StreamChain @Inject constructor(
     suspend fun resolveCandidates(track: RemoteTrack, background: Boolean = false): List<StreamCandidate> {
         if (!network.canStream.value) throw OfflineException()
         val current = settings.get()
+        scope.launch { policy.refreshIfStale() }
         val chain = health.order(providersFor(track.source, current).map { it.id })
         for (id in chain) {
             val provider = providers.getValue(id)
@@ -99,6 +101,11 @@ class StreamChain @Inject constructor(
         }
         return fallback(track, current, background)
             ?: throw NoStreamException("Ningún plan pudo reproducir ${track.source.key}/${track.sourceId}")
+    }
+
+    /** Lo descargado de este proveedor no era la canción: baja su puntaje para que la próxima vez se pruebe otro. */
+    fun reportBadContent(provider: ProviderId, reason: String) {
+        scope.launch { health.recordFailure(provider, 0, reason) }
     }
 
     override fun lastServed(source: TrackSource, sourceId: String): ResolvedStream? = served[key(source, sourceId)]
@@ -207,11 +214,11 @@ class StreamChain @Inject constructor(
     /** Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. */
     private suspend fun safeResolve(provider: SourceProvider, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate> =
         provider.resolve(track)
-            .filter { UrlPolicy.allows(it.provider, it.url, current) }
+            .filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
             .ifEmpty { throw DisallowedUrlException() }
 
     private fun providersFor(source: TrackSource, current: StreamingSettings): List<SourceProvider> =
-        providers.values.filter { it.id.source == source && it.isEnabled(current) }
+        providers.values.filter { it.id.source == source && it.isEnabled(current) && policy.current.allowsProvider(it.id) }
 
     /** Proveedores que también sirven para buscar (uno por fuente basta para el Plan D). */
     private fun catalogsFor(current: StreamingSettings): List<SourceProvider> = providers.values

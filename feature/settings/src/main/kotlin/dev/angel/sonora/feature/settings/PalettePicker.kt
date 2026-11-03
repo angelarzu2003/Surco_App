@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.theme.Hsl
 import dev.angel.sonora.core.ui.theme.PastelColors
 import dev.angel.sonora.core.ui.theme.PastelPresets
@@ -57,7 +58,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
-import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /** Combinaciones del tema Rosa y "Tu color" (rueda de color). */
 @Composable

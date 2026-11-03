@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.streaming.provider
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.net.get
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -22,7 +23,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 
 /** Servicios públicos de YouTube que mantienen voluntarios. */
-enum class PublicService { INVIDIOUS }
+enum class PublicService { INVIDIOUS, }
 
 /**
  * Plan B sin configurar nada: servidores públicos de Invidious. Se toma la lista oficial del proyecto (más unos
@@ -32,7 +33,11 @@ enum class PublicService { INVIDIOUS }
  * en 2026 ningún servidor público respondía.)
  */
 @Singleton
-class PublicInstances @Inject constructor(private val client: OkHttpClient, private val config: StreamingConfig) {
+class PublicInstances @Inject constructor(
+    private val client: OkHttpClient,
+    private val config: StreamingConfig,
+    private val policy: SourcePolicySource,
+) {
 
     private val mutex = Mutex()
     private val lists = HashMap<PublicService, Pair<Long, List<String>>>()
@@ -64,7 +69,7 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
     }
 
     private suspend fun candidates(service: PublicService): List<String> {
-        val all = list(service)
+        val all = list(service).filter(policy.current::allowsServer)
         val now = System.currentTimeMillis()
         val awake = all.filter { (restingUntil[it] ?: 0) < now }.ifEmpty { all }
         return (listOfNotNull(lastGood[service]?.takeIf { it in awake }) + awake).distinct()
@@ -83,7 +88,8 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
         ) {
             emptyList()
         }
-        val result = (fetched.take(MAX_LISTED) + config.invidiousFallback).distinct()
+        // Una lista aprobada y firmada manda sobre la que publica el proyecto de Invidious.
+        val result = policy.current.approvedServers.ifEmpty { fetched.take(MAX_LISTED) + config.invidiousFallback }.distinct()
         result.forEach(::trust)
         lists[service] = (if (fetched.isEmpty()) now - LIST_TTL_MS + RETRY_LIST_MS else now) to result
         result
@@ -95,7 +101,7 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
             .mapNotNull { entry -> (entry as? JsonArray)?.getOrNull(1) as? JsonObject }
             .filter { it["type"]?.jsonPrimitive?.contentOrNull == "https" && it["api"]?.jsonPrimitive?.booleanOrNull == true }
             .mapNotNull { it["uri"]?.jsonPrimitive?.contentOrNull?.trimEnd('/') }
-    }.filter { it.startsWith("https://") }
+    }.filter { it.startsWith("https://") && isPublicHost(it) }
 
     companion object {
         private const val MAX_TRIES = 3
@@ -116,15 +122,33 @@ class PublicInstances @Inject constructor(private val client: OkHttpClient, priv
 
         /**
          * "https://yt.example.com" → "example.com": el audio suele venir de otro subdominio del mismo servidor. Con
-         * dominios de país de dos partes ("example.co.uk") se toman tres, para no confiar en todo "co.uk".
+         * dominios de país de dos partes ("example.co.uk") se toman tres, para no confiar en todo "co.uk". En un dominio
+         * que muchos comparten se confía solo en el servidor ("yo.duckdns.org", nunca "duckdns.org").
          */
         internal fun registrableDomain(url: String): String? {
             val host = url.toHttpUrlOrNull()?.host ?: return null
             val labels = host.split('.')
+            SHARED_DOMAINS.firstOrNull { host.endsWith(".$it") }?.let { shared ->
+                return labels.takeLast(shared.count { it == '.' } + 2).joinToString(".")
+            }
             val keep = if (labels.size > 2 && labels[labels.size - 2].length <= SHORT_SECOND_LEVEL) 3 else 2
             return labels.takeLast(keep.coerceAtMost(labels.size)).joinToString(".")
         }
 
         private const val SHORT_SECOND_LEVEL = 3
+
+        /** Donde cualquiera puede crear su propio subdominio: ser vecino de un servidor conocido no da confianza. */
+        private val SHARED_DOMAINS = setOf(
+            "duckdns.org", "github.io", "gitlab.io", "pages.dev", "workers.dev", "onrender.com", "netlify.app", "vercel.app",
+            "herokuapp.com", "fly.dev", "web.app", "firebaseapp.com", "deno.dev", "ngrok.io", "ngrok-free.app", "ngrok.app",
+            "trycloudflare.com", "ts.net", "ddns.net", "no-ip.org", "dynv6.net", "freemyip.com", "mooo.com", "nip.io", "sslip.io",
+            "azurewebsites.net", "amazonaws.com", "cloudfront.net", "railway.app", "replit.app", "repl.co", "glitch.me", "koyeb.app",
+        )
+
+        /** Una lista de internet no debe poder mandar a la app a la red local del teléfono. */
+        internal fun isPublicHost(url: String): Boolean {
+            val host = url.toHttpUrlOrNull()?.host ?: return false
+            return '.' in host && !host.endsWith(".local") && !host.endsWith(".internal") && host.last().isLetter() && ':' !in host
+        }
     }
 }

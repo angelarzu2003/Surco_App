@@ -13,8 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 171
-        versionName = "1.7.1"
+        versionCode = 186
+        versionName = "1.8.6"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
@@ -89,6 +89,8 @@ android {
 
 dependencies {
     // Pruebas que usan clases de Android (p. ej. org.json al leer el Release de GitHub).
+    testImplementation(project(":core:testing"))
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
@@ -124,4 +126,10 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    // Versiones con los avisos de seguridad corregidos (OSV); llegan por NewPipe y Media3, que piden unas anteriores.
+    constraints {
+        implementation(libs.jsoup)
+        implementation(libs.guava)
+    }
 }

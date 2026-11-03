@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import android.view.OrientationEventListener
@@ -21,18 +22,17 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import dagger.hilt.android.AndroidEntryPoint
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
-import javax.inject.Inject
-import android.os.Build
-import androidx.lifecycle.Lifecycle
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import java.lang.ref.WeakReference
+import javax.inject.Inject
 
 /**
  * Videos de YouTube (función oculta). Pantalla propia: gira sin recrearse, oculta las barras del sistema en pantalla

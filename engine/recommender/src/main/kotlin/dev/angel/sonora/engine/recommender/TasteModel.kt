@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.recommendation.AudioAnalyzer
+import dev.angel.sonora.core.domain.recommendation.ServedRecommendation
 import dev.angel.sonora.core.domain.recommendation.SignalStore
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
@@ -17,9 +18,12 @@ import dev.angel.sonora.core.domain.recommendation.VectorEngine
 import dev.angel.sonora.core.domain.recommendation.VectorSpace
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
+import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 
 /**
@@ -47,6 +51,14 @@ internal class TasteModel(
     val recentLikes: List<TrackId>,
     val seeds: List<TasteSeed>,
     val nowMs: Long,
+    /** Lo que está en el teléfono: alimenta el gusto, pero no se recomienda mientras haya música en línea. */
+    val phone: PhoneLibrary = PhoneLibrary(emptyList()),
+    /** Lo recomendado hace poco, de lo más nuevo a lo más viejo. */
+    val served: List<ServedRecommendation> = emptyList(),
+    /** Artistas de cada grupo de gusto (por su posición en [clusters]), del que más pesa al que menos. */
+    val clusterArtists: Map<Int, List<String>> = emptyMap(),
+    /** Artistas (ya como claves) de la sesión en curso, para seguirla también con música sin analizar. */
+    val sessionArtists: Set<String> = emptySet(),
 ) : AutoCloseable {
 
     fun position(id: TrackId): Int? = positions[id]
@@ -54,8 +66,54 @@ internal class TasteModel(
     private val maxArtist = artistWeights.values.maxOrNull()?.takeIf { it > 0f } ?: 1f
     private val maxGenre = genreWeights.values.maxOrNull()?.takeIf { it > 0f } ?: 1f
 
-    /** −1…1: cuánto te gusta este artista comparado con tu favorito. */
-    fun artistAffinity(artist: String): Float = ((artistWeights[artist.key()] ?: 0f) / maxArtist).coerceIn(-1f, 1f)
+    /** −1…1: cuánto te gusta este artista comparado con tu favorito. En "A, B" cuenta el que más te gusta. */
+    fun artistAffinity(artist: String): Float {
+        val known = artist.artistKeys().mapNotNull { artistWeights[it] }
+        val weight = known.maxOrNull()?.takeIf { it > 0f } ?: known.minOrNull() ?: 0f
+        return (weight / maxArtist).coerceIn(-1f, 1f)
+    }
+
+    /** Lo que ya rechazaste: "No me gusta" en cualquier fuente y artistas que saltas siempre. */
+    private val dislikedSongs: Set<String> = disliked.mapNotNull { tracks[it] }.mapTo(HashSet()) { SongIdentity.key(it) }
+
+    fun rejects(title: String, artist: String): Boolean =
+        SongIdentity.key(title, artist) in dislikedSongs || artistAffinity(artist) < BLOCKED_AFFINITY
+
+    /**
+     * Artistas por los que buscar música nueva: tus favoritos siempre y el resto sorteado según lo que pesan, así cada
+     * actualización recorre una parte distinta de tu gusto en vez de repetir los mismos tres.
+     */
+    fun sampleArtists(count: Int, random: Random): List<String> {
+        val ranked = artistWeights.entries.filter { it.value > 0f && it.key in displayArtist }.sortedByDescending { it.value }
+        val fixed = ranked.take((count + 1) / 2)
+        val pool = ranked.drop(fixed.size).take(ARTIST_SAMPLE_POOL).toMutableList()
+        val sampled = ArrayList<Map.Entry<String, Float>>()
+        while (sampled.size < count - fixed.size && pool.isNotEmpty()) {
+            var target = random.nextFloat() * pool.sumOf { it.value.toDouble() }.toFloat()
+            val index = pool.indexOfFirst { entry ->
+                target -= entry.value
+                target <= 0f
+            }.takeIf { it >= 0 } ?: pool.lastIndex
+            sampled += pool.removeAt(index)
+        }
+        return (fixed + sampled).mapNotNull { displayArtist[it.key] }
+    }
+
+    /** Canciones de las que pedir "a continuación": lo último que te gustó y lo que más pesa, de artistas distintos. */
+    fun seedTracks(count: Int): List<Track> = recentLikes
+        .plus(weights.entries.filter { it.value > 0f }.sortedByDescending { it.value }.map { it.key })
+        .asSequence()
+        .distinct()
+        .filterNot { it in disliked }
+        .mapNotNull(tracks::get)
+        .filter { it.title.isNotBlank() }
+        .distinctBy { it.artist.key() }
+        .take(count)
+        .toList()
+
+    /** La canción para "Similar a…": la que más te gustó hace poco o, si no, la última que sonó. */
+    fun similarSeed(): Track? = (recentLikes + lastPlayed.entries.sortedByDescending { it.value }.map { it.key })
+        .firstNotNullOfOrNull(tracks::get)
 
     fun genreAffinity(genre: String?): Float = Genres.classify(genre)?.let { ((genreWeights[it] ?: 0f) / maxGenre).coerceIn(-1f, 1f) } ?: 0f
 
@@ -88,7 +146,16 @@ internal class TasteModel(
         /** Con menos canciones con peso positivo todavía no hay perfil (arranque en frío). */
         const val MIN_POSITIVE = 3
 
+        /** Por debajo de esto (comparado con tu favorito) el artista no se recomienda: lo saltas o le diste "No me gusta". */
+        private const val BLOCKED_AFFINITY = -0.25f
+
+        /** De cuántos artistas después de tus favoritos se sortean los demás. */
+        private const val ARTIST_SAMPLE_POOL = 15
+
         fun String.key() = trim().lowercase()
+
+        /** La clave del nombre completo y la de cada persona de "A, B feat. C", en el mismo formato de [key]. */
+        fun String.artistKeys(): Set<String> = setOf(key()) + SongIdentity.artists(this)
     }
 }
 
@@ -111,7 +178,8 @@ internal class TasteModelLoader @Inject constructor(
         val feedback = signals.feedback()
         val weights = Signals.weights(events, feedback, signals.playlistAdds(), signals.downloads(), nowMs, config.signalHalfLife)
         val libraryIds = library.associateBy { it.id }
-        val missing = (weights.keys + events.map { it.trackId }).filterNot(libraryIds::containsKey).distinct()
+        val served = taste.servedSince(nowMs - config.servedMemory.inWholeMilliseconds)
+        val missing = (weights.keys + events.map { it.trackId } + served.map { it.trackId }).filterNot(libraryIds::containsKey).distinct()
         val tracks = libraryIds + libraryRepository.getTracks(missing).associateBy { it.id }
 
         // También las canciones en línea que ya sonaron y se analizaron: forman parte del gusto.
@@ -123,11 +191,9 @@ internal class TasteModelLoader @Inject constructor(
         val seeds = taste.seeds()
         val (artistWeights, genreWeights) = affinities(weights, tracks, seeds)
 
-        val clusters = if (rebuildClusters && space != null) {
-            buildClusters(space, positions, weights, tracks, nowMs).also { taste.replaceClusters(it) }
-        } else {
-            taste.clusters()
-        }
+        val rebuilt = if (rebuildClusters && space != null) buildClusters(space, positions, weights, tracks, nowMs) else null
+        rebuilt?.let { taste.replaceClusters(it.first) }
+        val clusters = rebuilt?.first ?: taste.clusters()
         val live = space?.let { sessionVector(it, positions, events, nowMs) }
         // Sin sesión en curso: el perfil de esta franja horaria (plan: "perfiles por franja horaria").
         val timeOfDay = if (live == null) space?.let { timeOfDayVector(it, positions, events, nowMs) } else null
@@ -156,6 +222,12 @@ internal class TasteModelLoader @Inject constructor(
             recentLikes = feedback.filterValues { it.first == Feedback.LIKE }.entries.sortedByDescending { it.value.second }.map { it.key },
             seeds = seeds,
             nowMs = nowMs,
+            phone = PhoneLibrary(library),
+            served = served,
+            clusterArtists = rebuilt?.second.orEmpty(),
+            sessionArtists = Signals.session(events, nowMs, config.sessionGap, config.sessionSize)
+                .mapNotNull { tracks[it.trackId]?.artist?.takeIf(String::isNotBlank) }
+                .flatMapTo(HashSet()) { it.artistKeys() },
         )
     }
 
@@ -169,7 +241,12 @@ internal class TasteModelLoader @Inject constructor(
         val genreWeights = HashMap<ExploreGenre, Float>()
         weights.forEach { (id, w) ->
             val track = tracks[id] ?: return@forEach
-            if (track.artist.isNotBlank()) artistWeights.merge(track.artist.trim().lowercase(), w, Float::plus)
+            if (track.artist.isNotBlank()) {
+                val full = track.artist.key()
+                artistWeights.merge(full, w, Float::plus)
+                // En "A, B" también suman A y B: lo que oyes con colaboraciones cuenta para cada quien.
+                (track.artist.artistKeys() - full).forEach { artistWeights.merge(it, w * COLLABORATOR_SHARE, Float::plus) }
+            }
             Genres.classify(track.genre)?.let { genreWeights.merge(it, w, Float::plus) }
         }
         // Lo elegido en el primer uso cuenta como un "Me gusta" fresco.
@@ -189,27 +266,29 @@ internal class TasteModelLoader @Inject constructor(
         weights: Map<TrackId, Float>,
         tracks: Map<TrackId, Track>,
         nowMs: Long,
-    ): List<TasteCluster> {
+    ): Pair<List<TasteCluster>, Map<Int, List<String>>> {
         val positive = weights.filter { it.value > 0f && it.key in positions }.entries.sortedBy { it.key.value }
-        if (positive.size < TasteModel.MIN_POSITIVE) return emptyList()
+        if (positive.size < TasteModel.MIN_POSITIVE) return emptyList<TasteCluster>() to emptyMap()
         val indices = positive.map { positions.getValue(it.key) }.toIntArray()
         val clusterWeights = positive.map { it.value }.toFloatArray()
         // Un grupo necesita varias canciones para significar algo: con poca historia hay menos grupos.
         val kMax = minOf(config.maxClusters, (positive.size / MIN_PER_CLUSTER).coerceAtLeast(1))
         val result = space.cluster(indices, clusterWeights, minOf(config.minClusters, kMax), kMax, CLUSTER_SEED)
-        return result.centroids.indices
+        val groups = result.centroids.indices
             .map { c ->
                 val members = positive.filterIndexed { i, _ -> result.assignments[i] == c }
                 val artists = members.groupBy { tracks[it.key]?.artist.orEmpty() }
                     .filterKeys { it.isNotBlank() }
                     .mapValues { (_, list) -> list.sumOf { it.value.toDouble() } }
                     .entries.sortedByDescending { it.value }
-                    .take(LABEL_ARTISTS)
-                    .joinToString(", ") { it.key }
+                    .map { it.key }
                 Triple(result.centroids[c], result.weights[c], artists)
             }
             .sortedByDescending { it.second }
-            .mapIndexed { id, (centroid, weight, label) -> TasteCluster(id, centroid, weight, label, nowMs) }
+        val clusters = groups.mapIndexed { id, (centroid, weight, artists) ->
+            TasteCluster(id, centroid, weight, artists.take(LABEL_ARTISTS).joinToString(", "), nowMs)
+        }
+        return clusters to groups.withIndex().associate { (id, group) -> id to group.third }
     }
 
     /**
@@ -260,6 +339,9 @@ internal class TasteModelLoader @Inject constructor(
         const val CLUSTER_SEED = 20_261_024L
         const val LABEL_ARTISTS = 2
         const val MIN_PER_CLUSTER = 4
+
+        /** Lo que suma cada persona de una colaboración; la canción cuenta entera para el nombre completo. */
+        const val COLLABORATOR_SHARE = 0.5f
     }
 }
 

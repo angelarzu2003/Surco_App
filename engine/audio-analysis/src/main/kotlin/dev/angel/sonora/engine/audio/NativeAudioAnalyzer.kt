@@ -19,10 +19,11 @@ import dev.angel.sonora.engine.rust.analyzePcm
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /**
@@ -42,7 +43,7 @@ class NativeAudioAnalyzer @Inject constructor(
 
     private val platform = PlatformDecoder(context)
 
-    override suspend fun analyze(track: Track): AnalysisResult = withContext(Dispatchers.Default) {
+    override suspend fun analyze(track: Track): AnalysisResult = withContext(LowPriority) {
         unlock.ensure()
         try {
             val features = when {
@@ -150,6 +151,14 @@ class NativeAudioAnalyzer @Inject constructor(
     )
 
     internal companion object {
+        /**
+         * El análisis corre a veces con la app abierta: en un solo hilo de prioridad mínima, para que la interfaz y el audio
+         * tengan siempre el procesador primero.
+         */
+        private val LowPriority = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "sonora-analysis").apply { priority = Thread.MIN_PRIORITY }
+        }.asCoroutineDispatcher()
+
         /** Igual que la ventana del motor en Rust. */
         private const val WINDOW_MS = 30_000L
 

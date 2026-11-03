@@ -138,8 +138,10 @@ data class HomeRecommendations(
     val similarTo: Mix? = null,
     val discoveries: Mix? = null,
     val needsOnboarding: Boolean = false,
-    /** Armadas solo con lo del teléfono mientras responden las fuentes en línea; Inicio las reemplaza al llegar. */
+    /** Las últimas que se recomendaron, mientras responden los catálogos; Inicio las reemplaza al llegar las nuevas. */
     val provisional: Boolean = false,
+    /** Sin red o sin respuesta de los catálogos: se armaron con lo del teléfono en vez de música en línea. */
+    val fromPhone: Boolean = false,
 )
 
 /** Progreso del análisis de audio (Tus datos). */

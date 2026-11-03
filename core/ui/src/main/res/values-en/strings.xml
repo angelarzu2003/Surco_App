@@ -31,7 +31,6 @@
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="action_drag_handle">Drag to reorder</string>
-    <string name="action_grant_permission">Allow access</string>
     <string name="action_open_app_settings">Open app settings</string>
     <string name="action_rescan">Rescan</string>
     <string name="action_sort">Sort</string>
@@ -59,7 +58,7 @@
     <string name="home_recently_added">Recently added</string>
     <string name="home_your_playlists">Your playlists</string>
     <string name="home_empty_title">No music yet</string>
-    <string name="home_empty_message">Copy music to your phone and it will show up here.</string>
+    <string name="home_empty_message">Search for music online, or give access to your music in Library → Folders.</string>
 
     <!-- Library -->
     <string name="library_playlists">Playlists</string>
@@ -152,9 +151,6 @@
     <string name="settings_version">Version %s</string>
 
     <!-- Permissions -->
-    <string name="permission_title">Your music, on your phone</string>
-    <string name="permission_message">Sonora needs the “Music and audio” permission to see your songs. Nothing else.</string>
-    <string name="permission_denied_message">The permission is off. Turn it on in Settings → Permissions → Music and audio.</string>
 
     <!-- Streaming -->
     <string name="nav_explore">Explore</string>
@@ -335,6 +331,7 @@
     <string name="reason_popular">Popular now</string>
     <string name="home_for_you">For you</string>
     <string name="home_your_mixes">Your mixes</string>
+    <string name="home_recommendations_from_phone">Can’t reach the catalogs: music from your phone for now.</string>
     <string name="home_mix_number">Mix %d</string>
     <string name="home_similar_to">Similar to %s</string>
     <string name="home_discoveries">Discoveries</string>
@@ -535,6 +532,8 @@
     <string name="link_import_offline">No connection: connect to import the playlist.</string>
     <string name="link_import_unreadable">Couldn\'t read the playlist: it may be private or gone.</string>
     <string name="link_import_empty">None of its songs were found.</string>
+    <string name="settings_public_servers">Volunteer servers (Invidious)</string>
+    <string name="settings_public_servers_desc">Used when YouTube does not respond directly. These servers see which song you request</string>
     <string name="settings_innertube">Plan C · Direct YouTube</string>
     <string name="settings_innertube_desc">Asks YouTube for the audio like the iPhone app; no third-party servers</string>
     <string name="provider_innertube">C · Direct YouTube</string>
@@ -543,6 +542,21 @@
     <string name="artwork_picker_failed">Couldn\'t search: check your connection.</string>
     <string name="artwork_picker_empty">No results: try another name.</string>
     <string name="artwork_picker_action">Choose</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_summary">Save your likes and playlists on this phone</string>
+    <string name="backup_save_device">Save backup on this phone</string>
+    <string name="backup_save_device_desc">In Downloads/Sonora. It stays there even if you uninstall the app. Does not include history, settings or downloads</string>
+    <string name="restore_offer_title">Already used Sonora?</string>
+    <string name="restore_offer_message">If you saved a backup, choose the sonora-respaldo.json file to get your likes and playlists back. We only ask this once; later you can do it in Settings → Your data.</string>
+    <string name="restore_offer_choose">Choose backup</string>
+    <string name="restore_offer_skip">Start fresh</string>
+    <string name="restore_folder_title">Access to your music is missing</string>
+    <plurals name="restore_folder_message">
+        <item quantity="one">The backup has %d song from your phone. Give access to your music so it stays in your playlists.</item>
+        <item quantity="other">The backup has %d songs from your phone. Give access to your music so they stay in your playlists.</item>
+    </plurals>
+    <string name="restore_folder_choose">Give access</string>
+    <string name="restore_folder_skip">Online songs only</string>
     <string name="backup_export">Export likes and playlists</string>
     <string name="backup_export_desc">To move them to another Sonora version or phone</string>
     <string name="backup_import">Import likes and playlists</string>
@@ -576,6 +590,7 @@
     <string name="backup_auto_off">Off · choose a folder to turn it on</string>
     <string name="backup_now">Back up now</string>
     <string name="update_available">New version: %s</string>
+    <string name="update_later">Later</string>
     <string name="update_open">Update</string>
     <string name="update_hint">Tap to download and install</string>
     <string name="videos_title">Videos</string>
@@ -636,8 +651,55 @@
     <string name="videos_download_joining">Joining picture and sound…</string>
     <string name="videos_download_done">Video downloaded · tap to watch</string>
     <string name="videos_download_failed">Couldn\'t download the video</string>
-    <string name="update_downloading_start">Downloading the update…</string>
+    <string name="update_installing">Installing… when it finishes, tap the notice to open it</string>
+    <string name="update_done_title">Sonora was updated</string>
+    <string name="update_done_text">Tap to open it</string>
     <string name="update_downloading">Downloading… %d %%</string>
     <string name="update_permission">Allow Sonora to install apps, then tap Update again</string>
     <string name="update_failed">Couldn\'t download the update</string>
+    <string name="settings_performance">Performance</string>
+    <string name="settings_performance_auto">Automatic</string>
+    <string name="settings_performance_auto_on">Eco mode on: this phone is low on memory.</string>
+    <string name="settings_performance_auto_off">All effects: this phone has plenty of memory.</string>
+    <string name="settings_performance_eco">Eco mode</string>
+    <string name="settings_performance_eco_desc">Smoother and easier on the battery: no glass effect, blurred backgrounds or transitions. Audio analysis waits until the phone is charging.</string>
+    <string name="settings_performance_full">All effects</string>
+    <string name="settings_performance_full_desc">Liquid glass and animations even on a modest phone.</string>
+    <string name="folders_setup_title">Your music folders</string>
+    <string name="folders_setup_body">Give Sonora access and you will see every folder with music on your phone here. Open the one you want and pick the song.</string>
+    <string name="folders_setup_pick">I\'d rather choose a single folder</string>
+    <string name="folders_setup_phone">Give access to my music</string>
+    <string name="folders_manage_title">Music folders</string>
+    <string name="folders_manage">Manage</string>
+    <string name="folders_add">Add folder</string>
+    <string name="folders_rescan">Look for new songs</string>
+    <string name="folders_summary_none">No folder chosen</string>
+    <string name="folders_summary_phone">All the music on your phone</string>
+    <string name="folders_volume_internal">Phone</string>
+    <string name="folders_volume_sd">SD card</string>
+    <string name="folders_volume_other">Other location</string>
+    <string name="folders_access_lost">No access: choose it again</string>
+    <string name="folders_repick">Choose again</string>
+    <string name="folders_remove">Remove</string>
+    <string name="folders_remove_title">Remove “%1$s”?</string>
+    <string name="folders_remove_body">Its songs leave your library and playlists. The files stay on your phone.</string>
+    <string name="folders_phone_row">All the music on your phone</string>
+    <string name="folders_phone_row_desc">Android permission on. Remove it in your phone’s settings.</string>
+    <string name="folders_open_settings">Phone settings</string>
+    <string name="folders_reading">Reading songs: %1$d of %2$d</string>
+    <string name="folders_songs_here">Songs in this folder</string>
+    <string name="folders_up">Up one level</string>
+    <string name="folder_name_music">Music</string>
+    <string name="folder_name_download">Downloads</string>
+    <string name="folder_name_recordings">Recordings</string>
+    <string name="folder_name_podcasts">Podcasts</string>
+    <string name="folder_name_audiobooks">Audiobooks</string>
+    <plurals name="count_music_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="count_subfolders">
+        <item quantity="one">%d subfolder</item>
+        <item quantity="other">%d subfolders</item>
+    </plurals>
 </resources>

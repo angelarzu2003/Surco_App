@@ -63,8 +63,11 @@ internal class ChunkedDataSource(private val upstream: DataSource, private val c
     /** Queda algo por leer: en el trozo abierto o en el siguiente (que se abre aquí). */
     private fun hasMore(): Boolean = when {
         remaining == 0L -> false
+
         chunkLeft > 0L -> true
+
         lastChunk -> false
+
         else -> {
             upstream.close()
             openChunk()

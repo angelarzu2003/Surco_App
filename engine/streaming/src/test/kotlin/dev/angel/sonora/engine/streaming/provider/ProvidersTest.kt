@@ -8,6 +8,8 @@ import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.FakeDeviceIntegrity
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.engine.streaming.chain.OpenSourcePolicy
+import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -19,7 +21,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 
 /** Contrato con cada API: respuestas grabadas (forma real de oct. 2026) servidas por MockWebServer. */
 class ProvidersTest {
@@ -166,7 +167,7 @@ class ProvidersTest {
             client,
             CurrentSettings(settings, integrity),
             settings,
-            PublicInstances(client, config),
+            PublicInstances(client, config, OpenSourcePolicy),
         ).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
 
         assertEquals(160, candidates.single().bitrateKbps)
@@ -214,7 +215,8 @@ class ProvidersTest {
             ]}
             """.trimIndent(),
         )
-        val provider = YtDlpProvider(client, CurrentSettings(settings, integrity), settings, PublicInstances(client, publicConfig))
+        val provider =
+            YtDlpProvider(client, CurrentSettings(settings, integrity), settings, PublicInstances(client, publicConfig, OpenSourcePolicy))
         assertTrue(provider.isEnabled(settings.current.value.streaming))
 
         val candidate = provider.resolve(remote(TrackSource.YOUTUBE, "imCd-m32oAs")).single()
@@ -227,14 +229,26 @@ class ProvidersTest {
 
     @Test
     fun `audio from public servers is accepted only from their own domains`() {
-        PublicInstances(client, StreamingConfig()) // registra los servidores conocidos
+        PublicInstances(client, StreamingConfig(), OpenSourcePolicy) // registra los servidores conocidos
         val automatic = StreamingSettings(ytDlpUrl = "")
         assertTrue(UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/videoplayback?a=1", automatic))
         assertTrue(!UrlPolicy.allows(ProviderId.YTDLP, "https://malicioso.example/a.webm", automatic))
         // Con servicio propio, solo YouTube.
-        assertTrue(!UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/v", automatic.copy(ytDlpUrl = "https://pc.ts.net")))
+        assertTrue(
+            !UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/v", automatic.copy(ytDlpUrl = "https://pc.ts.net")),
+        )
         assertEquals("example.co.uk", PublicInstances.registrableDomain("https://inv.example.co.uk"))
         assertEquals("example.com", PublicInstances.registrableDomain("https://yt.example.com"))
+    }
+
+    @Test
+    fun `the volunteer switch turns off plan B only when there is no own service`() {
+        val instances = PublicInstances(client, StreamingConfig(), OpenSourcePolicy)
+        val provider = ConsentedYtDlpProvider(YtDlpProvider(client, CurrentSettings(settings, integrity), settings, instances))
+        assertTrue("encendido por defecto, como hasta ahora", provider.isEnabled(StreamingSettings()))
+        assertTrue(!provider.isEnabled(StreamingSettings(publicServersAllowed = false)))
+        assertTrue(provider.isEnabled(StreamingSettings(publicServersAllowed = false, ytDlpUrl = "https://pc.ts.net")))
+        assertEquals(ProviderId.YTDLP, provider.id)
     }
 
     private companion object {

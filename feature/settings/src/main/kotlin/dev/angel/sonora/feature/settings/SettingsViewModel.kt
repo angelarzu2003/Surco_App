@@ -7,23 +7,26 @@ import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.MusicFolder
+import dev.angel.sonora.core.domain.model.PerformanceMode
+import dev.angel.sonora.core.domain.model.ScanProgress
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.repository.UpdateNotice
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.domain.repository.UpdateNotice
-import dev.angel.sonora.core.domain.repository.AppUpdate
-import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
@@ -32,6 +35,8 @@ data class SettingsUiState(
     val folders: List<FolderSummary> = emptyList(),
 )
 
+// Una función de una línea por cada ajuste de la pantalla: separarlas no aclararía nada.
+@Suppress("TooManyFunctions")
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
@@ -64,6 +69,10 @@ class SettingsViewModel @Inject constructor(
         scanner.availableFolders,
     ) { settings, scan, count, folders -> SettingsUiState(settings, scan, count, folders) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
+
+    fun setPerformanceMode(mode: PerformanceMode) {
+        viewModelScope.launch { settingsRepository.setPerformanceMode(mode) }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
@@ -119,6 +128,22 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun findArtwork() = artworkFixer.start()
+
+    val musicFolders: StateFlow<List<MusicFolder>> = scanner.musicFolders
+    val phoneAccess: StateFlow<Boolean> = scanner.phoneAccess
+    val scanProgress: StateFlow<ScanProgress?> = scanner.scanProgress
+
+    fun addFolder(uri: String) {
+        viewModelScope.launch { scanner.addFolder(uri) }
+    }
+
+    fun removeFolder(uri: String) {
+        viewModelScope.launch { scanner.removeFolder(uri) }
+    }
+
+    fun replaceFolder(old: String, new: String) {
+        viewModelScope.launch { scanner.replaceFolder(old, new) }
+    }
 
     fun rescan() {
         viewModelScope.launch { scanner.scan() }

@@ -97,13 +97,7 @@ data class WatchedVideo(val video: VideoResult, val positionMs: Long, val watche
 }
 
 /** Qué descargar: la imagen y el sonido elegidos se unen en un solo archivo. */
-data class VideoDownloadRequest(
-    val id: String,
-    val title: String,
-    val channel: String,
-    val video: VideoStream,
-    val audio: VideoAudio,
-)
+data class VideoDownloadRequest(val id: String, val title: String, val channel: String, val video: VideoStream, val audio: VideoAudio)
 
 /** Reconoce un video de YouTube en un enlace o texto compartido. */
 object VideoLinks {

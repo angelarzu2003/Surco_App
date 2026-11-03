@@ -5,9 +5,9 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
 import dev.angel.sonora.core.domain.repository.VideoSource
+import dev.angel.sonora.core.domain.streaming.SourceProvider
 
 @Module
 @InstallIn(SingletonComponent::class)

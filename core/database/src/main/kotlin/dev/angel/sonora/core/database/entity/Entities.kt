@@ -231,6 +231,8 @@ data class PlaylistArtwork(val playlistId: Long, val artworkUri: String)
 
 data class EntryPosition(val entryId: Long, val position: Double)
 
+data class LocalTrackRow(val id: Long, val sourceId: String, val uri: String, val folder: String?, val sizeBytes: Long?)
+
 data class SourceIdPair(val id: Long, val sourceId: String)
 
 /**

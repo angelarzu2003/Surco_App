@@ -1,36 +1,36 @@
 package dev.angel.sonora.engine.youtube
 
+import dev.angel.sonora.core.domain.model.AudioKind
 import dev.angel.sonora.core.domain.model.VideoAudio
+import dev.angel.sonora.core.domain.model.VideoChapter
 import dev.angel.sonora.core.domain.model.VideoDetails
 import dev.angel.sonora.core.domain.model.VideoLinks
+import dev.angel.sonora.core.domain.model.VideoPage
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.VideoStream
+import dev.angel.sonora.core.domain.model.VideoSubtitle
+import dev.angel.sonora.core.domain.model.VideoText
 import dev.angel.sonora.core.domain.repository.VideoSource
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.stream.Description
+import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
-import dev.angel.sonora.core.domain.model.AudioKind
-import org.schabi.newpipe.extractor.stream.AudioStream
-import dev.angel.sonora.core.domain.model.VideoPage
-import dev.angel.sonora.core.domain.model.VideoSubtitle
-import dev.angel.sonora.core.domain.model.VideoChapter
-import org.schabi.newpipe.extractor.InfoItem
-import org.schabi.newpipe.extractor.ListExtractor
-import org.schabi.newpipe.extractor.Page
-import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.SubtitlesStream
-import dev.angel.sonora.core.domain.model.VideoText
-import org.schabi.newpipe.extractor.localization.Localization
 
 /**
  * Videos de YouTube con NewPipe (el mismo motor del Plan A). YouTube entrega la imagen y el sonido por separado en

@@ -17,9 +17,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * Plan B. Con la dirección configurada, el servicio `tools/ytdlp-service` corriendo en tu PC, alcanzable por

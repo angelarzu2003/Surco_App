@@ -16,6 +16,7 @@ import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
 
 /**
  * Destino de navegación que se desvanece al entrar y salir sin dibujarse en una capa aparte.
@@ -42,6 +43,7 @@ fun NavGraphBuilder.screen(
  */
 @Composable
 fun Modifier.fadeWithoutLayer(scope: AnimatedVisibilityScope, durationMs: Int = SCREEN_FADE_MS): Modifier {
+    if (LocalEcoMode.current) return this
     val alpha by scope.transition.animateFloat(
         transitionSpec = { tween(durationMs, easing = FastOutSlowInEasing) },
         label = "fade-without-layer",

@@ -41,6 +41,7 @@ import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.EmptyState
+import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.format.formatKhz
 import dev.angel.sonora.core.ui.format.formatMegabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -51,7 +52,6 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.component.SkeletonTrackList
 
 /**
  * "Buscar canción y opciones de calidad" del plan: todas las versiones encontradas, la mejor arriba y resaltada,

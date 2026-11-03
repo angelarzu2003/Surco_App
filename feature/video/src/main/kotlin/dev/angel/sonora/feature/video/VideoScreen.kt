@@ -1,7 +1,12 @@
 package dev.angel.sonora.feature.video
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -31,14 +37,8 @@ import dev.angel.sonora.core.domain.model.SkipCategory
 import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.format.formatDuration
-import kotlinx.coroutines.delay
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import dev.angel.sonora.feature.video.download.DownloadOption
+import kotlinx.coroutines.delay
 
 /**
  * Búsqueda o video abierto. Pantalla completa: al girar el teléfono, o con el botón del reproductor (que gira la

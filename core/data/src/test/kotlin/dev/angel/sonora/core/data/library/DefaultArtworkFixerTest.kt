@@ -44,9 +44,15 @@ class DefaultArtworkFixerTest : DatabaseTest() {
             asked += query.title
             return when {
                 query.title == "Judas" -> SongMatch("Judas", "Lady Gaga", "Born This Way", "https://cdn/born-this-way.jpg")
-                query.title.contains("caravan_palace_aftermath") -> SongMatch("Aftermath", "Caravan Palace", "<|°_°|>", "https://cdn/robot-face.jpg")
+
+                query.title.contains(
+                    "caravan_palace_aftermath",
+                ) -> SongMatch("Aftermath", "Caravan Palace", "<|°_°|>", "https://cdn/robot-face.jpg")
+
                 query.title == "Sin red" || query.title.startsWith("Caída") -> throw IOException("sin red")
+
                 query.title == "Respuesta rara" -> throw IllegalArgumentException("JSON inesperado")
+
                 else -> null
             }
         }
@@ -87,8 +93,20 @@ class DefaultArtworkFixerTest : DatabaseTest() {
             entity("1", title = "Judas", album = "Born This Way").copy(artworkUri = "content://albumart/1"),
             entity("2", title = "y2mate.com - caravan_palace_aftermath_imCd-m32oAs", artist = "", album = "Download", folder = "Download/")
                 .copy(artworkUri = "content://albumart/9"),
-            entity("3", title = "Mix A 120", artist = "", album = "Download", folder = "Download/").copy(artworkUri = "content://albumart/9"),
-            entity("4", title = "Nota de voz", artist = "", album = "Download", folder = "Download/").copy(artworkUri = "content://albumart/9"),
+            entity(
+                "3",
+                title = "Mix A 120",
+                artist = "",
+                album = "Download",
+                folder = "Download/",
+            ).copy(artworkUri = "content://albumart/9"),
+            entity(
+                "4",
+                title = "Nota de voz",
+                artist = "",
+                album = "Download",
+                folder = "Download/",
+            ).copy(artworkUri = "content://albumart/9"),
             entity("5", title = "Con carátula", album = "Su álbum").copy(artworkUri = "content://albumart/5"),
         )
         sync.replace(scanned)

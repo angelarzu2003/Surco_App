@@ -31,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
 import kotlinx.coroutines.delay
 
@@ -54,19 +57,19 @@ fun Modifier.skeleton(shape: Shape = RoundedCornerShape(SMALL_CORNER)): Modifier
     val context = LocalContext.current
     val animate = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     val base = MaterialTheme.colorScheme.onBackground
-    val alpha = if (animate) {
+    if (animate && !LocalEcoMode.current) {
         val pulse = rememberInfiniteTransition(label = "skeleton")
-        val value by pulse.animateFloat(
+        val alpha by pulse.animateFloat(
             initialValue = LOW_ALPHA,
             targetValue = HIGH_ALPHA,
             animationSpec = infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse),
             label = "skeleton-alpha",
         )
-        value
+        // El latido se lee al dibujar: una lista llena de portadas cargando no se recompone en cada cuadro.
+        drawBehind { drawOutline(shape.createOutline(size, layoutDirection, this), base.copy(alpha = alpha)) }
     } else {
-        LOW_ALPHA
+        background(base.copy(alpha = LOW_ALPHA), shape)
     }
-    background(base.copy(alpha = alpha), shape)
 }
 
 /**

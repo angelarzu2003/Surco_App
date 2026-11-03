@@ -31,7 +31,6 @@
     <string name="action_move_up">Mover arriba</string>
     <string name="action_move_down">Mover abajo</string>
     <string name="action_drag_handle">Arrastrar para reordenar</string>
-    <string name="action_grant_permission">Permitir acceso</string>
     <string name="action_open_app_settings">Abrir ajustes de la app</string>
     <string name="action_rescan">Volver a escanear</string>
     <string name="action_sort">Ordenar</string>
@@ -61,7 +60,7 @@
     <string name="home_recently_added">Agregadas recientemente</string>
     <string name="home_your_playlists">Tus listas</string>
     <string name="home_empty_title">Aún no hay música</string>
-    <string name="home_empty_message">Copia música a tu teléfono y aparecerá aquí.</string>
+    <string name="home_empty_message">Busca música en línea, o da acceso a tu música en Biblioteca → Carpetas.</string>
 
     <!-- Biblioteca -->
     <string name="library_playlists">Listas</string>
@@ -156,9 +155,6 @@
     <string name="settings_version">Versión %s</string>
 
     <!-- Permisos -->
-    <string name="permission_title">Tu música, en tu teléfono</string>
-    <string name="permission_message">Sonora necesita el permiso “Música y audio” para ver tus canciones. Nada más.</string>
-    <string name="permission_denied_message">El permiso está desactivado. Actívalo en Ajustes → Permisos → Música y audio.</string>
 
     <!-- Streaming -->
     <string name="nav_explore">Explorar</string>
@@ -339,6 +335,7 @@
     <string name="reason_popular">Popular ahora</string>
     <string name="home_for_you">Para ti</string>
     <string name="home_your_mixes">Tus mixes</string>
+    <string name="home_recommendations_from_phone">Sin conexión con los catálogos: por ahora, música de tu teléfono.</string>
     <string name="home_mix_number">Mix %d</string>
     <string name="home_similar_to">Similar a %s</string>
     <string name="home_discoveries">Descubrimientos</string>
@@ -543,6 +540,8 @@
     <string name="link_import_offline">Sin conexión: conéctate para importar la lista.</string>
     <string name="link_import_unreadable">No se pudo leer la lista: puede ser privada o ya no existir.</string>
     <string name="link_import_empty">No se encontró ninguna de sus canciones.</string>
+    <string name="settings_public_servers">Servidores de voluntarios (Invidious)</string>
+    <string name="settings_public_servers_desc">Se usan si YouTube no responde de forma directa. Esos servidores ven qué canción pides</string>
     <string name="settings_innertube">Plan C · YouTube directo</string>
     <string name="settings_innertube_desc">Pide el audio a YouTube como la app de iPhone; sin servidores de terceros</string>
     <string name="provider_innertube">C · YouTube directo</string>
@@ -551,6 +550,21 @@
     <string name="artwork_picker_failed">No se pudo buscar: revisa tu conexión.</string>
     <string name="artwork_picker_empty">Sin resultados: prueba con otro nombre.</string>
     <string name="artwork_picker_action">Elegir</string>
+    <string name="settings_backup">Respaldo</string>
+    <string name="settings_backup_summary">Guarda tus Me gusta y listas en este teléfono</string>
+    <string name="backup_save_device">Guardar respaldo en este teléfono</string>
+    <string name="backup_save_device_desc">En Descargas/Sonora. Sigue ahí aunque desinstales la app. No incluye historial, ajustes ni descargas</string>
+    <string name="restore_offer_title">¿Ya usabas Sonora?</string>
+    <string name="restore_offer_message">Si guardaste un respaldo, elige el archivo sonora-respaldo.json para recuperar tus Me gusta y listas. Solo te lo preguntamos esta vez; después puedes hacerlo en Ajustes → Tus datos.</string>
+    <string name="restore_offer_choose">Elegir respaldo</string>
+    <string name="restore_offer_skip">Empezar de cero</string>
+    <string name="restore_folder_title">Falta el acceso a tu música</string>
+    <plurals name="restore_folder_message">
+        <item quantity="one">El respaldo trae %d canción de tu teléfono. Da acceso a tu música para no perderla de tus listas.</item>
+        <item quantity="other">El respaldo trae %d canciones de tu teléfono. Da acceso a tu música para no perderlas de tus listas.</item>
+    </plurals>
+    <string name="restore_folder_choose">Dar acceso</string>
+    <string name="restore_folder_skip">Solo las de internet</string>
     <string name="backup_export">Exportar Me gusta y listas</string>
     <string name="backup_export_desc">Para pasarlos a otra versión de Sonora o a otro teléfono</string>
     <string name="backup_import">Importar Me gusta y listas</string>
@@ -584,6 +598,7 @@
     <string name="backup_auto_off">Apagada · elige una carpeta para activarla</string>
     <string name="backup_now">Hacer una copia ahora</string>
     <string name="update_available">Versión nueva: %s</string>
+    <string name="update_later">Más tarde</string>
     <string name="update_open">Actualizar</string>
     <string name="update_hint">Toca para descargar e instalar</string>
     <string name="videos_title">Videos</string>
@@ -644,8 +659,57 @@
     <string name="videos_download_joining">Uniendo imagen y sonido…</string>
     <string name="videos_download_done">Video descargado · toca para verlo</string>
     <string name="videos_download_failed">No se pudo descargar el video</string>
-    <string name="update_downloading_start">Descargando la actualización…</string>
+    <string name="update_installing">Instalando… al terminar, toca el aviso para abrirla</string>
+    <string name="update_done_title">Sonora se actualizó</string>
+    <string name="update_done_text">Toca para abrirla</string>
     <string name="update_downloading">Descargando… %d %%</string>
-    <string name="update_permission">Permite que Sonora instale apps y vuelve a tocar Actualizar</string>
+    <string name="update_permission">Permite que Sonora instale apps y vuelve a tocar Actualizar (solo la primera vez)</string>
     <string name="update_failed">No se pudo descargar la actualización</string>
+    <string name="settings_performance">Rendimiento</string>
+    <string name="settings_performance_auto">Automático</string>
+    <string name="settings_performance_auto_on">Modo Eco activo: este teléfono tiene poca memoria.</string>
+    <string name="settings_performance_auto_off">Todos los efectos: este teléfono tiene memoria de sobra.</string>
+    <string name="settings_performance_eco">Modo Eco</string>
+    <string name="settings_performance_eco_desc">Más fluidez y menos batería: sin efecto de vidrio, fondos difuminados ni transiciones. El análisis de audio espera a que cargues el teléfono.</string>
+    <string name="settings_performance_full">Todos los efectos</string>
+    <string name="settings_performance_full_desc">Vidrio líquido y animaciones aunque el teléfono sea modesto.</string>
+    <string name="folders_setup_title">Tus carpetas de música</string>
+    <string name="folders_setup_body">Dale acceso a Sonora y aquí verás todas las carpetas con música de tu teléfono. Entra en la que quieras y elige la canción.</string>
+    <string name="folders_setup_pick">Prefiero elegir una sola carpeta</string>
+    <string name="folders_setup_phone">Dar acceso a mi música</string>
+    <string name="folders_manage_title">Carpetas de música</string>
+    <string name="folders_manage">Administrar</string>
+    <string name="folders_add">Agregar carpeta</string>
+    <string name="folders_rescan">Buscar canciones nuevas</string>
+    <string name="folders_summary_none">Ninguna carpeta elegida</string>
+    <string name="folders_summary_phone">Toda la música del teléfono</string>
+    <string name="folders_volume_internal">Teléfono</string>
+    <string name="folders_volume_sd">Tarjeta SD</string>
+    <string name="folders_volume_other">Otra ubicación</string>
+    <string name="folders_access_lost">Sin acceso: vuelve a elegirla</string>
+    <string name="folders_repick">Volver a elegir</string>
+    <string name="folders_remove">Quitar</string>
+    <string name="folders_remove_title">¿Quitar “%1$s”?</string>
+    <string name="folders_remove_body">Sus canciones salen de tu biblioteca y de tus listas. Los archivos siguen en tu teléfono.</string>
+    <string name="folders_phone_row">Toda la música del teléfono</string>
+    <string name="folders_phone_row_desc">Permiso de Android activo. Se quita en los ajustes del teléfono.</string>
+    <string name="folders_open_settings">Ajustes del teléfono</string>
+    <string name="folders_reading">Leyendo canciones: %1$d de %2$d</string>
+    <string name="folders_songs_here">Canciones de esta carpeta</string>
+    <string name="folders_up">Subir un nivel</string>
+    <string name="folder_name_music">Música</string>
+    <string name="folder_name_download">Descargas</string>
+    <string name="folder_name_recordings">Grabaciones</string>
+    <string name="folder_name_podcasts">Podcasts</string>
+    <string name="folder_name_audiobooks">Audiolibros</string>
+    <plurals name="count_music_folders">
+        <item quantity="one">%d carpeta</item>
+        <item quantity="many">%d carpetas</item>
+        <item quantity="other">%d carpetas</item>
+    </plurals>
+    <plurals name="count_subfolders">
+        <item quantity="one">%d subcarpeta</item>
+        <item quantity="many">%d subcarpetas</item>
+        <item quantity="other">%d subcarpetas</item>
+    </plurals>
 </resources>

@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.ui
 
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -64,7 +64,8 @@ class ComponentScreenshotTest {
     fun pink() = capture("rosa", AppSettings(themeMode = ThemeMode.PINK))
 
     @Test
-    fun customColor() = capture("tu-color", AppSettings(themeMode = ThemeMode.PINK, pastelPalette = PastelPresets.CUSTOM, customColor = CUSTOM_COLOR))
+    fun customColor() =
+        capture("tu-color", AppSettings(themeMode = ThemeMode.PINK, pastelPalette = PastelPresets.CUSTOM, customColor = CUSTOM_COLOR))
 
     private fun capture(name: String, settings: AppSettings) {
         captureRoboImage("src/test/screenshots/componentes-$name.png") {
@@ -93,7 +94,8 @@ class ComponentScreenshotTest {
                 GlassChip(selected = true, onClick = {}, label = "Canciones")
                 GlassChip(selected = false, onClick = {}, label = "Álbumes")
             }
-            SonoraTextField(value = "Mi lista", onValueChange = {}, label = { Text("Nombre") }, modifier = Modifier.padding(horizontal = 20.dp))
+            SonoraTextField(value = "Mi lista", onValueChange = {
+            }, label = { Text("Nombre") }, modifier = Modifier.padding(horizontal = 20.dp))
             GlassCard {
                 TrackRow(testTrack(1, title = "Aftermath", artist = "Caravan Palace"), onClick = {}, onMoreClick = {}, isCurrent = true)
                 TrackRow(testTrack(2, title = "Luz de neón", artist = "Faros"), onClick = {}, onMoreClick = {})

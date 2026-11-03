@@ -3,6 +3,8 @@ package dev.angel.sonora.core.data.library
 import androidx.room.withTransaction
 import dev.angel.sonora.core.database.SonoraDatabase
 import dev.angel.sonora.core.database.dao.TrackDao
+import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
+import dev.angel.sonora.core.database.entity.LocalTrackRow
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.ScanState
@@ -12,36 +14,73 @@ import javax.inject.Inject
 /**
  * Deja la tabla de canciones locales igual a lo que hay en el teléfono, en una sola transacción:
  * conserva los ids de las que ya estaban (así no se pierden listas ni historial), agrega las nuevas
- * y borra las que ya no existen.
+ * y borra las que ya no existen. El mismo archivo visto por otra vía (antes por el permiso de Android, ahora por una
+ * carpeta elegida) se reconoce por su carpeta y su tamaño: sigue siendo la misma canción para las listas y el historial.
+ *
+ * [unreachable]: canciones que no se pudieron ver esta vez pero no desaparecieron (sin permiso por el momento o en una
+ * carpeta sin acceso): se conservan.
  */
 class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private val trackDao: TrackDao) {
-    suspend fun replace(scanned: List<TrackEntity>): ScanState.Done = db.withTransaction {
+    suspend fun replace(scanned: List<TrackEntity>, unreachable: (uri: String) -> Boolean = { false }): ScanState.Done =
+        db.withTransaction { sync(scanned, unreachable) }
+
+    private suspend fun sync(scanned: List<TrackEntity>, unreachable: (uri: String) -> Boolean): ScanState.Done {
         val source = TrackSource.LOCAL.key
-        val existing = trackDao.idsForSource(source).associate { it.sourceId to it.id }
-        // La carátula que eligió "Buscar carátulas" gana a la de MediaStore (null = la de Sonora), y el nombre original
-        // que encontró, al del archivo.
+        val rows = trackDao.localRows(source)
+        val existing = rows.associate { it.sourceId to it.id }
+        val seen = scanned.mapTo(HashSet()) { it.sourceId }
+        val missing = rows.filter { it.sourceId !in seen && !unreachable(it.uri) }
+        val movable = missing.filter { it.folder != null && it.sizeBytes != null }
+            .groupByTo(HashMap()) { signature(it.folder, it.sizeBytes) }
+            .mapValues { it.value.toMutableList() }
+        val moved = HashSet<Long>()
         val overrides = trackDao.artworkOverrides().associateBy { it.sourceId }
         val withIds = scanned.map { track ->
-            val override = overrides[track.sourceId]
-            track.copy(
-                id = existing[track.sourceId] ?: 0,
-                artworkUri = if (override != null) override.artworkUri else track.artworkUri,
-                title = override?.title ?: track.title,
-                artist = override?.artist ?: track.artist,
-                album = override?.album ?: track.album,
-            )
+            val previous = if (track.sourceId in existing) null else movable[signature(track.folder, track.sizeBytes)]?.takeSamePath(track)
+            previous?.let { moved += it.id }
+            val inherited = previous?.let { overrides[it.sourceId] }
+            inherited?.let { trackDao.upsertArtworkOverride(it.copy(sourceId = track.sourceId)) }
+            track.withOverride(overrides[track.sourceId] ?: inherited).copy(id = existing[track.sourceId] ?: previous?.id ?: 0)
         }
         withIds.chunked(SQL_CHUNK).forEach { trackDao.upsert(it) }
 
-        val keep = scanned.mapTo(HashSet()) { it.sourceId }
-        val removed = existing.filterKeys { it !in keep }.values.toList()
+        val removed = missing.map { it.id }.filterNot { it in moved }
         removed.chunked(SQL_CHUNK).forEach { trackDao.deleteByIds(it) }
 
-        ScanState.Done(trackCount = scanned.size, added = withIds.count { it.id == 0L }, removed = removed.size)
+        return ScanState.Done(trackCount = scanned.size, added = withIds.count { it.id == 0L }, removed = removed.size)
     }
+
+    /** La carátula de "Buscar carátulas" gana a la del archivo (null = la de Sonora), y también el nombre original que encontró. */
+    private fun TrackEntity.withOverride(override: ArtworkOverrideEntity?): TrackEntity = if (override == null) {
+        this
+    } else {
+        copy(
+            artworkUri = override.artworkUri,
+            title = override.title ?: title,
+            artist = override.artist ?: artist,
+            album = override.album ?: album,
+        )
+    }
+
+    /** Solo entre vías distintas: uno borrado y otro nuevo del mismo tamaño en la misma carpeta no son el mismo archivo. */
+    private fun MutableList<LocalTrackRow>.takeSamePath(track: TrackEntity): LocalTrackRow? =
+        firstOrNull { isMediaStore(it.uri) != isMediaStore(track.uri) }?.also(::remove)
+
+    /** Lo ya guardado de cada archivo, para no volver a leer los que no cambiaron. */
+    suspend fun known(): Map<String, TrackEntity> = trackDao.entitiesForSource(TrackSource.LOCAL.key).associateBy { it.sourceId }
 
     companion object {
         private const val SQL_CHUNK = 500
+
+        private fun signature(folder: String?, sizeBytes: Long?) = "$folder|$sizeBytes"
+
+        private fun isMediaStore(uri: String) = uri.startsWith("content://media/")
+
+        /** El mismo archivo visto por las dos vías cuenta una vez: se queda el de [phone] (conserva su carátula de álbum). */
+        fun merge(phone: List<TrackEntity>, folders: List<TrackEntity>): List<TrackEntity> {
+            val fromPhone = phone.mapTo(HashSet()) { signature(it.folder, it.sizeBytes) }
+            return phone + folders.filterNot { signature(it.folder, it.sizeBytes) in fromPhone }
+        }
 
         /**
          * Android reporta los .opus como "audio/ogg", igual que Vorbis; la extensión desempata.

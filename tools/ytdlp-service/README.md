@@ -50,7 +50,10 @@ Ambos se guardan cifrados en el teléfono. En Ajustes → Diagnóstico verás su
 
 ## API
 
-Todas las rutas piden `Authorization: Bearer <token>` y responden JSON.
+Todas las rutas piden `Authorization: Bearer <token>` y responden JSON. Tras 20 tokens equivocados en un minuto, esa
+dirección recibe 429 durante ese minuto aunque luego use el correcto. Detrás de `tailscale serve` todas las peticiones
+llegan desde `127.0.0.1`, así que el bloqueo es para todo el servicio. El detalle de un error de yt-dlp solo queda en
+el registro de la PC. Pruebas: `python -m unittest test_service`.
 
 | Ruta | Respuesta |
 | --- | --- |

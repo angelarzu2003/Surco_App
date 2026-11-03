@@ -16,12 +16,15 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Color dominante de la portada para el degradado del reproductor (Palette sobre una miniatura). */
 @Composable
 internal fun rememberDominantColor(model: String?, fallback: Color, darkTheme: Boolean): Color {
+    // Modo Eco: sin leer la portada ni calcular su paleta cada que cambia la canción.
+    if (LocalEcoMode.current) return fallback
     val context = LocalContext.current
     var color by remember { mutableStateOf(fallback) }
 

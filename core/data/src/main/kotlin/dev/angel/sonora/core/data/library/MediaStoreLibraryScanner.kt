@@ -21,7 +21,9 @@ import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.model.AppError
 import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.QualityClassifier
+import dev.angel.sonora.core.domain.model.ScanProgress
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LibraryScanner
@@ -46,11 +48,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Lee la música del teléfono desde MediaStore y la guarda en Room. */
+/**
+ * Arma la biblioteca del teléfono y la guarda en Room. Lo normal son las carpetas que el usuario eligió, sin ningún permiso
+ * global ([FolderLibraryReader]); si además dio el permiso de Android ("toda la música del teléfono"), también lee MediaStore.
+ */
 @Singleton
 class MediaStoreLibraryScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sync: LocalTrackSync,
+    private val folderReader: FolderLibraryReader,
+    private val musicTree: MusicTree,
     private val settings: SettingsRepository,
     private val config: LibraryConfig,
     @ApplicationScope private val appScope: CoroutineScope,
@@ -63,21 +70,35 @@ class MediaStoreLibraryScanner @Inject constructor(
     private val _availableFolders = MutableStateFlow<List<FolderSummary>>(emptyList())
     override val availableFolders: StateFlow<List<FolderSummary>> = _availableFolders.asStateFlow()
 
+    private val _musicFolders = MutableStateFlow<List<MusicFolder>>(emptyList())
+    override val musicFolders: StateFlow<List<MusicFolder>> = _musicFolders.asStateFlow()
+
+    private val _phoneAccess = MutableStateFlow(hasPermission())
+    override val phoneAccess: StateFlow<Boolean> = _phoneAccess.asStateFlow()
+
+    private val _scanProgress = MutableStateFlow<ScanProgress?>(null)
+    override val scanProgress: StateFlow<ScanProgress?> = _scanProgress.asStateFlow()
+
     private val mutex = Mutex()
     private val watching = AtomicBoolean(false)
 
     override suspend fun scan() = withContext(io) {
         mutex.withLock {
-            if (!hasPermission()) {
-                _state.value = ScanState.Failed(AppError.PermissionDenied)
-                return@withLock
-            }
+            val phone = hasPermission()
+            _phoneAccess.value = phone
+            val current = settings.settings.first()
             _state.value = ScanState.Scanning
             _state.value = try {
-                val all = queryMediaStore()
+                val fromPhone = if (phone) queryMediaStore() else emptyList()
+                val scan = folderReader.read(current.musicFolders, sync.known()) { done, total ->
+                    _scanProgress.value = ScanProgress(done, total)
+                }
+                val all = LocalTrackSync.merge(fromPhone, scan.tracks)
+                _musicFolders.value = scan.folders
                 _availableFolders.value = LocalTrackSync.foldersOf(all)
-                val excluded = settings.settings.first().excludedFolders
-                sync.replace(all.filterNot { LocalTrackSync.isExcluded(it.folder, excluded) })
+                val visible = all.filterNot { LocalTrackSync.isExcluded(it.folder, current.excludedFolders) }
+                // Sin permiso o sin acceso a una carpeta no se sabe qué hay ahí: no es lo mismo que si se hubiera borrado.
+                sync.replace(visible) { uri -> (!phone && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -89,8 +110,29 @@ class MediaStoreLibraryScanner @Inject constructor(
                 ScanState.Failed(AppError.Unexpected(e.message))
             } catch (e: android.database.SQLException) {
                 ScanState.Failed(AppError.Unexpected(e.message))
+            } finally {
+                _scanProgress.value = null
             }
         }
+    }
+
+    override suspend fun addFolder(uri: String) {
+        musicTree.grant(uri)
+        settings.setMusicFolders(settings.settings.first().musicFolders + uri)
+        scan()
+    }
+
+    override suspend fun removeFolder(uri: String) {
+        settings.setMusicFolders(settings.settings.first().musicFolders - uri)
+        musicTree.release(uri)
+        scan()
+    }
+
+    override suspend fun replaceFolder(old: String, new: String) {
+        musicTree.grant(new)
+        settings.setMusicFolders(settings.settings.first().musicFolders - old + new)
+        if (old != new) musicTree.release(old)
+        scan()
     }
 
     @OptIn(FlowPreview::class)
@@ -129,7 +171,7 @@ class MediaStoreLibraryScanner @Inject constructor(
 
     // Las columnas nuevas solo se piden en la versión que las tiene (ver los if de abajo).
     @SuppressLint("InlinedApi")
-    private fun projection(): Array<String> = buildList {
+    private fun projection(withAudioDetails: Boolean): Array<String> = buildList {
         add(MediaStore.Audio.Media._ID)
         add(MediaStore.Audio.Media.TITLE)
         add(MediaStore.Audio.Media.ARTIST)
@@ -152,7 +194,7 @@ class MediaStoreLibraryScanner @Inject constructor(
             add(MediaStore.Audio.Media.GENRE)
             add(MediaStore.Audio.Media.BITRATE)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (withAudioDetails && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             add(MediaStore.Audio.Media.BITS_PER_SAMPLE)
             add(MediaStore.Audio.Media.SAMPLERATE)
         }
@@ -161,8 +203,13 @@ class MediaStoreLibraryScanner @Inject constructor(
     private fun queryMediaStore(): List<TrackEntity> {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
         val args = arrayOf(config.minTrackDuration.inWholeMilliseconds.toString())
-        val cursor = context.contentResolver.query(collectionUri(), projection(), selection, args, null)
-            ?: return emptyList()
+        val resolver = context.contentResolver
+        val cursor = try {
+            resolver.query(collectionUri(), projection(withAudioDetails = true), selection, args, null)
+        } catch (_: IllegalArgumentException) {
+            // Hay Android 14 que anuncian estas columnas y las rechazan: sin ellas solo se pierde un dato opcional.
+            resolver.query(collectionUri(), projection(withAudioDetails = false), selection, args, null)
+        } ?: return emptyList()
         return cursor.use { c -> buildList { while (c.moveToNext()) add(c.toTrackEntity()) } }
     }
 
@@ -221,5 +268,6 @@ class MediaStoreLibraryScanner @Inject constructor(
     private companion object {
         const val BITS_PER_KILOBIT = 1000
         val ALBUM_ART_URI: Uri = "content://media/external/audio/albumart".toUri()
+        const val MEDIA_STORE_URI = "content://media/"
     }
 }

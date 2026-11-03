@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.domain.repository
 
+import androidx.paging.PagingData
 import dev.angel.sonora.core.domain.model.AddToPlaylistResult
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.AppSettings
@@ -12,6 +13,8 @@ import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.domain.model.MusicFolder
+import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
@@ -25,6 +28,7 @@ import dev.angel.sonora.core.domain.model.Recap
 import dev.angel.sonora.core.domain.model.RecapPeriod
 import dev.angel.sonora.core.domain.model.RecommendationSettings
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.ScanProgress
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.StreamingSettings
@@ -36,7 +40,6 @@ import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.model.TrackSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import androidx.paging.PagingData
 
 interface LibraryRepository {
     fun observeTracks(filter: TrackFilter, sort: TrackSort = TrackSort.TITLE): Flow<List<Track>>
@@ -70,10 +73,28 @@ interface LibraryScanner {
 
     /** Todas las carpetas con música que vio el último escaneo, incluidas las excluidas. */
     val availableFolders: StateFlow<List<FolderSummary>>
+
+    /** Las carpetas que el usuario le abrió a Sonora, con lo que hay en cada una. */
+    val musicFolders: StateFlow<List<MusicFolder>>
+
+    /** Si además se dio el permiso de Android para ver toda la música del teléfono. */
+    val phoneAccess: StateFlow<Boolean>
+
+    /** Avance mientras se leen las etiquetas de archivos nuevos; null si no se está leyendo. */
+    val scanProgress: StateFlow<ScanProgress?>
     suspend fun scan()
 
     /** Vuelve a escanear sola cuando cambian los archivos de música del teléfono. */
     fun startWatching()
+
+    /** Guarda el permiso de la carpeta recién elegida en el selector del sistema y la escanea. */
+    suspend fun addFolder(uri: String)
+
+    /** La quita de la biblioteca y suelta el permiso; los archivos no se tocan. */
+    suspend fun removeFolder(uri: String)
+
+    /** Elegir de nuevo una carpeta sin acceso: conserva historial y listas de lo que siga ahí. */
+    suspend fun replaceFolder(old: String, new: String)
 }
 
 interface PlaylistRepository {
@@ -144,12 +165,16 @@ interface SettingsRepository {
     suspend fun setAutomix(enabled: Boolean)
     suspend fun setVisualizer(enabled: Boolean)
     suspend fun setTechnicalMode(enabled: Boolean)
+    suspend fun setPerformanceMode(mode: PerformanceMode)
     suspend fun setReorderLocked(locked: Boolean)
     suspend fun setHiddenVideos(enabled: Boolean)
     suspend fun setSkipSponsors(enabled: Boolean)
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)
+    suspend fun setRestoreOffered()
+    suspend fun setPhoneAccessAsked()
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
+    suspend fun setMusicFolders(uris: Set<String>)
     suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)
     suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings)
     suspend fun updateRecommendations(transform: (RecommendationSettings) -> RecommendationSettings)

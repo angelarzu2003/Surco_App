@@ -17,13 +17,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.glass.GlassChip
 import dev.angel.sonora.core.ui.theme.Dimens
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.util.Date
 import kotlin.time.Duration.Companion.minutes
-import dev.angel.sonora.core.ui.component.SonoraSheet
 
 /** Velocidad 0.5×–2× (plan v1). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

@@ -44,6 +44,22 @@ internal object Genres {
 
     fun neighbors(genre: ExploreGenre): List<ExploreGenre> = NEIGHBORS[genre].orEmpty()
 
+    /** Cómo buscar el género en un catálogo sin tendencias por género (YouTube). */
+    fun searchQuery(genre: ExploreGenre): String = when (genre) {
+        ExploreGenre.ELECTRONIC -> "electronic hits"
+        ExploreGenre.HIP_HOP -> "hip hop hits"
+        ExploreGenre.LOFI -> "lofi beats"
+        ExploreGenre.POP -> "pop hits"
+        ExploreGenre.ROCK -> "rock hits"
+        ExploreGenre.JAZZ -> "jazz classics"
+        ExploreGenre.CLASSICAL -> "classical masterpieces"
+        ExploreGenre.AMBIENT -> "ambient music"
+        ExploreGenre.LATIN -> "musica latina exitos"
+        ExploreGenre.RNB -> "r&b soul hits"
+        ExploreGenre.CHILL -> "chill vibes"
+        ExploreGenre.WORKOUT -> "workout music"
+    }
+
     /**
      * Géneros en línea que acompañan un estado de ánimo cuando la biblioteca no alcanza, en orden de preferencia
      * (el segundo tiene equivalente en Audius por si Jamendo no está configurado).

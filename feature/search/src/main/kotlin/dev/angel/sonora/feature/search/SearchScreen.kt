@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.search
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -51,8 +53,10 @@ import dev.angel.sonora.core.ui.actions.TrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.CollectionRow
+import dev.angel.sonora.core.ui.component.DelayedSkeleton
 import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.songCount
@@ -63,10 +67,6 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.theme.Dimens
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.Row
-import dev.angel.sonora.core.ui.component.DelayedSkeleton
-import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

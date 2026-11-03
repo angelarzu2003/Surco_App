@@ -55,7 +55,7 @@ class StreamChainTest {
 
     private val song = RemoteTrack(TrackSource.YOUTUBE, "dQw4w9WgXcQ", "Luz de neón", "Faros", durationMs = 200_000)
 
-    private fun TestScope.chain() = StreamChain(
+    private fun TestScope.chain(policy: SourcePolicySource = OpenSourcePolicy) = StreamChain(
         providers = setOf(newPipe, ytDlp, piped, audius),
         settings = CurrentSettings(settings, integrity),
         remoteTracks = remoteTracks,
@@ -65,6 +65,7 @@ class StreamChainTest {
         config = config,
         clock = clock,
         network = network,
+        policy = policy,
         scope = backgroundScope,
     )
 
@@ -79,6 +80,25 @@ class StreamChainTest {
         assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
         assertFalse(healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.success)
         assertTrue(healthStore.events.value.first { it.provider == ProviderId.YTDLP }.success)
+    }
+
+    @Test
+    fun `without an own service, volunteer servers still answer right after plan A`() = runTest {
+        saveSong()
+        settings.current.value = AppSettings(streaming = StreamingSettings())
+        newPipe.fail = true
+        assertEquals(ProviderId.YTDLP, chain().resolve(song.source, song.sourceId).candidate.provider)
+    }
+
+    @Test
+    fun `a provider retired by the signed policy is skipped and the next plan answers`() = runTest {
+        saveSong()
+        val policy = object : SourcePolicySource {
+            override val current = SourcePolicy(blockedProviders = setOf(ProviderId.NEWPIPE))
+            override suspend fun refreshIfStale() = Unit
+        }
+        assertEquals(ProviderId.YTDLP, chain(policy).resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(0, newPipe.calls)
     }
 
     @Test

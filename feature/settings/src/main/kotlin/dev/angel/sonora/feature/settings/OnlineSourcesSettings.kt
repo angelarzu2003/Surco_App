@@ -29,9 +29,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import dev.angel.sonora.core.domain.model.DownloadStorage
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.ui.R
-import dev.angel.sonora.core.ui.format.formatStorage
-import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.component.SonoraDialog
+import dev.angel.sonora.core.ui.component.SonoraTextField
+import dev.angel.sonora.core.ui.format.formatStorage
 
 /** Qué texto se está editando en el diálogo. */
 private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, LASTFM_KEY, ACOUSTID_KEY }
@@ -90,6 +90,15 @@ internal fun OnlineSourcesSettings(
             settings.innerTubeEnabled,
         ) {
             onUpdate { s -> s.copy(innerTubeEnabled = it) }
+        }
+        if (settings.ytDlpUrl.isBlank()) {
+            SwitchRow(
+                stringResource(R.string.settings_public_servers),
+                stringResource(R.string.settings_public_servers_desc),
+                settings.publicServersAllowed,
+            ) {
+                onUpdate { s -> s.copy(publicServersAllowed = it) }
+            }
         }
     }
     if (technical) {
@@ -164,7 +173,7 @@ internal fun OnlineSourcesSettings(
                         EditField.JAMENDO_ID -> s.copy(jamendoClientId = value)
                         EditField.YTDLP_URL -> s.copy(ytDlpUrl = value)
                         EditField.YTDLP_TOKEN -> s.copy(ytDlpToken = value)
-                                    EditField.LASTFM_KEY -> s.copy(lastFmApiKey = value)
+                        EditField.LASTFM_KEY -> s.copy(lastFmApiKey = value)
                         EditField.ACOUSTID_KEY -> s.copy(acoustIdKey = value)
                     }
                 }

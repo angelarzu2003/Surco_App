@@ -60,6 +60,12 @@ interface SimilarArtistsSource {
     suspend fun similarTo(artist: String, limit: Int): List<String>
 }
 
+/** Lo que una plataforma sugiere después de una canción ("a continuación"); solo recibe esa canción. */
+interface RelatedTracksSource {
+    /** Vacío si esta fuente no la conoce; lanza excepción si falla. */
+    suspend fun relatedTo(track: Track, limit: Int): List<RemoteTrack>
+}
+
 /** Convierte una pista en línea en audio reproducible siguiendo la cadena 0 → proveedores → D. */
 interface StreamResolver {
     suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream

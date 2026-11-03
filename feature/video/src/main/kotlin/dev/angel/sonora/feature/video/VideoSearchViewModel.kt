@@ -33,10 +33,7 @@ data class VideoSearchState(
 
 /** Buscar videos por nombre (página por página) y el historial "Seguir viendo". */
 @HiltViewModel
-class VideoSearchViewModel @Inject constructor(
-    private val source: VideoSource,
-    private val history: VideoHistory,
-) : ViewModel() {
+class VideoSearchViewModel @Inject constructor(private val source: VideoSource, private val history: VideoHistory) : ViewModel() {
 
     private val _state = MutableStateFlow(VideoSearchState())
     val state: StateFlow<VideoSearchState> = _state.asStateFlow()

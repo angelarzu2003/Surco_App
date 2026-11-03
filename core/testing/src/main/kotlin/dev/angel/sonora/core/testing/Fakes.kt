@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.testing
 
+import androidx.paging.PagingData
 import dev.angel.sonora.core.domain.model.AddToPlaylistResult
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.AppSettings
@@ -16,6 +17,7 @@ import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
+import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
@@ -67,7 +69,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import androidx.paging.PagingData
 
 /** Biblioteca en memoria. Las pruebas cambian [tracks], [mostPlayed], etc. y los flujos emiten. */
 class FakeLibraryRepository : LibraryRepository {
@@ -211,10 +212,25 @@ class FakeLibraryScanner : LibraryScanner {
     var scans = 0
     override val state = MutableStateFlow<ScanState>(ScanState.Idle)
     override val availableFolders = MutableStateFlow<List<FolderSummary>>(emptyList())
+    override val musicFolders = MutableStateFlow<List<dev.angel.sonora.core.domain.model.MusicFolder>>(emptyList())
+    override val phoneAccess = MutableStateFlow(false)
+    override val scanProgress = MutableStateFlow<dev.angel.sonora.core.domain.model.ScanProgress?>(null)
+    val added = mutableListOf<String>()
+    val removed = mutableListOf<String>()
+    val replaced = mutableListOf<Pair<String, String>>()
     override suspend fun scan() {
         scans++
     }
     override fun startWatching() = Unit
+    override suspend fun addFolder(uri: String) {
+        added += uri
+    }
+    override suspend fun removeFolder(uri: String) {
+        removed += uri
+    }
+    override suspend fun replaceFolder(old: String, new: String) {
+        replaced += old to new
+    }
 }
 
 class FakeSettingsRepository : SettingsRepository {
@@ -226,11 +242,15 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setAutomix(enabled: Boolean) = current.update { it.copy(automix = enabled) }
     override suspend fun setVisualizer(enabled: Boolean) = current.update { it.copy(visualizer = enabled) }
     override suspend fun setTechnicalMode(enabled: Boolean) = current.update { it.copy(technicalMode = enabled) }
+    override suspend fun setMusicFolders(uris: Set<String>) = current.update { it.copy(musicFolders = uris) }
+    override suspend fun setPerformanceMode(mode: PerformanceMode) = current.update { it.copy(performanceMode = mode) }
     override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }
     override suspend fun setHiddenVideos(enabled: Boolean) = current.update { it.copy(hiddenVideos = enabled) }
     override suspend fun setSkipSponsors(enabled: Boolean) = current.update { it.copy(skipSponsors = enabled) }
     override suspend fun setVideoBackgroundAudio(enabled: Boolean) = current.update { it.copy(videoBackgroundAudio = enabled) }
     override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }
+    override suspend fun setRestoreOffered() = current.update { it.copy(restoreOffered = true) }
+    override suspend fun setPhoneAccessAsked() = current.update { it.copy(phoneAccessAsked = true) }
     override suspend fun setPastelPalette(id: String, customColor: Int?) =
         current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }
     override suspend fun setFolderExcluded(path: String, excluded: Boolean) = current.update {
@@ -357,8 +377,7 @@ class FakeArtworkFixer : ArtworkFixer {
 
     override suspend fun findFor(track: Track): ArtworkLookup = ArtworkLookup.NOT_FOUND
 
-    override suspend fun choose(track: Track, match: dev.angel.sonora.core.domain.repository.SongMatch): ArtworkLookup =
-        ArtworkLookup.FOUND
+    override suspend fun choose(track: Track, match: dev.angel.sonora.core.domain.repository.SongMatch): ArtworkLookup = ArtworkLookup.FOUND
 }
 
 /** Red controlable desde la prueba. */

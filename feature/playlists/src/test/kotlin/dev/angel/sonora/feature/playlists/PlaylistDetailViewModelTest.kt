@@ -3,8 +3,8 @@ package dev.angel.sonora.feature.playlists
 import androidx.lifecycle.SavedStateHandle
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.testing.FakePlaylistCoverStore
-import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakePlaylistLinkImporter
+import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakePlaylistTransfer
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
@@ -24,7 +24,13 @@ class PlaylistDetailViewModelTest {
     private val repository = FakePlaylistRepository()
     private val covers = FakePlaylistCoverStore()
     private val viewModel by lazy {
-        PlaylistDetailViewModel(SavedStateHandle(mapOf(PLAYLIST_ID_ARG to 1L)), repository, covers, FakePlaylistTransfer(), FakePlaylistLinkImporter())
+        PlaylistDetailViewModel(
+            SavedStateHandle(mapOf(PLAYLIST_ID_ARG to 1L)),
+            repository,
+            covers,
+            FakePlaylistTransfer(),
+            FakePlaylistLinkImporter(),
+        )
     }
 
     @Test

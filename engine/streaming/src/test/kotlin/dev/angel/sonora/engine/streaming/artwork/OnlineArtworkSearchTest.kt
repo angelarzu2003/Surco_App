@@ -73,7 +73,8 @@ class OnlineArtworkSearchTest {
     @After
     fun tearDown() = server.close()
 
-    private suspend fun identify(title: String, artist: String = "", durationMs: Long = 0) = search.identify(SongQuery(title, artist, "", durationMs))
+    private suspend fun identify(title: String, artist: String = "", durationMs: Long = 0) =
+        search.identify(SongQuery(title, artist, "", durationMs))
 
     private fun deezerTrack(title: String, artist: String, seconds: Int, cover: String, rank: Int = 1000) =
         """{"title":"$title","duration":$seconds,"rank":$rank,"artist":{"name":"$artist"},"album":{"title":"Álbum","cover_big":"$cover"}}"""
@@ -117,7 +118,10 @@ class OnlineArtworkSearchTest {
 
     @Test
     fun `youtube music is asked when deezer has nothing, then itunes with a larger cover`() = runTest {
-        youtube = listOf(RemoteTrack(TrackSource.YOUTUBE, "v", "Aftermath", "Caravan Palace", durationMs = 186_000, artworkUrl = "https://yt/cover"))
+        youtube =
+            listOf(
+                RemoteTrack(TrackSource.YOUTUBE, "v", "Aftermath", "Caravan Palace", durationMs = 186_000, artworkUrl = "https://yt/cover"),
+            )
         assertEquals("https://yt/cover", identify("caravan_palace_aftermath", durationMs = 186_600)?.artworkUrl)
 
         youtube = emptyList()
@@ -126,13 +130,21 @@ class OnlineArtworkSearchTest {
             "trackTimeMillis":291000,"artworkUrl100":"https://is1.mzstatic.com/image/thumb/a/100x100bb.jpg"}]}"""
         val match = identify("Soda Stereo - Persiana Americana (Official Video)", durationMs = 292_000)
         assertEquals("https://is1.mzstatic.com/image/thumb/a/500x500bb.jpg", match?.artworkUrl)
-        assertEquals(listOf("deezer Soda Stereo Persiana Americana", "youtube Soda Stereo Persiana Americana", "itunes Soda Stereo Persiana Americana"), asked)
+        assertEquals(
+            listOf(
+                "deezer Soda Stereo Persiana Americana",
+                "youtube Soda Stereo Persiana Americana",
+                "itunes Soda Stereo Persiana Americana",
+            ),
+            asked,
+        )
     }
 
     @Test
     fun `a japanese name is searched in the japanese itunes store`() = runTest {
         settings.updateStreaming { it.copy(youtubeEnabled = false) }
-        itunes = """{"results":[{"trackName":"いのちの食べ方","artistName":"Eve","trackTimeMillis":224000,"artworkUrl100":"https://is1/100x100bb.jpg"}]}"""
+        itunes =
+            """{"results":[{"trackName":"いのちの食べ方","artistName":"Eve","trackTimeMillis":224000,"artworkUrl100":"https://is1/100x100bb.jpg"}]}"""
         assertEquals("Eve", identify("いのちの食べ方 - Eve MV(MP3_160K)_1", durationMs = 230_100)?.artist)
         val request = generateSequence { server.takeRequest() }.first { it.url.encodedPath.startsWith("/itunes") }
         assertEquals("JP", request.url.queryParameter("country"))

@@ -1,5 +1,9 @@
 package dev.angel.sonora.feature.settings
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,8 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -27,12 +35,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -46,10 +57,15 @@ import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.TasteSummary
 import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
 import dev.angel.sonora.core.domain.recommendation.Recommender
+import dev.angel.sonora.core.domain.repository.AutoBackupControl
+import dev.angel.sonora.core.domain.repository.BackupSummary
+import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.format.genreName
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChip
@@ -59,31 +75,15 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import java.text.DecimalFormat
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.ui.component.SonoraDialog
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.Upload
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalResources
-import dev.angel.sonora.core.ui.actions.LocalMessenger
-import dev.angel.sonora.core.domain.repository.LibraryBackup
-import dev.angel.sonora.core.domain.repository.BackupSummary
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import androidx.compose.ui.platform.LocalContext
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Backup
-import dev.angel.sonora.core.domain.repository.AutoBackupControl
 
 data class YourDataUiState(val summary: TasteSummary? = null, val historyPaused: Boolean = false)
 
@@ -121,6 +121,10 @@ class YourDataViewModel @Inject constructor(
     /** Resultado de exportar o importar la copia de Me gusta y listas (null: nada que avisar). */
     private val _backupResult = MutableStateFlow<BackupResult?>(null)
     val backupResult: StateFlow<BackupResult?> = _backupResult.asStateFlow()
+
+    val canSaveToDevice: Boolean get() = backup.canSaveToDevice
+
+    fun saveBackupToDevice() = runBackup(exported = true) { backup.saveToDevice() }
 
     fun exportBackup(destination: String) = runBackup(exported = true) { backup.export(destination) }
 
@@ -198,6 +202,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
         messenger.show(
             when (result) {
                 BackupResult.Failed -> resources.getString(R.string.backup_failed)
+
                 is BackupResult.Ok -> if (result.exported) {
                     resources.getString(R.string.backup_exported, result.summary.likes, result.summary.playlists)
                 } else {
@@ -250,6 +255,15 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHistoryPaused(!state.historyPaused) },
                     )
                     // Copia de Me gusta y listas: para pasarlos a la versión experimental, de vuelta, o a otro teléfono.
+                    if (viewModel.canSaveToDevice) {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.backup_save_device)) },
+                            supportingContent = { Text(stringResource(R.string.backup_save_device_desc)) },
+                            leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
+                            colors = Transparent,
+                            modifier = Modifier.clickable(onClick = viewModel::saveBackupToDevice),
+                        )
+                    }
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.backup_export)) },
                         supportingContent = { Text(stringResource(R.string.backup_export_desc)) },
@@ -406,5 +420,4 @@ private const val BACKUP_MIME = "application/json"
 private const val BACKUP_FILE_NAME = "sonora-respaldo.json"
 
 /** "primary:Música/Respaldos" → "Música/Respaldos": lo legible de la carpeta elegida. */
-private fun folderName(treeUri: String): String =
-    Uri.decode(treeUri.substringAfterLast("/tree/")).substringAfter(':').ifBlank { "/" }
+private fun folderName(treeUri: String): String = Uri.decode(treeUri.substringAfterLast("/tree/")).substringAfter(':').ifBlank { "/" }

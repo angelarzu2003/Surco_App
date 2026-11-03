@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -38,6 +41,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.LocalPastelColors
 import dev.angel.sonora.core.ui.theme.LocalPastelTheme
 
@@ -64,6 +68,14 @@ object GlassDefaults {
     /** Android 12+ difumina en tiempo real; la refracción (lente) necesita Android 13+. */
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
     val blurSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    /**
+     * Si la pantalla graba su contenido como fuente del vidrio. Es lo más caro de la app (cada cuadro de desplazamiento se
+     * dibuja de más): sin desenfoque que mostrar o en Modo Eco no se paga.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun liveGlass(): Boolean = blurSupported && !LocalEcoMode.current
 
     private const val HALF_LUMINANCE = 0.5f
     private const val FALLBACK_ALPHA = 0.90f
@@ -134,7 +146,7 @@ fun Modifier.liquidGlass(
     val backdrop = LocalBackdrop.current
     val surface = GlassDefaults.surface(weight)
     if (backdrop == null) {
-        // Sin fuente (vistas previas, pruebas): vidrio esmerilado simple.
+        // Sin fuente (Modo Eco, Android 11 o menos, vistas previas): un velo casi opaco, sin redibujar lo de detrás.
         return clip(shape)
             .background(if (tint.isSpecified) tint else surface.copy(alpha = FALLBACK_SURFACE_ALPHA))
             .then(if (fill.isSpecified) Modifier.background(fill) else Modifier)
@@ -177,10 +189,12 @@ fun Modifier.liquidGlass(
 fun AmbientBackground(artworkUri: String?, modifier: Modifier = Modifier) {
     val background = MaterialTheme.colorScheme.background
     val dark = GlassDefaults.isDark()
+    val context = LocalPlatformContext.current
     Box(modifier.fillMaxSize().background(background)) {
-        if (artworkUri != null && GlassDefaults.blurSupported) {
+        if (artworkUri != null && GlassDefaults.blurSupported && !LocalEcoMode.current) {
             AsyncImage(
-                model = artworkUri,
+                // Se va a difuminar tanto que no se nota la resolución: una miniatura pesa una fracción en memoria.
+                model = remember(artworkUri) { ImageRequest.Builder(context).data(artworkUri).size(AMBIENT_ART_PX).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -228,8 +242,9 @@ private fun PastelBlobs(colors: List<Color>) {
 private val BLOB_CENTERS = listOf(0.05f to 0.08f, 0.95f to 0.22f, 0.15f to 0.62f, 0.9f to 0.85f)
 private const val PASTEL_BLOB_RADIUS = 0.75f
 
-private const val FALLBACK_SURFACE_ALPHA = 0.85f
+private const val FALLBACK_SURFACE_ALPHA = 0.92f
 private const val TINT_ALPHA = 0.75f
+private const val AMBIENT_ART_PX = 128
 private const val AMBIENT_ART_HEIGHT = 0.75f
 private const val AMBIENT_ART_SCALE = 1.4f
 private const val AMBIENT_ART_ALPHA_DARK = 0.85f

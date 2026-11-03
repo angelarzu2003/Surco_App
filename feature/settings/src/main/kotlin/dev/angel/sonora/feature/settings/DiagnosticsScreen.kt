@@ -36,6 +36,7 @@ import dev.angel.sonora.core.domain.model.IntegrityReport
 import dev.angel.sonora.core.domain.model.ProviderStatus
 import dev.angel.sonora.core.domain.model.SignatureState
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.providerLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
@@ -44,7 +45,6 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import java.util.Locale
-import dev.angel.sonora.core.ui.component.SkeletonLines
 
 /** Estado de cada plan de la cadena, para ver qué pasa sin conectar el teléfono a la computadora. */
 @OptIn(ExperimentalMaterial3Api::class)

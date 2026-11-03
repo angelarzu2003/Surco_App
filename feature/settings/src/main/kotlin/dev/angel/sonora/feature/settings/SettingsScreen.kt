@@ -14,9 +14,15 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,11 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.folders.MusicFoldersSheet
+import dev.angel.sonora.core.ui.folders.foldersSummary
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.GlassCard
@@ -56,14 +67,9 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.PastelPresets
 import kotlin.math.roundToInt
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.FastForward
-import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,6 +115,7 @@ fun SettingsRoute(
                                     when (val current = progress) {
                                         is UpdateProgress.Downloading -> stringResource(R.string.update_downloading, current.percent)
                                         UpdateProgress.NeedsPermission -> stringResource(R.string.update_permission)
+                                        UpdateProgress.Installing -> stringResource(R.string.update_installing)
                                         UpdateProgress.Failed -> stringResource(R.string.update_failed)
                                         UpdateProgress.Idle -> stringResource(R.string.update_hint)
                                     },
@@ -170,6 +177,8 @@ fun SettingsRoute(
                 }
             }
 
+            item(key = "performance") { PerformanceSetting(state.settings.performanceMode, viewModel::setPerformanceMode) }
+
             item { SectionHeader(stringResource(R.string.settings_playback)) }
             item(key = "crossfade") {
                 GlassCard {
@@ -218,6 +227,13 @@ fun SettingsRoute(
                         headlineContent = { Text(stringResource(R.string.settings_your_data)) },
                         supportingContent = { Text(stringResource(R.string.settings_your_data_summary)) },
                         leadingContent = { Icon(Icons.Rounded.Insights, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenYourData),
+                    )
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_backup)) },
+                        supportingContent = { Text(stringResource(R.string.settings_backup_summary)) },
+                        leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenYourData),
                     )
@@ -323,6 +339,29 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         colors = TransparentItem,
         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setReorderLocked(!state.settings.reorderLocked) },
     )
+    var managingFolders by rememberSaveable { mutableStateOf(false) }
+    val musicFolders by viewModel.musicFolders.collectAsStateWithLifecycle()
+    val phoneAccess by viewModel.phoneAccess.collectAsStateWithLifecycle()
+    val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.folders_manage_title)) },
+        supportingContent = { Text(foldersSummary(musicFolders.size, phoneAccess)) },
+        trailingContent = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable { managingFolders = true },
+    )
+    if (managingFolders) {
+        MusicFoldersSheet(
+            folders = musicFolders,
+            phoneAccess = phoneAccess,
+            progress = scanProgress,
+            onAdd = viewModel::addFolder,
+            onReplace = viewModel::replaceFolder,
+            onRemove = viewModel::removeFolder,
+            onRescan = viewModel::rescan,
+            onDismiss = { managingFolders = false },
+        )
+    }
     Text(
         text = stringResource(
             if (state.folders.isEmpty()) R.string.settings_folders_empty else R.string.settings_folders_desc,
@@ -393,6 +432,39 @@ private fun FindArtworkRow(viewModel: SettingsViewModel) {
 /** Las filas no llevan fondo propio: el vidrio de la tarjeta se ve a través. */
 private val TransparentItem: ListItemColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** Modo Eco: lo que cuesta el vidrio se nota en teléfonos modestos; se puede forzar en cualquier sentido. */
+@Composable
+private fun PerformanceSetting(selected: PerformanceMode, onSelect: (PerformanceMode) -> Unit) {
+    val context = LocalContext.current
+    val lowEnd = remember { isLowEndDevice(context) }
+    GlassCard(Modifier.padding(top = 12.dp)) {
+        Text(
+            text = stringResource(R.string.settings_performance),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+        )
+        PerformanceMode.entries.forEach { mode ->
+            val (title, description) = when (mode) {
+                PerformanceMode.AUTO ->
+                    R.string.settings_performance_auto to
+                        if (lowEnd) R.string.settings_performance_auto_on else R.string.settings_performance_auto_off
+
+                PerformanceMode.ECO -> R.string.settings_performance_eco to R.string.settings_performance_eco_desc
+
+                PerformanceMode.FULL -> R.string.settings_performance_full to R.string.settings_performance_full_desc
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(title)) },
+                supportingContent = { Text(stringResource(description)) },
+                leadingContent = { RadioButton(selected = selected == mode, onClick = null) },
+                colors = TransparentItem,
+                modifier = Modifier.selectable(selected = selected == mode, role = Role.RadioButton, onClick = { onSelect(mode) }),
+            )
+        }
+    }
+}
 
 /** El valor se guarda al soltar el control, no en cada paso del arrastre. */
 @Composable

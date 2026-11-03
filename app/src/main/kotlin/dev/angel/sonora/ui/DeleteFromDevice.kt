@@ -6,6 +6,7 @@ import android.app.RecoverableSecurityException
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -22,15 +23,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SonoraDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import dev.angel.sonora.core.ui.component.SonoraDialog
 
 /**
  * Borra del teléfono los archivos de [tracks] (solo canciones locales). Android 11+ muestra su propia confirmación
  * (`MediaStore.createDeleteRequest`), así que no se pregunta dos veces. En Android 10 se confirma aquí y el sistema
  * pide permiso por cada archivo de otra app (`RecoverableSecurityException`); en 8–9 hace falta el permiso de escritura.
+ * Lo de una carpeta elegida ya tiene permiso: se confirma aquí y se borra sin pasar por MediaStore.
  * [onFinished] recibe true si se borró.
  */
 @Composable
@@ -38,6 +40,7 @@ internal fun DeleteFromDevice(tracks: List<Track>, onFinished: (deleted: Boolean
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uris = tracks.filter { !it.isRemote }.map { it.uri.toUri() }
+    val (documents, media) = uris.partition { DocumentsContract.isDocumentUri(context, it) }
 
     lateinit var deleteNow: () -> Unit
     val askSystem = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -55,7 +58,10 @@ internal fun DeleteFromDevice(tracks: List<Track>, onFinished: (deleted: Boolean
     }
     deleteNow = {
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { deleteLegacy(context.contentResolver, uris) }
+            val outcome = withContext(Dispatchers.IO) {
+                val resolver = context.contentResolver
+                if (deleteDocuments(resolver, documents)) deleteLegacy(resolver, media) else LegacyDelete.Failed
+            }
             when (outcome) {
                 is LegacyDelete.Done -> onFinished(true)
                 is LegacyDelete.NeedsConsent -> askSystem.launch(IntentSenderRequest.Builder(outcome.request).build())
@@ -69,7 +75,7 @@ internal fun DeleteFromDevice(tracks: List<Track>, onFinished: (deleted: Boolean
         LaunchedEffect(Unit) { onFinished(false) }
         return
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && documents.isEmpty()) {
         LaunchedEffect(tracks) {
             val request = MediaStore.createDeleteRequest(context.contentResolver, uris)
             askSystem.launch(IntentSenderRequest.Builder(request.intentSender).build())
@@ -102,6 +108,17 @@ private sealed interface LegacyDelete {
     data class NeedsConsent(val request: android.content.IntentSender) : LegacyDelete
     data object NeedsPermission : LegacyDelete
     data object Failed : LegacyDelete
+}
+
+/** Archivos de las carpetas elegidas: false si alguno no se pudo borrar (carpeta de solo lectura, sin acceso…). */
+private fun deleteDocuments(resolver: ContentResolver, uris: List<Uri>): Boolean = uris.all { uri ->
+    try {
+        DocumentsContract.deleteDocument(resolver, uri)
+    } catch (
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException,
+    ) {
+        false
+    }
 }
 
 /** Android 8–10: se borra uno por uno; el primero que pida permiso detiene el lote (se reintenta al concederlo). */

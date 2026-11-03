@@ -24,7 +24,9 @@ class LiveLinkPlaylistTest {
             val result = runCatching { reader.read(link) { _, _ -> } }
             result.onSuccess { playlist ->
                 report.appendLine("$link\n  \"${playlist.name}\": ${playlist.found.size} de ${playlist.total}")
-                playlist.found.take(SHOWN).forEach { report.appendLine("   - ${it.artist} · ${it.title} (${it.durationMs / 1000} s) ${it.sourceId}") }
+                playlist.found.take(SHOWN).forEach {
+                    report.appendLine("   - ${it.artist} · ${it.title} (${it.durationMs / 1000} s) ${it.sourceId}")
+                }
             }.onFailure { report.appendLine("$link\n  ERROR $it") }
         }
         File("$list.links.out").writeText(report.toString())

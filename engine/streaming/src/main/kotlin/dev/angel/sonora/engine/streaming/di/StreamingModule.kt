@@ -11,6 +11,7 @@ import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.LyricsRepository
+import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
@@ -26,17 +27,21 @@ import dev.angel.sonora.engine.streaming.catalog.DefaultOnlineCatalog
 import dev.angel.sonora.engine.streaming.catalog.DefaultQualityOptionsFinder
 import dev.angel.sonora.engine.streaming.chain.Clock
 import dev.angel.sonora.engine.streaming.chain.DefaultProviderDiagnostics
+import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
+import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
 import dev.angel.sonora.engine.streaming.lyrics.LrcLibLyricsRepository
 import dev.angel.sonora.engine.streaming.net.AndroidNetworkStatus
 import dev.angel.sonora.engine.streaming.provider.AudiusProvider
-import dev.angel.sonora.engine.streaming.provider.JamendoProvider
+import dev.angel.sonora.engine.streaming.provider.ConsentedYtDlpProvider
 import dev.angel.sonora.engine.streaming.provider.InnerTubeProvider
-import dev.angel.sonora.engine.streaming.provider.YtDlpProvider
+import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
+import dev.angel.sonora.engine.streaming.provider.JamendoProvider
 import dev.angel.sonora.engine.streaming.similar.AcoustIdTagLookup
 import dev.angel.sonora.engine.streaming.similar.CombinedSimilarArtists
+import dev.angel.sonora.engine.streaming.video.SponsorBlockSegments
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -46,9 +51,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.Cache
 import okhttp3.OkHttpClient
-import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
-import dev.angel.sonora.core.domain.repository.SkipSegments
-import dev.angel.sonora.engine.streaming.video.SponsorBlockSegments
 
 /** Scope de la app para trabajo de streaming que no debe cancelarse con una pantalla. */
 @Qualifier
@@ -81,7 +83,10 @@ abstract class StreamingBindings {
 
     @Binds
     @IntoSet
-    abstract fun ytDlp(impl: YtDlpProvider): SourceProvider
+    abstract fun ytDlp(impl: ConsentedYtDlpProvider): SourceProvider
+
+    @Binds
+    abstract fun sourcePolicy(impl: SourcePolicyStore): SourcePolicySource
 
     @Binds
     @IntoSet
@@ -140,6 +145,15 @@ object StreamingProviders {
     @Provides
     @Singleton
     fun clock(): Clock = Clock { System.currentTimeMillis() }
+
+    @Provides
+    @Singleton
+    fun sourcePolicyStore(
+        @ApplicationContext context: Context,
+        client: OkHttpClient,
+        config: StreamingConfig,
+        clock: Clock,
+    ): SourcePolicyStore = SourcePolicyStore(File(context.noBackupFilesDir, "source-policy.json"), client, config, clock)
 
     @Provides
     @Singleton

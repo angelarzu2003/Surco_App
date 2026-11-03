@@ -141,6 +141,9 @@ interface RecommenderDao {
     @Query("SELECT * FROM served_recommendations WHERE trackId = :trackId")
     suspend fun served(trackId: Long): ServedRecommendationEntity?
 
+    @Query("SELECT * FROM served_recommendations WHERE servedAt >= :sinceMs ORDER BY servedAt DESC")
+    suspend fun servedSince(sinceMs: Long): List<ServedRecommendationEntity>
+
     @Query("DELETE FROM served_recommendations")
     suspend fun deleteServed()
 

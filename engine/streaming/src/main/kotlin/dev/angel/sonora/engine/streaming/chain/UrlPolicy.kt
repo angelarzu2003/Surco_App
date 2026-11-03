@@ -2,8 +2,8 @@ package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamingSettings
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import dev.angel.sonora.engine.streaming.provider.PublicInstances
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Qué URLs de audio se aceptan de cada proveedor (plan, Seguridad: "lista de esquemas y dominios permitidos
@@ -15,17 +15,19 @@ object UrlPolicy {
     private val JAMENDO = listOf("jamendo.com")
     private val ARCHIVE = listOf("archive.org")
 
-    fun allows(provider: ProviderId, url: String, settings: StreamingSettings): Boolean {
+    fun allows(provider: ProviderId, url: String, settings: StreamingSettings, policy: SourcePolicy = SourcePolicy()): Boolean {
         // El Plan D puede devolver un archivo de la biblioteca local.
         if (provider == ProviderId.FALLBACK && url.startsWith("content://")) return true
         val parsed = url.toHttpUrlOrNull() ?: return false
         if (!parsed.isHttps) return false
         val host = parsed.host
+        if (!policy.allowsHost(host)) return false
         return when (provider) {
             ProviderId.NEWPIPE, ProviderId.INNERTUBE -> host.isUnder(YOUTUBE_MEDIA)
 
             // Sin servicio propio, el Plan B entrega el audio por el proxy de un servidor público de Invidious.
-            ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) || (settings.ytDlpUrl.isBlank() && PublicInstances.isPublicInstanceHost(host))
+            ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) ||
+                (settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host))
 
             ProviderId.JAMENDO -> host.isUnder(JAMENDO)
 
@@ -38,5 +40,4 @@ object UrlPolicy {
     }
 
     private fun String.isUnder(domains: List<String>): Boolean = domains.any { this == it || endsWith(".$it") }
-
 }

@@ -10,18 +10,19 @@ import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.database.SonoraDatabase
 import dev.angel.sonora.core.database.cipher.DeferredOpenHelperFactory
 import dev.angel.sonora.core.database.cipher.RawKeyMigration
+import dev.angel.sonora.core.database.cipher.UnreadableDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
 import dev.angel.sonora.core.database.dao.RecapDao
 import dev.angel.sonora.core.database.dao.RecommenderDao
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
+import dev.angel.sonora.core.database.dao.VideoHistoryDao
 import dev.angel.sonora.core.security.AeadProvider
 import dev.angel.sonora.core.security.PassphraseVault
 import java.io.File
 import javax.inject.Singleton
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
-import dev.angel.sonora.core.database.dao.VideoHistoryDao
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -42,11 +43,10 @@ object DatabaseModule {
             val vault = PassphraseVault(File(context.noBackupFilesDir, PASSPHRASE_FILE), { aeadProvider.aead })
             val result = vault.getOrCreate()
             val fresh = result is PassphraseVault.Result.Created
-            if (fresh) {
-                // Clave nueva: cualquier base anterior (sin cifrar o con una clave perdida) no se puede abrir.
-                context.deleteDatabase(SonoraDatabase.NAME)
-            }
-            val migration = RawKeyMigration(context.getDatabasePath(SonoraDatabase.NAME), File(context.noBackupFilesDir, RAW_KEY_MARKER))
+            val database = context.getDatabasePath(SonoraDatabase.NAME)
+            // Clave nueva: una base anterior (sin cifrar o con una clave perdida) no se puede abrir; se aparta, no se borra.
+            if (fresh) UnreadableDatabase.setAside(database)
+            val migration = RawKeyMigration(database, File(context.noBackupFilesDir, RAW_KEY_MARKER))
             SupportOpenHelperFactory(migration.keyFor(result.passphrase, fresh))
         }
         return Room.databaseBuilder(context, SonoraDatabase::class.java, SonoraDatabase.NAME)

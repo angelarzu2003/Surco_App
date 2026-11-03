@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,8 +54,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import dev.angel.sonora.core.ui.glass.interactionStates
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,11 +62,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -85,11 +86,15 @@ import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.VideoLinks
+import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
+import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.Messenger
 import dev.angel.sonora.core.ui.actions.TrackActions
@@ -98,8 +103,10 @@ import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
+import dev.angel.sonora.core.ui.glass.interactionStates
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
 import dev.angel.sonora.feature.downloads.downloadsScreen
@@ -130,15 +137,11 @@ import dev.angel.sonora.feature.settings.navigateToEqualizer
 import dev.angel.sonora.feature.settings.navigateToLicenses
 import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
-import kotlin.math.sign
-import kotlinx.coroutines.launch
-import androidx.compose.ui.unit.Density
-import dev.angel.sonora.core.domain.repository.AppUpdate
-import androidx.compose.ui.platform.LocalContext
-import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
-import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.feature.video.VideoActivity
-import dev.angel.sonora.core.domain.repository.UpdateProgress
+import kotlin.math.sign
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
@@ -148,6 +151,17 @@ private enum class TopLevel(val route: String, val label: Int, val selected: Ima
     EXPLORE(EXPLORE_ROUTE, R.string.nav_explore, Icons.Rounded.Explore, Icons.Outlined.Explore),
     LIBRARY(LIBRARY_ROUTE, R.string.nav_library, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
     DOWNLOADS(DOWNLOADS_ROUTE, R.string.nav_downloads, Icons.Rounded.DownloadForOffline, Icons.Outlined.DownloadForOffline),
+}
+
+/**
+ * El fondo sigue solo a la portada: aparte para que los cambios del reproductor (pausa, búfer, formato) no recompongan
+ * toda la estructura de la app.
+ */
+@Composable
+private fun AmbientLayer(player: PlayerViewModel) {
+    val artwork by remember(player) { player.state.map { it.current?.artworkUri }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(null)
+    AmbientBackground(artworkUri = artwork)
 }
 
 /** Estructura de la app: navegación, barra inferior con mini reproductor y reproductor a pantalla completa. */
@@ -264,28 +278,30 @@ fun SonoraAppUi(
     val backdrop = rememberLayerBackdrop()
     val backgroundBackdrop = rememberLayerBackdrop()
     val playerViewModel: PlayerViewModel = hiltViewModel()
-    val playback by playerViewModel.state.collectAsStateWithLifecycle()
+    // Sin vidrio (Modo Eco, Android 11 o menos) la pantalla no se graba: es lo más caro de cada cuadro de desplazamiento.
+    val liveGlass = GlassDefaults.liveGlass()
     val density = LocalDensity.current
     var floatingBarsHeight by remember { mutableStateOf(0.dp) }
 
     val canStream by actionsViewModel.canStream.collectAsStateWithLifecycle()
+    val playerAnimationMs = if (LocalEcoMode.current) ECO_PLAYER_ANIMATION_MS else PLAYER_ANIMATION_MS
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalTrackActions provides trackActions,
         LocalMessenger provides messenger,
-        LocalBackdrop provides backdrop,
+        LocalBackdrop provides backdrop.takeIf { liveGlass },
         LocalFloatingBarsPadding provides floatingBarsHeight,
     ) {
         Box(Modifier.fillMaxSize()) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
             Box(Modifier.fillMaxSize().then(if (playerExpanded) Modifier.clearAndSetSemantics {} else Modifier)) {
-                Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                    Box(Modifier.fillMaxSize().layerBackdrop(backgroundBackdrop)) {
-                        AmbientBackground(artworkUri = playback.current?.artworkUri)
+                Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
+                    Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
+                        AmbientLayer(playerViewModel)
                     }
                     // Un control no puede refractar la capa de la que forma parte (el RenderThread entra en
                     // recursión infinita), así que el vidrio dentro de las pantallas solo refracta el fondo.
-                    CompositionLocalProvider(LocalBackdrop provides backgroundBackdrop) {
+                    CompositionLocalProvider(LocalBackdrop provides backgroundBackdrop.takeIf { liveGlass }) {
                         SonoraNavHost(navController, Modifier.fillMaxSize(), onImportLink = { linkImport = "" })
                     }
                 }
@@ -313,14 +329,14 @@ fun SonoraAppUi(
 
             AnimatedVisibility(
                 visible = playerExpanded,
-                enter = slideInVertically(tween(PLAYER_ANIMATION_MS)) { it },
-                exit = slideOutVertically(tween(PLAYER_ANIMATION_MS)) { it },
+                enter = slideInVertically(tween(playerAnimationMs)) { it },
+                exit = slideOutVertically(tween(playerAnimationMs)) { it },
             ) {
                 FullPlayer(onCollapse = { playerExpanded = false }, viewModel = playerViewModel, onFindBetterVersion = openQualityOptions)
             }
         }
 
-    var tagFix by remember { mutableStateOf<Track?>(null) }
+        var tagFix by remember { mutableStateOf<Track?>(null) }
         menuRequest.value?.let { request ->
             val track = request.track
             val download by remember(track.id) { actionsViewModel.observeDownload(track) }.collectAsStateWithLifecycle(null)
@@ -393,23 +409,17 @@ fun SonoraAppUi(
             }
         }
 
-        // Versión nueva publicada: se avisa una vez, con "Actualizar" (descarga el APK y abre el instalador).
-        val updateText = update?.let { stringResource(R.string.update_available, it.version) }
-        val updateAction = stringResource(R.string.update_open)
-        LaunchedEffect(update) {
-            if (update != null && updateText != null) messenger.show(updateText, updateAction) { onInstallUpdate() }
-        }
-        val downloadingText = stringResource(R.string.update_downloading_start)
-        val permissionText = stringResource(R.string.update_permission)
-        val failedText = stringResource(R.string.update_failed)
-        val startedDownload = updateProgress is UpdateProgress.Downloading
-        LaunchedEffect(startedDownload, updateProgress is UpdateProgress.NeedsPermission, updateProgress is UpdateProgress.Failed) {
-            when (updateProgress) {
-                is UpdateProgress.Downloading -> messenger.show(downloadingText)
-                UpdateProgress.NeedsPermission -> messenger.show(permissionText, updateAction) { onInstallUpdate() }
-                UpdateProgress.Failed -> messenger.show(failedText, updateAction) { onInstallUpdate() }
-                UpdateProgress.Idle -> Unit
-            }
+        FirstRun()
+
+        // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; cerrarlo lo deja en Ajustes.
+        var dismissedUpdate by rememberSaveable { mutableStateOf<String?>(null) }
+        update?.takeIf { it.version != dismissedUpdate }?.let { available ->
+            UpdateDialog(
+                update = available,
+                progress = updateProgress,
+                onUpdate = onInstallUpdate,
+                onDismiss = { dismissedUpdate = available.version },
+            )
         }
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
@@ -442,15 +452,17 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
     val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
     val context = LocalContext.current
+    val eco = LocalEcoMode.current
 
     NavHost(
         navController = navController,
         startDestination = HOME_ROUTE,
         modifier = modifier,
-        enterTransition = { screenEnter(tabDirection()) },
-        exitTransition = { screenExit(tabDirection()) },
-        popEnterTransition = { slideInHorizontally(screenMotion()) { -it / BEHIND_SLIDE } },
-        popExitTransition = { slideOutHorizontally(screenMotion()) { it / PUSH_SLIDE } },
+        // Modo Eco: las pantallas cambian al instante, sin dibujar dos a la vez durante la transición.
+        enterTransition = { if (eco) EnterTransition.None else screenEnter(tabDirection()) },
+        exitTransition = { if (eco) ExitTransition.None else screenExit(tabDirection()) },
+        popEnterTransition = { if (eco) EnterTransition.None else slideInHorizontally(screenMotion()) { -it / BEHIND_SLIDE } },
+        popExitTransition = { if (eco) ExitTransition.None else slideOutHorizontally(screenMotion()) { it / PUSH_SLIDE } },
     ) {
         homeScreen(
             onOpenSearch = openSearch,
@@ -596,7 +608,7 @@ private fun GlassNavBar(navController: NavHostController) {
                         Text(text = stringResource(item.label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
                     }
                 }
-        }
+            }
         }
     }
 }
@@ -605,6 +617,7 @@ private val NAV_INNER_PADDING = 4.dp
 private const val NAV_MAX_FONT_SCALE = 1.3f
 
 private const val PLAYER_ANIMATION_MS = 250
+private const val ECO_PLAYER_ANIMATION_MS = 120
 private const val SCREEN_ANIMATION_MS = SCREEN_FADE_MS
 
 /** Fracción del ancho que se desliza: entre pestañas, al abrir una subpantalla y la que queda detrás. */

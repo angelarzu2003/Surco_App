@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.engine.streaming.chain.ProviderHealth
+import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.TrackMatcher
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 import dev.angel.sonora.engine.streaming.net.await
@@ -40,6 +41,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
     private val network: NetworkStatus,
     private val client: OkHttpClient,
     private val config: StreamingConfig,
+    private val policy: SourcePolicySource,
 ) : QualityOptionsFinder {
 
     override suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption> = coroutineScope {
@@ -89,7 +91,9 @@ class DefaultQualityOptionsFinder @Inject constructor(
                     .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
                     .take(MATCHES_PER_SOURCE)
                 matches.flatMap { match ->
-                    val formats = attempt { provider.resolve(match) }.orEmpty().filter { UrlPolicy.allows(it.provider, it.url, current) }
+                    val formats = attempt {
+                        provider.resolve(match)
+                    }.orEmpty().filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
                     // Todas las calidades que ofrece (de YouTube: Opus ~160/70/50 y AAC 128/48 kbps), cada una una sola vez.
                     formats.sortedWith(CandidateSelector.BEST_FIRST).distinctBy(::formatKey)
                         .map { QualityOption(match, match.title, match.artist, it, it.sizeBytes, sizeEstimated = false) }

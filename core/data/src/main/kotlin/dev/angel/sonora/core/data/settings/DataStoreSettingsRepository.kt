@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.EqBands
 import dev.angel.sonora.core.domain.model.EqPreset
+import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RecommendationSettings
 import dev.angel.sonora.core.domain.model.StreamingSettings
@@ -67,6 +68,14 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(technicalMode = enabled) }
     }
 
+    override suspend fun setMusicFolders(uris: Set<String>) {
+        store.updateData { it.copy(musicFolders = uris) }
+    }
+
+    override suspend fun setPerformanceMode(mode: PerformanceMode) {
+        store.updateData { it.copy(performanceMode = mode.name) }
+    }
+
     override suspend fun setReorderLocked(locked: Boolean) {
         store.updateData { it.copy(reorderLocked = locked) }
     }
@@ -85,6 +94,14 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
 
     override suspend fun setAutoBackupFolder(folder: String?) {
         store.updateData { it.copy(autoBackupFolder = folder) }
+    }
+
+    override suspend fun setRestoreOffered() {
+        store.updateData { it.copy(restoreOffered = true) }
+    }
+
+    override suspend fun setPhoneAccessAsked() {
+        store.updateData { it.copy(phoneAccessAsked = true) }
     }
 
     override suspend fun setAutomix(enabled: Boolean) {
@@ -156,6 +173,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
     val defaults = AppSettings()
     return AppSettings(
         themeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: defaults.themeMode,
+        performanceMode = PerformanceMode.entries.firstOrNull { it.name == performanceMode } ?: defaults.performanceMode,
         dynamicColor = dynamicColor,
         pastelPalette = pastelPalette.ifBlank { defaults.pastelPalette },
         customColor = customColor,
@@ -168,7 +186,10 @@ internal fun StoredSettings.toDomain(): AppSettings {
         skipSponsors = skipSponsors,
         videoBackgroundAudio = videoBackgroundAudio,
         autoBackupFolder = autoBackupFolder,
+        restoreOffered = restoreOffered,
+        phoneAccessAsked = phoneAccessAsked,
         excludedFolders = excludedFolders,
+        musicFolders = musicFolders,
         streaming = streaming.toDomain(),
         audio = audio.toDomain(),
         recommendations = RecommendationSettings(recommendations.historyPaused, recommendations.onboardingDone),
@@ -215,6 +236,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
         ytDlpToken = ytDlpToken.trim(),
         ytDlpPins = ytDlpPins,
         innerTubeEnabled = innerTubeEnabled,
+        publicServersAllowed = publicServersAllowed,
         downloadOnWifiOnly = downloadOnWifiOnly,
         offlineMode = offlineMode,
         cacheSizeMb = cacheSizeMb.takeIf { it in StreamingSettings.CACHE_SIZES_MB } ?: defaults.cacheSizeMb,
@@ -238,6 +260,7 @@ internal fun StreamingSettings.toStored() = StoredStreaming(
     ytDlpToken = ytDlpToken,
     ytDlpPins = ytDlpPins,
     innerTubeEnabled = innerTubeEnabled,
+    publicServersAllowed = publicServersAllowed,
     downloadOnWifiOnly = downloadOnWifiOnly,
     offlineMode = offlineMode,
     cacheSizeMb = cacheSizeMb,

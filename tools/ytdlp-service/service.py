@@ -35,8 +35,13 @@ UPDATE_EVERY_S = 24 * 60 * 60
 YTDLP_TIMEOUT_S = 25
 MAX_LIMIT = 30
 RATE_LIMIT_PER_MINUTE = 120
-VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+# Tokens equivocados por minuto antes de dejar de responder a esa dirección: adivinar el token no sale gratis.
+FAILED_AUTH_PER_MINUTE = 20
+# Una conexión que no manda nada se cierra: si no, cada una ocupa un hilo para siempre.
+CONNECTION_TIMEOUT_S = 30
+VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 EXPIRE = re.compile(r"[?&]expire=(\d+)")
+URL_IN_TEXT = re.compile(r"https?://\S+")
 
 log = logging.getLogger("sonora-ytdlp")
 
@@ -55,9 +60,10 @@ def run_ytdlp(*args: str) -> dict:
     command = [sys.executable, "-m", "yt_dlp", "--dump-single-json", "--no-warnings", "--no-progress", *args]
     result = subprocess.run(command, capture_output=True, text=True, timeout=YTDLP_TIMEOUT_S, check=False)
     if result.returncode != 0:
-        # Solo la última línea: el detalle completo puede traer URLs firmadas.
-        last = (result.stderr.strip().splitlines() or ["yt-dlp falló"])[-1]
-        raise RuntimeError(last[:200])
+        # El detalle se queda en la PC (puede traer rutas) y sin URLs (pueden ir firmadas): la app solo sabe que falló.
+        last = (result.stderr.strip().splitlines() or ["sin detalle"])[-1]
+        log.warning("yt-dlp falló: %s", URL_IN_TEXT.sub("<url>", last)[:200])
+        raise RuntimeError("yt-dlp falló")
     return json.loads(result.stdout)
 
 
@@ -106,7 +112,7 @@ def search(query: str, limit: int) -> dict:
     items = []
     for entry in info.get("entries") or []:
         video_id = entry.get("id") or ""
-        if not VIDEO_ID.match(video_id):
+        if not VIDEO_ID.fullmatch(video_id):
             continue
         artist = entry.get("artist") or entry.get("channel") or entry.get("uploader") or ""
         title = entry.get("title") or ""
@@ -132,28 +138,53 @@ class RateLimiter:
         self.lock = threading.Lock()
 
     def allow(self, key: str) -> bool:
-        now = time.monotonic()
         with self.lock:
-            calls = self.calls[key]
-            while calls and now - calls[0] > 60:
-                calls.popleft()
+            calls = self.recent(key)
             if len(calls) >= self.per_minute:
                 return False
-            calls.append(now)
+            calls.append(time.monotonic())
             return True
+
+    def exhausted(self, key: str) -> bool:
+        """Como allow, pero solo pregunta: no cuenta como una llamada."""
+        with self.lock:
+            return len(self.recent(key)) >= self.per_minute
+
+    def recent(self, key: str) -> deque[float]:
+        now = time.monotonic()
+        calls = self.calls[key]
+        while calls and now - calls[0] > 60:
+            calls.popleft()
+        return calls
 
 
 LIMITER = RateLimiter(RATE_LIMIT_PER_MINUTE)
+FAILED_AUTH = RateLimiter(FAILED_AUTH_PER_MINUTE)
+
+
+def parse_limit(raw: str) -> int | None:
+    try:
+        return max(1, min(MAX_LIMIT, int(raw)))
+    except ValueError:
+        return None
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "SonoraYtDlp/1"
+    sys_version = ""
+    timeout = CONNECTION_TIMEOUT_S
 
     def do_GET(self) -> None:  # noqa: N802 (nombre que exige http.server)
+        client = self.client_address[0]
+        # Antes de mirar el token, y también para el token correcto: si no, seguir probando seguiría revelando cuál es.
+        if FAILED_AUTH.exhausted(client):
+            self.reply(HTTPStatus.TOO_MANY_REQUESTS, {"error": "demasiados intentos"})
+            return
         if not self.authorized():
+            FAILED_AUTH.allow(client)
             self.reply(HTTPStatus.UNAUTHORIZED, {"error": "token inválido"})
             return
-        if not LIMITER.allow(self.client_address[0]):
+        if not LIMITER.allow(client):
             self.reply(HTTPStatus.TOO_MANY_REQUESTS, {"error": "demasiadas peticiones"})
             return
         url = urlparse(self.path)
@@ -163,23 +194,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(HTTPStatus.OK, {"ok": True, "ytdlp": ytdlp_version()})
             elif url.path == "/v1/resolve":
                 video_id = (params.get("id") or [""])[0]
-                if not VIDEO_ID.match(video_id):
+                if not VIDEO_ID.fullmatch(video_id):
                     self.reply(HTTPStatus.BAD_REQUEST, {"error": "id inválido"})
                     return
                 self.reply(HTTPStatus.OK, resolve(video_id))
             elif url.path == "/v1/search":
                 query = (params.get("q") or [""])[0].strip()[:200]
-                limit = max(1, min(MAX_LIMIT, int((params.get("limit") or ["20"])[0])))
+                limit = parse_limit((params.get("limit") or ["20"])[0])
                 if not query:
                     self.reply(HTTPStatus.BAD_REQUEST, {"error": "falta q"})
+                    return
+                if limit is None:
+                    self.reply(HTTPStatus.BAD_REQUEST, {"error": "limit inválido"})
                     return
                 self.reply(HTTPStatus.OK, search(query, limit))
             else:
                 self.reply(HTTPStatus.NOT_FOUND, {"error": "no existe"})
         except subprocess.TimeoutExpired:
             self.reply(HTTPStatus.GATEWAY_TIMEOUT, {"error": "yt-dlp tardó demasiado"})
-        except (RuntimeError, ValueError) as error:
-            self.reply(HTTPStatus.BAD_GATEWAY, {"error": str(error)})
+        except (RuntimeError, ValueError):
+            self.reply(HTTPStatus.BAD_GATEWAY, {"error": "yt-dlp falló"})
 
     def authorized(self) -> bool:
         header = self.headers.get("Authorization", "")
@@ -197,7 +231,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args) -> None:
         # Nunca se registran consultas ni URLs: solo ruta y estado.
-        log.info("%s %s", self.command, urlparse(self.path).path)
+        # Una conexión que se cierra sin haber pedido nada no tiene comando ni ruta.
+        log.info("%s %s", getattr(self, "command", None), urlparse(getattr(self, "path", "")).path)
 
 
 def ytdlp_version() -> str:

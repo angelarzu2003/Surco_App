@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.settings
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.Serializer
 import com.google.crypto.tink.Aead
+import dev.angel.sonora.core.security.openWithKeystore
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.GeneralSecurityException
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.Json
 data class StoredSettings(
     val version: Int = CURRENT_VERSION,
     val themeMode: String = "DARK",
+    val performanceMode: String = "AUTO",
     val dynamicColor: Boolean = false,
     val pastelPalette: String = "",
     val customColor: Int? = null,
@@ -27,7 +29,10 @@ data class StoredSettings(
     val skipSponsors: Boolean = true,
     val videoBackgroundAudio: Boolean = false,
     val autoBackupFolder: String? = null,
+    val restoreOffered: Boolean = false,
+    val phoneAccessAsked: Boolean = false,
     val excludedFolders: Set<String> = emptySet(),
+    val musicFolders: Set<String> = emptySet(),
     val streaming: StoredStreaming = StoredStreaming(),
     val audio: StoredAudio = StoredAudio(),
     val recommendations: StoredRecommendations = StoredRecommendations(),
@@ -66,6 +71,7 @@ data class StoredStreaming(
     val ytDlpToken: String = "",
     val ytDlpPins: Set<String> = emptySet(),
     val innerTubeEnabled: Boolean = true,
+    val publicServersAllowed: Boolean = true,
     val downloadOnWifiOnly: Boolean = true,
     val offlineMode: Boolean = false,
     val cacheSizeMb: Int = 0,
@@ -92,8 +98,10 @@ class EncryptedSettingsSerializer(private val aead: () -> Aead) : Serializer<Sto
     override suspend fun readFrom(input: InputStream): StoredSettings {
         val bytes = input.readBytes()
         if (bytes.isEmpty()) return defaultValue
+        // Fuera del try: si el Keystore no responde, los ajustes no están dañados y no se reemplazan (IOException).
+        val cipher = openWithKeystore(open = aead)
         return try {
-            val plain = aead().decrypt(bytes, ASSOCIATED_DATA)
+            val plain = cipher.decrypt(bytes, ASSOCIATED_DATA)
             json.decodeFromString(StoredSettings.serializer(), plain.decodeToString())
         } catch (e: GeneralSecurityException) {
             throw CorruptionException("No se pudieron descifrar los ajustes", e)

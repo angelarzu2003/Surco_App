@@ -110,6 +110,10 @@ data class StreamingConfig(
     /** Plan B automático: lista oficial de servidores públicos de Invidious y unos conocidos por si no responde. */
     val invidiousInstancesUrl: String = "https://api.invidious.io/instances.json?sort_by=health",
     val invidiousFallback: List<String> = listOf("https://yt.chocolatemoo53.com", "https://inv.nadeko.net", "https://invidious.nerdvpn.de"),
+    /** Política de fuentes firmada (tools/politica-fuentes): sin archivo publicado, todo sigue igual. */
+    val sourcePolicyUrl: String = "https://raw.githubusercontent.com/angelarzu2003/sonora-releases/main/source-policy.json",
+    val sourcePolicyPublicKey: String = "584dw4EhA45H9kCExAJf6SSwDpq3l+U0gtv9T4bdmHI=",
+    val sourcePolicyRefresh: Duration = 12.hours,
     /** Título y canal de un video por su id (archivos de y2mate): público y sin clave. */
     val youtubeOembedUrl: String = "https://www.youtube.com/oembed",
     /** Pausa entre canciones para no pasar los límites de esos catálogos. */
@@ -145,6 +149,22 @@ data class RecommenderConfig(
     val mixSize: Int = 25,
     val maxClusterMixes: Int = 4,
     val remoteCandidatesPerQuery: Int = 20,
+    /** Artistas por los que se busca música en línea en cada actualización (la mitad con datos móviles). */
+    val seedArtists: Int = 6,
+    /** Canciones de tu historial de las que se piden "a continuación" (la plataforma sugiere qué sigue). */
+    val seedTracks: Int = 3,
+    /** Tope por artista en una lista en línea; solo se rebasa si no alcanza para llenarla. */
+    val maxPerArtist: Int = 3,
+    /** Parte de "Para ti" que puede ser música en línea que ya sonó; lo demás es nuevo. */
+    val reheardShare: Float = 0.2f,
+    /** Lo más corto y lo más largo que se recomienda: fuera quedan avances y recopilaciones de horas. */
+    val minRecommendedDuration: Duration = 60.seconds,
+    val maxRecommendedDuration: Duration = 15.minutes,
+    /** Lo recomendado se recuerda este tiempo: Inicio lo muestra al abrir mientras responden los catálogos. */
+    val servedMemory: Duration = 7.days,
+    /** Lo que se recomendó hace menos de esto y no se tocó baja de puesto, para que Inicio se renueve. */
+    val servedFatigueWindow: Duration = 3.days,
+    val servedFatiguePenalty: Float = 0.2f,
     /** Canciones analizadas por ejecución del trabajo en segundo plano (luego sigue en la próxima). */
     val analysisBatchSize: Int = 40,
     /** Fallos seguidos que se toleran antes de dar por imposible el análisis de una canción. */

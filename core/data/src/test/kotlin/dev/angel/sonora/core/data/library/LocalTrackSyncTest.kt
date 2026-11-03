@@ -47,6 +47,42 @@ class LocalTrackSyncTest : DatabaseTest() {
         assertEquals(listOf(a.id), playlists.getEntries(playlist).map { it.track.id })
     }
 
+    private fun fromFolder(sourceId: String) = entity(sourceId).copy(uri = "content://docs/tree/primary%3AMusic/document/$sourceId")
+
+    @Test
+    fun `the same file reached through a chosen folder keeps its playlists and id`() = runTest {
+        val (a) = seed(entity("1"))
+        val playlist = playlists.create("Favoritas")
+        playlists.addTracks(playlist, listOf(a.id), allowDuplicates = false)
+
+        val result = sync.replace(listOf(fromFolder("primary%3AMusic%2Fa.mp3")))
+
+        assertEquals(0, result.added)
+        assertEquals(0, result.removed)
+        val after = library.observeTracks(TrackFilter.All).first().single()
+        assertEquals(a.id, after.id)
+        assertTrue(after.uri.startsWith("content://docs/"))
+        assertEquals(listOf(a.id), playlists.getEntries(playlist).map { it.track.id })
+    }
+
+    @Test
+    fun `what cannot be reached right now is kept instead of deleted`() = runTest {
+        val (a) = seed(entity("1"))
+        val playlist = playlists.create("Favoritas")
+        playlists.addTracks(playlist, listOf(a.id), allowDuplicates = false)
+
+        val result = sync.replace(emptyList()) { uri -> uri.startsWith("content://media/") }
+
+        assertEquals(0, result.removed)
+        assertEquals(listOf(a.id), playlists.getEntries(playlist).map { it.track.id })
+    }
+
+    @Test
+    fun `a file seen both ways counts once`() {
+        val merged = LocalTrackSync.merge(listOf(entity("1")), listOf(fromFolder("a"), fromFolder("b").copy(sizeBytes = 5)))
+        assertEquals(listOf("1", "b"), merged.map { it.sourceId })
+    }
+
     @Test
     fun `excluded folders also exclude subfolders`() {
         val excluded = setOf("Music/Podcasts/")

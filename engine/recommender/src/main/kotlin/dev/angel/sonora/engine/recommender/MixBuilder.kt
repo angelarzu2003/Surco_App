@@ -10,20 +10,34 @@ import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-/** Candidata en línea ya guardada (con id), con su puesto en la fuente y el motivo por el que se buscó. */
-internal data class RemoteCandidate(val track: Track, val rank: Int, val total: Int, val reason: RecommendationReason)
+/** Candidata en línea ya guardada (con id). [evidence] (0–1): cuántas de tus consultas la sugieren y qué tan arriba. */
+internal data class RemoteCandidate(val track: Track, val evidence: Float, val reason: RecommendationReason)
 
 /**
- * score = w_largo · sim_largo + w_sesión · sim_sesión + w_pop · popularidad + w_nov · novedad − penalizaciones
+ * score = w_largo · sim_largo + w_sesión · sim_sesión + w_pop · evidencia + w_nov · novedad − penalizaciones
  * (sección "Ranking" del plan), y el armado de cada lista con MMR para que no salgan canciones casi iguales.
+ *
+ * [externalOnly]: solo música en línea que no tengas ya en el teléfono; es lo normal con red. Lo del teléfono solo se
+ * usa cuando no hay de otra (sin conexión o sin respuesta de los catálogos).
  */
-internal class MixBuilder(private val model: TasteModel, private val weights: RankWeights, private val config: RecommenderConfig) {
+internal class MixBuilder(
+    private val model: TasteModel,
+    private val weights: RankWeights,
+    private val config: RecommenderConfig,
+    private val externalOnly: Boolean = false,
+) {
 
     private val space = model.space
+
+    private val candidates: List<Track> =
+        if (externalOnly) model.candidates.filter { it.isRemote && !model.phone.contains(it) } else model.candidates
+
+    private val servedAt: Map<TrackId, Long> = model.served.associate { it.trackId to it.servedAtMs }
 
     /** Por posición del índice: similitud con el grupo de gusto más cercano y cuál es. */
     private val longTerm: Pair<FloatArray, IntArray>? by lazy {
@@ -58,8 +72,16 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
     private fun combine(simLong: Float, simSession: Float, popularity: Float, novelty: Float, penalty: Float) =
         weights.longTerm * simLong + weights.session * simSession + weights.popularity * popularity + weights.novelty * novelty - penalty
 
-    /** Todas las canciones del teléfono con su puntaje (sin las marcadas "No me gusta"). */
-    fun scoreLibrary(): List<Recommendation> = model.candidates.filterNot { it.id in model.disliked }.map { track ->
+    /** Se recomendó hace poco y no la tocaste: que le toque a otra (así Inicio no repite lo mismo). */
+    private fun fatigue(id: TrackId): Float {
+        val served = servedAt[id] ?: return 0f
+        val ignored = (model.lastPlayed[id] ?: 0L) < served
+        val recent = model.nowMs - served < config.servedFatigueWindow.inWholeMilliseconds
+        return if (ignored && recent) config.servedFatiguePenalty else 0f
+    }
+
+    /** Lo ya analizado con su puntaje (sin las marcadas "No me gusta"). */
+    fun scoreLibrary(): List<Recommendation> = candidates.filterNot { it.id in model.disliked }.map { track ->
         val position = model.position(track.id)
         val long = longTerm
         val metadata = model.metadataSimilarity(track)
@@ -88,13 +110,30 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
 
     fun scoreRemote(candidate: RemoteCandidate): Recommendation {
         val track = candidate.track
+        val reason = candidate.reason
         // Un artista parecido hereda parte de la afinidad del tuyo con el que se relaciona.
-        val related =
-            (candidate.reason as? RecommendationReason.RelatedArtist)?.let { RELATED_SHARE * model.artistAffinity(it.relatedTo) } ?: 0f
-        val sim = maxOf(model.metadataSimilarity(track), related).coerceAtLeast(0f)
-        val popularity = 1f - candidate.rank.toFloat() / candidate.total.coerceAtLeast(1)
-        val score = combine(sim, sim, popularity, novelty(track.id), penalty(track.id))
-        return Recommendation(track, candidate.reason, score)
+        val related = (reason as? RecommendationReason.RelatedArtist)?.let { RELATED_SHARE * model.artistAffinity(it.relatedTo) } ?: 0f
+        // La plataforma la sugiere después de una canción tuya: se parece aunque el artista te sea nuevo.
+        val following = if (reason is RecommendationReason.SimilarTo) SIMILAR_FLOOR else 0f
+        // Si ya sonó y se analizó, su sonido dice más que su artista.
+        val position = model.position(track.id)
+        val sounds = position?.let { p -> longTerm?.first?.get(p) } ?: 0f
+        val sim = maxOf(model.metadataSimilarity(track), related, following, sounds).coerceAtLeast(0f)
+        val session = maxOf(sim, sessionAffinity(track, reason), position?.let { sessionScores?.get(it) } ?: 0f)
+        val score = combine(sim, session, candidate.evidence, novelty(track.id), penalty(track.id) + fatigue(track.id))
+        return Recommendation(track, reason, score)
+    }
+
+    /** Sin análisis no hay vector de sesión: basta con que sea de un artista (o pariente) de lo que oyes ahora. */
+    private fun sessionAffinity(track: Track, reason: RecommendationReason): Float {
+        val artists = model.sessionArtists
+        return when {
+            artists.isEmpty() -> 0f
+            track.artist.artistKeys().any { it in artists } -> SESSION_ARTIST
+            reason is RecommendationReason.RelatedArtist && reason.relatedTo.artistKeys().any { it in artists } -> SESSION_RELATED
+            reason is RecommendationReason.SimilarTo && reason.artist.artistKeys().any { it in artists } -> SESSION_ARTIST
+            else -> 0f
+        }
     }
 
     /**
@@ -117,14 +156,40 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
         } else {
             emptyList()
         }
-        val others = sorted.filter { model.position(it.track.id) == null }.take(count - picked.size)
+        val others = limitPerArtist(sorted.filter { model.position(it.track.id) == null }, count - picked.size, picked)
         return (picked + others).sortedByDescending { it.score }
     }
 
-    /** "Para ti": biblioteca (con MMR), afines en línea y un 10 % de exploración. */
+    /**
+     * Sin vectores no hay MMR: la variedad la da el tope por artista ([RecommenderConfig.maxPerArtist]). Si no alcanza
+     * para llenar la lista, entran las que se quedaron fuera (mejor repetir artista que dejarla corta).
+     */
+    private fun limitPerArtist(sorted: List<Recommendation>, count: Int, already: List<Recommendation>): List<Recommendation> {
+        if (count <= 0) return emptyList()
+        val perArtist = already.groupingBy { it.track.artist.key() }.eachCount().toMutableMap()
+        val (fits, rest) = sorted.partition { rec ->
+            val artist = rec.track.artist.key()
+            val used = perArtist[artist] ?: 0
+            (used < config.maxPerArtist).also { fits -> if (fits) perArtist[artist] = used + 1 }
+        }
+        return (fits + rest).take(count)
+    }
+
+    /** "Para ti": música en línea nueva para ti y un poco de exploración; sin red, lo del teléfono. */
     fun forYou(remote: List<RemoteCandidate>, exploration: List<RemoteCandidate>): Mix? {
         val size = config.mixSize
         val exploreCount = if (exploration.isEmpty()) 0 else (size * config.explorationRate).roundToInt().coerceAtLeast(1)
+        if (externalOnly) {
+            val heard = diversify(scoreLibrary(), (size * config.reheardShare).roundToInt())
+            val heardIds = heard.mapTo(HashSet()) { it.track.id }
+            val fresh = remote.filterNot { it.track.id in heardIds }.map(::scoreRemote)
+            val online = diversify(fresh, size - exploreCount - heard.size)
+            val chosen = heardIds + online.map { it.track.id }
+            val explore = exploration.filterNot { it.track.id in chosen }.map(::scoreRemote)
+                .sortedByDescending { it.score }.distinctBy { it.track.artist.key() }.take(exploreCount)
+            val items = interleave((online + heard).sortedByDescending { it.score }, explore)
+            return items.takeIf { it.isNotEmpty() }?.let { Mix(FOR_YOU, MixKind.FOR_YOU, "", finish(it)) }
+        }
         val remoteCount = if (remote.isEmpty()) 0 else (size * REMOTE_SHARE).roundToInt()
         val local = diversify(scoreLibrary(), size - exploreCount - minOf(remoteCount, remote.size))
         val online = diversify(remote.map(::scoreRemote), size - local.size - exploreCount)
@@ -136,7 +201,7 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
     /** Un mix por grupo de gusto, con lo que más se le parece. */
     fun clusterMixes(): List<Mix> {
         if (space == null) return emptyList()
-        val playable = model.candidates.filterNot { it.id in model.disliked }.filter { model.position(it.id) != null }
+        val playable = candidates.filterNot { it.id in model.disliked }.filter { model.position(it.id) != null }
         return model.clusters.take(config.maxClusterMixes).mapIndexedNotNull { c, cluster ->
             val scores = space.scores(cluster.centroid)
             val candidates = playable.map { track ->
@@ -150,6 +215,52 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
             val items = diversify(candidates, config.mixSize)
             items.takeIf { it.size >= MIN_MIX }?.let { Mix("cluster-$c", MixKind.CLUSTER, cluster.label, finish(it)) }
         }
+    }
+
+    /**
+     * "Tus mixes" con música en línea: un mix por grupo de gusto con canciones de sus artistas y de sus parientes. Sin
+     * grupos (poca música analizada), uno por cada uno de tus artistas favoritos. Una canción solo sale en un mix.
+     */
+    fun externalMixes(remote: List<RemoteCandidate>): List<Mix> {
+        val groups = model.clusters.take(config.maxClusterMixes).mapIndexedNotNull { c, cluster ->
+            model.clusterArtists[c]?.let { artists -> Triple("cluster-$c", cluster.label, artists) }
+        }.ifEmpty {
+            model.topArtists(config.maxClusterMixes).map { Triple("artist-${it.key()}", it, listOf(it)) }
+        }
+        val used = HashSet<TrackId>()
+        return groups.mapNotNull { (id, label, artists) ->
+            val names = artists.flatMapTo(HashSet()) { it.artistKeys() }
+            val pool = remote.filter { it.track.id !in used && belongs(it, names) }
+                .map { scoreRemote(it).copy(reason = RecommendationReason.TasteCluster(label)) }
+            val items = diversify(pool, config.mixSize)
+            items.takeIf { it.size >= MIN_MIX }?.let { chosen ->
+                chosen.mapTo(used) { it.track.id }
+                Mix(id, MixKind.CLUSTER, label, finish(chosen))
+            }
+        }
+    }
+
+    private fun belongs(candidate: RemoteCandidate, artists: Set<String>): Boolean {
+        val reason = candidate.reason
+        return candidate.track.artist.artistKeys().any { it in artists } ||
+            (reason is RecommendationReason.RelatedArtist && reason.relatedTo.artistKeys().any { it in artists }) ||
+            (reason is RecommendationReason.SimilarTo && reason.artist.artistKeys().any { it in artists })
+    }
+
+    /** "Similar a…" con música en línea; [remote] se buscó a partir de [seed]. */
+    fun similarToExternal(seed: Track, remote: List<RemoteCandidate>): Mix? {
+        val items = similarToSeed(seed, remote)
+        return items.takeIf { it.size >= MIN_MIX }?.let { Mix("similar-${seed.id.value}", MixKind.SIMILAR_TO, seed.title, it) }
+    }
+
+    /** Las últimas recomendaciones en línea: Inicio las muestra al abrir mientras responden los catálogos. */
+    fun lastServed(): Mix? {
+        val items = model.served.mapNotNull { served ->
+            model.tracks[served.trackId]
+                ?.takeIf { it.isRemote && it.id !in model.disliked && !model.phone.contains(it) }
+                ?.let { Recommendation(it, served.reason, 0f) }
+        }.distinctBy { it.track.id }.take(config.mixSize)
+        return items.takeIf { it.size >= MIN_MIX }?.let { Mix(FOR_YOU, MixKind.FOR_YOU, "", finish(it)) }
     }
 
     /** "Similar a…": la canción que más te gustó hace poco (o la última que escuchaste completa) como semilla. */
@@ -166,11 +277,14 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
         val reason = RecommendationReason.SimilarTo(seed.title, seed.artist)
         val position = model.position(seed.id)
         val scores = position?.let { space?.scores(space.vector(it)) }
-        val local = model.candidates.filter { it.id != seed.id && it.id !in model.disliked }.map { track ->
+        val local = candidates.filter { it.id != seed.id && it.id !in model.disliked }.map { track ->
             val sim = model.position(track.id)?.let { scores?.get(it) } ?: (model.metadataSimilarityTo(seed, track))
             Recommendation(track, reason, SEED_SIM * sim + SEED_NOVELTY * novelty(track.id) - penalty(track.id))
         }
-        val online = remote.map { scoreRemote(it).copy(reason = reason) }
+        // Aquí manda la canción semilla, no tu gusto general: lo que más consultas sugieren después de ella va primero.
+        val online = remote.map {
+            Recommendation(it.track, reason, SEED_SIM * it.evidence + SEED_NOVELTY * novelty(it.track.id) - penalty(it.track.id))
+        }
         return finish(diversify(local + online, config.mixSize, RADIO_LAMBDA))
     }
 
@@ -234,6 +348,11 @@ internal class MixBuilder(private val model: TasteModel, private val weights: Ra
         const val DISCOVERIES = "discoveries"
         private const val POOL_FACTOR = 3
         private const val RELATED_SHARE = 0.7f
+
+        /** Lo mínimo que se parece lo que la plataforma sugiere después de una canción tuya. */
+        private const val SIMILAR_FLOOR = 0.5f
+        private const val SESSION_ARTIST = 0.9f
+        private const val SESSION_RELATED = 0.6f
         private const val REMOTE_SHARE = 0.2f
         private const val MIN_MIX = 5
         private const val CLUSTER_SIM = 0.85f

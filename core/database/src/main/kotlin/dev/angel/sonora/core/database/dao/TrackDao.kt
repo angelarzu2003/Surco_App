@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.database.dao
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.RawQuery
@@ -14,12 +15,12 @@ import dev.angel.sonora.core.database.entity.ArtworkTarget
 import dev.angel.sonora.core.database.entity.DownloadEntity
 import dev.angel.sonora.core.database.entity.FeedbackEntity
 import dev.angel.sonora.core.database.entity.GroupRow
+import dev.angel.sonora.core.database.entity.LocalTrackRow
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.database.entity.SourceIdPair
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.database.entity.TrackRow
 import kotlinx.coroutines.flow.Flow
-import androidx.paging.PagingSource
 
 @Dao
 interface TrackDao {
@@ -151,6 +152,14 @@ interface TrackDao {
 
     @Query("SELECT id, sourceId FROM tracks WHERE source = :source")
     suspend fun idsForSource(source: String): List<SourceIdPair>
+
+    /** Lo necesario para reconocer el mismo archivo aunque ahora se llegue a él por otra vía. */
+    @Query("SELECT id, sourceId, uri, folder, sizeBytes FROM tracks WHERE source = :source")
+    suspend fun localRows(source: String): List<LocalTrackRow>
+
+    /** Filas completas: un escaneo de carpetas reutiliza lo ya leído de los archivos que no cambiaron. */
+    @Query("SELECT * FROM tracks WHERE source = :source")
+    suspend fun entitiesForSource(source: String): List<TrackEntity>
 
     @Query("SELECT id, sourceId FROM tracks WHERE source = :source AND sourceId IN (:sourceIds)")
     suspend fun idsForSourceIds(source: String, sourceIds: List<String>): List<SourceIdPair>

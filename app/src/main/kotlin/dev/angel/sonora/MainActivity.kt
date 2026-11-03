@@ -1,5 +1,6 @@
 package dev.angel.sonora
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
@@ -10,24 +11,25 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import dev.angel.sonora.core.ui.theme.SonoraTheme
-import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
-import dev.angel.sonora.ui.PermissionGate
-import dev.angel.sonora.ui.SonoraAppUi
-import android.content.Intent
-import androidx.compose.runtime.CompositionLocalProvider
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import dev.angel.sonora.core.ui.performance.LocalEcoMode
+import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.core.ui.theme.SonoraTheme
+import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
+import dev.angel.sonora.ui.SonoraAppUi
 import dev.angel.sonora.update.UpdateCheckWorker
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+    private val lowEndDevice by lazy { isLowEndDevice(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +37,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         readShared(intent)
         readUpdate(intent)
+        UpdateCheckWorker.clearUpdated(this)
+        // La app abre sin pedir nada: el acceso a la música se da eligiendo una carpeta en Biblioteca.
+        viewModel.start()
         // Tapjacking: se ignoran los toques si otra app dibuja encima (p. ej. sobre DESCARGAR). Aplica a toda la UI.
         window.decorView.filterTouchesWhenObscured = true
         setContent {
@@ -49,22 +54,27 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalReorderLocked provides settings.reorderLocked,
                     LocalVideosEnabled provides settings.hiddenVideos,
+                    LocalEcoMode provides settings.performanceMode.ecoActive(lowEndDevice),
                 ) {
-                    PermissionGate(onGranted = viewModel::onPermissionGranted) {
-                        val shared by viewModel.sharedText.collectAsStateWithLifecycle()
-                        val update by viewModel.update.collectAsStateWithLifecycle()
-                        val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
-                        SonoraAppUi(
-                            sharedText = shared,
-                            onSharedHandled = viewModel::onSharedHandled,
-                            update = update,
-                            updateProgress = updateProgress,
-                            onInstallUpdate = viewModel::installUpdate,
-                        )
-                    }
+                    val shared by viewModel.sharedText.collectAsStateWithLifecycle()
+                    val update by viewModel.update.collectAsStateWithLifecycle()
+                    val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
+                    SonoraAppUi(
+                        sharedText = shared,
+                        onSharedHandled = viewModel::onSharedHandled,
+                        update = update,
+                        updateProgress = updateProgress,
+                        onInstallUpdate = viewModel::installUpdate,
+                    )
                 }
             }
         }
+    }
+
+    /** Las carpetas elegidas no avisan cuando cambian: se revisan al volver a la app. */
+    override fun onStart() {
+        super.onStart()
+        viewModel.onForeground()
     }
 
     override fun onNewIntent(intent: Intent) {

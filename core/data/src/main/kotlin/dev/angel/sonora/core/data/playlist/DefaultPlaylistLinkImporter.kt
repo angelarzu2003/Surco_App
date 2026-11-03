@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.data.playlist
 
 import dev.angel.sonora.core.data.di.ApplicationScope
+import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.repository.LinkImportError
 import dev.angel.sonora.core.domain.repository.LinkImportState
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
@@ -17,10 +19,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import dev.angel.sonora.core.domain.model.PlaylistId
-import dev.angel.sonora.core.domain.model.RemoteTrack
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * "Importar desde un enlace". Lee la lista con el lector que la entiende ([PlaylistLinkReader], uno por servicio),
@@ -48,7 +48,9 @@ class DefaultPlaylistLinkImporter @Inject constructor(
         val reader = readers.firstOrNull { it.supports(link) }
         when {
             reader == null -> _state.value = LinkImportState.Failed(LinkImportError.UNSUPPORTED)
+
             !network.canStream.value -> _state.value = LinkImportState.Failed(LinkImportError.OFFLINE)
+
             else -> {
                 job?.cancel()
                 _state.value = LinkImportState.Reading

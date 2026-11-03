@@ -11,6 +11,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.BackupPreview
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,9 @@ class FileLibraryBackupTest : DatabaseTest() {
     fun `likes and playlists go to another copy of the app and back`() = runTest {
         // "Teléfono" de origen: dos canciones locales y una de YouTube, con Me gusta y una lista.
         val (luz, marea) = seed(entity("1", title = "Luz de neón", artist = "Faros"), entity("2", title = "Marea alta", artist = "Faros"))
-        val glimpse = catalog().save(listOf(RemoteTrack(TrackSource.YOUTUBE, "20zVdUxZdwg", "Glimpse of Us", "Joji", durationMs = 234_000))).single()
+        val glimpse = catalog().save(
+            listOf(RemoteTrack(TrackSource.YOUTUBE, "20zVdUxZdwg", "Glimpse of Us", "Joji", durationMs = 234_000)),
+        ).single()
         library.setFeedback(luz.id, Feedback.LIKE)
         library.setFeedback(glimpse.id, Feedback.LIKE)
         val list = playlists.create("pato")
@@ -67,8 +70,40 @@ class FileLibraryBackupTest : DatabaseTest() {
     }
 
     @Test
+    fun `a file exported by version 1_7_1 is still understood`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = java.io.File(context.cacheDir, "sonora-respaldo.json").apply {
+            writeText(
+                """
+                {"likes": [{"source": "youtube", "id": "20zVdUxZdwg", "title": "Glimpse of Us", "artist": "Joji", "durationMs": 234000}],
+                 "playlists": [{"name": "pato", "tracks": [
+                    {"source": "local", "id": "7", "title": "Marea alta", "artist": "Faros", "durationMs": 180000},
+                    {"source": "local", "id": "7", "title": "Marea alta", "artist": "Faros", "durationMs": 180000}]}]}
+                """.trimIndent(),
+            )
+        }
+        val preview = backup().inspect(android.net.Uri.fromFile(file).toString())
+        assertEquals(BackupPreview(likes = 1, playlists = 1, phoneSongs = 1), preview)
+
+        // Con la canción ya en la biblioteca (leída de la carpeta, con otro id) se enlaza por nombre y duración.
+        seed(entity("carpeta/marea", title = "Marea alta", artist = "Faros").copy(durationMs = 180_500))
+        val summary = backup().import(android.net.Uri.fromFile(file).toString())
+        assertEquals(BackupSummary(likes = 1, playlists = 1, missing = 0), summary)
+        val restored = playlists.observePlaylists().first().single()
+        assertEquals(listOf("Marea alta", "Marea alta"), playlists.getEntries(restored.id).map { it.track.title })
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun `any other json is not taken for a backup`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = java.io.File(context.cacheDir, "otro.json").apply { writeText("""{"name": "otra cosa"}""") }
+        backup().inspect(android.net.Uri.fromFile(file).toString())
+    }
+
+    @Test
     fun `songs that are not on this phone are counted as missing`() = runTest {
-        val file = BackupFile(likes = listOf(BackupTrack(source = "local", id = "5", title = "No está", artist = "Nadie", durationMs = 100_000)))
+        val file =
+            BackupFile(likes = listOf(BackupTrack(source = "local", id = "5", title = "No está", artist = "Nadie", durationMs = 100_000)))
         assertEquals(BackupSummary(likes = 0, playlists = 0, missing = 1), backup().restore(file))
     }
 }

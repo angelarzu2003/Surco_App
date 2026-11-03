@@ -41,6 +41,7 @@ import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.format.genreLabel
 import dev.angel.sonora.core.ui.glass.GlassChip
 import dev.angel.sonora.core.ui.glass.LiquidButton
@@ -57,7 +58,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.ui.component.SonoraTextField
 
 data class OnboardingUiState(
     /** Artistas de tu biblioteca (los que más canciones tienen) y los que escribiste. */

@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.repository.AutoBackupControl
 import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import java.io.IOException
@@ -21,7 +22,6 @@ import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
-import dev.angel.sonora.core.domain.repository.AutoBackupControl
 
 /**
  * Copia automática de Me gusta y listas en la carpeta que eligió el usuario (Ajustes → Tus datos): un archivo

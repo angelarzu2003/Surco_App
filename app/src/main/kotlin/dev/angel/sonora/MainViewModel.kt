@@ -1,15 +1,22 @@
 package dev.angel.sonora
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.data.playlist.PlaylistSync
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
+import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.repository.UpdateNotice
+import dev.angel.sonora.core.domain.repository.UpdateProgress
+import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
@@ -20,18 +27,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import dev.angel.sonora.core.data.playlist.PlaylistSync
-import dev.angel.sonora.core.domain.repository.UpdateNotice
-import dev.angel.sonora.core.domain.repository.AppUpdate
-import dev.angel.sonora.core.domain.repository.UpdateProgress
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    settingsRepository: SettingsRepository,
+    @ApplicationContext private val context: Context,
+    private val settingsRepository: SettingsRepository,
     private val scanner: LibraryScanner,
     remoteTracks: RemoteTrackRepository,
     streamingConfig: StreamingConfig,
@@ -79,10 +84,21 @@ class MainViewModel @Inject constructor(
         _sharedText.value = null
     }
 
+    private var lastScanMs = 0L
+
+    /** Al volver a la app: lo nuevo en las carpetas elegidas; un escaneo sin cambios casi no cuesta. */
+    fun onForeground() {
+        val now = System.currentTimeMillis()
+        if (!libraryStarted || now - lastScanMs < FOREGROUND_RESCAN_MS) return
+        lastScanMs = now
+        viewModelScope.launch { scanner.scan() }
+    }
+
     /** Primer escaneo y vigilancia de cambios; una sola vez aunque la actividad se recree. */
-    fun onPermissionGranted() {
+    fun start() {
         if (libraryStarted) return
         libraryStarted = true
+        lastScanMs = System.currentTimeMillis()
         scanner.startWatching()
         // Las listas importadas se mantienen al día una vez por semana.
         playlistSync.schedule()
@@ -91,16 +107,22 @@ class MainViewModel @Inject constructor(
             scanner.scan()
             // Análisis de audio: periódico (cargando y en reposo) y una pasada ahora para lo que falte.
             analysis.schedulePeriodic()
-            analysis.runNow()
+            analyzeUnlessEco()
         }
         // Canciones que llegan con la app abierta (copiadas, descargadas): se analizan sin esperar a la carga.
         viewModelScope.launch {
-            library.observeTrackCount().drop(1).distinctUntilChanged().debounce(LIBRARY_SETTLE).collect { analysis.runNow() }
+            library.observeTrackCount().drop(1).distinctUntilChanged().debounce(LIBRARY_SETTLE).collect { analyzeUnlessEco() }
         }
+    }
+
+    /** En Modo Eco el análisis no compite con la app abierta: espera al trabajo periódico (cargando y en reposo). */
+    private suspend fun analyzeUnlessEco() {
+        if (!settingsRepository.settings.first().performanceMode.ecoActive(isLowEndDevice(context))) analysis.runNow()
     }
 
     private companion object {
         const val MS_PER_SECOND = 1000L
+        const val FOREGROUND_RESCAN_MS = 5L * 60 * 1000
 
         /** Espera a que termine de llegar una tanda de canciones antes de analizar. */
         val LIBRARY_SETTLE = 5.seconds

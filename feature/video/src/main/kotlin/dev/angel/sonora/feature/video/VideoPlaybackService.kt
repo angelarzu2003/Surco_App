@@ -47,7 +47,9 @@ class VideoPlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    /** Los controles del sistema y la propia app sí; una app cualquiera que se conecta por su cuenta, no. */
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        session.takeIf { VideoControllers.allows(this, controllerInfo) }
 
     /**
      * Quitar Sonora de recientes detiene el video (no queda sonando sin forma de pararlo), salvo que esté en la
