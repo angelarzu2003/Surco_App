@@ -206,11 +206,7 @@ internal fun ExpandedQueue(
             Column {
                 QueueGrip(onOpen = onClose, opensUp = false)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(PlayerR.string.player_up_next),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
+                    QueueHeading(state.queueTitle, Modifier.weight(1f))
                     // Lo de internet: "Guardar" lo pone en una lista sin descargar; "Descargar" lo baja.
                     OutlinedButton(onClick = { actions.saveToPlaylist(tracks.tracks) }, enabled = tracks.tracks.isNotEmpty()) {
                         Icon(Icons.Rounded.PlaylistAdd, null, Modifier.size(18.dp))
@@ -264,3 +260,20 @@ private val GRIP_THRESHOLD = 48.dp
 private val SMALL_ARTWORK = 48.dp
 private val SMALL_CORNER = 6.dp
 private val PANEL_CORNER = 20.dp
+
+/** "Reproduciendo de / Nectar" como en YouTube Music; sin nombre, "A continuación". */
+@Composable
+internal fun QueueHeading(title: String?, modifier: Modifier = Modifier) {
+    if (title == null) {
+        Text(stringResource(PlayerR.string.player_up_next), style = MaterialTheme.typography.titleMedium, modifier = modifier)
+        return
+    }
+    Column(modifier) {
+        Text(
+            stringResource(PlayerR.string.player_playing_from),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

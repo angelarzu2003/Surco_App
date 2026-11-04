@@ -266,8 +266,8 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
             entries = state.entries,
             onMove = viewModel::move,
             onRemove = ::removeEntry,
-            onPlay = { index -> actions.play(state.entries.map { it.track }, index) },
-            onShuffle = { actions.play(state.entries.map { it.track }, shuffle = true) },
+            onPlay = { index -> actions.play(state.entries.map { it.track }, index, from = playlist.name) },
+            onShuffle = { actions.play(state.entries.map { it.track }, shuffle = true, from = playlist.name) },
             modifier = Modifier.padding(padding),
         )
     }

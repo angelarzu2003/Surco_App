@@ -61,9 +61,9 @@ class TrackActionsViewModel @Inject constructor(
     val events: Flow<ActionEvent> = _events.receiveAsFlow()
 
     /** Sin red solo entra a la cola lo que suena sin conexión; si se tocó algo que no, se avisa. */
-    fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin = PlayOrigin.MANUAL) {
+    fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin = PlayOrigin.MANUAL, from: String? = null) {
         if (canStream.value || tracks.all { it.playableOffline }) {
-            playback.play(tracks, startIndex, shuffle, origin)
+            playback.play(tracks, startIndex, shuffle, origin, from)
             return
         }
         val chosen = tracks.getOrNull(startIndex)
@@ -72,7 +72,7 @@ class TrackActionsViewModel @Inject constructor(
             viewModelScope.launch { _events.send(ActionEvent.Unavailable) }
             return
         }
-        playback.play(playable, playable.indexOf(chosen).coerceAtLeast(0), shuffle, origin)
+        playback.play(playable, playable.indexOf(chosen).coerceAtLeast(0), shuffle, origin, from)
     }
 
     /** La radio se arma en el teléfono (y con los catálogos abiertos si hay red); suena en cuanto está lista. */
@@ -108,9 +108,9 @@ class TrackActionsViewModel @Inject constructor(
     }
 
     /** Guarda los resultados en línea (necesitan id para cola, historial y listas) y reproduce. */
-    fun playRemote(tracks: List<RemoteTrack>, startIndex: Int) = withSaved(tracks) { saved ->
+    fun playRemote(tracks: List<RemoteTrack>, startIndex: Int, from: String? = null) = withSaved(tracks) { saved ->
         val start = saved.indexOfFirst { it.uri == tracks.getOrNull(startIndex)?.uri }.coerceAtLeast(0)
-        play(saved, start, shuffle = false)
+        play(saved, start, shuffle = false, from = from)
     }
 
     fun withSavedTrack(track: RemoteTrack, action: (Track) -> Unit) = withSaved(listOf(track)) { saved -> saved.firstOrNull()?.let(action) }

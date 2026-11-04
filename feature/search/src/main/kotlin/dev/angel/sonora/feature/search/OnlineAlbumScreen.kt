@@ -108,9 +108,11 @@ fun OnlineAlbumRoute(onBack: () -> Unit, viewModel: OnlineAlbumViewModel = hiltV
                 onSave = viewModel::save,
                 onDownload = viewModel::download,
                 onShuffle = {
-                    scope.launch { viewModel.savedTracks().takeIf { it.isNotEmpty() }?.let { actions.play(it, shuffle = true) } }
+                    scope.launch {
+                        viewModel.savedTracks().takeIf { it.isNotEmpty() }?.let { actions.play(it, shuffle = true, from = album.title) }
+                    }
                 },
-                onPlay = { if (tracks.isNotEmpty()) actions.playRemote(tracks, 0) },
+                onPlay = { if (tracks.isNotEmpty()) actions.playRemote(tracks, 0, album.title) },
             )
         }
         when (state) {
@@ -133,7 +135,7 @@ fun OnlineAlbumRoute(onBack: () -> Unit, viewModel: OnlineAlbumViewModel = hiltV
             is OnlineAlbumState.Loaded -> itemsIndexed(tracks, key = { _, t -> t.sourceId }) { index, track ->
                 RemoteTrackRow(
                     track = track,
-                    onClick = { actions.playRemote(tracks, index) },
+                    onClick = { actions.playRemote(tracks, index, album.title) },
                     onMoreClick = { actions.openRemoteMenu(track) },
                 )
             }

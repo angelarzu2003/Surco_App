@@ -78,4 +78,5 @@
     <string name="player_queue_download">Download the rest</string>
     <string name="player_queue_close">Close the list</string>
     <string name="player_queue_filter_empty">No songs with this filter</string>
+    <string name="player_playing_from">Playing from</string>
 </resources>

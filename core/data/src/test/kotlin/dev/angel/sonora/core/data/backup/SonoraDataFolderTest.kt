@@ -6,11 +6,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.data.DatabaseTest
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
+import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -75,6 +77,7 @@ class SonoraDataFolderTest : DatabaseTest() {
             playlists = playlists,
             settings = settings,
             signals = db.signalDao(),
+            taste = RoomTasteStore(db.recommenderDao(), Dispatchers.IO),
             downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO),
             scope = CoroutineScope(backgroundScope.coroutineContext),
             io = Dispatchers.IO,
@@ -114,6 +117,7 @@ class SonoraDataFolderTest : DatabaseTest() {
         play(glimpse, at = 2_000)
         play(luz, at = 3_000)
         settings.setThemeMode(ThemeMode.LIGHT)
+        RoomTasteStore(db.recommenderDao(), Dispatchers.IO).setSeeds(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Joji")))
         folder().save()
 
         reinstall()
@@ -135,6 +139,8 @@ class SonoraDataFolderTest : DatabaseTest() {
         val events = db.signalDao().recentPlayEvents(10)
         assertEquals(listOf(3_000L, 2_000L, 1_000L), events.map { it.startedAt })
         assertEquals(ThemeMode.LIGHT, settings.current.value.themeMode)
+        assertEquals(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Joji")), RoomTasteStore(db.recommenderDao(), Dispatchers.IO).seeds())
+        assertTrue("no vuelve a preguntar los gustos", settings.current.value.recommendations.onboardingDone)
     }
 
     @Test

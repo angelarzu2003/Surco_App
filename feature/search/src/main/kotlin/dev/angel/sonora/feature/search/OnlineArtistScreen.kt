@@ -66,7 +66,7 @@ fun OnlineArtistRoute(onBack: () -> Unit, onOpenAlbum: (OnlineAlbum) -> Unit, vi
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
                 )
                 if (state.songs.isNotEmpty()) {
-                    Button(onClick = { actions.playRemote(state.songs, 0) }) {
+                    Button(onClick = { actions.playRemote(state.songs, 0, viewModel.name) }) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Text(stringResource(R.string.action_play), Modifier.padding(start = 6.dp))
                     }
@@ -96,7 +96,7 @@ fun OnlineArtistRoute(onBack: () -> Unit, onOpenAlbum: (OnlineAlbum) -> Unit, vi
                     itemsIndexed(state.songs, key = { _, t -> t.sourceId }) { index, track ->
                         RemoteTrackRow(
                             track = track,
-                            onClick = { actions.playRemote(state.songs, index) },
+                            onClick = { actions.playRemote(state.songs, index, viewModel.name) },
                             onMoreClick = { actions.openRemoteMenu(track) },
                         )
                     }

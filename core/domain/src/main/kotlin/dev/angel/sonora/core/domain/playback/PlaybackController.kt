@@ -16,8 +16,17 @@ interface PlaybackController {
     /** Emite la posición periódicamente mientras alguien la observa. */
     val progress: Flow<PlaybackProgress>
 
-    /** [origin]: si la lista la armó el recomendador (el bandido aprende de lo que se salta). */
-    fun play(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false, origin: PlayOrigin = PlayOrigin.MANUAL)
+    /**
+     * [origin]: si la lista la armó el recomendador (el bandido aprende de lo que se salta). [from]: de dónde viene la
+     * cola ("Reproduciendo de Nectar"); null si no tiene un nombre.
+     */
+    fun play(
+        tracks: List<Track>,
+        startIndex: Int = 0,
+        shuffle: Boolean = false,
+        origin: PlayOrigin = PlayOrigin.MANUAL,
+        from: String? = null,
+    )
     fun playNext(tracks: List<Track>)
     fun addToQueue(tracks: List<Track>)
 

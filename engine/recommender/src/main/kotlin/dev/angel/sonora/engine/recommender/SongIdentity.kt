@@ -64,10 +64,25 @@ internal object Recommendable {
             "compilation|compilado)\\b",
     )
 
-    fun allows(title: String, durationMs: Long, config: RecommenderConfig): Boolean {
+    /**
+     * Videos que no son música aunque duren lo de una canción: entrevistas, reacciones, programas de TV, reseñas
+     * ("El Estepario Siberiano Hears Nine Inch Nails For The First Time", "Jack Antonoff Talks…"). Se mira el título y
+     * el canal (los programas de TV se reconocen por su nombre).
+     */
+    private val NOT_MUSIC = Regex(
+        "\\b(interview|entrevista|podcast|talks|hears|for the first time|por primera vez|reacts|reacting|reaccionando|" +
+            "review|resena|explains|explica|documentary|documental|behind the scenes|vlog|unboxing|como tocar|ever seen|" +
+            "tonight show|late show|jimmy fallon|jimmy kimmel|colbert|drumeo)\\b",
+    )
+
+    fun allows(title: String, durationMs: Long, config: RecommenderConfig, artist: String = ""): Boolean {
         // 0 = la fuente no dio duración (no por eso se descarta).
         val rightLength = durationMs == 0L ||
             durationMs in config.minRecommendedDuration.inWholeMilliseconds..config.maxRecommendedDuration.inWholeMilliseconds
-        return rightLength && !NOISE.containsMatchIn(SongIdentity.plain(title))
+        val plainTitle = SongIdentity.plain(title)
+        return rightLength &&
+            !NOISE.containsMatchIn(plainTitle) &&
+            !NOT_MUSIC.containsMatchIn(plainTitle) &&
+            !NOT_MUSIC.containsMatchIn(SongIdentity.plain(artist))
     }
 }

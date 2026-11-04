@@ -17,10 +17,12 @@ import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityClassifier
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
@@ -67,6 +69,7 @@ class SonoraDataFolder @Inject constructor(
     private val settings: SettingsRepository,
     private val signals: SignalDao,
     private val downloads: DownloadStore,
+    private val taste: TasteStore,
     @ApplicationScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : UserDataFolder {
@@ -126,6 +129,7 @@ class SonoraDataFolder @Inject constructor(
                 HistoryEntry(index.getValue(it.trackId), it.startedAt, it.listenedMs, it.fraction, it.endReason, it.origin)
             },
             settings = SavedSettings.from(settings.settings.first()),
+            tastes = taste.seeds().map { SavedTaste(it.kind.name, it.value) },
         )
     }
 
@@ -135,7 +139,12 @@ class SonoraDataFolder @Inject constructor(
         autoSave = scope.launch {
             // Tras cada cambio de Me gusta, listas o ajustes (los seguidos se juntan) y cada rato por el historial.
             launch {
-                combine(library.observeTracks(TrackFilter.Liked), playlists.observePlaylists(), settings.settings) { _, _, _ -> }
+                combine(
+                    library.observeTracks(TrackFilter.Liked),
+                    playlists.observePlaylists(),
+                    settings.settings,
+                    taste.observeSeeds(),
+                ) { _, _, _, _ -> }
                     .drop(1)
                     .debounce(CHANGE_DELAY_MS)
                     .collect { saveQuietly() }
@@ -172,8 +181,19 @@ class SonoraDataFolder @Inject constructor(
         val summary = backup.restore(BackupFile(likes = data.likes, playlists = data.playlists))
         restoreHistory(data)
         data.settings?.applyTo(settings)
+        restoreTastes(data)
         relinkDownloads(data)
         summary
+    }
+
+    /** Lo elegido en "Dinos qué te gusta": así no se vuelve a preguntar tras reinstalar. No pisa gustos ya elegidos. */
+    private suspend fun restoreTastes(data: UserDataFile) {
+        val saved = data.tastes.mapNotNull { taste ->
+            enumValues<TasteSeed.Kind>().firstOrNull { it.name == taste.kind }?.let { TasteSeed(it, taste.value) }
+        }
+        if (saved.isEmpty() || taste.seeds().isNotEmpty()) return
+        taste.setSeeds(saved)
+        settings.updateRecommendations { it.copy(onboardingDone = true) }
     }
 
     /** El historial solo se recupera en una app sin escuchas (si no, se duplicaría). */
@@ -318,7 +338,12 @@ internal data class UserDataFile(
     val tracks: List<BackupTrack> = emptyList(),
     val history: List<HistoryEntry> = emptyList(),
     val settings: SavedSettings? = null,
+    /** "Dinos qué te gusta": artistas y géneros elegidos. */
+    val tastes: List<SavedTaste> = emptyList(),
 )
+
+@Serializable
+internal data class SavedTaste(val kind: String, val value: String)
 
 @Serializable
 internal data class HistoryEntry(

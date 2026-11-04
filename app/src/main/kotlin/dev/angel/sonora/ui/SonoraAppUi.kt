@@ -212,10 +212,11 @@ fun SonoraAppUi(
     val actionsViewModel: TrackActionsViewModel = hiltViewModel()
     val trackActions = remember(actionsViewModel) {
         object : TrackActions {
-            override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean) = actionsViewModel.play(tracks, startIndex, shuffle)
+            override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, from: String?) =
+                actionsViewModel.play(tracks, startIndex, shuffle, from = from)
 
-            override fun playRecommended(tracks: List<Track>, startIndex: Int) =
-                actionsViewModel.play(tracks, startIndex, shuffle = false, PlayOrigin.RECOMMENDATION)
+            override fun playRecommended(tracks: List<Track>, startIndex: Int, from: String?) =
+                actionsViewModel.play(tracks, startIndex, shuffle = false, PlayOrigin.RECOMMENDATION, from)
 
             override fun startRadio(track: Track) = actionsViewModel.startRadio(track)
 
@@ -231,7 +232,8 @@ fun SonoraAppUi(
                 menuRequest.value = MenuRequest(track, extraActions)
             }
 
-            override fun playRemote(tracks: List<RemoteTrack>, startIndex: Int) = actionsViewModel.playRemote(tracks, startIndex)
+            override fun playRemote(tracks: List<RemoteTrack>, startIndex: Int, from: String?) =
+                actionsViewModel.playRemote(tracks, startIndex, from)
 
             override fun openRemoteMenu(track: RemoteTrack) = actionsViewModel.withSavedTrack(track) { saved ->
                 menuRequest.value = MenuRequest(saved, emptyList())

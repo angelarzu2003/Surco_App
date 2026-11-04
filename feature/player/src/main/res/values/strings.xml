@@ -78,4 +78,5 @@
     <string name="player_queue_download">Descargar lo que falta</string>
     <string name="player_queue_close">Cerrar la lista</string>
     <string name="player_queue_filter_empty">No hay canciones con este filtro</string>
+    <string name="player_playing_from">Reproduciendo de</string>
 </resources>

@@ -52,6 +52,7 @@ object QuickAccessRanking {
     const val MAX_ITEMS = 27
     const val HALF_LIFE_MS = 7L * 24 * 60 * 60 * 1000
     private const val MIN_ITEMS = 9
+    private const val MIN_ARTIST_SONGS = 2
 
     fun rank(sources: QuickAccessSources): List<QuickAccessItem> {
         val playlists = sources.playlists
@@ -72,6 +73,8 @@ object QuickAccessRanking {
             }
         weights.filter { (play, _) -> play.artist.isNotBlank() }
             .groupBy { (play, _) -> play.artist }
+            // Un canal que subió un solo video ("bayam400") no es un artista: hacen falta 2 canciones distintas.
+            .filterValues { group -> group.map { it.first.trackId }.distinct().size >= MIN_ARTIST_SONGS }
             .forEach { (artist, group) ->
                 val item =
                     QuickAccessItem(QuickAccessTarget.ArtistTarget(artist), artist, null, listOfNotNull(group.first().first.artworkUri))

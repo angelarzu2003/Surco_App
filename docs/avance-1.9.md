@@ -159,7 +159,17 @@ Nota: `CrashReportsTest` falla a veces en la corrida completa y pasa sola. Ya pa
     no.
   - Arreglo: el paso `AskNotifications` al final del primer arranque (una vez, ajuste `notificationsAsked`). También
     aparece en instalaciones que ya pasaron el primer arranque.
-- **Pendiente:**
-  - `CrashReportsTest` falla a veces (incluso sola); es de la 1.8.7 y no se tocó.
-  - Selecciones rápidas y Acceso rápido a veces muestran videos que no son canciones (entrevistas) y "artistas" que son
-    canales.
+- **Pendientes resueltos (mismo día):**
+  - **Recomendaciones sin videos que no son música:** `Recommendable` revisa título y canal (entrevistas, reacciones,
+    programas de TV, reseñas) y el tope baja a 10 minutos.
+  - **Acceso rápido:** un artista entra solo con 2 canciones distintas escuchadas, así que un canal que subió un solo
+    video ya no aparece.
+  - **Gustos ("Dinos qué te gusta") en la carpeta Sonora:** `tastes` en `sonora-datos.json`. Se recuperan al
+    reinstalar y no se vuelven a preguntar.
+  - **"Reproduciendo de <origen>":** parámetro `from` en `TrackActions.play`/`playRemote`/`playRecommended` y en
+    `PlaybackController.play`.
+    - Se guarda en los metadatos de la lista de Media3, así que sobrevive a cerrar la app.
+    - Se usa en álbum en línea, artista en línea, lista, Selecciones rápidas y mixes.
+  - **`CrashReportsTest` determinista:** llama directo al manejador. Fallaba según cómo el entorno de pruebas manejara
+    los hilos.
+- **Videos (cloud 1.9.2):** comprobados desde la computadora; las direcciones visionOS de video responden 206.

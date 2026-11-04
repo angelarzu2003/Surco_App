@@ -79,4 +79,16 @@ class QuickAccessRankingTest {
         val plays = (1L..40L).map { play(it, 0) }
         assertEquals(QuickAccessRanking.MAX_ITEMS, rank(plays).size)
     }
+
+    @Test
+    fun `a channel with a single song is not an artist, an artist with two songs is`() {
+        val plays = listOf(
+            play(1, 0, albumId = null, artist = "bayam400"),
+            play(1, 1, albumId = null, artist = "bayam400"),
+            play(2, 0, albumId = null, artist = "The Offspring"),
+            play(3, 1, albumId = null, artist = "The Offspring"),
+        )
+        val artists = rank(plays).map { it.target }.filterIsInstance<QuickAccessTarget.ArtistTarget>().map { it.name }
+        assertEquals(listOf("The Offspring"), artists)
+    }
 }

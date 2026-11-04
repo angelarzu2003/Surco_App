@@ -155,7 +155,10 @@ class FakePlaybackController : PlaybackController {
         )
     }
 
-    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin) {
+    var lastFrom: String? = null
+
+    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin, from: String?) {
+        lastFrom = from
         calls +=
             if (origin ==
                 PlayOrigin.MANUAL

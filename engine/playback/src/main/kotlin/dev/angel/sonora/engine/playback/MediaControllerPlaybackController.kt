@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -143,10 +144,12 @@ class MediaControllerPlaybackController @Inject constructor(
         }
     }.distinctUntilChanged().flowOn(Dispatchers.Main)
 
-    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin) {
+    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin, from: String?) {
         if (tracks.isEmpty()) return
         val items = tracks.map { it.toMediaItem(MediaIds.queueInstance(it.id, origin)) }
         withController { c ->
+            // En la sesión (no solo aquí): si la app se cierra y vuelve mientras suena, sigue diciendo de dónde viene.
+            c.playlistMetadata = MediaMetadata.Builder().setTitle(from).build()
             shuffleEnabled = shuffle
             originalOrder = items.mapIndexed { i, item -> item.mediaId to i }.toMap()
             if (shuffle) {
@@ -294,6 +297,7 @@ class MediaControllerPlaybackController @Inject constructor(
         }
         _state.value = PlaybackState(
             queue = queue,
+            queueTitle = player.playlistMetadata.title?.toString()?.takeIf { it.isNotBlank() },
             currentIndex = if (player.mediaItemCount > 0) player.currentMediaItemIndex else -1,
             isPlaying = player.isPlaying,
             isBuffering = player.playbackState == Player.STATE_BUFFERING,

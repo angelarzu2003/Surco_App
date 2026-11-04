@@ -302,7 +302,8 @@ fun FullPlayer(
                                     details(true)
                                     QueueGrip(onOpen = { queueExpanded = true }, opensUp = true) {
                                         Text(
-                                            stringResource(PlayerR.string.player_up_next),
+                                            // Como YouTube Music: abajo dice de dónde viene lo que suena ("Mix otukare").
+                                            state.queueTitle ?: stringResource(PlayerR.string.player_up_next),
                                             style = MaterialTheme.typography.labelLarge,
                                             modifier = Modifier.padding(top = 6.dp),
                                         )

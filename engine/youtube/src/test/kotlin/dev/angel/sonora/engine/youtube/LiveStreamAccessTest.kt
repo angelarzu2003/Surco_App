@@ -26,6 +26,13 @@ class LiveStreamAccessTest {
         val provider = NewPipeProvider(client)
         for (id in ids) {
             println("=== $id")
+            // Videos (función oculta): las direcciones visionOS de video, pedidas con rango abierto como el reproductor.
+            provider.blocking { provider.visionOsFormats(id) }.filter { it.mimeType.startsWith("video/") }.take(2).forEach { format ->
+                val request = Request.Builder().url(format.url).header("Range", "bytes=0-")
+                    .header("User-Agent", org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getVisionOsUserAgent(null))
+                val code = runCatching { client.newCall(request.build()).execute().use { it.code } }.getOrElse { "error $it" }
+                println("  [VIDEO] ${format.mimeType.substringBefore(';')} itag ${format.itag} -> $code")
+            }
             val track = RemoteTrack(TrackSource.YOUTUBE, id, "", "", durationMs = 0)
             val started = System.nanoTime()
             val newPipe = provider.resolve(track)

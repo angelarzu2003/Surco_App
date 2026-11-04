@@ -27,6 +27,8 @@ data class QueueItem(
 
 data class PlaybackState(
     val queue: List<QueueItem> = emptyList(),
+    /** De dónde viene la cola: un álbum, una lista o un mix (null: sin nombre). */
+    val queueTitle: String? = null,
     val currentIndex: Int = -1,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,

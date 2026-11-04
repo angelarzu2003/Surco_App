@@ -26,8 +26,14 @@ class CrashReportsTest {
         val original = Thread.getDefaultUncaughtExceptionHandler()
         try {
             assertNull(CrashReports.pending(context))
+            // Sin el manejador del entorno de pruebas detrás (algunos interceptan el error antes y el reporte no se
+            // guardaba según cómo corrieran las pruebas): se llama directo al que instala la app.
+            Thread.setDefaultUncaughtExceptionHandler { _, _ -> }
             CrashReports.install(context)
-            Thread { error("prueba de cierre") }.apply { start() }.join()
+            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(
+                Thread.currentThread(),
+                IllegalStateException("prueba de cierre"),
+            )
             assertTrue(CrashReports.pending(context).orEmpty().contains("prueba de cierre"))
             CrashReports.discard(context)
             assertNull(CrashReports.pending(context))

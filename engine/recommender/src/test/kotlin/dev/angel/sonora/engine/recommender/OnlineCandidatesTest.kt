@@ -53,6 +53,27 @@ class OnlineCandidatesTest {
     }
 
     @Test
+    fun `interviews, reactions and tv shows are not recommended even with a song length`() {
+        val config = RecommenderConfig()
+        assertFalse(Recommendable.allows("El Estepario Siberiano Hears Nine Inch Nails For The First Time", 280_000, config))
+        assertFalse(
+            Recommendable.allows(
+                "Jack Antonoff Talks Co-Producing Sabrina Carpenter's Album",
+                520_000,
+                config,
+                "The Tonight Show Starring Jimmy Fallon",
+            ),
+        )
+        assertFalse(Recommendable.allows("The most insane FAKE musician I've ever seen.", 300_000, config, "Danny Sapko"))
+        assertFalse("12 minutos", Recommendable.allows("Sesión en vivo", 755_000, config))
+        assertTrue("canciones que se parecen a esas palabras", Recommendable.allows("Talk Too Much", 200_000, config, "COIN"))
+        assertTrue(Recommendable.allows("How To Save A Life", 262_000, config, "The Fray"))
+        assertTrue(Recommendable.allows("Good News", 342_000, config, "Mac Miller"))
+        assertTrue(Recommendable.allows("Why Don't You Get A Job", 173_000, config, "The Offspring"))
+        assertTrue(Recommendable.allows("I Write Sins Not Tragedies", 188_000, config, "Panic! At The Disco"))
+    }
+
+    @Test
     fun `fusion rewards what several lists agree on and merges sources`() {
         val shared = testTrack(1, title = "Compartida", artist = "A")
         val sameInOtherSource = testTrack(2, title = "A - Compartida (Audio)", artist = "A")
