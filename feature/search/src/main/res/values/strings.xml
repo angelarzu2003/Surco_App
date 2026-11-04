@@ -18,4 +18,14 @@
     <string name="search_recent">Búsquedas recientes</string>
     <string name="search_recent_clear">Borrar</string>
     <string name="search_recent_remove">Quitar «%1$s» del historial</string>
+    <string name="online_album_subtitle">Álbum · %s</string>
+    <string name="online_artist_subtitle">Artista</string>
+    <string name="online_album_save">Guardar en Listas</string>
+    <string name="online_album_saved_label">Guardado en Listas</string>
+    <string name="online_album_download">Descargar álbum</string>
+    <string name="online_album_share">Compartir</string>
+    <string name="online_album_saved">Guardado en Listas, sin descargar</string>
+    <string name="online_album_downloading">Guardado en Listas; descargando el álbum</string>
+    <string name="online_album_failed">No se pudo guardar el álbum</string>
+    <string name="online_album_load_failed">No se pudo abrir. Revisa tu conexión.</string>
 </resources>

@@ -81,6 +81,7 @@ import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.playlistSubtitle
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.GlassChip
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
@@ -385,7 +386,7 @@ private fun PlaylistsTab(
         }
         val liked = GroupItem(LIKED_KEY, stringResource(LibraryR.string.library_liked_songs), null, null, liked = true)
         val items = listOf(liked) + playlists.map {
-            GroupItem(it.id.value.toString(), it.name, songCount(it.trackCount), it.artwork.firstOrNull(), collage = it.artwork)
+            GroupItem(it.id.value.toString(), it.name, playlistSubtitle(it), it.artwork.firstOrNull(), collage = it.artwork)
         }
         GroupList(items = items, grid = grid) { key ->
             if (key == LIKED_KEY) onOpenLiked() else key.toLongOrNull()?.let { onOpen(PlaylistId(it)) }

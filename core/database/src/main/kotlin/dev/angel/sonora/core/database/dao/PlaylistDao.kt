@@ -10,6 +10,7 @@ import dev.angel.sonora.core.database.entity.PlaylistArtwork
 import dev.angel.sonora.core.database.entity.PlaylistEntity
 import dev.angel.sonora.core.database.entity.PlaylistEntryRow
 import dev.angel.sonora.core.database.entity.PlaylistTrackEntity
+import dev.angel.sonora.core.database.entity.PlaylistTrackRef
 import dev.angel.sonora.core.database.entity.PlaylistWithCount
 import kotlinx.coroutines.flow.Flow
 
@@ -39,6 +40,10 @@ interface PlaylistDao {
         """,
     )
     suspend fun searchByName(pattern: String): List<PlaylistWithCount>
+
+    /** Qué listas tienen alguna de estas canciones (la búsqueda muestra la lista y, debajo, la canción). */
+    @Query("SELECT DISTINCT playlistId, trackId FROM playlist_tracks WHERE trackId IN (:trackIds)")
+    suspend fun playlistsContaining(trackIds: List<Long>): List<PlaylistTrackRef>
 
     /** Una portada por álbum, en el orden de la lista; el repositorio toma las 4 primeras. */
     @Query(

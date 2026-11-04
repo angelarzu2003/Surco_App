@@ -129,7 +129,10 @@ import dev.angel.sonora.feature.player.PlayerViewModel
 import dev.angel.sonora.feature.playlists.SaveToPlaylistSheet
 import dev.angel.sonora.feature.playlists.navigateToPlaylist
 import dev.angel.sonora.feature.playlists.playlistScreen
+import dev.angel.sonora.feature.search.OnlineNavigation
 import dev.angel.sonora.feature.search.SEARCH_ROUTE
+import dev.angel.sonora.feature.search.navigateToOnlineAlbum
+import dev.angel.sonora.feature.search.navigateToOnlineArtist
 import dev.angel.sonora.feature.search.navigateToQualityOptions
 import dev.angel.sonora.feature.search.searchScreen
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
@@ -496,6 +499,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenAlbum = navController::navigateToAlbum,
             onOpenArtist = navController::navigateToArtist,
             onOpenPlaylist = navController::navigateToPlaylist,
+            online = OnlineNavigation(navController::navigateToOnlineAlbum, navController::navigateToOnlineArtist),
         )
         playlistScreen(onBack = back)
         settingsScreens(

@@ -6,13 +6,19 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.streaming.OnlineAlbum
+import dev.angel.sonora.core.domain.streaming.OnlineArtist
+import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,12 +31,17 @@ import kotlinx.coroutines.launch
 
 enum class SearchFilter { ALL, SONGS, ALBUMS, ARTISTS, PLAYLISTS, ONLINE }
 
-/** Búsqueda en línea: [loading] mientras responden los catálogos; [hasSources] false si no hay ninguno activo. */
+/**
+ * Búsqueda en línea: [loading] mientras responden los catálogos; [hasSources] false si no hay ninguno activo. [albums] y
+ * [artists] son de YouTube Music (vacíos si falló o está apagado: las canciones siguen).
+ */
 data class OnlineState(
     val query: String = "",
     val loading: Boolean = false,
     val results: OnlineSearchResults = OnlineSearchResults.empty(),
     val hasSources: Boolean = true,
+    val albums: List<OnlineAlbum> = emptyList(),
+    val artists: List<OnlineArtist> = emptyList(),
 )
 
 @HiltViewModel
@@ -38,6 +49,7 @@ class SearchViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     library: LibraryRepository,
     catalog: OnlineCatalog,
+    browser: OnlineBrowser,
     private val history: SearchHistoryRepository,
 ) : ViewModel() {
 
@@ -47,7 +59,7 @@ class SearchViewModel @Inject constructor(
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val results: StateFlow<SearchResults> = query
         .debounce(DEBOUNCE_MS)
-        .mapLatest { library.search(it) }
+        .mapLatest { text -> library.search(text).withoutShortAudio() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
     /** Cada "Reintentar" vuelve a preguntar a los catálogos con el mismo texto. */
@@ -63,16 +75,27 @@ class SearchViewModel @Inject constructor(
                 return@transformLatest
             }
             emit(OnlineState(query = text, loading = true))
-            val found = try {
-                catalog.search(trimmed)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
-            ) {
-                OnlineSearchResults(text, emptyMap())
+            val state = coroutineScope {
+                val albums = async { orEmpty { browser.albums(trimmed) } }
+                val artists = async { orEmpty { browser.artists(trimmed) } }
+                val found = try {
+                    catalog.search(trimmed)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") _: Exception,
+                ) {
+                    OnlineSearchResults(text, emptyMap())
+                }
+                OnlineState(
+                    query = text,
+                    results = found.copy(bySource = found.bySource.mapValues { (_, tracks) -> SongFilter.remoteSongs(tracks) }),
+                    hasSources = found.bySource.isNotEmpty() || found.failed.isNotEmpty(),
+                    albums = albums.await(),
+                    artists = artists.await(),
+                )
             }
-            emit(OnlineState(query = text, results = found, hasSources = found.bySource.isNotEmpty() || found.failed.isNotEmpty()))
+            emit(state)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OnlineState())
 
@@ -139,11 +162,29 @@ class SearchViewModel @Inject constructor(
         savedState[KEY_FILTER] = value
     }
 
+    /** Sin notas de voz, tonos ni avances: solo canciones (también debajo de cada lista). */
+    private fun SearchResults.withoutShortAudio() = copy(
+        tracks = SongFilter.songs(tracks),
+        playlistHits = playlistHits.mapNotNull { hit ->
+            SongFilter.songs(hit.tracks).takeIf { it.isNotEmpty() }?.let { hit.copy(tracks = it) }
+        },
+    )
+
+    private suspend fun <T> orEmpty(block: suspend () -> List<T>): List<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+    ) {
+        emptyList()
+    }
+
     private companion object {
         const val KEY_QUERY = "query"
         const val KEY_FILTER = "filter"
         const val DEBOUNCE_MS = 150L
-        const val ONLINE_DEBOUNCE_MS = 500L
+        const val ONLINE_DEBOUNCE_MS = 350L
         const val MIN_ONLINE_QUERY = 2
         const val SUGGEST_DEBOUNCE_MS = 250L
         const val MAX_PAST_SUGGESTIONS = 3

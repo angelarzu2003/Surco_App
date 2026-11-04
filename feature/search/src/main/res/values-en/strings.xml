@@ -18,4 +18,14 @@
     <string name="search_recent">Recent searches</string>
     <string name="search_recent_clear">Clear</string>
     <string name="search_recent_remove">Remove “%1$s” from history</string>
+    <string name="online_album_subtitle">Album · %s</string>
+    <string name="online_artist_subtitle">Artist</string>
+    <string name="online_album_save">Save to Playlists</string>
+    <string name="online_album_saved_label">Saved to Playlists</string>
+    <string name="online_album_download">Download album</string>
+    <string name="online_album_share">Share</string>
+    <string name="online_album_saved">Saved to Playlists, not downloaded</string>
+    <string name="online_album_downloading">Saved to Playlists; downloading the album</string>
+    <string name="online_album_failed">Could not save the album</string>
+    <string name="online_album_load_failed">Could not open it. Check your connection.</string>
 </resources>

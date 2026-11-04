@@ -269,4 +269,5 @@
         <item quantity="many">%d carpetas</item>
         <item quantity="other">%d carpetas</item>
     </plurals>
+    <string name="playlist_online">☁ En línea · %s</string>
 </resources>

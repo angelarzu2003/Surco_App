@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.angel.sonora.core.domain.model.AppError
 import dev.angel.sonora.core.domain.model.AudioCodec
+import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.QualityClassifier
 import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.StreamFormat
@@ -42,6 +43,16 @@ fun albumOrUnknown(album: String): String = album.ifEmpty { stringResource(R.str
 
 @Composable
 fun songCount(count: Int): String = pluralStringResource(R.plurals.count_songs, count, count)
+
+/** "12 canciones", o "☁ En línea · 12 canciones" si se guardó desde internet (álbum o lista enlazada). */
+@Composable
+fun playlistSubtitle(playlist: Playlist): String = if (playlist.sourceUrl !=
+    null
+) {
+    stringResource(R.string.playlist_online, songCount(playlist.trackCount))
+} else {
+    songCount(playlist.trackCount)
+}
 
 @Composable
 fun qualityLevelLabel(level: QualityLevel): String? = when (level) {

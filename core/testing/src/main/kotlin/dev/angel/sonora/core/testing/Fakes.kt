@@ -497,3 +497,18 @@ class FakeUserDataFolder(
     override suspend fun downloadsDirectory() = downloads
     override fun isInDownloads(file: java.io.File) = downloads != null && file.parentFile == downloads
 }
+
+class FakeOnlineBrowser : dev.angel.sonora.core.domain.streaming.OnlineBrowser {
+    var albums = emptyList<dev.angel.sonora.core.domain.streaming.OnlineAlbum>()
+    var artists = emptyList<dev.angel.sonora.core.domain.streaming.OnlineArtist>()
+    var albumTracks = emptyList<RemoteTrack>()
+    var fails = false
+
+    override suspend fun albums(query: String) = if (fails) throw java.io.IOException("sin red") else albums
+    override suspend fun artists(query: String) = if (fails) throw java.io.IOException("sin red") else artists
+    override suspend fun album(url: String): dev.angel.sonora.core.domain.streaming.OnlineAlbumDetail {
+        if (fails) throw java.io.IOException("sin red")
+        val album = albums.firstOrNull { it.url == url } ?: dev.angel.sonora.core.domain.streaming.OnlineAlbum(url, "Álbum", "Artista")
+        return dev.angel.sonora.core.domain.streaming.OnlineAlbumDetail(album, albumTracks)
+    }
+}

@@ -29,15 +29,19 @@ enum class TrackSort {
     MOST_PLAYED,
 }
 
+data class PlaylistHit(val playlist: Playlist, val tracks: List<Track>)
+
 data class SearchResults(
     val query: String,
     val tracks: List<Track>,
     val albums: List<AlbumSummary>,
     val artists: List<ArtistSummary>,
     val playlists: List<Playlist>,
+    /** Listas que tienen alguna de las canciones encontradas, con esas canciones. */
+    val playlistHits: List<PlaylistHit> = emptyList(),
 ) {
     val isEmpty: Boolean
-        get() = tracks.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty()
+        get() = tracks.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && playlistHits.isEmpty()
 
     companion object {
         fun empty(query: String = "") = SearchResults(query, emptyList(), emptyList(), emptyList(), emptyList())

@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
 import dev.angel.sonora.core.domain.repository.VideoSource
+import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 
 @Module
@@ -24,4 +25,8 @@ abstract class YouTubeModule {
     /** Videos de YouTube (función oculta). */
     @Binds
     abstract fun videos(impl: NewPipeVideoSource): VideoSource
+
+    /** Álbumes y artistas de YouTube Music en la búsqueda. */
+    @Binds
+    abstract fun browser(impl: YouTubeMusicBrowser): OnlineBrowser
 }

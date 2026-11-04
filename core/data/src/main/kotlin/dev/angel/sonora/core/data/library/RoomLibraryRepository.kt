@@ -21,6 +21,7 @@ import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.PlaylistHit
 import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.Track
@@ -32,6 +33,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -121,7 +123,21 @@ class RoomLibraryRepository @Inject constructor(
         val playlists = playlistDao.searchByName(FtsQuery.likePattern(query))
             .map { it.toDomain(previewArtwork = emptyList()) }
 
-        SearchResults(query, tracks, albums, artists, playlists)
+        SearchResults(query, tracks, albums, artists, playlists, playlistHits(tracks))
+    }
+
+    /** Las listas con alguna canción encontrada, en el orden de Listas, y debajo esas canciones en orden de relevancia. */
+    private suspend fun playlistHits(tracks: List<Track>): List<PlaylistHit> {
+        if (tracks.isEmpty()) return emptyList()
+        val refs = playlistDao.playlistsContaining(tracks.map { it.id.value })
+        if (refs.isEmpty()) return emptyList()
+        val inList = refs.groupBy({ it.playlistId }, { it.trackId }).mapValues { (_, ids) -> ids.toHashSet() }
+        return playlistDao.observePlaylists().first()
+            .filter { it.playlist.id in inList }
+            .map { row ->
+                val ids = inList.getValue(row.playlist.id)
+                PlaylistHit(row.toDomain(previewArtwork = emptyList()), tracks.filter { it.id.value in ids })
+            }
     }
 
     override suspend fun moveLiked(id: TrackId, toIndex: Int) = withContext(io) {

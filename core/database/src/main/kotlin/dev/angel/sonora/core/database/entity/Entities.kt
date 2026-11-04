@@ -229,6 +229,8 @@ data class PlaylistWithCount(@Embedded val playlist: PlaylistEntity, @ColumnInfo
 
 data class PlaylistArtwork(val playlistId: Long, val artworkUri: String)
 
+data class PlaylistTrackRef(val playlistId: Long, val trackId: Long)
+
 data class EntryPosition(val entryId: Long, val position: Double)
 
 data class LocalTrackRow(val id: Long, val sourceId: String, val uri: String, val folder: String?, val sizeBytes: Long?)
