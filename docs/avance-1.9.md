@@ -1,6 +1,6 @@
 # Avance de Sonora 1.9 (para retomar si se pierde el contexto)
 
-Plan completo: `docs/plan-1.9.md`. Rama: `mejoras-1-8` en `F:\App_Musica`. **No publicar nada**: el dueño prueba
+Plan completo: `docs/plan-1.9.md`. **Rama de trabajo: `experimental/ui`** (local, sin subir) en `F:\App_Musica`; `main` no se toca. **No publicar nada**: el dueño prueba
 primero "Sonora Exp" (variante `experimental`) en su teléfono.
 
 Última actualización: 3 nov 2026.
@@ -25,7 +25,8 @@ primero "Sonora Exp" (variante `experimental`) en su teléfono.
 | 2. Selecciones rápidas | ✅ hecha (ADR 0031) | ver `git log` |
 | 3. Acceso rápido | ✅ hecha (ADR 0031, base de datos v11) | ver `git log` |
 | 4. Reproductor y lista | ✅ hecha (ADR 0032) | ver `git log` |
-| 5. Pruebas en emulador + APK Sonora Exp | ⏳ pendiente | — |
+| 5. Pruebas en emulador + APK Sonora Exp | ✅ hecha | `app/release/Sonora-Exp-1.9.0.apk` |
+| + Mejoras de la nube (c203220) | ✅ unidas en `experimental/ui` | `a9cda1d` |
 
 ### Fase 0: hecha (ADR 0029)
 
@@ -104,3 +105,38 @@ Nota: `CrashReportsTest` falla a veces en la corrida completa y pasa sola. Ya pa
 2. Probar reinstalar: debe aparecer "Usar datos de usuario guardados".
 3. APK `experimental` firmado: `app/release/Sonora-Exp-1.9.0.apk`. Comprobar la firma con `tools/comprobar_apk.py`.
 4. Dejar el emulador abierto. **No publicar.**
+
+## Ramas (4 nov 2026)
+
+- **`experimental/ui` (local, sin subir)**: aquí va todo. Es la del GitHub `origin/experimental/ui` (1.7.0) avanzada hasta:
+  - la 1.8.7 (`202e9fd`);
+  - las fases 0–4 de la 1.9;
+  - "Check" (`21b7fb3`, arreglos de la fase 5);
+  - la unión con las mejoras de la nube (`a9cda1d`).
+- **`mejoras-1-8` (local)**: se quedó en `21b7fb3` (sin la unión). En GitHub, `origin/mejoras-1-8` tiene `c203220`, la
+  versión de la nube, que partía de la 1.8.6.
+- **`main`**: no se tocó (sigue en la 1.7.1 en GitHub).
+- **Unión con la nube** (detalle en el mensaje de `a9cda1d`):
+  - El código de la nube no compilaba tal cual: textos movidos de módulo en la 1.8.7 y el menú "Borrar lista" partido.
+  - Tampoco pasaba detekt: `TrackActions` con 16 funciones, `onCreate` largo y números sueltos.
+  - Todo quedó arreglado: 483 pruebas, ktlint, detekt y lint OK.
+
+## Fase 5: hecha
+
+- **Emulador `Pixel_8`, Sonora Exp 1.9.0** (R8, firmada con CLAVE-SONORA):
+  - primer arranque;
+  - "Usar datos de usuario guardados" tras desinstalar y reinstalar: recuperó Me gusta, listas e historial;
+  - búsqueda "joji" (álbumes y artistas en línea);
+  - álbum en línea (Guardar);
+  - Selecciones rápidas (desliza por columnas);
+  - Acceso rápido;
+  - reproductor y lista (portada que se encoge, filtros);
+  - mix infinito.
+- **Arreglos de la prueba:**
+  - título "Album – " limpiado;
+  - mensaje del filtro vacío;
+  - `sourceUrl` de las listas en el respaldo.
+- **Pendiente para otra versión:**
+  - los gustos de "Dinos qué te gusta" no van en la carpeta Sonora (se vuelven a preguntar tras reinstalar);
+  - "Reproduciendo de <origen>" en la lista.
+- **No se publicó nada.**
