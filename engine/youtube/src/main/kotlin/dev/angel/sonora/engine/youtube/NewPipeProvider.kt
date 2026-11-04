@@ -10,7 +10,6 @@ import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,48 +56,11 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
     }
 
     /**
-     * Primero el cliente visionOS: sin "poToken" es el que YouTube sigue sirviendo. NewPipe Extractor pone antes las
-     * URLs del cliente Android y descarta las de visionOS por "parecidas"; sin poToken (esta app no lo genera) la
-     * mayoría de esas URLs de Android responden 403: por eso casi ninguna canción en línea arrancaba y se saltaba a la
-     * siguiente. Si visionOS no entrega audio, se usa lo de siempre (StreamInfo).
+     * Audio de YouTube como en la versión estable (1.8.6): las URLs que entrega NewPipe Extractor, pedidas con GET y el
+     * agente de siempre. En la 1.9.1 se cambió a las del cliente visionOS, con su agente y POST; en el teléfono eso hizo
+     * que YouTube rechazara el audio (403) y las canciones de Inicio se saltaran. Los videos siguen usando visionOS.
      */
-    override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = blocking {
-        val visionOs = try {
-            visionOsCandidates(track.sourceId)
-        } catch (e: InterruptedException) {
-            throw e
-        } catch (e: InterruptedIOException) {
-            // La cadena cortó el intento por tiempo: no se sigue con el otro camino. Un simple "tardó la red" sí.
-            if (Thread.currentThread().isInterrupted) throw e
-            emptyList()
-        } catch (
-            // Cualquier cambio de YouTube en este cliente solo hace que se use el camino de siempre.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
-        ) {
-            emptyList()
-        }
-        visionOs.ifEmpty { extractorCandidates(track) }
-    }
-
-    /** Audio del cliente visionOS, ya listo para pedirse (URL descifrada y agente de visionOS). */
-    private fun visionOsCandidates(videoId: String): List<StreamCandidate> {
-        val headers = mapOf(USER_AGENT to YoutubeParsingHelper.getVisionOsUserAgent(null))
-        val candidates = visionOsFormats(videoId)
-            .filter { it.mimeType.startsWith("audio/") }
-            .map { format ->
-                StreamCandidate(
-                    provider = id,
-                    url = format.url,
-                    mimeType = format.mimeType,
-                    bitrateKbps = (format.bitrate / BITS_PER_KBIT).toInt().takeIf { it > 0 },
-                    sampleRateHz = format.sampleRateHz,
-                    sizeBytes = format.sizeBytes,
-                    expiresAtMs = youtubeExpiryMs(format.url),
-                    headers = headers,
-                )
-            }
-        return YouTubeCommon.sortBest(candidates)
-    }
+    override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = blocking { extractorCandidates(track) }
 
     /**
      * Formatos (audio y video) que el reproductor de YouTube entrega al cliente visionOS, con el mismo código que usa
@@ -164,7 +126,6 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
                     sampleRateHz = audio.itagItem?.sampleRate?.takeIf { it > 0 },
                     sizeBytes = audio.itagItem?.contentLength?.takeIf { it > 0 },
                     expiresAtMs = youtubeExpiryMs(audio.content),
-                    headers = streamHeaders(audio.content),
                 )
             }
         if (candidates.isEmpty()) throw IOException("NewPipe no encontró audio directo")
@@ -209,8 +170,6 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         const val WATCH_URL = "https://www.youtube.com/watch?v="
         const val MS_PER_SECOND = 1000L
         const val DEFAULT_COUNTRY = "US"
-        const val USER_AGENT = "User-Agent"
         const val PLAYABLE = "OK"
-        const val BITS_PER_KBIT = 1000L
     }
 }

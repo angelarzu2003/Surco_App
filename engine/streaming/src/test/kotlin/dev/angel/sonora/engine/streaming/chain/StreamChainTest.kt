@@ -105,24 +105,26 @@ class StreamChainTest {
     fun `a cold provider gets the cold-start margin, a warm one only 3 seconds`() = runTest {
         saveSong()
         val chain = chain()
-        // Solo NewPipe responde: así se ve su propio límite de tiempo (los demás fallan al instante).
-        ytDlp.fail = true
-        piped.fail = true
         // En frío: 5 s caben en los 10 s de arranque.
         newPipe.delayMs = 5_000
         assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
 
-        // Ya caliente: los mismos 5 s superan los 3 s.
-        runCatching { chain.resolveCandidates(song) }
+        // Ya caliente: los mismos 5 s superan los 3 s y entra el siguiente plan.
+        val resolved = chain.resolveCandidates(song)
+        assertEquals(ProviderId.YTDLP, resolved.first().provider)
         assertEquals("Tiempo agotado", healthStore.events.value.last { it.provider == ProviderId.NEWPIPE }.error)
     }
 
     @Test
-    fun `a slow plan does not make you wait, the next one starts in parallel and wins`() = runTest {
+    fun `a plan that takes a couple of seconds is waited for instead of racing the backups against it`() = runTest {
         saveSong()
-        // NewPipe tardaría 5 s; tras el margen de la petición cubierta arranca yt-dlp, que contesta enseguida.
-        newPipe.delayMs = 5_000
-        assertEquals(ProviderId.YTDLP, chain().resolveCandidates(song).first().provider)
+        // NewPipe tarda 2 s (descifrar el reproductor en el teléfono): se espera, como en la 1.8.6. Con la carrera de
+        // la 1.9.0 ganaba yt-dlp, y sus URLs YouTube las rechaza al pedirlas desde el teléfono.
+        newPipe.delayMs = 2_000
+        val chain = chain()
+        chain.resolveCandidates(song)
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+        assertEquals(0, ytDlp.calls + piped.calls)
     }
 
     @Test
@@ -225,9 +227,43 @@ class StreamChainTest {
         chain.resolve(song.source, song.sourceId)
         assertEquals(2, newPipe.calls)
 
+        // Tras un fallo al reproducir, la URL se descarta y el reintento va a otro plan (abajo, más detalle).
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        chain.resolve(song.source, song.sourceId)
-        assertEquals(3, newPipe.calls)
+        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(2, newPipe.calls)
+    }
+
+    @Test
+    fun `after its audio is rejected while playing, the same plan is not asked again for that song`() = runTest {
+        saveSong()
+        val chain = chain()
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(song.source, song.sourceId).candidate.provider)
+
+        // YouTube contestó 403 a la URL de NewPipe: el reintento no vuelve a NewPipe (daría otra URL igual).
+        chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
+        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(1, newPipe.calls)
+
+        // Si el de respaldo también falla, sigue el siguiente plan.
+        chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
+
+        // Pasada la media hora, NewPipe vuelve a probarse con la primera.
+        now += 31.minutes.inWholeMilliseconds
+        chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(song.source, song.sourceId).candidate.provider)
+    }
+
+    @Test
+    fun `when every plan of the source was rejected, the same song is looked up in another catalog`() = runTest {
+        saveSong()
+        val chain = chain()
+        audius.searchResults = listOf(RemoteTrack(TrackSource.AUDIUS, "a1", song.title, song.artist, durationMs = song.durationMs))
+        listOf(ProviderId.NEWPIPE, ProviderId.YTDLP, ProviderId.INNERTUBE).forEach { expected ->
+            assertEquals(expected, chain.resolve(song.source, song.sourceId).candidate.provider)
+            chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
+        }
+        assertEquals(ProviderId.AUDIUS, chain.resolve(song.source, song.sourceId).candidate.provider)
     }
 
     @Test

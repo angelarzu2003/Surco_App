@@ -1,7 +1,6 @@
 package dev.angel.sonora.engine.playback.streaming
 
 import android.content.Context
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
@@ -17,7 +16,6 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -56,12 +54,9 @@ class StreamingMediaSource @Inject constructor(
     fun factory(): MediaSource.Factory = DefaultMediaSourceFactory(dataSourceFactory())
 
     private fun dataSourceFactory(): DataSource.Factory {
-        // Sin agente fijo en la fábrica: Media3 lo pone DESPUÉS de las cabeceras de cada petición y pisaba el que exige
-        // cada URL (las de YouTube firmadas para Android/iPhone respondían 403). El agente va en cada DataSpec.
         val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(false)
-            .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
-            .setReadTimeoutMs(READ_TIMEOUT_MS)
         // Solo lo que llega por HTTP pasa por la caché; archivos locales y descargas se leen directo.
         val cached = DataSource.Factory {
             CacheDataSource.Factory()
@@ -89,19 +84,11 @@ class StreamingMediaSource @Inject constructor(
         }
         val candidate = resolved.candidate
         if (resolved.isOffline) return dataSpec.buildUpon().setUri(candidate.url.toUri()).setKey(null).build()
-        val url = candidate.url.toUri()
-        val builder = dataSpec.buildUpon()
-            .setUri(url)
+        return dataSpec.buildUpon()
+            .setUri(candidate.url.toUri())
             .setKey(cacheKey(uri, candidate))
-            // El agente propio solo si la fuente no pide uno.
-            .setHttpRequestHeaders(mapOf(USER_AGENT_HEADER to USER_AGENT) + dataSpec.httpRequestHeaders + candidate.headers)
-        // Audio de YouTube que entregó NewPipe: se pide como lo pide su app, con POST y el cuerpo "x\0" (lo que manda
-        // el reproductor de YouTube); con GET muchas de esas URLs responden 403 o se frenan. yt-dlp y el cliente de
-        // iPhone (planes B y C) traen su propio agente y funcionan con GET, como en yt-dlp.
-        if (candidate.provider == ProviderId.NEWPIPE && isYouTubePlayback(url)) {
-            builder.setHttpMethod(DataSpec.HTTP_METHOD_POST).setHttpBody(YOUTUBE_POST_BODY)
-        }
-        return builder.build()
+            .setHttpRequestHeaders(dataSpec.httpRequestHeaders + candidate.headers)
+            .build()
     }
 
     private fun cachedFallback(dataSpec: DataSpec, uri: String): DataSpec? {
@@ -123,13 +110,6 @@ class StreamingMediaSource @Inject constructor(
         /** Nunca se pide: CacheDataSource sirve todo desde la caché. */
         const val OFFLINE_PLACEHOLDER = "https://offline.invalid/"
         const val USER_AGENT = "Sonora/0.1 (Android; ExoPlayer)"
-        const val USER_AGENT_HEADER = "User-Agent"
-        const val CONNECT_TIMEOUT_MS = 6_000
-        const val READ_TIMEOUT_MS = 10_000
-        val YOUTUBE_POST_BODY = byteArrayOf(0x78, 0)
-
-        fun isYouTubePlayback(url: Uri): Boolean =
-            url.host?.endsWith(".googlevideo.com") == true && url.path?.startsWith("/videoplayback") == true
 
         /**
          * La clave incluye proveedor y formato: si un plan falla a mitad de canción y otro entrega un archivo

@@ -181,6 +181,10 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                             undoLabel,
                                             viewModel.undoDelete(snapshot),
                                         )
+                                        onBack()
+                                    }
+                                },
+                            )
                             HorizontalDivider()
                             // Importada de YouTube Music o Spotify: se puede traer lo que le agregaron allá.
                             if (state.playlist?.sourceUrl != null) {
@@ -241,10 +245,6 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                     },
                                 )
                             }
-                                        onBack()
-                                    }
-                                },
-                            )
                         }
                     }
                 },

@@ -41,11 +41,6 @@ data class PlaybackConfig(
 data class ResilienceConfig(
     val resolveTimeout: Duration = 3.seconds,
     /**
-     * Si el plan más rápido no responde en este tiempo, se lanza el siguiente en paralelo y gana el primero
-     * que entregue audio (petición "cubierta"): un plan lento ya no hace esperar hasta su límite de tiempo.
-     */
-    val hedgeDelay: Duration = 700.milliseconds,
-    /**
      * Primer intento de cada plan en el proceso: NewPipe descarga y analiza el reproductor de YouTube antes
      * de su primera respuesta, y eso tarda más que una resolución normal.
      */
