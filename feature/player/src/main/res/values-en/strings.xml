@@ -77,4 +77,5 @@
     <string name="player_queue_save">Save</string>
     <string name="player_queue_download">Download the rest</string>
     <string name="player_queue_close">Close the list</string>
+    <string name="player_queue_filter_empty">No songs with this filter</string>
 </resources>

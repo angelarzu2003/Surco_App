@@ -26,7 +26,7 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
         return search<PlaylistInfoItem>(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).map { item ->
             OnlineAlbum(
                 url = item.url,
-                title = item.name,
+                title = albumTitle(item.name),
                 artist = YouTubeCommon.cleanArtist(item.uploaderName.orEmpty()),
                 artworkUrl = item.thumbnails.best(),
             )
@@ -53,7 +53,7 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
         val artist = YouTubeCommon.cleanArtist(info.uploaderName.orEmpty()).ifBlank { tracks.firstOrNull()?.artist.orEmpty() }
         // La portada del álbum es la de sus canciones (la de la lista a veces es la del primer video).
         val artwork = tracks.firstOrNull()?.artworkUrl ?: info.thumbnails.best()
-        val album = OnlineAlbum(url = url, title = info.name.orEmpty(), artist = artist, artworkUrl = artwork)
+        val album = OnlineAlbum(url = url, title = albumTitle(info.name.orEmpty()), artist = artist, artworkUrl = artwork)
         OnlineAlbumDetail(album, tracks.map { it.copy(album = it.album.ifBlank { album.title }) })
     }
 
@@ -67,8 +67,13 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
 
     private fun List<Image>.best(): String? = YouTubeCommon.largerThumbnail(maxByOrNull { it.height }?.url)
 
-    private companion object {
-        const val MAX_RESULTS = 12
-        const val MAX_TRACKS = 200
+    internal companion object {
+        private const val MAX_RESULTS = 12
+
+        /** La página de un álbum se llama "Album – Nectar" (o "Single – …", "EP – …"): queda solo el nombre. */
+        private val KIND_PREFIX = Regex("""^(Album|Álbum|Single|Sencillo|EP)\s*[–—-]\s*""", RegexOption.IGNORE_CASE)
+
+        fun albumTitle(name: String): String = name.replace(KIND_PREFIX, "").ifBlank { name }
+        private const val MAX_TRACKS = 200
     }
 }

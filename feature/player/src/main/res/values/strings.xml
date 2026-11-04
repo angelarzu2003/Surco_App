@@ -77,4 +77,5 @@
     <string name="player_queue_save">Guardar</string>
     <string name="player_queue_download">Descargar lo que falta</string>
     <string name="player_queue_close">Cerrar la lista</string>
+    <string name="player_queue_filter_empty">No hay canciones con este filtro</string>
 </resources>

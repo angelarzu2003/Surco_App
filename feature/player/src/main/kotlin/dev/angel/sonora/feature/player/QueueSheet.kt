@@ -149,7 +149,7 @@ internal fun QueueList(
 
     if (shown.isEmpty()) {
         Text(
-            text = stringResource(PlayerR.string.player_queue_empty),
+            text = stringResource(if (visible == null) PlayerR.string.player_queue_empty else PlayerR.string.player_queue_filter_empty),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(24.dp),
         )
