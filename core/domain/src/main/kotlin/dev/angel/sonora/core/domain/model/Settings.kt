@@ -27,6 +27,11 @@ enum class PerformanceMode {
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val performanceMode: PerformanceMode = PerformanceMode.AUTO,
+    /**
+     * Frecuencia de pantalla pedida para la app (60, 90, 120…); [REFRESH_RATE_MAX] = la más alta que tenga
+     * la pantalla. Si la pantalla no llega a ese valor se usa la más cercana.
+     */
+    val refreshRateHz: Int = DEFAULT_REFRESH_RATE,
     val dynamicColor: Boolean = false,
     /** Combinación del tema Rosa (id de la paleta) o "custom" para [customColor]. */
     val pastelPalette: String = DEFAULT_PASTEL_PALETTE,
@@ -64,6 +69,9 @@ data class AppSettings(
 ) {
     companion object {
         const val MAX_CROSSFADE_SECONDS = 12
+        const val DEFAULT_REFRESH_RATE = 120
+        const val REFRESH_RATE_MAX = 0
+        val REFRESH_RATE_OPTIONS = listOf(60, 90, 120, REFRESH_RATE_MAX)
         const val DEFAULT_PASTEL_PALETTE = "bubblegum"
     }
 }

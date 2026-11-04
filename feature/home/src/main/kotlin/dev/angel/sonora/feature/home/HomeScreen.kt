@@ -175,7 +175,7 @@ private fun HomeContent(
         }
         if (forYou != null) {
             item(key = "for_you") {
-                SectionHeader(mixTitle(forYou), action = { PlayAllButton { actions.playRecommended(forYou.tracks) } })
+                SectionHeader(mixTitle(forYou), action = { MixActions(forYou.tracks) })
                 QuickPicks(forYou.tracks) { index -> actions.playRecommended(forYou.tracks, index) }
             }
         } else if (state.quickPicks.isNotEmpty() && !canStream) {
@@ -192,7 +192,7 @@ private fun HomeContent(
         }
         recs.similarTo?.let { mix ->
             item(key = "similar") {
-                SectionHeader(mixTitle(mix))
+                SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
                 TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
             }
         }
@@ -206,7 +206,7 @@ private fun HomeContent(
         }
         recs.discoveries?.let { mix ->
             item(key = "discoveries") {
-                SectionHeader(mixTitle(mix))
+                SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
                 TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
             }
         }

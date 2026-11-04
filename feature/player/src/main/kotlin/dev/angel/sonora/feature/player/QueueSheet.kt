@@ -18,8 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.QueuePlayNext
@@ -60,6 +62,7 @@ import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.QueueItem
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
@@ -115,6 +118,31 @@ internal fun QueueSheet(
                 TextButton(onClick = onOrderForMix) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
                     Text(stringResource(R.string.queue_order_for_mix))
+                }
+            }
+        }
+        // Mix del recomendador: la cola se alarga sola. Como no se puede bajar algo infinito, se descargan las próximas 50.
+        if (state.current?.recommended == true) {
+            val actions = LocalTrackActions.current
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.AllInclusive,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                Text(
+                    stringResource(R.string.mix_infinite),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = actions::downloadUpNext) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                    Text(stringResource(R.string.mix_download_next))
                 }
             }
         }

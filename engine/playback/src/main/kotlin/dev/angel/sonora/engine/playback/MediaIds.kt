@@ -94,5 +94,6 @@ internal fun MediaItem.toQueueItem(): QueueItem? {
         artist = mediaMetadata.artist?.toString().orEmpty(),
         artworkUri = mediaMetadata.artworkUri?.toString(),
         durationMs = mediaMetadata.durationMs ?: 0,
+        recommended = MediaIds.origin(mediaId) == PlayOrigin.RECOMMENDATION,
     )
 }

@@ -702,4 +702,34 @@
         <item quantity="one">%d subfolder</item>
         <item quantity="other">%d subfolders</item>
     </plurals>
+    <string name="folders_scan_title">Scanned folders</string>
+    <string name="folders_scan_summary">%1$d of %2$d folders included</string>
+    <string name="folders_search">Search folder (e.g. WhatsApp)</string>
+    <string name="folders_include_all">Include all</string>
+    <string name="folders_exclude_all">Remove all</string>
+    <string name="folders_only_music">Music only (remove voice, calls, ringtones and chats)</string>
+    <string name="folders_exclude_small">Remove those with fewer than %1$d songs</string>
+    <string name="folders_include_results">Include %1$d results</string>
+    <string name="folders_exclude_results">Remove %1$d results</string>
+    <string name="folders_group_summary">%1$d of %2$d folders · %3$s</string>
+    <string name="settings_refresh_rate">Screen smoothness</string>
+    <string name="settings_refresh_rate_hz">%1$d Hz</string>
+    <string name="settings_refresh_rate_max">Screen maximum</string>
+    <string name="settings_refresh_rate_max_desc">Up to %1$d Hz on this phone</string>
+    <string name="settings_refresh_rate_unsupported">This screen goes up to %1$d Hz: that will be used</string>
+    <string name="settings_refresh_rate_default">Recommended: smoother animations</string>
+    <string name="artist_album_online">Online album</string>
+    <string name="artist_download_all">Download ALL albums</string>
+    <string name="artist_download_all_desc">%1$d albums · %2$d songs by this artist to your phone</string>
+    <string name="artist_download_all_preparing">Preparing the catalog download…</string>
+    <string name="artist_download_all_queued">%1$d songs queued: follow them in Downloads</string>
+    <string name="artist_download_all_done">You already have everything downloaded</string>
+    <string name="search_artist_online">Artist · see their albums</string>
+    <string name="action_save_to_playlist_short">Save</string>
+    <string name="action_delete_download_short">Delete download</string>
+    <string name="mix_infinite">Infinite mix: more songs are added while you listen</string>
+    <string name="mix_download_next">Download 50</string>
+    <string name="mix_download">Download mix (next 50 songs)</string>
+    <string name="mix_download_queued">Downloading %1$d songs from the mix</string>
+    <string name="mix_download_nothing">The next songs of the mix are already on your phone</string>
 </resources>

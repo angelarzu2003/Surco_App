@@ -171,6 +171,9 @@ class FakePlaybackController : PlaybackController {
     override fun addToQueue(tracks: List<Track>) {
         calls += "addToQueue(${tracks.size})"
     }
+    override fun appendRecommended(tracks: List<Track>) {
+        calls += "appendRecommended(${tracks.size})"
+    }
     override fun togglePlayPause() {
         calls += "togglePlayPause"
     }
@@ -256,6 +259,10 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setFolderExcluded(path: String, excluded: Boolean) = current.update {
         it.copy(excludedFolders = if (excluded) it.excludedFolders + path else it.excludedFolders - path)
     }
+    override suspend fun setFoldersExcluded(paths: Set<String>, excluded: Boolean) = current.update {
+        it.copy(excludedFolders = if (excluded) it.excludedFolders + paths else it.excludedFolders - paths)
+    }
+    override suspend fun setRefreshRate(hz: Int) = current.update { it.copy(refreshRateHz = hz) }
     override suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) =
         current.update { it.copy(streaming = transform(it.streaming)) }
     override suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings) =

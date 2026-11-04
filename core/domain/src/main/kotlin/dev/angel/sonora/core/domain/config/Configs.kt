@@ -26,11 +26,25 @@ data class PlaybackConfig(
     val minListenToRecord: Duration = 1.seconds,
     /** Reintentos con el siguiente plan cuando una canción en línea falla a mitad de reproducción. */
     val maxStreamRecoveries: Int = 3,
+    /**
+     * Audio en el búfer antes de empezar a sonar. ExoPlayer espera 2.5 s por defecto; con 150 ms un archivo
+     * local o una canción ya en caché arranca en cuanto se decodifica el primer bloque.
+     */
+    val startBuffer: Duration = 150.milliseconds,
+    /** Tras quedarse sin búfer (red lenta) se junta un poco más para no cortarse otra vez enseguida. */
+    val rebufferBuffer: Duration = 1.seconds,
+    val minBuffer: Duration = 15.seconds,
+    val maxBuffer: Duration = 50.seconds,
 )
 
 /** Cadena de respaldo A–D (ver ADR 0007). */
 data class ResilienceConfig(
     val resolveTimeout: Duration = 3.seconds,
+    /**
+     * Si el plan más rápido no responde en este tiempo, se lanza el siguiente en paralelo y gana el primero
+     * que entregue audio (petición "cubierta"): un plan lento ya no hace esperar hasta su límite de tiempo.
+     */
+    val hedgeDelay: Duration = 700.milliseconds,
     /**
      * Primer intento de cada plan en el proceso: NewPipe descarga y analiza el reproductor de YouTube antes
      * de su primera respuesta, y eso tarda más que una resolución normal.

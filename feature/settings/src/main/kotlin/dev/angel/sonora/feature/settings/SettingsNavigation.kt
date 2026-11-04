@@ -9,6 +9,7 @@ private const val DIAGNOSTICS_ROUTE = "settings/diagnostics"
 private const val EQUALIZER_ROUTE = "settings/equalizer"
 private const val YOUR_DATA_ROUTE = "settings/your-data"
 private const val LICENSES_ROUTE = "settings/licenses"
+private const val FOLDERS_ROUTE = "settings/folders"
 
 fun NavGraphBuilder.settingsScreens(
     onBack: () -> Unit,
@@ -17,8 +18,10 @@ fun NavGraphBuilder.settingsScreens(
     onOpenYourData: () -> Unit,
     onOpenLicenses: () -> Unit,
     onChangeTaste: () -> Unit,
+    onOpenFolders: () -> Unit,
 ) {
-    screen(SETTINGS_ROUTE) { SettingsRoute(onBack, onOpenDiagnostics, onOpenEqualizer, onOpenYourData, onOpenLicenses) }
+    screen(SETTINGS_ROUTE) { SettingsRoute(onBack, onOpenDiagnostics, onOpenEqualizer, onOpenYourData, onOpenLicenses, onOpenFolders) }
+    screen(FOLDERS_ROUTE) { FoldersSettingsRoute(onBack) }
     screen(LICENSES_ROUTE) { LicensesRoute(onBack) }
     screen(DIAGNOSTICS_ROUTE) { DiagnosticsRoute(onBack) }
     screen(EQUALIZER_ROUTE) { EqualizerRoute(onBack) }
@@ -30,5 +33,7 @@ fun NavController.navigateToEqualizer() = navigate(EQUALIZER_ROUTE) { launchSing
 fun NavController.navigateToDiagnostics() = navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true }
 
 fun NavController.navigateToYourData() = navigate(YOUR_DATA_ROUTE) { launchSingleTop = true }
+
+fun NavController.navigateToFoldersSettings() = navigate(FOLDERS_ROUTE) { launchSingleTop = true }
 
 fun NavController.navigateToLicenses() = navigate(LICENSES_ROUTE) { launchSingleTop = true }

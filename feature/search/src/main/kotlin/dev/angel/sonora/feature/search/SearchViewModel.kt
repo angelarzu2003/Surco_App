@@ -9,6 +9,7 @@ import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.StreamResolver
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +40,7 @@ class SearchViewModel @Inject constructor(
     library: LibraryRepository,
     catalog: OnlineCatalog,
     private val history: SearchHistoryRepository,
+    private val resolver: StreamResolver,
 ) : ViewModel() {
 
     val query: StateFlow<String> = savedState.getStateFlow(KEY_QUERY, "")
@@ -63,16 +65,22 @@ class SearchViewModel @Inject constructor(
                 return@transformLatest
             }
             emit(OnlineState(query = text, loading = true))
-            val found = try {
-                catalog.search(trimmed)
+            // Cada fuente aparece en cuanto responde; "cargando" sigue hasta que contesta la última.
+            var last = OnlineSearchResults(text, emptyMap())
+            try {
+                catalog.searchProgressive(trimmed).collect { partial ->
+                    last = partial.copy(query = text)
+                    emit(OnlineState(query = text, loading = true, results = last))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (
                 @Suppress("TooGenericExceptionCaught") _: Exception,
             ) {
-                OnlineSearchResults(text, emptyMap())
+                // Se queda con lo que alcanzó a llegar.
             }
-            emit(OnlineState(query = text, results = found, hasSources = found.bySource.isNotEmpty() || found.failed.isNotEmpty()))
+            prefetchTop(last)
+            emit(OnlineState(query = text, results = last, hasSources = last.bySource.isNotEmpty() || last.failed.isNotEmpty()))
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OnlineState())
 
@@ -109,6 +117,26 @@ class SearchViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /**
+     * Las primeras canciones en línea se resuelven por adelantado (URL lista en caché): al tocarlas, el
+     * reproductor ya no espera a la cadena de planes y empieza a sonar casi al instante.
+     */
+    private fun prefetchTop(results: OnlineSearchResults) {
+        val top = results.bySource.values.firstOrNull().orEmpty().take(PREFETCH_TOP).map { it.source to it.sourceId }
+        if (top.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                resolver.prefetch(top)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+                // Solo era una ayuda: al tocarla se resuelve como siempre.
+            }
+        }
+    }
+
     fun retryOnline() {
         onlineRetries.value++
     }
@@ -142,10 +170,11 @@ class SearchViewModel @Inject constructor(
     private companion object {
         const val KEY_QUERY = "query"
         const val KEY_FILTER = "filter"
-        const val DEBOUNCE_MS = 150L
-        const val ONLINE_DEBOUNCE_MS = 500L
+        const val DEBOUNCE_MS = 80L
+        const val ONLINE_DEBOUNCE_MS = 280L
+        const val PREFETCH_TOP = 2
         const val MIN_ONLINE_QUERY = 2
-        const val SUGGEST_DEBOUNCE_MS = 250L
+        const val SUGGEST_DEBOUNCE_MS = 120L
         const val MAX_PAST_SUGGESTIONS = 3
         const val STOP_TIMEOUT_MS = 5_000L
     }

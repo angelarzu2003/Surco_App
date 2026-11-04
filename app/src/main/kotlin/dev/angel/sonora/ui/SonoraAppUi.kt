@@ -1,7 +1,6 @@
 package dev.angel.sonora.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,9 +9,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -122,9 +119,14 @@ import dev.angel.sonora.feature.library.libraryScreens
 import dev.angel.sonora.feature.library.navigateToAlbum
 import dev.angel.sonora.feature.library.navigateToArtist
 import dev.angel.sonora.feature.library.navigateToCollection
+import dev.angel.sonora.feature.player.ExpandablePlayer
 import dev.angel.sonora.feature.player.FullPlayer
 import dev.angel.sonora.feature.player.MiniPlayer
+import dev.angel.sonora.feature.player.PlayerScrim
 import dev.angel.sonora.feature.player.PlayerViewModel
+import dev.angel.sonora.feature.player.behindPlayer
+import dev.angel.sonora.feature.player.miniPlayerFade
+import dev.angel.sonora.feature.player.rememberPlayerSheetState
 import dev.angel.sonora.feature.playlists.SaveToPlaylistSheet
 import dev.angel.sonora.feature.playlists.navigateToPlaylist
 import dev.angel.sonora.feature.playlists.playlistScreen
@@ -134,6 +136,7 @@ import dev.angel.sonora.feature.search.searchScreen
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
 import dev.angel.sonora.feature.settings.navigateToDiagnostics
 import dev.angel.sonora.feature.settings.navigateToEqualizer
+import dev.angel.sonora.feature.settings.navigateToFoldersSettings
 import dev.angel.sonora.feature.settings.navigateToLicenses
 import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
@@ -230,6 +233,9 @@ fun SonoraAppUi(
             override fun removeDownload(track: Track) = actionsViewModel.removeDownload(track)
             override fun downloadOption(track: RemoteTrack, format: StreamCandidate) = actionsViewModel.downloadOption(track, format)
 
+            override fun downloadMix(tracks: List<Track>) = actionsViewModel.downloadMix(tracks)
+            override fun downloadUpNext() = actionsViewModel.downloadUpNext()
+
             override fun deleteFromDevice(tracks: List<Track>) {
                 deleteRequest.value = tracks.filter { !it.isRemote }.takeIf { it.isNotEmpty() }
             }
@@ -258,6 +264,12 @@ fun SonoraAppUi(
 
                 is ActionEvent.Deleted -> resources.getQuantityString(R.plurals.deleted_from_device, event.count, event.count)
 
+                is ActionEvent.MixDownloadQueued -> if (event.count == 0) {
+                    resources.getString(R.string.mix_download_nothing)
+                } else {
+                    resources.getString(R.string.mix_download_queued, event.count)
+                }
+
                 is ActionEvent.Artwork -> when (event.result) {
                     ArtworkLookup.FOUND -> resources.getString(R.string.artwork_found, event.track.title)
                     ArtworkLookup.NOT_FOUND -> resources.getString(R.string.artwork_not_found, event.track.title)
@@ -284,7 +296,10 @@ fun SonoraAppUi(
     var floatingBarsHeight by remember { mutableStateOf(0.dp) }
 
     val canStream by actionsViewModel.canStream.collectAsStateWithLifecycle()
-    val playerAnimationMs = if (LocalEcoMode.current) ECO_PLAYER_ANIMATION_MS else PLAYER_ANIMATION_MS
+    // Reproductor expandible guiado por el gesto (0 = mini, 1 = pantalla completa).
+    val playerSheet = rememberPlayerSheetState(playerExpanded)
+    LaunchedEffect(playerExpanded) { playerSheet.animateTo(playerExpanded) }
+    LaunchedEffect(playerSheet.expanded) { playerExpanded = playerSheet.expanded }
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalTrackActions provides trackActions,
@@ -294,7 +309,12 @@ fun SonoraAppUi(
     ) {
         Box(Modifier.fillMaxSize()) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
-            Box(Modifier.fillMaxSize().then(if (playerExpanded) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .behindPlayer(playerSheet)
+                    .then(if (playerExpanded) Modifier.clearAndSetSemantics {} else Modifier),
+            ) {
                 Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
                     Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
                         AmbientLayer(playerViewModel)
@@ -317,7 +337,12 @@ fun SonoraAppUi(
                         .padding(bottom = Dimens.FloatingBarMargin),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    MiniPlayer(onExpand = { playerExpanded = true }, viewModel = playerViewModel)
+                    MiniPlayer(
+                        onExpand = { playerExpanded = true },
+                        viewModel = playerViewModel,
+                        sheet = playerSheet,
+                        modifier = Modifier.miniPlayerFade(playerSheet),
+                    )
                     GlassNavBar(navController)
                 }
 
@@ -327,12 +352,18 @@ fun SonoraAppUi(
                 )
             }
 
-            AnimatedVisibility(
-                visible = playerExpanded,
-                enter = slideInVertically(tween(playerAnimationMs)) { it },
-                exit = slideOutVertically(tween(playerAnimationMs)) { it },
+            PlayerScrim(playerSheet)
+            ExpandablePlayer(
+                state = playerSheet,
+                collapsedHeight = floatingBarsHeight,
+                collapsedInset = Dimens.FloatingBarMargin,
             ) {
-                FullPlayer(onCollapse = { playerExpanded = false }, viewModel = playerViewModel, onFindBetterVersion = openQualityOptions)
+                FullPlayer(
+                    onCollapse = { playerExpanded = false },
+                    viewModel = playerViewModel,
+                    onFindBetterVersion = openQualityOptions,
+                    sheet = playerSheet,
+                )
             }
         }
 
@@ -502,6 +533,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenYourData = navController::navigateToYourData,
             onOpenLicenses = navController::navigateToLicenses,
             onChangeTaste = navController::navigateToTasteOnboarding,
+            onOpenFolders = navController::navigateToFoldersSettings,
         )
     }
 }
@@ -616,8 +648,6 @@ private fun GlassNavBar(navController: NavHostController) {
 private val NAV_INNER_PADDING = 4.dp
 private const val NAV_MAX_FONT_SCALE = 1.3f
 
-private const val PLAYER_ANIMATION_MS = 250
-private const val ECO_PLAYER_ANIMATION_MS = 120
 private const val SCREEN_ANIMATION_MS = SCREEN_FADE_MS
 
 /** Fracción del ancho que se desliza: entre pestañas, al abrir una subpantalla y la que queda detrás. */

@@ -37,6 +37,7 @@ sealed interface ActionEvent {
     data object RadioEmpty : ActionEvent
     data class Deleted(val count: Int) : ActionEvent
     data class Artwork(val track: Track, val result: ArtworkLookup) : ActionEvent
+    data class MixDownloadQueued(val count: Int) : ActionEvent
 }
 
 /** Implementa las acciones sobre canciones que cualquier pantalla puede pedir. */
@@ -50,6 +51,7 @@ class TrackActionsViewModel @Inject constructor(
     private val recommender: Recommender,
     private val scanner: LibraryScanner,
     private val artwork: ArtworkFixer,
+    private val infiniteMix: InfiniteMix,
     network: NetworkStatus,
 ) : ViewModel() {
 
@@ -120,6 +122,14 @@ class TrackActionsViewModel @Inject constructor(
             downloader.enqueue(tracks)
             tracks.singleOrNull()?.let { _events.send(ActionEvent.DownloadStarted(it.title)) }
         }
+    }
+
+    fun downloadMix(tracks: List<Track>) = infiniteMix.downloadMix(tracks) { count ->
+        viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) }
+    }
+
+    fun downloadUpNext() = infiniteMix.downloadUpNext { count ->
+        viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) }
     }
 
     /** Guarda la versión elegida y la descarga en ese formato. */

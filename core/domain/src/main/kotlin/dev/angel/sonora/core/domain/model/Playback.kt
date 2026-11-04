@@ -21,6 +21,8 @@ data class QueueItem(
     val artist: String,
     val artworkUri: String?,
     val durationMs: Long,
+    /** La puso el recomendador (un mix): la cola se alarga sola con más canciones parecidas. */
+    val recommended: Boolean = false,
 )
 
 data class PlaybackState(

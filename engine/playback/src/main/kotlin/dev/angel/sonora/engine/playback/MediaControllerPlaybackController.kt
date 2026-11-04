@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -25,9 +26,11 @@ import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.StreamFormat
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import java.security.SecureRandom
 import java.util.concurrent.ExecutionException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -61,6 +64,9 @@ class MediaControllerPlaybackController @Inject constructor(
     private var shuffleEnabled = false
     private var originalOrder: Map<String, Int> = emptyMap()
     private var sleepTimer: SleepTimer? = null
+    private val seedSource = SecureRandom()
+    private var shuffleCount = 0
+    private var lastShuffle: List<String> = emptyList()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -144,7 +150,7 @@ class MediaControllerPlaybackController @Inject constructor(
             shuffleEnabled = shuffle
             originalOrder = items.mapIndexed { i, item -> item.mediaId to i }.toMap()
             if (shuffle) {
-                c.setMediaItems(items.shuffled(), 0, 0)
+                c.setMediaItems(freshShuffle(items), 0, 0)
             } else {
                 c.setMediaItems(items, startIndex.coerceIn(items.indices), 0)
             }
@@ -171,6 +177,18 @@ class MediaControllerPlaybackController @Inject constructor(
                 play(tracks)
             } else {
                 c.addMediaItems(tracks.map { it.toMediaItem() })
+            }
+        }
+    }
+
+    override fun appendRecommended(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val items = tracks.map { it.toMediaItem(MediaIds.queueInstance(it.id, PlayOrigin.RECOMMENDATION)) }
+        withController { c ->
+            if (c.mediaItemCount == 0) {
+                play(tracks, origin = PlayOrigin.RECOMMENDATION)
+            } else {
+                c.addMediaItems(items)
             }
         }
     }
@@ -209,13 +227,32 @@ class MediaControllerPlaybackController @Inject constructor(
         }
         if (upcoming.size > 1) {
             val reordered = if (shuffleEnabled) {
-                upcoming.shuffled()
+                freshShuffle(upcoming)
             } else {
                 upcoming.sortedBy { originalOrder[it.mediaId] ?: Int.MAX_VALUE }
             }
             c.replaceMediaItems(current + 1, c.mediaItemCount, reordered)
         }
         publish(c, rebuildQueue = false)
+    }
+
+    /**
+     * Cada activación usa una semilla nueva (reloj + generador seguro) y evita repetir el último orden
+     * barajado y el orden original: apagar y volver a encender siempre da un orden distinto.
+     */
+    private fun freshShuffle(items: List<MediaItem>): List<MediaItem> {
+        if (items.size < 2) return items
+        val random = Random(System.nanoTime() xor seedSource.nextLong() xor (++shuffleCount).toLong())
+        val ids = items.map { it.mediaId }
+        var result = items.shuffled(random)
+        var attempts = 0
+        while (attempts++ < MAX_SHUFFLE_ATTEMPTS && items.size > 2 &&
+            result.map { it.mediaId }.let { it == lastShuffle || it == ids }
+        ) {
+            result = items.shuffled(random)
+        }
+        lastShuffle = result.map { it.mediaId }
+        return result
     }
 
     override fun cycleRepeatMode() = withController { c ->
@@ -306,5 +343,6 @@ class MediaControllerPlaybackController @Inject constructor(
         const val BITS_PER_KILOBIT = 1000
         const val MIN_SPEED = 0.5f
         const val MAX_SPEED = 2f
+        const val MAX_SHUFFLE_ATTEMPTS = 8
     }
 }

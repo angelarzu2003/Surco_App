@@ -49,6 +49,6 @@ fun NavGraphBuilder.libraryScreens(
             },
         ),
     ) {
-        CollectionRoute(onBack = onBack)
+        CollectionRoute(onBack = onBack, onOpenAlbum = { onOpenCollection(CollectionType.ALBUM, it.toString()) })
     }
 }

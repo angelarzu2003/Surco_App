@@ -250,8 +250,35 @@ private fun Results(
                 }
             }
         }
+        // Artista encontrado en línea que no está en tu biblioteca: abre su perfil con sus álbumes (cuadrícula).
+        val onlineArtist = onlineArtist(online, results)
+        if ((show(SearchFilter.ARTISTS) || showOnline) && onlineArtist != null) {
+            item(key = "online_artist") {
+                CollectionRow(onlineArtist.first, stringResource(R.string.search_artist_online), onClick = {
+                    onUsed()
+                    onOpenArtist(onlineArtist.first)
+                }) {
+                    Artwork(onlineArtist.second, null, it, shape = CircleShape, placeholder = Icons.Rounded.Person)
+                }
+            }
+        }
         if (showOnline) onlineResults(online, actions, onUsed, onRetryOnline)
     }
+}
+
+/** (nombre, carátula) del artista buscado si aparece en los resultados en línea y no está ya en la biblioteca. */
+private fun onlineArtist(online: OnlineState, results: SearchResults): Pair<String, String?>? {
+    val query = online.query.trim()
+    if (query.length < 2) return null
+    val match = online.results.bySource.values.flatten().firstOrNull { it.artist.equals(query, ignoreCase = true) }
+        ?: online.results.bySource.values.flatten()
+            .groupBy { it.artist.lowercase() }
+            .filterKeys { it.contains(query.lowercase()) }
+            .maxByOrNull { it.value.size }
+            ?.value?.first()
+        ?: return null
+    if (results.artists.any { it.name.equals(match.artist, ignoreCase = true) }) return null
+    return match.artist to match.artworkUrl
 }
 
 /** Resultados de los catálogos en línea, una sección por fuente (Audius, Jamendo, YouTube). */

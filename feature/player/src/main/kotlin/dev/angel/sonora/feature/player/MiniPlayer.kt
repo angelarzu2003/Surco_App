@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,12 @@ import dev.angel.sonora.core.ui.theme.Dimens
  * deslizar a los lados cambia de canción.
  */
 @Composable
-fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, viewModel: PlayerViewModel = hiltViewModel()) {
+fun MiniPlayer(
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = hiltViewModel(),
+    sheet: PlayerSheetState? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
     val current = state.current ?: return
@@ -60,6 +66,7 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, viewModel: P
                     .height(Dimens.MiniPlayerHeight)
                     .clickable(onClickLabel = expandLabel, onClick = onExpand)
                     .swipeGestures(
+                        sheet = sheet,
                         onSwipeUp = onExpand,
                         onSwipeLeft = viewModel::skipNext,
                         onSwipeRight = viewModel::skipPrevious,
@@ -108,23 +115,44 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier, viewModel: P
 private val MINI_ARTWORK = 46.dp
 private val PROGRESS_INSET = 28.dp
 
-private fun Modifier.swipeGestures(onSwipeUp: () -> Unit, onSwipeLeft: () -> Unit, onSwipeRight: () -> Unit): Modifier =
-    pointerInput(Unit) {
-        val threshold = SWIPE_THRESHOLD.toPx()
-        var total = Offset.Zero
-        detectDragGestures(
-            onDragStart = { total = Offset.Zero },
-            onDragEnd = {
-                when {
-                    total.y < -threshold && -total.y > kotlin.math.abs(total.x) -> onSwipeUp()
-                    total.x < -threshold -> onSwipeLeft()
-                    total.x > threshold -> onSwipeRight()
-                }
-            },
-        ) { change, drag ->
-            change.consume()
-            total += drag
+/**
+ * Arrastre vertical: con [sheet], el reproductor sigue al dedo desde el primer píxel y al soltar termina solo
+ * (con la velocidad del gesto). Arrastre horizontal: cambia de canción.
+ */
+private fun Modifier.swipeGestures(
+    sheet: PlayerSheetState?,
+    onSwipeUp: () -> Unit,
+    onSwipeLeft: () -> Unit,
+    onSwipeRight: () -> Unit,
+): Modifier = pointerInput(sheet) {
+    val threshold = SWIPE_THRESHOLD.toPx()
+    var total = Offset.Zero
+    var vertical: Boolean? = null
+    val tracker = VelocityTracker()
+    fun finish(cancelled: Boolean) {
+        when {
+            vertical == true && sheet != null -> sheet.settle(if (cancelled) 0f else tracker.calculateVelocity().y)
+            cancelled -> Unit
+            total.y < -threshold && -total.y > kotlin.math.abs(total.x) -> onSwipeUp()
+            total.x < -threshold -> onSwipeLeft()
+            total.x > threshold -> onSwipeRight()
         }
     }
+    detectDragGestures(
+        onDragStart = {
+            total = Offset.Zero
+            vertical = null
+            tracker.resetTracking()
+        },
+        onDragEnd = { finish(cancelled = false) },
+        onDragCancel = { finish(cancelled = true) },
+    ) { change, drag ->
+        change.consume()
+        tracker.addPosition(change.uptimeMillis, change.position)
+        total += drag
+        if (vertical == null) vertical = kotlin.math.abs(drag.y) > kotlin.math.abs(drag.x)
+        if (vertical == true) sheet?.dragBy(drag.y)
+    }
+}
 
 private val SWIPE_THRESHOLD = 48.dp
