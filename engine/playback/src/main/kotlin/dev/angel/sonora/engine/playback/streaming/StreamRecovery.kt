@@ -32,6 +32,14 @@ internal class StreamRecovery(
     private var recoveries = 0
     private var recoveringMediaId: String? = null
 
+    /** Canciones saltadas seguidas por error sin que ninguna llegara a sonar. */
+    private var skippedInARow = 0
+
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        // Una que sí arrancó: lo de antes fue mala suerte con esas canciones, no un problema general.
+        if (playbackState == Player.STATE_READY) skippedInARow = 0
+    }
+
     override fun onPlayerError(error: PlaybackException) {
         val item = player.currentMediaItem
         val remote = item?.remoteKey()
@@ -47,7 +55,10 @@ internal class StreamRecovery(
             player.play()
             return
         }
-        if (player.hasNextMediaItem()) {
+        // Si varias seguidas fallan, el problema no es la canción (red, YouTube cambió, planes caídos): en vez de
+        // recorrer toda la cola en silencio, se detiene con el error a la vista.
+        if (player.hasNextMediaItem() && skippedInARow < MAX_SKIPS_IN_A_ROW) {
+            skippedInARow++
             player.seekToNextMediaItem()
             player.prepare()
             player.play()
@@ -55,6 +66,8 @@ internal class StreamRecovery(
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        // Una cola nueva (el usuario eligió otra lista o canción) vuelve a tener sus intentos.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) skippedInARow = 0
         prefetchFromCurrent()
     }
 
@@ -82,6 +95,8 @@ internal class StreamRecovery(
     }
 
     private companion object {
+        const val MAX_SKIPS_IN_A_ROW = 3
+
         val RECOVERABLE = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,

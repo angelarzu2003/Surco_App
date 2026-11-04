@@ -20,6 +20,8 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":engine:streaming"))
     implementation(libs.newpipe.extractor)
+    // JsonObject de las respuestas de YouTube (NewPipe lo trae solo para su uso interno).
+    implementation(libs.newpipe.nanojson)
     // Listas de Spotify desde su enlace (la página trae los datos en JSON).
     implementation(libs.kotlinx.serialization.json)
     coreLibraryDesugaring(libs.desugar.jdk.libs)

@@ -1,5 +1,6 @@
 package dev.angel.sonora.engine.youtube
 
+import com.grack.nanojson.JsonObject
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -9,6 +10,7 @@ import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,8 +19,12 @@ import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -50,7 +56,69 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         ServiceList.YouTube.suggestionExtractor.suggestionList(query).orEmpty()
     }
 
+    /**
+     * Primero el cliente visionOS: sin "poToken" es el que YouTube sigue sirviendo. NewPipe Extractor pone antes las
+     * URLs del cliente Android y descarta las de visionOS por "parecidas"; sin poToken (esta app no lo genera) la
+     * mayoría de esas URLs de Android responden 403: por eso casi ninguna canción en línea arrancaba y se saltaba a la
+     * siguiente. Si visionOS no entrega audio, se usa lo de siempre (StreamInfo).
+     */
     override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = blocking {
+        val visionOs = try {
+            visionOsCandidates(track.sourceId)
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: InterruptedIOException) {
+            // La cadena cortó el intento por tiempo: no se sigue con el otro camino. Un simple "tardó la red" sí.
+            if (Thread.currentThread().isInterrupted) throw e
+            emptyList()
+        } catch (
+            // Cualquier cambio de YouTube en este cliente solo hace que se use el camino de siempre.
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            emptyList()
+        }
+        visionOs.ifEmpty { extractorCandidates(track) }
+    }
+
+    /** Respuesta del reproductor de YouTube para el cliente visionOS, con el mismo código que usa NewPipe. */
+    private fun visionOsCandidates(videoId: String): List<StreamCandidate> {
+        val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
+        val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
+            NewPipe.getPreferredContentCountry(),
+            NewPipe.getPreferredLocalization(),
+            videoId,
+            cpn,
+        )
+        val status = response.getObject("playabilityStatus").getString("status", "")
+        if (status != PLAYABLE) return emptyList()
+        val headers = mapOf(USER_AGENT to YoutubeParsingHelper.getVisionOsUserAgent(null))
+        val candidates = response.getObject("streamingData").getArray("adaptiveFormats")
+            .filterIsInstance<JsonObject>()
+            .filter { it.getString("mimeType", "").startsWith("audio/") && !it.getString("url", "").isNullOrBlank() }
+            .mapNotNull { format ->
+                // El parámetro "n" se descifra con el reproductor de YouTube (sin eso responde 403); "cpn" como NewPipe.
+                val deobfuscated = try {
+                    YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, format.getString("url"))
+                } catch (_: ParsingException) {
+                    return@mapNotNull null
+                }
+                val url = "$deobfuscated&cpn=$cpn"
+                val bitrate = format.getLong("averageBitrate", format.getLong("bitrate", 0L))
+                StreamCandidate(
+                    provider = id,
+                    url = url,
+                    mimeType = format.getString("mimeType"),
+                    bitrateKbps = (bitrate / BITS_PER_KBIT).toInt().takeIf { it > 0 },
+                    sampleRateHz = format.getString("audioSampleRate", "")?.toIntOrNull(),
+                    sizeBytes = format.getString("contentLength", "")?.toLongOrNull(),
+                    expiresAtMs = youtubeExpiryMs(url),
+                    headers = headers,
+                )
+            }
+        return YouTubeCommon.sortBest(candidates)
+    }
+
+    private fun extractorCandidates(track: RemoteTrack): List<StreamCandidate> {
         val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL${track.sourceId}")
         val candidates = info.audioStreams
             // Solo audio directo por HTTP; DASH/HLS necesitarían otro tipo de fuente en el reproductor.
@@ -65,10 +133,34 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
                     sampleRateHz = audio.itagItem?.sampleRate?.takeIf { it > 0 },
                     sizeBytes = audio.itagItem?.contentLength?.takeIf { it > 0 },
                     expiresAtMs = youtubeExpiryMs(audio.content),
+                    headers = streamHeaders(audio.content),
                 )
             }
         if (candidates.isEmpty()) throw IOException("NewPipe no encontró audio directo")
-        YouTubeCommon.sortBest(candidates)
+        return YouTubeCommon.sortBest(candidates)
+    }
+
+    /**
+     * YouTube solo entrega el audio si se pide como lo pediría el cliente que firmó la URL (el parámetro `c=`):
+     * con el agente de la app de Android, iPhone o Vision Pro, o, para el reproductor web, con agente de navegador y
+     * Origin/Referer de youtube.com. Pedirla con otro agente (antes iba "Sonora/0.1") responde 403: la canción se
+     * queda cargando, la cadena reintenta y termina saltando a la siguiente. Igual que la app de NewPipe.
+     */
+    internal fun streamHeaders(url: String): Map<String, String> = when {
+        YoutubeParsingHelper.isAndroidStreamingUrl(url) -> mapOf(USER_AGENT to YoutubeParsingHelper.getAndroidUserAgent(null))
+
+        YoutubeParsingHelper.isIosStreamingUrl(url) -> mapOf(USER_AGENT to YoutubeParsingHelper.getIosUserAgent(null))
+
+        YoutubeParsingHelper.isVisionOsStreamingUrl(url) -> mapOf(USER_AGENT to YoutubeParsingHelper.getVisionOsUserAgent(null))
+
+        else -> mapOf(
+            USER_AGENT to OkHttpNewPipeDownloader.USER_AGENT,
+            "Origin" to YOUTUBE_ORIGIN,
+            "Referer" to YOUTUBE_ORIGIN,
+            "Sec-Fetch-Dest" to "empty",
+            "Sec-Fetch-Mode" to "cors",
+            "Sec-Fetch-Site" to "cross-site",
+        )
     }
 
     /** NewPipe es bloqueante: corre en IO y se interrumpe si la cadena corta el intento por tiempo. */
@@ -106,5 +198,9 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         const val WATCH_URL = "https://www.youtube.com/watch?v="
         const val MS_PER_SECOND = 1000L
         const val DEFAULT_COUNTRY = "US"
+        const val USER_AGENT = "User-Agent"
+        const val PLAYABLE = "OK"
+        const val BITS_PER_KBIT = 1000L
+        const val YOUTUBE_ORIGIN = "https://www.youtube.com"
     }
 }
