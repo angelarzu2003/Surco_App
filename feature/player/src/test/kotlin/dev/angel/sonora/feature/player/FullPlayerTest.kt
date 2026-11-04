@@ -11,8 +11,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.QueueItem
@@ -49,6 +51,7 @@ class FullPlayerTest {
     private val features = FakeTrackFeaturesStore()
     private val controller = FakePlaybackController().apply { setQueue(tracks, currentIndex = 0) }
     private val library = FakeLibraryRepository().apply { this.tracks.value = this@FullPlayerTest.tracks }
+    private val mixer by lazy { QueueMixViewModel(controller, features, FakeSettingsRepository()) }
 
     @Test
     fun `shows the song, the real quality and reacts to the controls`() {
@@ -58,7 +61,7 @@ class FullPlayerTest {
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
-                FullPlayer(onCollapse = { collapsed = true }, viewModel = viewModel, visualizer = visualizer)
+                FullPlayer(onCollapse = { collapsed = true }, viewModel = viewModel, visualizer = visualizer, mixer = mixer)
             }
         }
 
@@ -92,7 +95,9 @@ class FullPlayerTest {
         val viewModel =
             PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
-        compose.setContent { SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer) } }
+        compose.setContent {
+            SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer, mixer = mixer) }
+        }
 
         val cover = compose.onNodeWithTag(ARTWORK_TAG)
         cover.performTouchInput { swipeLeft() }
@@ -103,6 +108,29 @@ class FullPlayerTest {
         cover.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 20f) }
         compose.waitForIdle()
         assertEquals(listOf("skipNext", "playQueueItem(0)"), controller.calls)
+    }
+
+    @Test
+    @Config(qualifiers = "es-w411dp-h891dp")
+    fun `swiping up brings the queue up with the finger and swiping it down hides it`() {
+        val viewModel =
+            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
+        compose.setContent {
+            SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer, mixer = mixer) }
+        }
+
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ARTWORK_TAG).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Ruta 66").assertIsDisplayed()
+
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).assertDoesNotExist()
+        // Subir la cola no cambia de canción ni minimiza el reproductor.
+        assertEquals(emptyList<String>(), controller.calls)
     }
 
     @Test
@@ -130,7 +158,7 @@ class FullPlayerTest {
         compose.setContent {
             SonoraTheme {
                 CompositionLocalProvider(LocalReorderLocked provides true) {
-                    QueueSheet(state = queue, onPlay = {}, onMove = { from, to -> moves += from to to }, onRemove = {}, onDismiss = {})
+                    QueueList(state = queue, onPlay = {}, onMove = { from, to -> moves += from to to }, onRemove = {})
                 }
             }
         }

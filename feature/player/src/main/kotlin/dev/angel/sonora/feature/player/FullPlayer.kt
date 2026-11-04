@@ -71,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -125,6 +126,7 @@ fun FullPlayer(
     onFindBetterVersion: (Track) -> Unit = {},
     visualizer: VisualizerViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
+    mixer: QueueMixViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
@@ -132,7 +134,8 @@ fun FullPlayer(
     val stream by viewModel.stream.collectAsStateWithLifecycle()
     val route by viewModel.route.collectAsStateWithLifecycle()
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // La cola sube desde abajo siguiendo al dedo (deslizar hacia arriba en cualquier parte del reproductor).
+    val queue = rememberPlayerSheetState(expanded = false)
     var qualityOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var timerOpen by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +148,15 @@ fun FullPlayer(
         onDispose { viewModel.setLyricsOpen(false) }
     }
 
-    BackHandler(onBack = { if (lyricsOpen) lyricsOpen = false else onCollapse() })
+    BackHandler(
+        onBack = {
+            when {
+                queue.expanded -> queue.animateTo(false)
+                lyricsOpen -> lyricsOpen = false
+                else -> onCollapse()
+            }
+        },
+    )
 
     val current = state.current
     val background = MaterialTheme.colorScheme.background
@@ -160,7 +171,7 @@ fun FullPlayer(
     val playerBackdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
     val eco = LocalEcoMode.current
-    Box(Modifier.fillMaxSize().collapseOnSwipeDown(sheet, onCollapse)) {
+    Box(Modifier.fillMaxSize().verticalSwipes(sheet, queue, onCollapse)) {
         PlayerBackdrop(
             artworkUri = current?.artworkUri,
             tint = dominant,
@@ -171,6 +182,8 @@ fun FullPlayer(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Mientras sube la cola, el reproductor se aleja un poco detrás de ella.
+                    .behindPlayer(queue)
                     .safeDrawingPadding()
                     .padding(horizontal = PLAYER_PADDING),
             ) {
@@ -233,7 +246,7 @@ fun FullPlayer(
                         feedback = feedback,
                         viewModel = viewModel,
                         visualizer = visualizer,
-                        onOpenQueue = { queueOpen = true },
+                        onOpenQueue = { queue.animateTo(true) },
                         onOpenQuality = { qualityOpen = true },
                         onToggleLyrics = { lyricsOpen = !lyricsOpen },
                         onOpenTimer = { timerOpen = true },
@@ -263,19 +276,17 @@ fun FullPlayer(
                 }
             }
         }
-    }
-
-    if (queueOpen) {
-        val mixer: QueueMixViewModel = hiltViewModel()
-        val automix by mixer.automix.collectAsStateWithLifecycle()
-        QueueSheet(
-            state = state,
-            onPlay = viewModel::playQueueItem,
-            onMove = viewModel::moveQueueItem,
-            onRemove = viewModel::removeQueueItem,
-            onDismiss = { queueOpen = false },
-            onOrderForMix = if (automix) mixer::orderForMix else null,
-        )
+        QueuePanel(queue) { nestedScroll ->
+            val automix by mixer.automix.collectAsStateWithLifecycle()
+            QueueList(
+                state = state,
+                onPlay = viewModel::playQueueItem,
+                onMove = viewModel::moveQueueItem,
+                onRemove = viewModel::removeQueueItem,
+                onOrderForMix = if (automix) mixer::orderForMix else null,
+                nestedScroll = nestedScroll,
+            )
+        }
     }
 
     if (carOpen) CarModeScreen(onExit = { carOpen = false })
@@ -582,33 +593,48 @@ private const val SWIPE_ENTER_FRACTION = 0.35f
 private const val SWIPE_FADE = 0.6f
 
 /**
- * Deslizar hacia abajo minimiza el reproductor. Con [sheet], el reproductor baja con el dedo (se puede
- * arrepentir a medio camino) y al soltar termina con la velocidad del gesto; sin él, basta pasar un umbral.
+ * Gestos verticales del reproductor; el primer movimiento decide a quién le toca todo el gesto:
+ * - Hacia arriba sube la cola ([queue]) con el dedo, desde abajo y sin saltos: se ve toda la animación, se puede
+ *   detener o regresar a medio camino y al soltar se abre o se cierra según la velocidad y la posición.
+ * - Hacia abajo minimiza el reproductor. Con [sheet], el reproductor baja con el dedo (se puede arrepentir a medio
+ *   camino) y al soltar termina con la velocidad del gesto; sin él, basta pasar un umbral.
+ *
+ * La velocidad se mide con el recorrido del dedo: el reproductor se mueve con él y su posición local no sirve.
  */
-private fun Modifier.collapseOnSwipeDown(sheet: PlayerSheetState?, onCollapse: () -> Unit): Modifier = pointerInput(sheet) {
-    val threshold = COLLAPSE_THRESHOLD.toPx()
-    var total = 0f
-    val tracker = VelocityTracker()
-    detectVerticalDragGestures(
-        onDragStart = {
-            total = 0f
-            tracker.resetTracking()
-        },
-        onDragEnd = {
+private fun Modifier.verticalSwipes(sheet: PlayerSheetState?, queue: PlayerSheetState, onCollapse: () -> Unit): Modifier =
+    pointerInput(sheet, queue) {
+        val threshold = COLLAPSE_THRESHOLD.toPx()
+        var total = 0f
+        var opensQueue: Boolean? = null
+        val tracker = VelocityTracker()
+        detectVerticalDragGestures(
+            onDragStart = {
+                total = 0f
+                opensQueue = null
+                tracker.resetTracking()
+            },
+            onDragEnd = {
+                val velocity = tracker.calculateVelocity().y
+                when {
+                    opensQueue == true -> queue.settle(velocity)
+                    sheet != null -> if (!sheet.settle(velocity)) onCollapse()
+                    total > threshold -> onCollapse()
+                }
+            },
+            onDragCancel = { if (opensQueue == true) queue.settle(0f) else sheet?.settle(0f) },
+        ) { change, dy ->
+            change.consume()
+            total += dy
+            tracker.addPosition(change.uptimeMillis, Offset(0f, total))
+            val toQueue = opensQueue ?: (dy < 0f).also { opensQueue = it }
             when {
-                sheet != null -> if (!sheet.settle(tracker.calculateVelocity().y)) onCollapse()
-                total > threshold -> onCollapse()
+                toQueue -> queue.dragBy(dy)
+
+                // Ya arriba del todo el reproductor solo baja.
+                sheet != null && (dy > 0 || sheet.progress.value < 1f) -> sheet.dragBy(dy)
             }
-        },
-        onDragCancel = { sheet?.settle(0f) },
-    ) { change, dy ->
-        change.consume()
-        tracker.addPosition(change.uptimeMillis, change.position)
-        total += dy
-        // Hacia arriba no hay a dónde ir: solo baja.
-        if (sheet != null && (dy > 0 || sheet.progress.value < 1f)) sheet.dragBy(dy)
+        }
     }
-}
 
 private const val BACKDROP_ART_ALPHA = 0.55f
 private const val BACKDROP_SCRIM_ALPHA = 0.85f
