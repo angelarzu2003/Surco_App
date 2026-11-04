@@ -2,5 +2,7 @@
 <resources>
     <!-- La versión experimental se distingue en el lanzador: otro nombre y el ícono sobre morado. -->
     <string name="app_name" translatable="false">Sonora Exp</string>
+    <!-- El widget también: con el mismo nombre que el de la estable, en la lista de widgets parecía que no había. -->
+    <string name="widget_name">Sonora Exp</string>
     <color name="ic_launcher_background">#5B21B6</color>
 </resources>
