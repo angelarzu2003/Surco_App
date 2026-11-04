@@ -161,6 +161,14 @@
     <string name="settings_innertube_desc">Pide el audio a YouTube como la app de iPhone; sin servidores de terceros</string>
     <string name="settings_backup">Respaldo</string>
     <string name="settings_backup_summary">Guarda tus Me gusta y listas en este teléfono</string>
+    <string name="data_folder_title">Carpeta Sonora</string>
+    <string name="data_folder_on">Tus Me gusta, listas, historial y ajustes se guardan solos en la carpeta Sonora/datos. Sobreviven a desinstalar la app.</string>
+    <string name="data_folder_off">Sin permiso: tus datos solo viven dentro de la app. Toca para permitir “Acceso a todos los archivos”.</string>
+    <string name="data_folder_downloads">Descargas en la carpeta Sonora</string>
+    <string name="data_folder_downloads_hint">Las nuevas descargas van a Sonora/Descargas: sin cifrar, visibles y se quedan aunque desinstales.</string>
+    <string name="data_folder_save_now">Guardar ahora</string>
+    <string name="data_folder_saved">Datos guardados en la carpeta Sonora</string>
+    <string name="data_folder_save_failed">No se pudieron guardar los datos</string>
     <string name="backup_save_device">Guardar respaldo en este teléfono</string>
     <string name="backup_save_device_desc">En Descargas/Sonora. Sigue ahí aunque desinstales la app. No incluye historial, ajustes ni descargas</string>
     <string name="backup_export">Exportar Me gusta y listas</string>

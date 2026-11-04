@@ -16,6 +16,16 @@ interface SignalDao {
     @Insert
     suspend fun insertPlayEvent(event: PlayEventEntity)
 
+    /** Para la carpeta de datos (ADR 0029): las escuchas más recientes. */
+    @Query("SELECT * FROM play_events ORDER BY startedAt DESC LIMIT :limit")
+    suspend fun recentPlayEvents(limit: Int): List<PlayEventEntity>
+
+    @Query("SELECT COUNT(*) FROM play_events")
+    suspend fun playEventCount(): Int
+
+    @Insert
+    suspend fun insertPlayEvents(events: List<PlayEventEntity>)
+
     @Upsert
     suspend fun upsertFeedback(feedback: FeedbackEntity)
 

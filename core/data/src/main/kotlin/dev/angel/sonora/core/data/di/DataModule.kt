@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.data.backup.AutoBackup
 import dev.angel.sonora.core.data.backup.FileLibraryBackup
+import dev.angel.sonora.core.data.backup.SonoraDataFolder
 import dev.angel.sonora.core.data.history.RoomPlaybackHistoryRepository
 import dev.angel.sonora.core.data.history.RoomRecapRepository
 import dev.angel.sonora.core.data.library.MediaStoreLibraryScanner
@@ -47,6 +48,7 @@ import dev.angel.sonora.core.domain.repository.RecapRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.domain.repository.VideoHistory
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -148,6 +150,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindAutoBackup(impl: AutoBackup): AutoBackupControl
+
+    @Binds
+    abstract fun bindUserDataFolder(impl: SonoraDataFolder): UserDataFolder
 
     @Binds
     abstract fun bindSearchHistoryRepository(impl: DataStoreSettingsRepository): SearchHistoryRepository

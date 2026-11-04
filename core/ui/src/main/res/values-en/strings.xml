@@ -190,6 +190,26 @@
     <string name="artwork_picker_failed">Couldn\'t search: check your connection.</string>
     <string name="artwork_picker_empty">No results: try another name.</string>
     <string name="artwork_picker_action">Choose</string>
+    <string name="data_folder_access_title">Keep your data outside the app</string>
+    <string name="data_folder_access_message">Sonora can save your likes, playlists, history and settings in the Sonora folder on your phone, so they survive uninstalling or reinstalling the app. Android calls this “All files access”: turn it on in the screen that opens and come back.</string>
+    <string name="data_folder_access_allow">Allow</string>
+    <string name="data_folder_access_skip">Not now</string>
+    <string name="saved_data_title">Use saved user data</string>
+    <string name="saved_data_message">We found data from a previous install: %1$s · %2$s · saved on %3$s. Do you want to use it?</string>
+    <plurals name="saved_data_likes">
+        <item quantity="one">%d like</item>
+        <item quantity="other">%d likes</item>
+    </plurals>
+    <plurals name="saved_data_playlists">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <string name="saved_data_use">Use existing data</string>
+    <string name="saved_data_fresh">No, start from scratch</string>
+    <string name="downloads_folder_title">Where should downloads go?</string>
+    <string name="downloads_folder_message">In the Sonora folder, downloaded songs stay even if you uninstall the app and other apps can see them (not encrypted). Otherwise they stay private and encrypted inside Sonora and are deleted when you uninstall. You can change this in Settings → Your data.</string>
+    <string name="downloads_folder_yes">In the Sonora folder</string>
+    <string name="downloads_folder_no">Private</string>
     <string name="restore_offer_title">Already used Sonora?</string>
     <string name="restore_offer_message">If you saved a backup, choose the sonora-respaldo.json file to get your likes and playlists back. We only ask this once; later you can do it in Settings → Your data.</string>
     <string name="restore_offer_choose">Choose backup</string>

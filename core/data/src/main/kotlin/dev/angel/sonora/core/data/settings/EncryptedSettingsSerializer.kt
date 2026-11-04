@@ -31,6 +31,8 @@ data class StoredSettings(
     val autoBackupFolder: String? = null,
     val restoreOffered: Boolean = false,
     val phoneAccessAsked: Boolean = false,
+    val dataFolderAsked: Boolean = false,
+    val downloadsInSonoraFolder: Boolean? = null,
     val excludedFolders: Set<String> = emptySet(),
     val musicFolders: Set<String> = emptySet(),
     val streaming: StoredStreaming = StoredStreaming(),

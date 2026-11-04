@@ -245,6 +245,8 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                 item { SectionHeader(stringResource(SettingsR.string.your_data_analysis)) }
                 item(key = "analysis") { GlassCard { Analysis(summary.analysis, viewModel::analyzeNow) } }
             }
+            item { SectionHeader(stringResource(SettingsR.string.data_folder_title)) }
+            item(key = "data-folder") { DataFolderSection() }
             item { SectionHeader(stringResource(SettingsR.string.settings_your_data)) }
             item(key = "controls") {
                 GlassCard {

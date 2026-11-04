@@ -173,6 +173,8 @@ interface SettingsRepository {
     suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setRestoreOffered()
     suspend fun setPhoneAccessAsked()
+    suspend fun setDataFolderAsked()
+    suspend fun setDownloadsInSonoraFolder(enabled: Boolean)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
     suspend fun setMusicFolders(uris: Set<String>)
     suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)

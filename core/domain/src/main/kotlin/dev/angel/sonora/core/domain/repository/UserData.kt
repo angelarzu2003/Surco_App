@@ -1,0 +1,40 @@
+package dev.angel.sonora.core.domain.repository
+
+import java.io.File
+
+/** Lo que hay guardado en la carpeta de Sonora, para preguntar si se usa al instalar desde cero. */
+data class SavedUserData(val likes: Int, val playlists: Int, val plays: Int, val savedAtMs: Long)
+
+/**
+ * La carpeta `Sonora/` del almacenamiento: Me gusta, listas, historial y ajustes que sobreviven a desinstalar o
+ * reinstalar la app (ADR 0029). Necesita "Acceso a todos los archivos" (Android 11+) o el permiso de almacenamiento
+ * (Android 10 o menos): sin él no hace nada y la app funciona como antes.
+ */
+interface UserDataFolder {
+    /** Hay permiso para leer y escribir la carpeta. */
+    val hasAccess: Boolean
+
+    /** Lo guardado en la carpeta; null si no hay datos (o no hay permiso). */
+    suspend fun saved(): SavedUserData?
+
+    /** Escribe ya los datos actuales; la copia anterior pasa a `anteriores/` (se guardan 3). */
+    suspend fun save()
+
+    /** Empieza a guardar solo: tras cada cambio (agrupando los seguidos) y al salir de la app. */
+    fun startAutoSave()
+
+    /** Guarda en segundo plano sin esperar (al salir de la app: lo escuchado desde el último guardado no se pierde). */
+    fun saveSoon()
+
+    /** Recupera Me gusta, listas, historial, ajustes y descargas de la carpeta, sin borrar lo que ya hay. */
+    suspend fun restore(): BackupSummary
+
+    /** "No, iniciar desde 0": aparta los datos guardados (se renombran, no se borran). */
+    suspend fun setAside()
+
+    /** Carpeta de descargas visible (`Sonora/Descargas`) si el usuario la eligió y hay permiso; si no, null. */
+    suspend fun downloadsDirectory(): File?
+
+    /** El archivo está en `Sonora/Descargas` (aunque la opción ya no esté activa). */
+    fun isInDownloads(file: File): Boolean
+}

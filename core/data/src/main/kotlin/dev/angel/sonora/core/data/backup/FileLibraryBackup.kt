@@ -120,11 +120,28 @@ class FileLibraryBackup @Inject constructor(
         return BackupFile(likes = liked.map { it.toBackup() }, playlists = lists)
     }
 
-    internal suspend fun restore(file: BackupFile): BackupSummary {
+    /**
+     * Cada referencia a su canción: las del teléfono por id o por título, artista y duración; las de un catálogo se
+     * vuelven a guardar (todas juntas). null si no se encontró.
+     */
+    internal suspend fun resolve(refs: List<BackupTrack>): List<Track?> {
         val resolver = Resolver(library.observeTracks(TrackFilter.All).first())
+        val remotes = refs.mapNotNull { it.remote() }.distinctBy { it.uri }
+        val saved = if (remotes.isEmpty()) {
+            emptyMap()
+        } else {
+            remotes.zip(catalog.save(remotes)).associate { (remote, track) ->
+                remote.uri to
+                    track
+            }
+        }
+        return refs.map { ref -> resolver.local(ref) ?: ref.remote()?.let { saved[it.uri] } }
+    }
+
+    internal suspend fun restore(file: BackupFile): BackupSummary {
         var missing = 0
-        suspend fun find(refs: List<BackupTrack>): List<Track> = refs.mapNotNull { ref ->
-            resolver.local(ref) ?: ref.remote()?.let { catalog.save(listOf(it)).single() } ?: run {
+        suspend fun find(refs: List<BackupTrack>): List<Track> = resolve(refs).mapNotNull { track ->
+            track ?: run {
                 missing++
                 null
             }

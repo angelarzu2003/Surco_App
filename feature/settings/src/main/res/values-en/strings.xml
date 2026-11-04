@@ -161,6 +161,14 @@
     <string name="settings_innertube_desc">Asks YouTube for the audio like the iPhone app; no third-party servers</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_summary">Save your likes and playlists on this phone</string>
+    <string name="data_folder_title">Sonora folder</string>
+    <string name="data_folder_on">Your likes, playlists, history and settings are saved automatically in Sonora/datos. They survive uninstalling the app.</string>
+    <string name="data_folder_off">No permission: your data only lives inside the app. Tap to allow “All files access”.</string>
+    <string name="data_folder_downloads">Downloads in the Sonora folder</string>
+    <string name="data_folder_downloads_hint">New downloads go to Sonora/Descargas: not encrypted, visible, and they stay if you uninstall.</string>
+    <string name="data_folder_save_now">Save now</string>
+    <string name="data_folder_saved">Data saved in the Sonora folder</string>
+    <string name="data_folder_save_failed">Could not save the data</string>
     <string name="backup_save_device">Save backup on this phone</string>
     <string name="backup_save_device_desc">In Downloads/Sonora. It stays there even if you uninstall the app. Does not include history, settings or downloads</string>
     <string name="backup_export">Export likes and playlists</string>

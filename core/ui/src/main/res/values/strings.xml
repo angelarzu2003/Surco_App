@@ -193,6 +193,26 @@
     <string name="artwork_picker_failed">No se pudo buscar: revisa tu conexión.</string>
     <string name="artwork_picker_empty">Sin resultados: prueba con otro nombre.</string>
     <string name="artwork_picker_action">Elegir</string>
+    <string name="data_folder_access_title">Guarda tus datos fuera de la app</string>
+    <string name="data_folder_access_message">Sonora puede guardar tus Me gusta, listas, historial y ajustes en la carpeta Sonora de tu teléfono. Así no se pierden si desinstalas o reinstalas la app. Para eso Android pide “Acceso a todos los archivos”: actívalo en la pantalla que se abre y vuelve.</string>
+    <string name="data_folder_access_allow">Permitir</string>
+    <string name="data_folder_access_skip">Ahora no</string>
+    <string name="saved_data_title">Usar datos de usuario guardados</string>
+    <string name="saved_data_message">Encontramos datos de una instalación anterior: %1$s · %2$s · guardados el %3$s. ¿Quieres usarlos?</string>
+    <plurals name="saved_data_likes">
+        <item quantity="one">%d Me gusta</item>
+        <item quantity="other">%d Me gusta</item>
+    </plurals>
+    <plurals name="saved_data_playlists">
+        <item quantity="one">%d lista</item>
+        <item quantity="other">%d listas</item>
+    </plurals>
+    <string name="saved_data_use">Usar datos existentes</string>
+    <string name="saved_data_fresh">No, iniciar desde 0</string>
+    <string name="downloads_folder_title">¿Dónde guardar las descargas?</string>
+    <string name="downloads_folder_message">En la carpeta Sonora, las canciones descargadas se quedan aunque desinstales la app y las ven otras apps (sin cifrar). Si no, quedan privadas y cifradas dentro de Sonora y se borran al desinstalar. Puedes cambiarlo en Ajustes → Tus datos.</string>
+    <string name="downloads_folder_yes">En la carpeta Sonora</string>
+    <string name="downloads_folder_no">Privadas</string>
     <string name="restore_offer_title">¿Ya usabas Sonora?</string>
     <string name="restore_offer_message">Si guardaste un respaldo, elige el archivo sonora-respaldo.json para recuperar tus Me gusta y listas. Solo te lo preguntamos esta vez; después puedes hacerlo en Ajustes → Tus datos.</string>
     <string name="restore_offer_choose">Elegir respaldo</string>
