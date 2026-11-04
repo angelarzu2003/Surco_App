@@ -5,10 +5,12 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.streaming.YouTubeStreamHeaders
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,11 +20,18 @@ import javax.inject.Singleton
  */
 @OptIn(UnstableApi::class)
 @Singleton
-class VideoPlayerHolder @Inject constructor(@ApplicationContext context: Context) {
+class VideoPlayerHolder @Inject constructor(@ApplicationContext context: Context, streamHeaders: YouTubeStreamHeaders) {
 
-    val http: DefaultHttpDataSource.Factory = DefaultHttpDataSource.Factory()
-        .setUserAgent(USER_AGENT)
-        .setAllowCrossProtocolRedirects(true)
+    /**
+     * Sin agente fijo en la fábrica: Media3 lo pone DESPUÉS de las cabeceras de cada petición y pisaba el que exige
+     * cada URL de YouTube. El propio va como cabecera por defecto y lo reemplaza el de cada URL.
+     */
+    val http: DataSource.Factory = YouTubeRequestDataSource.Factory(
+        DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(mapOf(USER_AGENT_HEADER to USER_AGENT)),
+        streamHeaders,
+    )
 
     /** Imagen, sonido y subtítulos por trozos: así YouTube no frena la descarga (ver [ChunkedDataSource]). */
     internal val chunked = ChunkedDataSource.Factory(http, CHUNK_BYTES)
@@ -60,6 +69,7 @@ class VideoPlayerHolder @Inject constructor(@ApplicationContext context: Context
     companion object {
         const val SEEK_STEP_MS = 10_000L
         private const val USER_AGENT = "Sonora/0.1 (Android; ExoPlayer)"
+        private const val USER_AGENT_HEADER = "User-Agent"
 
         /** 4 MB: YouTube entrega rápido hasta ~10 MB por pedido; más grande, lo frena. */
         private const val CHUNK_BYTES = 4L * 1024 * 1024

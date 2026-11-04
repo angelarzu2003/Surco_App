@@ -64,18 +64,19 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
 
     override suspend fun details(id: String): VideoDetails = newPipe.blocking {
         val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$id")
+        val urls = PreferredUrls(visionOs(id))
         val streams = info.videoOnlyStreams
             .filter { it.isDirect() && it.height > 0 }
             // El promedio (lo que de verdad se descarga); el "bitrate" de YouTube es el pico.
-            .map { VideoStream(it.height, it.fps, it.codec.orEmpty(), it.content, it.format?.mimeType, it.averageBitrate()) }
+            .map { VideoStream(it.height, it.fps, it.codec.orEmpty(), urls.of(it), it.format?.mimeType, it.averageBitrate()) }
             .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
         val directAudio = info.audioStreams.filter { it.isDirect() }
-        val audioTracks = audioTracks(directAudio)
+        val audioTracks = audioTracks(directAudio, urls)
         val audio = audioTracks.firstOrNull()
         val muxed = info.videoStreams
             .filter { it.isDirect() }
             .maxByOrNull { it.height }
-            ?.let { VideoStream(it.height, it.fps, it.codec.orEmpty(), it.content, it.format?.mimeType) }
+            ?.let { VideoStream(it.height, it.fps, it.codec.orEmpty(), urls.of(it), it.format?.mimeType) }
         val hls = info.hlsUrl.takeIf { it.isNotBlank() }
         val separate = streams.isNotEmpty() && audio != null
         if (!separate && muxed == null && hls == null) throw IOException("El video no tiene calidades")
@@ -95,7 +96,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             audioTracks = audioTracks,
             subtitles = subtitles(info.subtitles),
             chapters = info.streamSegments.map { VideoChapter(it.title, it.startTimeSeconds * MS_PER_SECOND) },
-            allAudio = allAudio(directAudio),
+            allAudio = allAudio(directAudio, urls),
         )
     }
 
@@ -143,7 +144,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
      * La de mejor calidad de cada pista. Primero la original: así un video en español suena en español aunque
      * YouTube le haya puesto un doblaje automático al inglés (que suele tener más calidad y ganaba antes).
      */
-    private fun audioTracks(streams: List<AudioStream>): List<VideoAudio> {
+    private fun audioTracks(streams: List<AudioStream>, urls: PreferredUrls): List<VideoAudio> {
         // Después de la original, el doblaje al idioma del teléfono; luego el resto por nombre.
         val phone = Locale.getDefault()
         return streams
@@ -155,20 +156,20 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
                     .thenBy { it.audioLocale?.language != phone.language }
                     .thenBy { languageOf(it, phone).orEmpty() },
             )
-            .map { it.toVideoAudio(phone) }
+            .map { it.toVideoAudio(phone, urls) }
     }
 
     /** Para descargar: la mejor de cada pista en cada formato (MP4 necesita AAC; WebM, Opus). */
-    private fun allAudio(streams: List<AudioStream>): List<VideoAudio> {
+    private fun allAudio(streams: List<AudioStream>, urls: PreferredUrls): List<VideoAudio> {
         val phone = Locale.getDefault()
         return streams
             .groupBy { it.audioTrackId to it.format?.mimeType }
             .values
-            .map { same -> same.maxBy { it.averageBitrate }.toVideoAudio(phone) }
+            .map { same -> same.maxBy { it.averageBitrate }.toVideoAudio(phone, urls) }
     }
 
-    private fun AudioStream.toVideoAudio(phone: Locale) = VideoAudio(
-        url = content,
+    private fun AudioStream.toVideoAudio(phone: Locale, urls: PreferredUrls) = VideoAudio(
+        url = urls.of(this),
         mimeType = format?.mimeType,
         bitrateKbps = averageBitrate.takeIf { it > 0 },
         trackId = audioTrackId,
@@ -186,6 +187,32 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         "DUBBED" -> AudioKind.DUBBED
         "DESCRIPTIVE" -> AudioKind.DESCRIPTIVE
         else -> AudioKind.OTHER
+    }
+
+    /**
+     * Las URLs del cliente visionOS, si YouTube las da: NewPipe Extractor prefiere las del cliente Android, que sin
+     * "poToken" (esta app no lo genera) suelen responder 403 y el video no arranca. Si falla, se usan las de siempre.
+     */
+    private fun visionOs(id: String): List<NewPipeProvider.VisionOsFormat> = try {
+        newPipe.visionOsFormats(id)
+    } catch (e: InterruptedException) {
+        throw e
+    } catch (
+        // Cualquier cambio de YouTube en ese cliente solo deja las URLs de siempre.
+        @Suppress("TooGenericExceptionCaught") _: Exception,
+    ) {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+        emptyList()
+    }
+
+    /** Cambia la URL de cada formato por la de visionOS del mismo itag (mismo archivo y calidad) y pista de audio. */
+    private class PreferredUrls(private val visionOs: List<NewPipeProvider.VisionOsFormat>) {
+        fun of(stream: Stream): String {
+            val itag = stream.itagItem?.id ?: return stream.content
+            val track = (stream as? AudioStream)?.audioTrackId
+            return visionOs.firstOrNull { it.itag == itag && (track == null || it.audioTrackId == null || it.audioTrackId == track) }
+                ?.url ?: stream.content
+        }
     }
 
     private fun Stream.isDirect() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !content.isNullOrBlank()

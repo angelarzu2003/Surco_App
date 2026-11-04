@@ -73,6 +73,15 @@ interface RelatedTracksSource {
     suspend fun relatedTo(track: Track, limit: Int): List<RemoteTrack>
 }
 
+/**
+ * Cabeceras con las que YouTube acepta descargar una URL de audio o video: el agente del cliente que la firmó
+ * (Android, iPhone, visionOS) o el de navegador con Origin/Referer. Con otras responde 403.
+ */
+interface YouTubeStreamHeaders {
+    /** Vacío si no es una URL de YouTube. */
+    fun forUrl(url: String): Map<String, String>
+}
+
 /** Convierte una pista en línea en audio reproducible siguiendo la cadena 0 → proveedores → D. */
 interface StreamResolver {
     suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream

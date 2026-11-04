@@ -35,6 +35,7 @@ import dev.angel.sonora.core.domain.model.VideoDownloadRequest
 import dev.angel.sonora.core.domain.repository.VideoDownloads
 import dev.angel.sonora.core.domain.streaming.RangedReply
 import dev.angel.sonora.core.domain.streaming.RangedTransfer
+import dev.angel.sonora.core.domain.streaming.YouTubeStreamHeaders
 import dev.angel.sonora.engine.video.R
 import java.io.File
 import java.io.FileOutputStream
@@ -56,6 +57,7 @@ class VideoDownloadWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val client: OkHttpClient,
+    private val streamHeaders: YouTubeStreamHeaders,
 ) : CoroutineWorker(context, params) {
 
     private val title get() = inputData.getString(KEY_TITLE).orEmpty()
@@ -99,7 +101,7 @@ class VideoDownloadWorker @AssistedInject constructor(
 
     /** Tamaño total del archivo: un pedido de 1 byte trae "Content-Range: bytes 0-0/<total>". */
     private suspend fun size(url: String): Long = withContext(Dispatchers.IO) {
-        client.newCall(Request.Builder().url(url).header("Range", "bytes=0-0").build()).execute().use { response ->
+        client.newCall(request(url).header("Range", "bytes=0-0").build()).execute().use { response ->
             response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L
         }
     }
@@ -122,13 +124,17 @@ class VideoDownloadWorker @AssistedInject constructor(
     }
 
     private fun openChunk(url: String, start: Long, end: Long): RangedReply {
-        val response = client.newCall(Request.Builder().url(url).header("Range", "bytes=$start-$end").build()).execute()
+        val response = client.newCall(request(url).header("Range", "bytes=$start-$end").build()).execute()
         if (response.code != HTTP_OK && response.code != HTTP_PARTIAL && response.code != HTTP_RANGE_NOT_SATISFIABLE) {
             response.close()
             throw IOException("HTTP ${response.code}")
         }
         return RangedReply(response.code, response.header("Content-Range"), response.body.contentLength(), response.body.byteStream())
     }
+
+    /** Con el agente del cliente de YouTube que firmó la URL: con otro, responde 403. */
+    private fun request(url: String): Request.Builder =
+        Request.Builder().url(url).apply { streamHeaders.forUrl(url).forEach { (name, value) -> header(name, value) } }
 
     /** A Películas/Sonora; desde Android 10 por MediaStore (sin permisos), antes directo a la carpeta. */
     private fun publish(file: File, webm: Boolean): Uri? {
