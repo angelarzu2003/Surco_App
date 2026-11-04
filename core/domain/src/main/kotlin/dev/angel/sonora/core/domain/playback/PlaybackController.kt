@@ -21,6 +21,9 @@ interface PlaybackController {
     fun playNext(tracks: List<Track>)
     fun addToQueue(tracks: List<Track>)
 
+    /** Agrega al final canciones del recomendador (mix infinito): cuentan como recomendadas para el bandido. */
+    fun appendRecommended(tracks: List<Track>)
+
     fun togglePlayPause()
     fun skipNext()
     fun skipPrevious()

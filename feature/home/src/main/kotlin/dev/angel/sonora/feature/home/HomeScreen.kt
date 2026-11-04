@@ -195,7 +195,7 @@ private fun HomeContent(
             item(key = "for_you") {
                 // "Selecciones rápidas" de YouTube Music: lo recomendado en columnas de 4 que se deslizan.
                 val picks = forYou.tracks.take(MAX_QUICK_PICKS)
-                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { PlayAllButton { actions.playRecommended(picks) } })
+                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { MixActions(picks) })
                 QuickPicks(picks) { index -> actions.playRecommended(picks, index) }
             }
         } else if (state.quickPicks.isNotEmpty() && !canStream) {
@@ -214,7 +214,7 @@ private fun HomeContent(
         }
         recs.similarTo?.let { mix ->
             item(key = "similar") {
-                SectionHeader(mixTitle(mix))
+                SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
                 TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
             }
         }
@@ -228,7 +228,7 @@ private fun HomeContent(
         }
         recs.discoveries?.let { mix ->
             item(key = "discoveries") {
-                SectionHeader(mixTitle(mix))
+                SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
                 TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
             }
         }

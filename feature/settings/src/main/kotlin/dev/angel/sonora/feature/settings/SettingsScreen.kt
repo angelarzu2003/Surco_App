@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,12 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.FolderSelection
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.ThemeMode
@@ -60,7 +60,6 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.folders.MusicFoldersSheet
 import dev.angel.sonora.core.ui.folders.foldersSummary
-import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
@@ -80,6 +79,7 @@ fun SettingsRoute(
     onOpenEqualizer: () -> Unit,
     onOpenYourData: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenFolders: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -179,6 +179,7 @@ fun SettingsRoute(
             }
 
             item(key = "performance") { PerformanceSetting(state.settings.performanceMode, viewModel::setPerformanceMode) }
+            item(key = "refresh_rate") { RefreshRateSetting(state.settings.refreshRateHz, viewModel::setRefreshRate) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_playback)) }
             item(key = "crossfade") {
@@ -243,7 +244,7 @@ fun SettingsRoute(
 
             item { SectionHeader(stringResource(SettingsR.string.settings_library)) }
             item(key = "library") {
-                GlassCard { LibrarySettings(state, viewModel) }
+                GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_advanced)) }
@@ -302,7 +303,7 @@ fun SettingsRoute(
 }
 
 @Composable
-private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel, onOpenFolders: () -> Unit) {
     val scanning = state.scanState is ScanState.Scanning
     ListItem(
         headlineContent = { Text(stringResource(R.string.action_rescan)) },
@@ -365,28 +366,23 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
             onDismiss = { managingFolders = false },
         )
     }
-    Text(
-        text = stringResource(
-            if (state.folders.isEmpty()) SettingsR.string.settings_folders_empty else SettingsR.string.settings_folders_desc,
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    // Cientos de carpetas no caben aquí: tienen su propia pantalla con buscador y acciones en bloque.
+    val included = state.folders.count { FolderSelection.isIncluded(it.path, state.settings.excludedFolders) }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.folders_scan_title)) },
+        supportingContent = {
+            Text(
+                if (state.folders.isEmpty()) {
+                    stringResource(SettingsR.string.settings_folders_empty)
+                } else {
+                    stringResource(R.string.folders_scan_summary, included, state.folders.size)
+                },
+            )
+        },
+        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable(onClick = onOpenFolders),
     )
-    state.folders.forEach { folder ->
-        val included = !state.settings.excludedFolders.any { folder.path.startsWith(it) }
-        ListItem(
-            headlineContent = { Text(folder.name) },
-            supportingContent = { Text(joinSubtitle(folder.path, songCount(folder.trackCount))) },
-            leadingContent = { Checkbox(checked = included, onCheckedChange = null) },
-            colors = TransparentItem,
-            modifier = Modifier.toggleable(
-                value = included,
-                role = Role.Checkbox,
-                onValueChange = { viewModel.setFolderIncluded(folder.path, it) },
-            ),
-        )
-    }
 }
 
 /** "Buscar carátulas de todas las canciones": muestra el avance y, al terminar, cuántas se encontraron. */
@@ -470,6 +466,44 @@ private fun PerformanceSetting(selected: PerformanceMode, onSelect: (Performance
                 leadingContent = { RadioButton(selected = selected == mode, onClick = null) },
                 colors = TransparentItem,
                 modifier = Modifier.selectable(selected = selected == mode, role = Role.RadioButton, onClick = { onSelect(mode) }),
+            )
+        }
+    }
+}
+
+/** Frecuencia de la pantalla para la app: 60/90/120 Hz o la máxima; marca las que esta pantalla no alcanza. */
+@Composable
+private fun RefreshRateSetting(selected: Int, onSelect: (Int) -> Unit) {
+    val view = LocalView.current
+    val supported = remember(view) {
+        view.display?.supportedModes?.map { it.refreshRate.roundToInt() }?.distinct()?.sorted().orEmpty()
+    }
+    val max = supported.maxOrNull()
+    GlassCard(Modifier.padding(top = 12.dp)) {
+        Text(
+            text = stringResource(R.string.settings_refresh_rate),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+        )
+        AppSettings.REFRESH_RATE_OPTIONS.forEach { hz ->
+            val title = if (hz == AppSettings.REFRESH_RATE_MAX) {
+                stringResource(R.string.settings_refresh_rate_max)
+            } else {
+                stringResource(R.string.settings_refresh_rate_hz, hz)
+            }
+            val description = when {
+                hz == AppSettings.REFRESH_RATE_MAX && max != null -> stringResource(R.string.settings_refresh_rate_max_desc, max)
+                max != null && hz > max -> stringResource(R.string.settings_refresh_rate_unsupported, max)
+                hz == AppSettings.DEFAULT_REFRESH_RATE -> stringResource(R.string.settings_refresh_rate_default)
+                else -> null
+            }
+            ListItem(
+                headlineContent = { Text(title) },
+                supportingContent = description?.let { { Text(it) } },
+                leadingContent = { RadioButton(selected = selected == hz, onClick = null) },
+                colors = TransparentItem,
+                modifier = Modifier.selectable(selected = selected == hz, role = Role.RadioButton, onClick = { onSelect(hz) }),
             )
         }
     }

@@ -198,8 +198,8 @@ class DefaultRecommenderTest {
         assertTrue(recommender.observeHome().first().needsOnboarding)
 
         recommender.saveSeeds(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Bad Bunny")))
-        val home = recommender.observeHome().first()
-        assertFalse(home.needsOnboarding)
+        // Inicio se rehace en segundo plano ("Listo" cierra al instante): se espera a que llegue.
+        val home = recommender.observeHome().first { !it.needsOnboarding && it.forYou != null }
         assertTrue(settings.current.value.recommendations.onboardingDone)
         val remote = home.forYou!!.items.filter { it.track.source == TrackSource.AUDIUS }
         assertTrue(remote.isNotEmpty())

@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
@@ -24,6 +25,7 @@ import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.SonoraAppUi
+import dev.angel.sonora.ui.applyRefreshRate
 import dev.angel.sonora.update.UpdateCheckWorker
 import javax.inject.Inject
 
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
+            LaunchedEffect(settings.refreshRateHz) { applyRefreshRate(settings.refreshRateHz) }
             SonoraTheme(settings) {
                 CompositionLocalProvider(
                     LocalReorderLocked provides settings.reorderLocked,

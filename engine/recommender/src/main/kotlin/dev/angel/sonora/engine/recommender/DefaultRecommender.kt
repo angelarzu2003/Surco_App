@@ -169,7 +169,9 @@ class DefaultRecommender @Inject internal constructor(
     override suspend fun saveSeeds(seeds: List<TasteSeed>) {
         taste.setSeeds(seeds)
         settings.updateRecommendations { it.copy(onboardingDone = true) }
-        refreshSafely()
+        // Rehacer Inicio consulta varios catálogos en línea (segundos): va en segundo plano para que "Listo"
+        // cierre la pantalla al instante en vez de quedarse cargando.
+        scope.launch { refreshSafely() }
     }
 
     override fun observeSummary(): Flow<TasteSummary> = combine(

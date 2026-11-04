@@ -37,6 +37,7 @@ sealed interface ActionEvent {
     data object RadioEmpty : ActionEvent
     data class Deleted(val count: Int) : ActionEvent
     data class Artwork(val track: Track, val result: ArtworkLookup) : ActionEvent
+    data class MixDownloadQueued(val count: Int) : ActionEvent
 }
 
 /** Implementa las acciones sobre canciones que cualquier pantalla puede pedir. */
@@ -50,6 +51,7 @@ class TrackActionsViewModel @Inject constructor(
     private val recommender: Recommender,
     private val scanner: LibraryScanner,
     private val artwork: ArtworkFixer,
+    private val infiniteMix: InfiniteMix,
     network: NetworkStatus,
 ) : ViewModel() {
 
@@ -72,8 +74,6 @@ class TrackActionsViewModel @Inject constructor(
         }
         playback.play(playable, playable.indexOf(chosen).coerceAtLeast(0), shuffle, origin)
     }
-
-    fun playRecommended(tracks: List<Track>, startIndex: Int) = play(tracks, startIndex, shuffle = false, PlayOrigin.RECOMMENDATION)
 
     /** La radio se arma en el teléfono (y con los catálogos abiertos si hay red); suena en cuanto está lista. */
     fun startRadio(track: Track) {
@@ -120,6 +120,12 @@ class TrackActionsViewModel @Inject constructor(
             downloader.enqueue(tracks)
             tracks.singleOrNull()?.let { _events.send(ActionEvent.DownloadStarted(it.title)) }
         }
+    }
+
+    /** Sin [tracks]: las próximas de la cola que suena. */
+    fun downloadMix(tracks: List<Track>?) {
+        val queued: (Int) -> Unit = { count -> viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) } }
+        if (tracks == null) infiniteMix.downloadUpNext(queued) else infiniteMix.downloadMix(tracks, queued)
     }
 
     /** Guarda la versión elegida y la descarga en ese formato. */

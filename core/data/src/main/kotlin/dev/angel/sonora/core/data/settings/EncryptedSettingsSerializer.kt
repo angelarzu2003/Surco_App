@@ -17,6 +17,7 @@ data class StoredSettings(
     val version: Int = CURRENT_VERSION,
     val themeMode: String = "DARK",
     val performanceMode: String = "AUTO",
+    val refreshRateHz: Int = 120,
     val dynamicColor: Boolean = false,
     val pastelPalette: String = "",
     val customColor: Int? = null,

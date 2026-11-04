@@ -179,6 +179,12 @@ interface SettingsRepository {
     suspend fun setDataFolderAsked()
     suspend fun setDownloadsInSonoraFolder(enabled: Boolean)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
+
+    /** Igual que [setFolderExcluded] para muchas carpetas a la vez (una sola escritura). */
+    suspend fun setFoldersExcluded(paths: Set<String>, excluded: Boolean)
+
+    /** Ver [AppSettings.refreshRateHz]. */
+    suspend fun setRefreshRate(hz: Int)
     suspend fun setMusicFolders(uris: Set<String>)
     suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)
     suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings)

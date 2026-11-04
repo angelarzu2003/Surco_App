@@ -270,4 +270,39 @@
         <item quantity="other">%d carpetas</item>
     </plurals>
     <string name="playlist_online">☁ En línea · %s</string>
+    <plurals name="count_subfolders">
+        <item quantity="one">%d subcarpeta</item>
+        <item quantity="many">%d subcarpetas</item>
+        <item quantity="other">%d subcarpetas</item>
+    </plurals>
+    <string name="folders_scan_title">Carpetas escaneadas</string>
+    <string name="folders_scan_summary">%1$d de %2$d carpetas incluidas</string>
+    <string name="folders_search">Buscar carpeta (p. ej. WhatsApp)</string>
+    <string name="folders_include_all">Incluir todas</string>
+    <string name="folders_exclude_all">Quitar todas</string>
+    <string name="folders_only_music">Solo música (quitar voz, llamadas, tonos y chats)</string>
+    <string name="folders_exclude_small">Quitar las de menos de %1$d canciones</string>
+    <string name="folders_include_results">Incluir %1$d resultados</string>
+    <string name="folders_exclude_results">Quitar %1$d resultados</string>
+    <string name="folders_group_summary">%1$d de %2$d carpetas · %3$s</string>
+    <string name="settings_refresh_rate">Fluidez de la pantalla</string>
+    <string name="settings_refresh_rate_hz">%1$d Hz</string>
+    <string name="settings_refresh_rate_max">La máxima de la pantalla</string>
+    <string name="settings_refresh_rate_max_desc">Hasta %1$d Hz en este teléfono</string>
+    <string name="settings_refresh_rate_unsupported">Esta pantalla llega a %1$d Hz: se usará esa</string>
+    <string name="settings_refresh_rate_default">Recomendado: animaciones más fluidas</string>
+    <string name="artist_album_online">Álbum en línea</string>
+    <string name="artist_download_all">Descargar TODOS los álbumes</string>
+    <string name="artist_download_all_desc">%1$d álbumes · %2$d canciones del artista al teléfono</string>
+    <string name="artist_download_all_preparing">Preparando la descarga del catálogo…</string>
+    <string name="artist_download_all_queued">%1$d canciones en cola: puedes seguirlas en Descargas</string>
+    <string name="artist_download_all_done">Ya tienes todo descargado</string>
+    <string name="search_artist_online">Artista · ver sus álbumes</string>
+    <string name="action_save_to_playlist_short">Guardar</string>
+    <string name="action_delete_download_short">Borrar descarga</string>
+    <string name="mix_infinite">Mix infinito: se agregan más canciones mientras escuchas</string>
+    <string name="mix_download_next">Descargar 50</string>
+    <string name="mix_download">Descargar mix (las próximas 50 canciones)</string>
+    <string name="mix_download_queued">Descargando %1$d canciones del mix</string>
+    <string name="mix_download_nothing">Las próximas canciones del mix ya están en el teléfono</string>
 </resources>

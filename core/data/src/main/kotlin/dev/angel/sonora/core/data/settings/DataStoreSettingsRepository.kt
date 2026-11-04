@@ -126,6 +126,16 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         }
     }
 
+    override suspend fun setFoldersExcluded(paths: Set<String>, excluded: Boolean) {
+        store.updateData {
+            it.copy(excludedFolders = if (excluded) it.excludedFolders + paths else it.excludedFolders - paths)
+        }
+    }
+
+    override suspend fun setRefreshRate(hz: Int) {
+        store.updateData { it.copy(refreshRateHz = hz) }
+    }
+
     override suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) {
         store.updateData { stored ->
             val before = stored.streaming.toDomain()
@@ -182,6 +192,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
     return AppSettings(
         themeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: defaults.themeMode,
         performanceMode = PerformanceMode.entries.firstOrNull { it.name == performanceMode } ?: defaults.performanceMode,
+        refreshRateHz = refreshRateHz.takeIf { it in AppSettings.REFRESH_RATE_OPTIONS } ?: defaults.refreshRateHz,
         dynamicColor = dynamicColor,
         pastelPalette = pastelPalette.ifBlank { defaults.pastelPalette },
         customColor = customColor,

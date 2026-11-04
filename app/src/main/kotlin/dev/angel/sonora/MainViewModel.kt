@@ -17,6 +17,7 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.ui.InfiniteMix
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
@@ -44,6 +45,7 @@ class MainViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val playlistSync: PlaylistSync,
     private val updates: UpdateNotice,
+    infiniteMix: InfiniteMix,
 ) : ViewModel() {
 
     /** Versión nueva publicada (se revisa al arrancar y una vez al día). */
@@ -53,6 +55,8 @@ class MainViewModel @Inject constructor(
     fun installUpdate() = updates.install()
 
     init {
+        // Los mixes del recomendador se alargan solos mientras suenan (ver InfiniteMix).
+        infiniteMix.start()
         // Limpieza barata en segundo plano: un DELETE con subconsultas sobre tablas indexadas.
         viewModelScope.launch {
             val before = System.currentTimeMillis() / MS_PER_SECOND - streamingConfig.orphanRetention.inWholeSeconds

@@ -1,6 +1,9 @@
 package dev.angel.sonora.feature.library
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,24 +11,34 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,6 +73,7 @@ import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SecondaryButton
+import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
@@ -74,8 +90,10 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CollectionRoute(onBack: () -> Unit, viewModel: CollectionViewModel = hiltViewModel()) {
+fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewModel: CollectionViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val downloadAll by viewModel.downloadAll.collectAsStateWithLifecycle()
     val title = state.title ?: when (state.type) {
         CollectionType.LIKED -> stringResource(LibraryR.string.library_liked_songs)
         CollectionType.ARTIST -> stringResource(R.string.unknown_artist)
@@ -138,6 +156,36 @@ fun CollectionRoute(onBack: () -> Unit, viewModel: CollectionViewModel = hiltVie
                     onShuffle = { actions.play(state.tracks, shuffle = true) },
                     enabled = state.tracks.isNotEmpty(),
                 )
+            }
+            if (state.type == CollectionType.ARTIST) {
+                val onlineSongs = albums.sumOf { it.onlineTracks.size }
+                val pendingInLibrary = state.tracks.count { it.isRemote && !it.downloaded }
+                if (onlineSongs + pendingInLibrary > 0 || downloadAll != DownloadAllState.Idle) {
+                    item(key = "download_all") {
+                        DownloadAllButton(
+                            albumCount = albums.size,
+                            songCount = onlineSongs + pendingInLibrary,
+                            state = downloadAll,
+                            onClick = viewModel::downloadAllAlbums,
+                            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding).padding(bottom = 8.dp),
+                        )
+                    }
+                }
+                if (albums.isNotEmpty()) {
+                    item(key = "albums_header") { SectionHeader(stringResource(R.string.library_albums)) }
+                    // Cuadrícula de 3 columnas dentro de la misma lista (una cuadrícula perezosa anidada no se puede).
+                    // itemsIndexed: en esta pantalla "items" es la copia local de las canciones.
+                    itemsIndexed(albums.chunked(ALBUM_COLUMNS), key = { _, row -> "albums_${row.first().key}" }) { _, row ->
+                        AlbumGridRow(
+                            row = row,
+                            onOpen = { album ->
+                                val id = album.albumId
+                                if (id != null) onOpenAlbum(id) else actions.playRemote(album.onlineTracks)
+                            },
+                        )
+                    }
+                    item(key = "songs_header") { SectionHeader(stringResource(R.string.library_songs)) }
+                }
             }
             itemsIndexed(items, key = { _, track -> track.id.value }) { index, track ->
                 if (!viewModel.reorderable) {
@@ -241,6 +289,134 @@ private fun Header(
         }
     }
 }
+
+/** Fila de la cuadrícula de álbumes del artista (3 por fila; la última puede quedar incompleta). */
+@Composable
+private fun AlbumGridRow(row: List<ArtistAlbum>, onOpen: (ArtistAlbum) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(ALBUM_GAP),
+    ) {
+        row.forEach { album ->
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable { onOpen(album) },
+            ) {
+                Box {
+                    Artwork(
+                        model = album.artworkUri,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        shape = MaterialTheme.shapes.medium,
+                        placeholder = Icons.Rounded.Album,
+                    )
+                    if (album.isOnline) {
+                        Icon(
+                            Icons.Rounded.Cloud,
+                            contentDescription = stringResource(R.string.artist_album_online),
+                            tint = Color.White,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                                .padding(3.dp)
+                                .size(14.dp),
+                        )
+                    }
+                }
+                Text(
+                    album.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    joinSubtitle(album.year?.toString(), songCount(album.trackCount)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        // Huecos para que los álbumes de la última fila conserven el mismo ancho.
+        repeat(ALBUM_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/**
+ * "Descargar todos los álbumes": distinto del botón de descarga de una canción. Lleva una pila de discos con la
+ * flecha de descarga encima, un borde degradado y el conteo de álbumes y canciones, para que quede claro que baja
+ * el catálogo completo del artista.
+ */
+@Composable
+private fun DownloadAllButton(
+    albumCount: Int,
+    songCount: Int,
+    state: DownloadAllState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    val busy = state == DownloadAllState.Preparing
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.tertiaryContainer)))
+            .border(1.5.dp, Brush.horizontalGradient(listOf(colors.primary, colors.tertiary)), shape)
+            .clickable(enabled = !busy && state !is DownloadAllState.Queued, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.LibraryMusic, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(34.dp))
+            Icon(
+                Icons.Rounded.Download,
+                contentDescription = null,
+                tint = colors.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .background(colors.primary, CircleShape)
+                    .padding(2.dp)
+                    .size(16.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.artist_download_all),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onPrimaryContainer,
+            )
+            Text(
+                when (state) {
+                    DownloadAllState.Preparing -> stringResource(R.string.artist_download_all_preparing)
+                    is DownloadAllState.Queued -> stringResource(R.string.artist_download_all_queued, state.count)
+                    DownloadAllState.NothingToDo -> stringResource(R.string.artist_download_all_done)
+                    DownloadAllState.Idle -> stringResource(R.string.artist_download_all_desc, albumCount, songCount)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+        }
+        when {
+            busy -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+
+            state is DownloadAllState.Queued || state == DownloadAllState.NothingToDo ->
+                Icon(Icons.Rounded.DownloadDone, contentDescription = null, tint = colors.primary)
+
+            else -> Icon(Icons.Rounded.KeyboardDoubleArrowDown, contentDescription = null, tint = colors.primary)
+        }
+    }
+}
+
+private const val ALBUM_COLUMNS = 3
+private val ALBUM_GAP = 12.dp
 
 private val HEADER_ARTWORK = 200.dp
 

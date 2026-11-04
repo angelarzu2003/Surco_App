@@ -12,8 +12,10 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
@@ -107,16 +109,25 @@ class PlaybackService : MediaLibraryService() {
     private var sleepTimer: SleepTimerController? = null
 
     @OptIn(UnstableApi::class)
-    override fun onCreate() {
-        super.onCreate()
-        val mediaSourceFactory = streamingMediaSource.factory()
+    private fun buildPlayer(mediaSourceFactory: MediaSource.Factory): ExoPlayer {
         // Hi-Res (24/32-bit) sale en coma flotante en vez de recortarse a 16-bit; el EQ va aparte (DynamicsProcessing).
         // La velocidad (0.5×–2×) la aplica el AudioTrack: el cambio de velocidad de Media3 solo funciona en 16-bit.
         val renderers = DefaultRenderersFactory(this)
             .setEnableAudioFloatOutput(true)
             .setEnableAudioOutputPlaybackParameters(true)
-        val player = ExoPlayer.Builder(this, renderers)
+        // Arranque rápido: empieza a sonar con ~150 ms de audio en el búfer en vez de los 2.5 s por defecto.
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                playbackConfig.minBuffer.inWholeMilliseconds.toInt(),
+                playbackConfig.maxBuffer.inWholeMilliseconds.toInt(),
+                playbackConfig.startBuffer.inWholeMilliseconds.toInt(),
+                playbackConfig.rebufferBuffer.inWholeMilliseconds.toInt(),
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        return ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -128,6 +139,13 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+    }
+
+    @OptIn(UnstableApi::class)
+    override fun onCreate() {
+        super.onCreate()
+        val mediaSourceFactory = streamingMediaSource.factory()
+        val player = buildPlayer(mediaSourceFactory)
         player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig))
         val eventRecorder = PlayEventRecorder(player, this, historyRepository, playbackConfig) {
             recommender.onPlayed(it)

@@ -1,19 +1,26 @@
 package dev.angel.sonora.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -32,11 +39,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.RecommendationReason
@@ -96,23 +106,51 @@ fun TrackMenuSheet(
                     { Text(stringResource(R.string.recommended_because, reasonText(it)), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 },
             )
-            HorizontalDivider()
             fun close(action: () -> Unit): () -> Unit = {
                 onDismiss()
                 action()
             }
+            // Acciones rápidas arriba: lo más usado y, sobre todo, BORRAR a la vista (no hasta abajo del menú).
+            val downloaded = track.isRemote && download?.state == DownloadState.DONE
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuickAction(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), close(onPlayNext))
+                if (track.liked) {
+                    QuickAction(Icons.Rounded.Favorite, stringResource(R.string.action_unlike), close(onToggleLike))
+                } else {
+                    QuickAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.action_like), close(onToggleLike))
+                }
+                QuickAction(
+                    Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    stringResource(R.string.action_save_to_playlist_short),
+                    close(onSaveToPlaylist),
+                )
+                when {
+                    onDeleteFromDevice != null ->
+                        QuickAction(
+                            Icons.Rounded.DeleteForever,
+                            stringResource(R.string.action_delete),
+                            close(onDeleteFromDevice),
+                            destructive = true,
+                        )
+
+                    downloaded ->
+                        QuickAction(
+                            Icons.Rounded.Delete,
+                            stringResource(R.string.action_delete_download_short),
+                            close(onRemoveDownload),
+                            destructive = true,
+                        )
+                }
+            }
+            HorizontalDivider()
             // Lo propio de donde se abrió (mover, quitar de la lista) va primero: es a lo que se vino.
             extraActions.forEach { MenuRow(it.icon, it.label, close(it.onClick)) }
             if (extraActions.isNotEmpty()) HorizontalDivider()
             MenuRow(Icons.Rounded.Radio, stringResource(R.string.action_start_radio), close(onStartRadio))
-            MenuRow(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), close(onPlayNext))
             MenuRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), close(onAddToQueue))
-            MenuRow(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_save_to_playlist), close(onSaveToPlaylist))
-            if (track.liked) {
-                MenuRow(Icons.Rounded.Favorite, stringResource(R.string.action_unlike), close(onToggleLike))
-            } else {
-                MenuRow(Icons.Rounded.FavoriteBorder, stringResource(R.string.action_like), close(onToggleLike))
-            }
             // Solo las canciones en línea se descargan; los archivos locales ya están en el teléfono.
             if (track.isRemote) {
                 when (download?.state) {
@@ -122,8 +160,8 @@ fun TrackMenuSheet(
                     DownloadState.QUEUED, DownloadState.RUNNING ->
                         MenuRow(Icons.Rounded.Downloading, stringResource(R.string.download_running), close(onRemoveDownload))
 
-                    DownloadState.DONE ->
-                        MenuRow(Icons.Rounded.DownloadDone, stringResource(R.string.action_remove_download), close(onRemoveDownload))
+                    // "Borrar descarga" ya está arriba, en las acciones rápidas.
+                    DownloadState.DONE -> Unit
                 }
             }
             // Todas las versiones encontradas de esta canción, de mayor a menor calidad, con su peso.
@@ -134,10 +172,34 @@ fun TrackMenuSheet(
             onEditInfo?.let { MenuRow(Icons.Rounded.Edit, stringResource(R.string.edit_track_title), close(it)) }
             onGoToAlbum?.let { MenuRow(Icons.Rounded.Album, stringResource(R.string.action_go_to_album), close(it)) }
             onGoToArtist?.let { MenuRow(Icons.Rounded.Person, stringResource(R.string.action_go_to_artist), close(it)) }
-            onDeleteFromDevice?.let {
-                MenuRow(Icons.Rounded.DeleteForever, stringResource(R.string.action_delete_from_device), close(it), destructive = true)
-            }
         }
+    }
+}
+
+/** Botón cuadrado de la fila de acciones rápidas del menú (ícono grande + texto corto). */
+@Composable
+private fun RowScope.QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (destructive) colors.errorContainer else colors.surfaceContainerHighest
+    val content = if (destructive) colors.onErrorContainer else colors.onSurface
+    Column(
+        Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = content)
+        Text(
+            label,
+            color = content,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 

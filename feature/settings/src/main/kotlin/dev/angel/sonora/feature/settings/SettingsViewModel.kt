@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
+import dev.angel.sonora.core.domain.model.FolderSelection
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.PerformanceMode
@@ -117,6 +118,23 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setFolderExcluded(path, excluded = !included)
             scanner.scan()
         }
+    }
+
+    /** Incluye o excluye muchas carpetas de una vez (buscador, grupos y "solo música") y escanea una sola vez. */
+    fun setFoldersIncluded(paths: Collection<String>, included: Boolean) {
+        if (paths.isEmpty()) return
+        viewModelScope.launch {
+            val current = uiState.value
+            val old = current.settings.excludedFolders
+            val updated = FolderSelection.update(current.folders.map { it.path }, old, paths, include = included)
+            settingsRepository.setFoldersExcluded(old - updated, excluded = false)
+            settingsRepository.setFoldersExcluded(updated - old, excluded = true)
+            scanner.scan()
+        }
+    }
+
+    fun setRefreshRate(hz: Int) {
+        viewModelScope.launch { settingsRepository.setRefreshRate(hz) }
     }
 
     fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) {

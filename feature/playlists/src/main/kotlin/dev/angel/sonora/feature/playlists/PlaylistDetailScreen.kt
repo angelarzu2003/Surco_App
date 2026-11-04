@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -168,6 +169,28 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                     Box {
                         LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menuOpen = true })
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            // Borrar va primero (en rojo y con "Deshacer"): no hay que buscarlo hasta abajo.
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(PlaylistsR.string.action_delete_playlist), color = MaterialTheme.colorScheme.error)
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    scope.launch {
+                                        val snapshot = viewModel.delete() ?: return@launch
+                                        messenger.show(
+                                            deletedText.format(snapshot.playlist.name),
+                                            undoLabel,
+                                            viewModel.undoDelete(snapshot),
+                                        )
+                                        onBack()
+                                    }
+                                },
+                            )
+                            HorizontalDivider()
                             // Importada de YouTube Music o Spotify: se puede traer lo que le agregaron allá.
                             if (state.playlist?.sourceUrl != null) {
                                 DropdownMenuItem(
@@ -227,22 +250,6 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(PlaylistsR.string.action_delete_playlist)) },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    scope.launch {
-                                        val snapshot = viewModel.delete() ?: return@launch
-                                        messenger.show(
-                                            deletedText.format(snapshot.playlist.name),
-                                            undoLabel,
-                                            viewModel.undoDelete(snapshot),
-                                        )
-                                        onBack()
-                                    }
-                                },
-                            )
                         }
                     }
                 },

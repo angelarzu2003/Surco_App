@@ -15,6 +15,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Una fuente de música en línea. Agregar una nueva es crear una clase que implemente esta interfaz y
@@ -44,6 +45,12 @@ interface OnlineCatalog {
     val availableSources: Flow<Set<TrackSource>>
 
     suspend fun search(query: String): OnlineSearchResults
+
+    /**
+     * Igual que [search], pero emite resultados parciales en cuanto responde cada fuente (la más rápida aparece
+     * primero) y termina con el resultado completo. La última emisión es la definitiva.
+     */
+    fun searchProgressive(query: String): Flow<OnlineSearchResults> = flow { emit(search(query)) }
 
     /** Sugerencias para completar [query] del primer catálogo activo que las ofrezca; vacío sin red. */
     suspend fun suggestions(query: String): List<String> = emptyList()

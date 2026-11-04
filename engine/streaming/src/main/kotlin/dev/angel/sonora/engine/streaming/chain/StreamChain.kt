@@ -26,10 +26,14 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Ningún plan pudo entregar audio para la canción. */
 open class NoStreamException(message: String) : IOException(message)
@@ -95,13 +99,61 @@ class StreamChain @Inject constructor(
         val current = settings.get()
         scope.launch { policy.refreshIfStale() }
         val chain = health.order(providersFor(track.source, current).map { it.id })
-        for (id in chain) {
-            val provider = providers.getValue(id)
-            attempt(provider.id, background) { safeResolve(provider, track, current) }?.takeIf { it.isNotEmpty() }?.let { return it }
+        if (background) {
+            // Descargas: nadie espera, así que se prueba un plan a la vez sin gastar peticiones de más.
+            for (id in chain) {
+                val provider = providers.getValue(id)
+                attempt(provider.id, true) { safeResolve(provider, track, current) }?.takeIf { it.isNotEmpty() }?.let { return it }
+            }
+        } else {
+            hedged(chain, track, current)?.let { return it }
         }
         return fallback(track, current, background)
             ?: throw NoStreamException("Ningún plan pudo reproducir ${track.source.key}/${track.sourceId}")
     }
+
+    /**
+     * Petición cubierta: arranca el plan con mejor puntaje y, si no contesta en [ResilienceConfig.hedgeDelay]
+     * (o falla), lanza el siguiente en paralelo. Gana el primero que entregue audio y los demás se cancelan.
+     * Así el tiempo hasta que suena es el del plan más rápido, no la suma de los límites de los lentos.
+     */
+    private suspend fun hedged(chain: List<ProviderId>, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate>? {
+        if (chain.isEmpty()) return null
+        return coroutineScope {
+            val results = Channel<List<StreamCandidate>?>(Channel.UNLIMITED)
+            var launched = 0
+            var finished = 0
+            fun launchNext() {
+                val provider = providers.getValue(chain[launched++])
+                launch {
+                    results.send(attempt(provider.id, false) { safeResolve(provider, track, current) }?.takeIf { it.isNotEmpty() })
+                }
+            }
+            launchNext()
+            var answer: List<StreamCandidate>? = null
+            while (answer == null && (finished < launched || launched < chain.size)) {
+                if (finished == launched) {
+                    launchNext()
+                    continue
+                }
+                val received = if (launched < chain.size) {
+                    withTimeoutOrNull(config.hedgeDelay) { Received(results.receive()) }
+                } else {
+                    Received(results.receive())
+                }
+                if (received == null) {
+                    launchNext()
+                } else {
+                    finished++
+                    answer = received.candidates
+                }
+            }
+            coroutineContext.cancelChildren()
+            answer
+        }
+    }
+
+    private class Received(val candidates: List<StreamCandidate>?)
 
     /** Lo descargado de este proveedor no era la canción: baja su puntaje para que la próxima vez se pruebe otro. */
     fun reportBadContent(provider: ProviderId, reason: String) {

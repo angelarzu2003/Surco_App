@@ -4,14 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Mood
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.ui.R as UiR
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.MediaCard
@@ -62,7 +67,7 @@ internal fun MoodSection(state: MoodState) {
         )
 
         else -> {
-            SectionHeader(mixTitle(mix), action = { PlayAllButton { actions.playRecommended(mix.tracks) } })
+            SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
             QuickPicks(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
         }
     }
@@ -84,6 +89,20 @@ internal fun OnboardingCard(onOpen: () -> Unit) {
                 Text(stringResource(R.string.home_onboarding_action))
             }
         }
+    }
+}
+
+/**
+ * Acciones de un mix: descargar (las próximas 50: el mix es infinito y se alarga al escucharlo) y reproducir todo.
+ */
+@Composable
+internal fun MixActions(tracks: List<Track>) {
+    val actions = LocalTrackActions.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { actions.downloadMix(tracks) }) {
+            Icon(Icons.Rounded.DownloadForOffline, stringResource(UiR.string.mix_download))
+        }
+        PlayAllButton { actions.playRecommended(tracks) }
     }
 }
 

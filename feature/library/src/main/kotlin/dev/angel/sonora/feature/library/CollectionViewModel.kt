@@ -4,15 +4,23 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.streaming.Downloader
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -28,8 +36,38 @@ data class CollectionUiState(
     val tracks: List<Track> = emptyList(),
 )
 
+/**
+ * Un álbum en la cuadrícula del artista: de la biblioteca ([albumId]) o encontrado en línea ([onlineTracks]).
+ */
+data class ArtistAlbum(
+    val key: String,
+    val title: String,
+    val artworkUri: String?,
+    val trackCount: Int,
+    val year: Int? = null,
+    val albumId: Long? = null,
+    val onlineTracks: List<RemoteTrack> = emptyList(),
+) {
+    val isOnline: Boolean get() = albumId == null
+}
+
+/** Estado de "Descargar todos los álbumes". */
+sealed interface DownloadAllState {
+    data object Idle : DownloadAllState
+    data object Preparing : DownloadAllState
+    data class Queued(val count: Int) : DownloadAllState
+
+    /** Ya estaba todo descargado (o solo hay canciones del teléfono). */
+    data object NothingToDo : DownloadAllState
+}
+
 @HiltViewModel
-class CollectionViewModel @Inject constructor(savedState: SavedStateHandle, private val library: LibraryRepository) : ViewModel() {
+class CollectionViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val library: LibraryRepository,
+    private val catalog: OnlineCatalog,
+    private val downloader: Downloader,
+) : ViewModel() {
 
     private val type: CollectionType = savedState.get<String>(CollectionArgs.TYPE)
         ?.let { name -> CollectionType.entries.firstOrNull { it.name == name } }
@@ -69,12 +107,92 @@ class CollectionViewModel @Inject constructor(savedState: SavedStateHandle, priv
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(type = type))
 
+    /** Álbumes del artista: primero los de tu biblioteca y después los que se encuentran en línea. */
+    val albums: StateFlow<List<ArtistAlbum>> = if (type != CollectionType.ARTIST || value.isBlank()) {
+        flowOf(emptyList())
+    } else {
+        combine(localAlbums(), onlineAlbums()) { local, online ->
+            val known = local.mapTo(HashSet()) { it.title.normalized() }
+            local + online.filterNot { it.title.normalized() in known }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    private val _downloadAll = MutableStateFlow<DownloadAllState>(DownloadAllState.Idle)
+    val downloadAll: StateFlow<DownloadAllState> = _downloadAll.asStateFlow()
+
+    private fun localAlbums(): Flow<List<ArtistAlbum>> = library.observeAlbums().map { all ->
+        all.filter { it.artist.equals(value, ignoreCase = true) }
+            .sortedWith(compareByDescending<AlbumSummary> { it.year ?: 0 }.thenBy { it.title.lowercase() })
+            .map { ArtistAlbum("l${it.id}", it.title, it.artworkUri, it.trackCount, it.year, albumId = it.id) }
+    }
+
+    /** Busca al artista en los catálogos y agrupa por álbum lo que sea suyo. Sin red, no aparece nada extra. */
+    private fun onlineAlbums(): Flow<List<ArtistAlbum>> = flow {
+        emit(emptyList())
+        val found = try {
+            catalog.search(value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            return@flow
+        }
+        val artist = value.normalized()
+        val albums = found.bySource.values.flatten()
+            .filter { it.album.isNotBlank() && it.artist.normalized().contains(artist) }
+            .distinctBy { "${it.title.normalized()}|${it.album.normalized()}" }
+            .groupBy { it.album.normalized() }
+            .map { (key, tracks) ->
+                ArtistAlbum(
+                    key = "o$key",
+                    title = tracks.first().album,
+                    artworkUri = tracks.firstNotNullOfOrNull { it.artworkUrl },
+                    trackCount = tracks.size,
+                    onlineTracks = tracks,
+                )
+            }
+            .sortedByDescending { it.trackCount }
+        emit(albums)
+    }
+
+    /**
+     * Descarga todo el catálogo del artista: las canciones en línea de tu biblioteca que aún no están en el
+     * teléfono y las de cada álbum encontrado en línea. Las que ya están descargadas se saltan.
+     */
+    fun downloadAllAlbums() {
+        if (_downloadAll.value == DownloadAllState.Preparing) return
+        _downloadAll.value = DownloadAllState.Preparing
+        viewModelScope.launch {
+            val fromLibrary = uiState.value.tracks.filter { it.isRemote && !it.downloaded }
+            val online = albums.value.flatMap { it.onlineTracks }
+            val saved = try {
+                if (online.isEmpty()) emptyList() else catalog.save(online)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+                emptyList()
+            }
+            val pending = (fromLibrary + saved.filter { it.isRemote && !it.downloaded }).distinctBy { it.id }
+            if (pending.isEmpty()) {
+                _downloadAll.value = DownloadAllState.NothingToDo
+                return@launch
+            }
+            downloader.enqueue(pending)
+            _downloadAll.value = DownloadAllState.Queued(pending.size)
+        }
+    }
+
     /** Solo "Me gusta" tiene un orden propio que el usuario puede cambiar (las demás se ordenan solas). */
     val reorderable: Boolean get() = type == CollectionType.LIKED
 
     fun moveLiked(track: Track, toIndex: Int) {
         viewModelScope.launch { library.moveLiked(track.id, toIndex) }
     }
+
+    private fun String.normalized(): String = lowercase().trim()
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

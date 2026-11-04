@@ -76,11 +76,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -90,6 +90,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -130,6 +131,7 @@ fun FullPlayer(
     viewModel: PlayerViewModel = hiltViewModel(),
     onFindBetterVersion: (Track) -> Unit = {},
     visualizer: VisualizerViewModel = hiltViewModel(),
+    sheet: PlayerSheetState? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
@@ -176,7 +178,7 @@ fun FullPlayer(
     val liveGlass = GlassDefaults.liveGlass()
     val eco = LocalEcoMode.current
     // Con la lista abierta, deslizar hacia abajo mueve la lista (no cierra el reproductor).
-    Box(Modifier.fillMaxSize().then(if (queueExpanded) Modifier else Modifier.collapseOnSwipeDown(onCollapse))) {
+    Box(Modifier.fillMaxSize().then(if (queueExpanded) Modifier else Modifier.collapseOnSwipeDown(sheet, onCollapse))) {
         PlayerBackdrop(
             artworkUri = current?.artworkUri,
             tint = dominant,
@@ -191,7 +193,8 @@ fun FullPlayer(
                     .padding(horizontal = PLAYER_PADDING),
             ) {
                 val collapse: @Composable () -> Unit = {
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    // Encima de la portada: sin recorte, al deslizarla puede pasar por aquí y no debe tapar los botones.
+                    Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 4.dp)) {
                         LiquidIconButton(
                             icon = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = stringResource(PlayerR.string.player_collapse),
@@ -204,7 +207,9 @@ fun FullPlayer(
                 // La portada usa el espacio que sobra: el cuadrado más grande que cabe. Así los controles
                 // nunca quedan fuera de la pantalla en teléfonos pequeños, en horizontal o en pantalla dividida.
                 val artwork: @Composable (Modifier, Modifier) -> Unit = { modifier, shared ->
-                    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+                    // Sin recorte: al deslizar la portada para cambiar de canción sale completa por el borde de la
+                    // pantalla en vez de verse cortada por los lados de su caja.
+                    Box(modifier, contentAlignment = Alignment.Center) {
                         if (lyricsOpen) {
                             // La letra ocupa el lugar de la portada; título y controles siguen abajo. El avance se lee
                             // solo aquí y en la barra: el resto del reproductor no se recompone a cada instante.
@@ -640,16 +645,32 @@ private const val SWIPE_IN_MS = 220
 private const val SWIPE_ENTER_FRACTION = 0.35f
 private const val SWIPE_FADE = 0.6f
 
-/** Deslizar hacia abajo minimiza el reproductor. */
-private fun Modifier.collapseOnSwipeDown(onCollapse: () -> Unit): Modifier = pointerInput(Unit) {
+/**
+ * Deslizar hacia abajo minimiza el reproductor. Con [sheet], el reproductor baja con el dedo (se puede
+ * arrepentir a medio camino) y al soltar termina con la velocidad del gesto; sin él, basta pasar un umbral.
+ */
+private fun Modifier.collapseOnSwipeDown(sheet: PlayerSheetState?, onCollapse: () -> Unit): Modifier = pointerInput(sheet) {
     val threshold = COLLAPSE_THRESHOLD.toPx()
     var total = 0f
+    val tracker = VelocityTracker()
     detectVerticalDragGestures(
-        onDragStart = { total = 0f },
-        onDragEnd = { if (total > threshold) onCollapse() },
+        onDragStart = {
+            total = 0f
+            tracker.resetTracking()
+        },
+        onDragEnd = {
+            when {
+                sheet != null -> if (!sheet.settle(tracker.calculateVelocity().y)) onCollapse()
+                total > threshold -> onCollapse()
+            }
+        },
+        onDragCancel = { sheet?.settle(0f) },
     ) { change, dy ->
         change.consume()
+        tracker.addPosition(change.uptimeMillis, change.position)
         total += dy
+        // Hacia arriba no hay a dónde ir: solo baja.
+        if (sheet != null && (dy > 0 || sheet.progress.value < 1f)) sheet.dragBy(dy)
     }
 }
 

@@ -105,14 +105,24 @@ class StreamChainTest {
     fun `a cold provider gets the cold-start margin, a warm one only 3 seconds`() = runTest {
         saveSong()
         val chain = chain()
+        // Solo NewPipe responde: así se ve su propio límite de tiempo (los demás fallan al instante).
+        ytDlp.fail = true
+        piped.fail = true
         // En frío: 5 s caben en los 10 s de arranque.
         newPipe.delayMs = 5_000
         assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
 
-        // Ya caliente: los mismos 5 s superan los 3 s y entra el siguiente plan.
-        val resolved = chain.resolveCandidates(song)
-        assertEquals(ProviderId.YTDLP, resolved.first().provider)
+        // Ya caliente: los mismos 5 s superan los 3 s.
+        runCatching { chain.resolveCandidates(song) }
         assertEquals("Tiempo agotado", healthStore.events.value.last { it.provider == ProviderId.NEWPIPE }.error)
+    }
+
+    @Test
+    fun `a slow plan does not make you wait, the next one starts in parallel and wins`() = runTest {
+        saveSong()
+        // NewPipe tardaría 5 s; tras el margen de la petición cubierta arranca yt-dlp, que contesta enseguida.
+        newPipe.delayMs = 5_000
+        assertEquals(ProviderId.YTDLP, chain().resolveCandidates(song).first().provider)
     }
 
     @Test

@@ -51,6 +51,7 @@ import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -117,16 +118,29 @@ class TasteOnboardingViewModel @Inject constructor(library: LibraryRepository, p
 
     /** Omitir guarda una lista vacía: no vuelve a preguntar y el perfil se arma con lo que escuches. */
     fun save(skip: Boolean, onDone: () -> Unit) {
+        // Un segundo toque mientras se guarda no lanza otro guardado (ni vuelve atrás dos veces).
+        if (saving) return
+        saving = true
         val seeds = if (skip) {
             emptyList()
         } else {
             artists.value.map { TasteSeed(TasteSeed.Kind.ARTIST, it) } + genres.value.map { TasteSeed(TasteSeed.Kind.GENRE, it.name) }
         }
         viewModelScope.launch {
-            recommender.saveSeeds(seeds)
+            try {
+                recommender.saveSeeds(seeds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+                // Aunque falle el guardado, la pantalla no se queda trabada.
+            }
             onDone()
         }
     }
+
+    private var saving = false
 
     private companion object {
         const val MAX_SUGGESTED = 24

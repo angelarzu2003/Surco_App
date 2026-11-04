@@ -40,6 +40,12 @@ interface TrackActions {
 
     /** Borra del teléfono los archivos de estas canciones (solo las locales), con confirmación. */
     fun deleteFromDevice(tracks: List<Track>)
+
+    /**
+     * Mix infinito: descarga las próximas 50 canciones (el mix se alarga lo necesario). Sin [tracks], las de la cola
+     * que está sonando ("A continuación").
+     */
+    fun downloadMix(tracks: List<Track>? = null)
 }
 
 /** Para vistas previas y pruebas de UI. */
@@ -58,6 +64,7 @@ object NoOpTrackActions : TrackActions {
     override fun removeDownload(track: Track) = Unit
     override fun downloadOption(track: RemoteTrack, format: StreamCandidate) = Unit
     override fun deleteFromDevice(tracks: List<Track>) = Unit
+    override fun downloadMix(tracks: List<Track>?) = Unit
 }
 
 val LocalTrackActions = staticCompositionLocalOf<TrackActions> { NoOpTrackActions }
