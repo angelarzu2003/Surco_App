@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.home
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.ui.navigation.screen
 import dev.angel.sonora.feature.home.recap.RecapRoute
 
@@ -18,9 +19,10 @@ fun NavGraphBuilder.homeScreen(
     onOpenRecap: () -> Unit,
     onBack: () -> Unit,
     onOpenVideos: () -> Unit = {},
+    onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
 ) {
     screen(HOME_ROUTE) {
-        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, onOpenRecap, onOpenVideos)
+        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, onOpenRecap, onOpenVideos, onOpenQuickAccess)
     }
     screen(ONBOARDING_ROUTE) { TasteOnboardingRoute(onBack) }
     screen(RECAP_ROUTE) { RecapRoute(onBack) }

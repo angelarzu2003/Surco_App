@@ -12,6 +12,7 @@ import dev.angel.sonora.core.database.cipher.DeferredOpenHelperFactory
 import dev.angel.sonora.core.database.cipher.RawKeyMigration
 import dev.angel.sonora.core.database.cipher.UnreadableDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
+import dev.angel.sonora.core.database.dao.QuickAccessDao
 import dev.angel.sonora.core.database.dao.RecapDao
 import dev.angel.sonora.core.database.dao.RecommenderDao
 import dev.angel.sonora.core.database.dao.SignalDao
@@ -59,6 +60,9 @@ object DatabaseModule {
 
     @Provides
     fun providePlaylistDao(db: SonoraDatabase): PlaylistDao = db.playlistDao()
+
+    @Provides
+    fun provideQuickAccessDao(db: SonoraDatabase): QuickAccessDao = db.quickAccessDao()
 
     @Provides
     fun provideSignalDao(db: SonoraDatabase): SignalDao = db.signalDao()

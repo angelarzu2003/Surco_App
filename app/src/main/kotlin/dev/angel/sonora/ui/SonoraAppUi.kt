@@ -82,6 +82,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -118,6 +119,7 @@ import dev.angel.sonora.feature.home.HOME_ROUTE
 import dev.angel.sonora.feature.home.homeScreen
 import dev.angel.sonora.feature.home.navigateToRecap
 import dev.angel.sonora.feature.home.navigateToTasteOnboarding
+import dev.angel.sonora.feature.library.CollectionType
 import dev.angel.sonora.feature.library.LIBRARY_ROUTE
 import dev.angel.sonora.feature.library.libraryScreens
 import dev.angel.sonora.feature.library.navigateToAlbum
@@ -478,6 +480,14 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenRecap = navController::navigateToRecap,
             onBack = back,
             onOpenVideos = { VideoActivity.open(context) },
+            onOpenQuickAccess = { target ->
+                when (target) {
+                    is QuickAccessTarget.PlaylistTarget -> navController.navigateToPlaylist(target.id)
+                    is QuickAccessTarget.AlbumTarget -> navController.navigateToAlbum(target.albumId)
+                    is QuickAccessTarget.ArtistTarget -> navController.navigateToArtist(target.name)
+                    QuickAccessTarget.LikedTarget -> navController.navigateToCollection(CollectionType.LIKED)
+                }
+            },
         )
         exploreScreens(
             onOpenSearch = openSearch,

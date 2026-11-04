@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_title" translatable="false">Sonora</string>
-    <string name="home_quick_picks">Selección rápida</string>
+    <string name="home_quick_picks">Selecciones rápidas</string>
     <string name="home_listen_again">Volver a escuchar</string>
     <string name="home_recently_added">Agregadas recientemente</string>
     <string name="home_your_playlists">Tus listas</string>
@@ -49,4 +49,8 @@
     <string name="recap_empty_title">Todavía no hay resumen</string>
     <string name="recap_empty_message">Escucha unas canciones completas y aquí verás tu mes y tu año.</string>
     <string name="recap_period_empty">En este periodo no hay escuchas completas.</string>
+    <string name="home_quick_access">Acceso rápido</string>
+    <string name="home_quick_access_pin">Fijar en Acceso rápido</string>
+    <string name="home_quick_access_unpin">Quitar de Acceso rápido</string>
+    <string name="home_quick_access_pinned">Fijado</string>
 </resources>

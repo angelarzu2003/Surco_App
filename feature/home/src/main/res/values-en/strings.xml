@@ -46,4 +46,8 @@
     <string name="recap_empty_title">No recap yet</string>
     <string name="recap_empty_message">Play a few songs to the end and your month and year will show up here.</string>
     <string name="recap_period_empty">No full plays in this period.</string>
+    <string name="home_quick_access">Speed dial</string>
+    <string name="home_quick_access_pin">Pin to Speed dial</string>
+    <string name="home_quick_access_unpin">Unpin from Speed dial</string>
+    <string name="home_quick_access_pinned">Pinned</string>
 </resources>

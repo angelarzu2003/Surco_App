@@ -1,5 +1,7 @@
 package dev.angel.sonora.feature.home
 
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
@@ -73,6 +78,7 @@ fun HomeRoute(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenVideos: () -> Unit = {},
+    onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,6 +92,7 @@ fun HomeRoute(
         onOpenOnboarding = onOpenOnboarding,
         onOpenRecap = onOpenRecap,
         onOpenVideos = onOpenVideos,
+        onOpenQuickAccess = onOpenQuickAccess,
     )
 }
 
@@ -101,6 +108,7 @@ fun HomeScreen(
     onOpenOnboarding: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
     onOpenVideos: () -> Unit = {},
+    onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
 ) {
     val videos = LocalVideosEnabled.current
     Scaffold(
@@ -139,7 +147,15 @@ fun HomeScreen(
                 },
             )
 
-            else -> HomeContent(state, onOpenPlaylist, onSelectMood, onOpenOnboarding, onOpenRecap, Modifier.padding(padding))
+            else -> HomeContent(
+                state,
+                onOpenPlaylist,
+                onSelectMood,
+                onOpenOnboarding,
+                onOpenRecap,
+                onOpenQuickAccess,
+                Modifier.padding(padding),
+            )
         }
     }
 }
@@ -151,6 +167,7 @@ private fun HomeContent(
     onSelectMood: (Mood) -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
+    onOpenQuickAccess: (QuickAccessTarget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val actions = LocalTrackActions.current
@@ -176,15 +193,19 @@ private fun HomeContent(
         }
         if (forYou != null) {
             item(key = "for_you") {
-                SectionHeader(mixTitle(forYou), action = { PlayAllButton { actions.playRecommended(forYou.tracks) } })
-                QuickPicks(forYou.tracks) { index -> actions.playRecommended(forYou.tracks, index) }
+                // "Selecciones rápidas" de YouTube Music: lo recomendado en columnas de 4 que se deslizan.
+                val picks = forYou.tracks.take(MAX_QUICK_PICKS)
+                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { PlayAllButton { actions.playRecommended(picks) } })
+                QuickPicks(picks) { index -> actions.playRecommended(picks, index) }
             }
         } else if (state.quickPicks.isNotEmpty() && !canStream) {
             item(key = "quick_picks") {
                 SectionHeader(stringResource(HomeR.string.home_quick_picks))
-                QuickPicks(state.quickPicks) { index -> actions.play(state.quickPicks, index) }
+                val picks = state.quickPicks.take(MAX_QUICK_PICKS)
+                QuickPicks(picks) { index -> actions.play(picks, index) }
             }
         }
+        item(key = "quick_access") { QuickAccessSection(onOpenQuickAccess) }
         if (recs.clusterMixes.isNotEmpty()) {
             item(key = "mixes") {
                 SectionHeader(stringResource(HomeR.string.home_your_mixes))
@@ -226,14 +247,21 @@ private fun HomeContent(
     }
 }
 
-/** Cuadrícula horizontal de 4 filas, como "Selección rápida" de YouTube Music. */
+/**
+ * Cuadrícula horizontal de 4 filas, como "Selecciones rápidas" de YouTube Music: cada columna ocupa casi todo el
+ * ancho para que se asome la siguiente, y al deslizar se avanza de columna en columna.
+ */
 @Composable
 internal fun QuickPicks(tracks: List<Track>, onPlay: (Int) -> Unit) {
     val actions = LocalTrackActions.current
     // Con letra grande (Accesibilidad → Tamaño de fuente) las filas crecen para que quepa el subtítulo.
     val textGrowth = LocalDensity.current.fontScale.coerceIn(1f, MAX_ROW_GROWTH)
+    val columnWidth = (LocalWindowInfo.current.containerDpSize.width * QUICK_PICK_WIDTH_FRACTION).coerceAtMost(QUICK_PICK_MAX_WIDTH)
+    val state = rememberLazyGridState()
     LazyHorizontalGrid(
         rows = GridCells.Fixed(QUICK_PICK_ROWS),
+        state = state,
+        flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
         modifier = Modifier.height(QUICK_PICK_ROW_HEIGHT * textGrowth * QUICK_PICK_ROWS),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id.value }) { index, track ->
@@ -241,7 +269,8 @@ internal fun QuickPicks(tracks: List<Track>, onPlay: (Int) -> Unit) {
                 track = track,
                 onClick = { onPlay(index) },
                 onMoreClick = { actions.openMenu(track) },
-                modifier = Modifier.width(QUICK_PICK_WIDTH),
+                showSource = false,
+                modifier = Modifier.width(columnWidth),
             )
         }
     }
@@ -289,6 +318,8 @@ private fun PlaylistCarousel(playlists: List<Playlist>, onOpen: (PlaylistId) -> 
 private const val QUICK_PICK_ROWS = 4
 private val QUICK_PICK_ROW_HEIGHT = 64.dp
 private const val MAX_ROW_GROWTH = 1.7f
-private val QUICK_PICK_WIDTH = 320.dp
+private const val QUICK_PICK_WIDTH_FRACTION = 0.88f
+private val QUICK_PICK_MAX_WIDTH = 420.dp
+private const val MAX_QUICK_PICKS = 20
 
 private const val DIMMED_ALPHA = 0.38f

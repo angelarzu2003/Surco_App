@@ -22,8 +22,8 @@ primero "Sonora Exp" (variante `experimental`) en su teléfono.
 |---|---|---|
 | 0. Carpeta Sonora (datos que sobreviven) | ✅ hecha | `6bb2016` |
 | 1. Búsqueda | ✅ hecha (ADR 0030) | ver `git log` |
-| 2. Selecciones rápidas | ⏳ pendiente | — |
-| 3. Acceso rápido | ⏳ pendiente | — |
+| 2. Selecciones rápidas | ✅ hecha (ADR 0031) | ver `git log` |
+| 3. Acceso rápido | ✅ hecha (ADR 0031, base de datos v11) | ver `git log` |
 | 4. Reproductor y lista | ⏳ pendiente | — |
 | 5. Pruebas en emulador + APK Sonora Exp | ⏳ pendiente | — |
 
@@ -67,15 +67,26 @@ También: las listas con `sourceUrl` dicen "☁ En línea · N canciones" (`play
 
 Nota: `CrashReportsTest` falla a veces en la corrida completa y pasa sola. Ya pasaba antes y no tiene relación con la 1.9.
 
-### Fase 2: Selecciones rápidas (siguiente)
+### Fases 2 y 3: hechas (ADR 0031)
 
-`feature/home/.../HomeScreen.kt` ya tiene `QuickPicks`, un `LazyHorizontalGrid` de 4 filas. Falta:
-- título "Selecciones rápidas";
-- la duración en cada fila (artista · 3:30);
-- columna al ~88 % del ancho para que se asome la siguiente;
-- avanzar de columna en columna al deslizar;
-- hasta 20 canciones.
+- **Selecciones rápidas** (`feature/home/.../HomeScreen.kt`, `QuickPicks`):
+  - columnas al 88 % del ancho;
+  - al deslizar se acomoda columna por columna;
+  - hasta 20 canciones;
+  - `TrackRow(showSource = false)`.
+- **Acceso rápido:**
+  - interfaz y ViewModel en `feature/home/.../QuickAccessViewModel.kt` (`QuickAccessSection`);
+  - orden en `core/domain/.../model/QuickAccess.kt` (`QuickAccessRanking`);
+  - repositorio en `core/data/.../library/RoomQuickAccessRepository.kt`;
+  - acceso a la base en `QuickAccessDao` y la tabla `quick_access_pins` (versión 11).
+  
+  La navegación por tipo (lista, álbum, artista o Me gusta) está en `app/.../SonoraAppUi.kt`.
 
-### Fases 3–5
+### Fase 4: reproductor (siguiente)
+
+Archivos: `feature/player/.../FullPlayer.kt` (601 líneas), `QueueSheet.kt` y `PlayerViewModel.kt`. Ver la Fase 4 en
+`docs/plan-1.9.md`. Las referencias de diseño están en `C:/Users/angel/Downloads/musica` (`demostracion.mp4`).
+
+### Fase 5
 
 Ver `docs/plan-1.9.md`.

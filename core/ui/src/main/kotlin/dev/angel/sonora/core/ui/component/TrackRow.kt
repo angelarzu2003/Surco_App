@@ -55,11 +55,12 @@ fun TrackRow(
     showArtwork: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    showSource: Boolean = true,
 ) {
-    // Las canciones en línea dicen de dónde vienen: "Artista · Audius · 3:21".
+    // Las canciones en línea dicen de dónde vienen: "Artista · Audius · 3:21" (en Selecciones rápidas, solo artista y duración).
     val subtitle = joinSubtitle(
         artistOrUnknown(track.artist),
-        if (track.isRemote) sourceLabel(track.source) else null,
+        if (track.isRemote && showSource) sourceLabel(track.source) else null,
         formatDuration(track.durationMs),
     )
     // Sin red, lo que no está en el teléfono se ve atenuado (el plan: "las pistas no disponibles aparecen atenuadas").

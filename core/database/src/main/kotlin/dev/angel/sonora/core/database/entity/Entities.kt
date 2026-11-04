@@ -279,3 +279,17 @@ data class AlbumRow(val id: Long, val title: String, val artist: String, val tra
 data class ArtistRow(val name: String, val trackCount: Int, val albumCount: Int, val artworkUri: String?)
 
 data class GroupRow(val name: String, val trackCount: Int, val artworkUri: String?)
+
+/** Lo fijado en "Acceso rápido" de Inicio (ADR 0031): [key] es "playlist:3", "album:12", "artist:Joji" o "liked". */
+@Entity(tableName = "quick_access_pins")
+data class QuickAccessPinEntity(@PrimaryKey val key: String, val pinnedAt: Long)
+
+/** Una escucha con lo necesario para saber de qué álbum y artista fue. */
+data class PlayContextRow(
+    val trackId: Long,
+    val startedAt: Long,
+    val albumId: Long?,
+    val album: String,
+    val artist: String,
+    val artworkUri: String?,
+)
