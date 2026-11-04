@@ -68,7 +68,7 @@ class YtDlpProvider @Inject constructor(
         val url = "$base/v1/resolve".toHttpUrl().newBuilder().addQueryParameter("id", track.sourceId).build()
         val formats = client.getJson(url, YtDlpResolve.serializer(), headers).formats
         if (formats.isEmpty()) throw IOException("yt-dlp no devolvió audio")
-        return YouTubeCommon.sortBest(
+        val sorted = YouTubeCommon.sortBest(
             formats.map { f ->
                 StreamCandidate(
                     provider = id,
@@ -82,6 +82,9 @@ class YtDlpProvider @Inject constructor(
                 )
             },
         )
+        // Las direcciones que da el servicio valen para la IP del servicio: si está en otra red, el teléfono recibe 403.
+        client.ensurePlayable(sorted.first())
+        return sorted
     }
 
     private suspend fun endpoint(): Pair<String, Map<String, String>> {

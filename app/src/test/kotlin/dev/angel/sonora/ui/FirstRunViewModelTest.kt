@@ -35,7 +35,10 @@ class FirstRunViewModelTest {
 
     /** Las pruebas del respaldo manual empiezan con lo de la carpeta Sonora ya contestado (sin permiso). */
     @Before
-    fun folderAlreadyAsked() = runTest { settings.setDataFolderAsked() }
+    fun folderAlreadyAsked() = runTest {
+        settings.setDataFolderAsked()
+        settings.setNotificationsAsked()
+    }
 
     private fun notAskedYet() = settings.current.value.copy(dataFolderAsked = false).let { settings.current.value = it }
 
@@ -245,5 +248,17 @@ class FirstRunViewModelTest {
         model.skipRestore()
         assertEquals(FirstRunStep.Hidden, model.step.value)
         assertNull(settings.current.value.downloadsInSonoraFolder)
+    }
+
+    @Test
+    fun `notifications are asked once at the end, also on an install that already answered everything`() = runTest {
+        settings.setPhoneAccessAsked()
+        settings.setRestoreOffered()
+        settings.current.value = settings.current.value.copy(notificationsAsked = false)
+        val model = viewModel()
+        assertEquals(FirstRunStep.AskNotifications, model.step.value)
+        model.onNotificationsAnswered()
+        assertTrue(settings.current.value.notificationsAsked)
+        assertEquals(FirstRunStep.Hidden, viewModel().step.value)
     }
 }

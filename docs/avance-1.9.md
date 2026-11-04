@@ -140,3 +140,26 @@ Nota: `CrashReportsTest` falla a veces en la corrida completa y pasa sola. Ya pa
   - los gustos de "Dinos qué te gusta" no van en la carpeta Sonora (se vuelven a preguntar tras reinstalar);
   - "Reproduciendo de <origen>" en la lista.
 - **No se publicó nada.**
+
+## 1.9.1 (4 nov 2026, rama `experimental/ui`)
+
+- **Unión:** los arreglos de YouTube de la nube (82de612 y eff06db; la nube llamó 1.9.2 al último). La versión queda en
+  **1.9.1 (191)** por pedido del dueño. `YouTubeRequestDataSource` se movió a `:engine:video`.
+- **Canciones de YouTube que no sonaban desde Inicio** (Mix, Selecciones rápidas, Acceso rápido):
+  - Explorar solo usa Audius y Jamendo, por eso ahí sí sonaban.
+  - Causa: las direcciones del plan C (cliente iPhone, InnerTube) ya no sirven sin poToken; YouTube responde 403 al pedir
+    el audio. Con la "petición cubierta" de la nube el plan C (0.3 s) le ganaba a NewPipe (1–3 s, ahora hace dos
+    consultas): todas las canciones daban 403 y a las 3 se detenía.
+  - Arreglo: `PlayableCheck.ensurePlayable`. Los planes B (servicio propio) y C piden el audio como el reproductor
+    (rango abierto) antes de ofrecerlo; si YouTube lo rechaza, el plan cuenta como fallo y gana NewPipe (visionOS).
+  - Herramienta: `LiveStreamAccessTest` (`-Psonora.liveStream=<ids>`) muestra qué responde YouTube a cada forma de
+    pedir el audio.
+- **Sin controles de música en notificaciones al cerrar la app:**
+  - Causa: Sonora Exp nunca pidió POST_NOTIFICATIONS. En Android puro los controles salen igual, pero en Vivo y otros
+    no.
+  - Arreglo: el paso `AskNotifications` al final del primer arranque (una vez, ajuste `notificationsAsked`). También
+    aparece en instalaciones que ya pasaron el primer arranque.
+- **Pendiente:**
+  - `CrashReportsTest` falla a veces (incluso sola); es de la 1.8.7 y no se tocó.
+  - Selecciones rápidas y Acceso rápido a veces muestran videos que no son canciones (entrevistas) y "artistas" que son
+    canales.

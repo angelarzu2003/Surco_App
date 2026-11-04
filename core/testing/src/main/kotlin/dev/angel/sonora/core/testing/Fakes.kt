@@ -255,6 +255,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setRestoreOffered() = current.update { it.copy(restoreOffered = true) }
     override suspend fun setPhoneAccessAsked() = current.update { it.copy(phoneAccessAsked = true) }
     override suspend fun setDataFolderAsked() = current.update { it.copy(dataFolderAsked = true) }
+    override suspend fun setNotificationsAsked() = current.update { it.copy(notificationsAsked = true) }
     override suspend fun setDownloadsInSonoraFolder(enabled: Boolean) = current.update { it.copy(downloadsInSonoraFolder = enabled) }
     override suspend fun setPastelPalette(id: String, customColor: Int?) =
         current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }

@@ -1,8 +1,11 @@
 package dev.angel.sonora.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,9 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -64,6 +70,9 @@ sealed interface FirstRunStep {
     /** ¿Las canciones descargadas van a Sonora/Descargas? */
     data object AskDownloads : FirstRunStep
 
+    /** Permiso de notificaciones (Android 13+): los controles de la música al salir de la app. */
+    data object AskNotifications : FirstRunStep
+
     /** El respaldo trae canciones del teléfono y sin acceso no se pueden enlazar. */
     data class NeedsAccess(val source: String, val phoneSongs: Int) : FirstRunStep
 
@@ -109,6 +118,7 @@ class FirstRunViewModel @Inject constructor(
             !current.phoneAccessAsked && !scanner.phoneAccess.value -> FirstRunStep.AskAccess
             !current.restoreOffered -> restoreStep() ?: return next()
             folder.hasAccess && current.downloadsInSonoraFolder == null -> FirstRunStep.AskDownloads
+            !current.notificationsAsked -> FirstRunStep.AskNotifications
             else -> FirstRunStep.Hidden
         }
     }
@@ -195,7 +205,16 @@ class FirstRunViewModel @Inject constructor(
 
     fun onDownloadsAnswered(inSonoraFolder: Boolean) {
         _step.value = FirstRunStep.Hidden
-        viewModelScope.launch { settings.setDownloadsInSonoraFolder(inSonoraFolder) }
+        viewModelScope.launch {
+            settings.setDownloadsInSonoraFolder(inSonoraFolder)
+            next()
+        }
+    }
+
+    /** Dijera lo que dijera (o si ya estaba dado): no se vuelve a pedir. */
+    fun onNotificationsAnswered() {
+        _step.value = FirstRunStep.Hidden
+        viewModelScope.launch { settings.setNotificationsAsked() }
     }
 
     /** Cancelar el selector no cierra la oferta: sigue la pregunta y se puede elegir "Empezar de cero". */
@@ -292,6 +311,8 @@ fun FirstRun(viewModel: FirstRunViewModel = hiltViewModel()) {
 
         FirstRunStep.AskDownloads -> DownloadsFolderDialog(viewModel::onDownloadsAnswered)
 
+        FirstRunStep.AskNotifications -> NotificationsRequest(viewModel::onNotificationsAnswered)
+
         FirstRunStep.AskAccess -> {
             val ask = rememberPhoneAccessRequest(viewModel::onAccessAnswered)
             LaunchedEffect(Unit) { ask() }
@@ -369,4 +390,20 @@ private fun DownloadsFolderDialog(onAnswered: (Boolean) -> Unit) {
         confirmButton = { TextButton(onClick = { onAnswered(true) }) { Text(stringResource(R.string.downloads_folder_yes)) } },
         dismissButton = { TextButton(onClick = { onAnswered(false) }) { Text(stringResource(R.string.downloads_folder_no)) } },
     )
+}
+
+/**
+ * Sin este permiso Android 13+ no muestra las notificaciones de la app. En Android puro los controles de la música
+ * salen igual, pero teléfonos como los Vivo los esconden: al salir de la app no había cómo pausar o cambiar de canción.
+ */
+@Composable
+private fun NotificationsRequest(onAnswered: () -> Unit) {
+    val context = LocalContext.current
+    val answered by rememberUpdatedState(onAnswered)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { answered() }
+    LaunchedEffect(Unit) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (granted) answered() else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 }

@@ -61,6 +61,8 @@ data class AppSettings(
     val phoneAccessAsked: Boolean = false,
     /** Ya se pidió "Acceso a todos los archivos" para la carpeta Sonora/ (ADR 0029), dijera lo que dijera. */
     val dataFolderAsked: Boolean = false,
+    /** Ya se pidió el permiso de notificaciones (Android 13+): sin él, algunos teléfonos esconden los controles de la música. */
+    val notificationsAsked: Boolean = false,
     /** Descargas en Sonora/Descargas (visibles, sin cifrar, sobreviven a desinstalar); null = todavía no se preguntó. */
     val downloadsInSonoraFolder: Boolean? = null,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */

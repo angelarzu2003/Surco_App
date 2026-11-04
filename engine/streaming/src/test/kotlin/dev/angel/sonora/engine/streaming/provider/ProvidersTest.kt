@@ -15,6 +15,9 @@ import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -26,7 +29,21 @@ import org.junit.Test
 class ProvidersTest {
 
     private val server = MockWebServer()
-    private val client = OkHttpClient()
+
+    /** Lo que contesta "YouTube" cuando un plan prueba que su audio se puede pedir (sin salir a internet). */
+    private var audioCode = 206
+    private val client = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val request = chain.request()
+            if (request.url.host.endsWith("googlevideo.com")) {
+                Response.Builder().request(
+                    request,
+                ).protocol(Protocol.HTTP_1_1).code(audioCode).message("audio").body("".toResponseBody()).build()
+            } else {
+                chain.proceed(request)
+            }
+        }
+        .build()
     private val settings = FakeSettingsRepository()
     private val integrity = FakeDeviceIntegrity()
     private lateinit var config: StreamingConfig
@@ -149,6 +166,20 @@ class ProvidersTest {
     @Test(expected = IOException::class)
     fun `plan C failing on youtube's side is a failure so the chain moves on`() = runTest {
         json("""{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""")
+        val base = server.url("/").toString().trimEnd('/')
+        InnerTubeProvider(client, config.copy(innerTubePlayerUrl = "$base/p")).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
+    }
+
+    @Test(expected = IOException::class)
+    fun `plan C whose audio youtube rejects is a failure so it never wins the race`() = runTest {
+        audioCode = 403
+        json(
+            """
+            {"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[
+              {"itag":140,"url":"https://rr1.googlevideo.com/videoplayback?itag=140","mimeType":"audio/mp4","bitrate":130000}
+            ]}}
+            """.trimIndent(),
+        )
         val base = server.url("/").toString().trimEnd('/')
         InnerTubeProvider(client, config.copy(innerTubePlayerUrl = "$base/p")).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
     }

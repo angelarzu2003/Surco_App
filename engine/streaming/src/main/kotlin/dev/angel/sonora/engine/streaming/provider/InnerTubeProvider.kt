@@ -82,7 +82,10 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
                     headers = mapOf("User-Agent" to userAgent()),
                 )
             }
-        return YouTubeCommon.sortBest(audio).ifEmpty { throw IOException("YouTube no devolvió audio directo") }
+        val sorted = YouTubeCommon.sortBest(audio).ifEmpty { throw IOException("YouTube no devolvió audio directo") }
+        // Sin poToken YouTube puede rechazar estas direcciones al pedir el audio: se prueba antes de ofrecerlas.
+        client.ensurePlayable(sorted.first())
+        return sorted
     }
 
     private fun userAgent(): String =

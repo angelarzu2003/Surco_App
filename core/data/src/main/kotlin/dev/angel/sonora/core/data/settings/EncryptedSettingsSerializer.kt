@@ -33,6 +33,7 @@ data class StoredSettings(
     val restoreOffered: Boolean = false,
     val phoneAccessAsked: Boolean = false,
     val dataFolderAsked: Boolean = false,
+    val notificationsAsked: Boolean = false,
     val downloadsInSonoraFolder: Boolean? = null,
     val excludedFolders: Set<String> = emptySet(),
     val musicFolders: Set<String> = emptySet(),

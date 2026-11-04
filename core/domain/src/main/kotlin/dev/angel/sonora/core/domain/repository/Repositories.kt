@@ -177,6 +177,7 @@ interface SettingsRepository {
     suspend fun setRestoreOffered()
     suspend fun setPhoneAccessAsked()
     suspend fun setDataFolderAsked()
+    suspend fun setNotificationsAsked()
     suspend fun setDownloadsInSonoraFolder(enabled: Boolean)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
 
