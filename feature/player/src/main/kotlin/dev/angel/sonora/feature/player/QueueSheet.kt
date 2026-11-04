@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.QueueItem
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.MenuAction
@@ -84,6 +86,43 @@ internal fun QueueSheet(
     /** Con Automix: ordena lo que viene para que las mezclas encajen (tonalidad y tempo). */
     onOrderForMix: (() -> Unit)? = null,
 ) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(PlayerR.string.player_up_next),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            if (onOrderForMix != null && state.queue.size > 2) {
+                TextButton(onClick = onOrderForMix) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                    Text(stringResource(PlayerR.string.queue_order_for_mix))
+                }
+            }
+        }
+        QueueList(
+            state = state,
+            onPlay = onPlay,
+            onMove = onMove,
+            onRemove = onRemove,
+            rowColor = BottomSheetDefaults.ContainerColor,
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+/** Las filas de la cola: reordenar arrastrando, quitar deslizando y menú con el orden bloqueado. */
+@Composable
+internal fun QueueList(
+    state: PlaybackState,
+    onPlay: (Int) -> Unit,
+    onMove: (from: Int, to: Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    rowColor: Color,
+    modifier: Modifier = Modifier,
+    /** Solo estas canciones (filtro "Música conocida" / "Por descubrir"); null muestra todas. */
+    visible: Set<TrackId>? = null,
+) {
     val haptics = LocalHapticFeedback.current
     var items by remember { mutableStateOf(state.queue) }
     LaunchedEffect(state.queue) { items = state.queue }
@@ -100,152 +139,138 @@ internal fun QueueSheet(
     }
     val moveUp = stringResource(R.string.action_move_up)
     val moveDown = stringResource(R.string.action_move_down)
-    val locked = LocalReorderLocked.current
+    // Con un filtro no se reordena arrastrando: el menú sigue moviendo dentro de la cola completa.
+    val locked = LocalReorderLocked.current || visible != null
     val moves = moveActions()
     val playNextLabel = stringResource(R.string.action_play_next)
     val removeLabel = stringResource(PlayerR.string.player_queue_remove)
 
-    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(PlayerR.string.player_up_next),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-            )
-            if (onOrderForMix != null && items.size > 2) {
-                TextButton(onClick = onOrderForMix) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text(stringResource(PlayerR.string.queue_order_for_mix))
-                }
-            }
-        }
-        if (items.isEmpty()) {
-            Text(
-                text = stringResource(PlayerR.string.player_queue_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp),
-            )
-            return@SonoraSheet
-        }
-        LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
-            itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
-                ReorderableItem(reorderState, key = item.key) { isDragging ->
-                    val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag")
-                    val dismissState = rememberSwipeToDismissBoxState()
-                    LaunchedEffect(dismissState.currentValue) {
-                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            // Primero se quita y luego se devuelve la fila a su lugar (el orden importa: ver PlaylistDetailScreen).
-                            state.queue.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let(onRemove)
-                            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                        }
+    val shown = if (visible == null) items else items.filter { it.trackId in visible }
+
+    if (shown.isEmpty()) {
+        Text(
+            text = stringResource(PlayerR.string.player_queue_empty),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(24.dp),
+        )
+        return
+    }
+    LazyColumn(state = listState, modifier = modifier) {
+        itemsIndexed(shown, key = { _, item -> item.key }) { _, item ->
+            // La posición real en la cola (con un filtro, la fila visible no coincide).
+            val index = items.indexOfFirst { it.key == item.key }
+            ReorderableItem(reorderState, key = item.key) { isDragging ->
+                val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag")
+                val dismissState = rememberSwipeToDismissBoxState()
+                LaunchedEffect(dismissState.currentValue) {
+                    if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                        // Primero se quita y luego se devuelve la fila a su lugar (el orden importa: ver PlaylistDetailScreen).
+                        state.queue.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let(onRemove)
+                        dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                     }
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = false,
-                        // La canción que suena no se puede quitar deslizando.
-                        gesturesEnabled = index != state.currentIndex,
-                        backgroundContent = {
-                            if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                                Box(
-                                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(24.dp, 0.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                                }
+                }
+                SwipeToDismissBox(
+                    state = dismissState,
+                    enableDismissFromStartToEnd = false,
+                    // La canción que suena no se puede quitar deslizando.
+                    gesturesEnabled = index != state.currentIndex,
+                    backgroundContent = {
+                        if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                            Box(
+                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(24.dp, 0.dp),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                             }
-                        },
-                    ) {
-                        Surface(
-                            shadowElevation = elevation,
-                            // Opaco: el fondo rojo de "quitar" solo debe verse al deslizar.
-                            color = if (isDragging) {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            } else {
-                                BottomSheetDefaults.ContainerColor
-                            },
-                        ) {
-                            // Con el orden bloqueado: un menú para mover la canción a propósito (sin arrastrar).
-                            var menuOpen by remember { mutableStateOf(false) }
-                            val current = state.currentIndex
-                            // "Reproducir siguiente": justo después de la que suena (quitarla de antes corre una posición).
-                            val nextTarget = if (index < current) current else current + 1
-                            val menu: List<MenuAction> = buildList {
-                                if (index != current && nextTarget != index) {
-                                    add(MenuAction(playNextLabel, Icons.Rounded.QueuePlayNext) { onMove(index, nextTarget) })
-                                }
-                                addAll(moves.forPosition(index, items.lastIndex) { onMove(index, it) })
-                                if (index != current) add(MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(index) })
-                            }
-                            QueueRow(
-                                item = item,
-                                isCurrent = item.key == state.current?.key,
-                                onClick = { state.queue.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let(onPlay) },
-                                onLongClick = if (locked) ({ menuOpen = true }) else null,
-                                // Mantener pulsada la fila también la mueve (no solo el asa).
-                                modifier = Modifier.longPressDraggableHandle(
-                                    enabled = !locked,
-                                    onDragStarted = {
-                                        dragStart = items.indexOfFirst { it.key == item.key }
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    },
-                                    onDragStopped = {
-                                        val end = items.indexOfFirst { it.key == item.key }
-                                        if (dragStart >= 0 && end >= 0 && dragStart != end) onMove(dragStart, end)
-                                        dragStart = -1
-                                    },
-                                ).semantics {
-                                    customActions = listOfNotNull(
-                                        CustomAccessibilityAction(moveUp) {
-                                            onMove(index, index - 1)
-                                            true
-                                        }.takeIf { index > 0 },
-                                        CustomAccessibilityAction(moveDown) {
-                                            onMove(index, index + 1)
-                                            true
-                                        }
-                                            .takeIf { index < items.lastIndex },
-                                    )
-                                },
-                                handle = {
-                                    if (locked) {
-                                        Box {
-                                            IconButton(onClick = { menuOpen = true }) {
-                                                Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_more))
-                                            }
-                                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                                menu.forEach { action ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(action.label) },
-                                                        leadingIcon = { Icon(action.icon, contentDescription = null) },
-                                                        onClick = {
-                                                            menuOpen = false
-                                                            action.onClick()
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        return@QueueRow
-                                    }
-                                    IconButton(
-                                        onClick = {},
-                                        modifier = Modifier.draggableHandle(
-                                            onDragStarted = {
-                                                dragStart = items.indexOfFirst { it.key == item.key }
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            },
-                                            onDragStopped = {
-                                                val end = items.indexOfFirst { it.key == item.key }
-                                                if (dragStart >= 0 && end >= 0 && dragStart != end) onMove(dragStart, end)
-                                                dragStart = -1
-                                            },
-                                        ),
-                                    ) {
-                                        Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
-                                    }
-                                },
-                            )
                         }
+                    },
+                ) {
+                    Surface(
+                        shadowElevation = elevation,
+                        // Opaco: el fondo rojo de "quitar" solo debe verse al deslizar.
+                        color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else rowColor,
+                    ) {
+                        // Con el orden bloqueado: un menú para mover la canción a propósito (sin arrastrar).
+                        var menuOpen by remember { mutableStateOf(false) }
+                        val current = state.currentIndex
+                        // "Reproducir siguiente": justo después de la que suena (quitarla de antes corre una posición).
+                        val nextTarget = if (index < current) current else current + 1
+                        val menu: List<MenuAction> = buildList {
+                            if (index != current && nextTarget != index) {
+                                add(MenuAction(playNextLabel, Icons.Rounded.QueuePlayNext) { onMove(index, nextTarget) })
+                            }
+                            addAll(moves.forPosition(index, items.lastIndex) { onMove(index, it) })
+                            if (index != current) add(MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(index) })
+                        }
+                        QueueRow(
+                            item = item,
+                            isCurrent = item.key == state.current?.key,
+                            onClick = { state.queue.indexOfFirst { it.key == item.key }.takeIf { it >= 0 }?.let(onPlay) },
+                            onLongClick = if (locked) ({ menuOpen = true }) else null,
+                            // Mantener pulsada la fila también la mueve (no solo el asa).
+                            modifier = Modifier.longPressDraggableHandle(
+                                enabled = !locked,
+                                onDragStarted = {
+                                    dragStart = items.indexOfFirst { it.key == item.key }
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDragStopped = {
+                                    val end = items.indexOfFirst { it.key == item.key }
+                                    if (dragStart >= 0 && end >= 0 && dragStart != end) onMove(dragStart, end)
+                                    dragStart = -1
+                                },
+                            ).semantics {
+                                customActions = listOfNotNull(
+                                    CustomAccessibilityAction(moveUp) {
+                                        onMove(index, index - 1)
+                                        true
+                                    }.takeIf { index > 0 },
+                                    CustomAccessibilityAction(moveDown) {
+                                        onMove(index, index + 1)
+                                        true
+                                    }
+                                        .takeIf { index < items.lastIndex },
+                                )
+                            },
+                            handle = {
+                                if (locked) {
+                                    Box {
+                                        IconButton(onClick = { menuOpen = true }) {
+                                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_more))
+                                        }
+                                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                            menu.forEach { action ->
+                                                DropdownMenuItem(
+                                                    text = { Text(action.label) },
+                                                    leadingIcon = { Icon(action.icon, contentDescription = null) },
+                                                    onClick = {
+                                                        menuOpen = false
+                                                        action.onClick()
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    return@QueueRow
+                                }
+                                IconButton(
+                                    onClick = {},
+                                    modifier = Modifier.draggableHandle(
+                                        onDragStarted = {
+                                            dragStart = items.indexOfFirst { it.key == item.key }
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDragStopped = {
+                                            val end = items.indexOfFirst { it.key == item.key }
+                                            if (dragStart >= 0 && end >= 0 && dragStart != end) onMove(dragStart, end)
+                                            dragStart = -1
+                                        },
+                                    ),
+                                ) {
+                                    Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                                }
+                            },
+                        )
                     }
                 }
             }

@@ -24,7 +24,7 @@ primero "Sonora Exp" (variante `experimental`) en su teléfono.
 | 1. Búsqueda | ✅ hecha (ADR 0030) | ver `git log` |
 | 2. Selecciones rápidas | ✅ hecha (ADR 0031) | ver `git log` |
 | 3. Acceso rápido | ✅ hecha (ADR 0031, base de datos v11) | ver `git log` |
-| 4. Reproductor y lista | ⏳ pendiente | — |
+| 4. Reproductor y lista | ✅ hecha (ADR 0032) | ver `git log` |
 | 5. Pruebas en emulador + APK Sonora Exp | ⏳ pendiente | — |
 
 ### Fase 0: hecha (ADR 0029)
@@ -82,11 +82,25 @@ Nota: `CrashReportsTest` falla a veces en la corrida completa y pasa sola. Ya pa
   
   La navegación por tipo (lista, álbum, artista o Me gusta) está en `app/.../SonoraAppUi.kt`.
 
-### Fase 4: reproductor (siguiente)
+### Fase 4: hecha (ADR 0032)
 
-Archivos: `feature/player/.../FullPlayer.kt` (601 líneas), `QueueSheet.kt` y `PlayerViewModel.kt`. Ver la Fase 4 en
-`docs/plan-1.9.md`. Las referencias de diseño están en `C:/Users/angel/Downloads/musica` (`demostracion.mp4`).
+- `feature/player/.../PlayerQueuePanel.kt`: `SeekLine` (línea sin círculo), `QueueGrip` (rayita) y `ExpandedQueue` (lista
+  abierta con Guardar, Descargar y filtros).
+- `QueueViewModel.kt`: filtros Todo, Música conocida y Por descubrir; `LibraryRepository.playedAmong`.
+- `QueueSheet.kt`: `QueueList` reutilizable.
+- `FullPlayer.kt`:
+  - `SharedTransitionLayout`: la portada se encoge arriba a la izquierda;
+  - título y artista en chico;
+  - botón "Letra" con texto.
 
-### Fase 5
+### Fase 5: pruebas en emulador y APK (siguiente)
 
-Ver `docs/plan-1.9.md`.
+1. Compilar la variante `benchmark`, instalarla en el emulador `Pixel_8` y recorrer:
+   - el primer arranque (permiso de archivos, datos guardados y pregunta de descargas);
+   - la búsqueda "joji" en todas las pestañas;
+   - un álbum en línea;
+   - Inicio;
+   - el reproductor y la lista.
+2. Probar reinstalar: debe aparecer "Usar datos de usuario guardados".
+3. APK `experimental` firmado: `app/release/Sonora-Exp-1.9.0.apk`. Comprobar la firma con `tools/comprobar_apk.py`.
+4. Dejar el emulador abierto. **No publicar.**

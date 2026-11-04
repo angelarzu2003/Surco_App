@@ -2,10 +2,15 @@ package dev.angel.sonora.feature.player
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -133,6 +138,8 @@ fun FullPlayer(
     val route by viewModel.route.collectAsStateWithLifecycle()
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // La lista dentro del reproductor (se abre con la rayita): la portada se encoge arriba a la izquierda.
+    var queueExpanded by rememberSaveable { mutableStateOf(false) }
     var qualityOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var timerOpen by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +152,15 @@ fun FullPlayer(
         onDispose { viewModel.setLyricsOpen(false) }
     }
 
-    BackHandler(onBack = { if (lyricsOpen) lyricsOpen = false else onCollapse() })
+    BackHandler(
+        onBack = {
+            when {
+                queueExpanded -> queueExpanded = false
+                lyricsOpen -> lyricsOpen = false
+                else -> onCollapse()
+            }
+        },
+    )
 
     val current = state.current
     val background = MaterialTheme.colorScheme.background
@@ -160,7 +175,8 @@ fun FullPlayer(
     val playerBackdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
     val eco = LocalEcoMode.current
-    Box(Modifier.fillMaxSize().collapseOnSwipeDown(onCollapse)) {
+    // Con la lista abierta, deslizar hacia abajo mueve la lista (no cierra el reproductor).
+    Box(Modifier.fillMaxSize().then(if (queueExpanded) Modifier else Modifier.collapseOnSwipeDown(onCollapse))) {
         PlayerBackdrop(
             artworkUri = current?.artworkUri,
             tint = dominant,
@@ -187,7 +203,7 @@ fun FullPlayer(
                 }
                 // La portada usa el espacio que sobra: el cuadrado más grande que cabe. Así los controles
                 // nunca quedan fuera de la pantalla en teléfonos pequeños, en horizontal o en pantalla dividida.
-                val artwork: @Composable (Modifier) -> Unit = { modifier ->
+                val artwork: @Composable (Modifier, Modifier) -> Unit = { modifier, shared ->
                     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
                         if (lyricsOpen) {
                             // La letra ocupa el lugar de la portada; título y controles siguen abajo. El avance se lee
@@ -204,6 +220,7 @@ fun FullPlayer(
                             Box(
                                 Modifier
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                    .then(shared)
                                     .testTag(ARTWORK_TAG)
                                     .swipeToChangeTrack(
                                         canGoNext = state.hasNext,
@@ -224,7 +241,7 @@ fun FullPlayer(
                         }
                     }
                 }
-                val details: @Composable () -> Unit = {
+                val details: @Composable (Boolean) -> Unit = { queueInline ->
                     PlayerDetails(
                         state = state,
                         track = track,
@@ -236,6 +253,7 @@ fun FullPlayer(
                         onToggleLyrics = { lyricsOpen = !lyricsOpen },
                         onOpenTimer = { timerOpen = true },
                         onOpenSpeed = { speedOpen = true },
+                        queueInline = queueInline,
                     )
                 }
 
@@ -244,19 +262,49 @@ fun FullPlayer(
                     Column(Modifier.fillMaxSize()) {
                         collapse()
                         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp))
+                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp), Modifier)
                             Spacer(Modifier.width(PLAYER_PADDING))
                             Column(
                                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                            ) { details() }
+                            ) { details(false) }
                         }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        collapse()
-                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp))
-                        details()
+                    SharedTransitionLayout(Modifier.fillMaxSize()) {
+                        AnimatedContent(
+                            targetState = queueExpanded,
+                            transitionSpec = { fadeIn(tween(QUEUE_ANIMATION_MS)) togetherWith fadeOut(tween(QUEUE_ANIMATION_MS)) },
+                            label = "queue",
+                        ) { expanded ->
+                            // La misma portada en las dos vistas: Compose la lleva de grande a chica (y de vuelta).
+                            val shared = Modifier.sharedElement(rememberSharedContentState(ARTWORK_SHARED_KEY), this@AnimatedContent)
+                            if (expanded) {
+                                ExpandedQueue(
+                                    state = state,
+                                    artworkModifier = shared,
+                                    onPlayPause = viewModel::togglePlayPause,
+                                    onPlay = viewModel::playQueueItem,
+                                    onMove = viewModel::moveQueueItem,
+                                    onRemove = viewModel::removeQueueItem,
+                                    onClose = { queueExpanded = false },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    collapse()
+                                    artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), shared)
+                                    details(true)
+                                    QueueGrip(onOpen = { queueExpanded = true }, opensUp = true) {
+                                        Text(
+                                            stringResource(PlayerR.string.player_up_next),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            modifier = Modifier.padding(top = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -346,6 +394,8 @@ private fun PlayerDetails(
     onToggleLyrics: () -> Unit,
     onOpenTimer: () -> Unit,
     onOpenSpeed: () -> Unit,
+    /** En vertical la lista se abre con la rayita de abajo: no hace falta el botón de la cola. */
+    queueInline: Boolean = false,
 ) {
     val current = state.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -353,13 +403,13 @@ private fun PlayerDetails(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = current?.title.orEmpty(),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = artistOrUnknown(current?.artist.orEmpty()),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -402,8 +452,21 @@ private fun PlayerDetails(
         Spacer(Modifier.height(12.dp))
         // Cola, letra, temporizador y velocidad: botones compactos para que quepan en cualquier ancho.
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(PlayerR.string.player_up_next), onClick = onOpenQueue)
-            LiquidIconButton(Icons.Rounded.Lyrics, stringResource(PlayerR.string.player_lyrics), onClick = onToggleLyrics)
+            if (!queueInline) {
+                LiquidIconButton(
+                    Icons.AutoMirrored.Rounded.QueueMusic,
+                    stringResource(PlayerR.string.player_up_next),
+                    onClick = onOpenQueue,
+                )
+            }
+            LiquidButton(onClick = onToggleLyrics) {
+                Icon(Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(PlayerR.string.player_lyrics),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
             if (!LocalEcoMode.current) VisualizerButton(visualizer)
             LiquidIconButton(
                 icon = if (state.sleepTimer != null) Icons.Rounded.Bedtime else Icons.Outlined.Bedtime,
@@ -443,15 +506,15 @@ private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: progress.fraction
     val seekLabel = stringResource(PlayerR.string.player_seek)
-    MinimalSlider(
-        value = fraction,
-        onValueChange = { dragging = it },
-        onValueChangeFinished = {
+    SeekLine(
+        fraction = fraction,
+        enabled = progress.durationMs > 0,
+        onDrag = { dragging = it },
+        onDragEnd = {
             dragging?.let { onSeek((it * progress.durationMs).toLong()) }
             dragging = null
         },
-        enabled = progress.durationMs > 0,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel },
+        label = seekLabel,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         val style = MaterialTheme.typography.labelSmall
@@ -599,3 +662,5 @@ private val CONTROL_SIZE = 56.dp
 private val PLAY_BUTTON_SIZE = 72.dp
 private val ICON_SIZE = 36.dp
 private val COLLAPSE_THRESHOLD = 96.dp
+private const val QUEUE_ANIMATION_MS = 350
+private const val ARTWORK_SHARED_KEY = "player-artwork"

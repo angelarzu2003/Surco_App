@@ -20,6 +20,10 @@ interface SignalDao {
     @Query("SELECT * FROM play_events ORDER BY startedAt DESC LIMIT :limit")
     suspend fun recentPlayEvents(limit: Int): List<PlayEventEntity>
 
+    /** Cuáles de estas canciones ya sonaron alguna vez ("Música conocida" en la cola). */
+    @Query("SELECT DISTINCT trackId FROM play_events WHERE trackId IN (:trackIds)")
+    suspend fun playedAmong(trackIds: List<Long>): List<Long>
+
     @Query("SELECT COUNT(*) FROM play_events")
     suspend fun playEventCount(): Int
 

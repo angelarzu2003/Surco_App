@@ -71,4 +71,10 @@
     <string name="car_radio">Radio</string>
     <string name="car_shuffle">Shuffle</string>
     <string name="player_queue_remove">Remove from queue</string>
+    <string name="player_queue_all">All</string>
+    <string name="player_queue_known">Familiar</string>
+    <string name="player_queue_discover">Discover</string>
+    <string name="player_queue_save">Save</string>
+    <string name="player_queue_download">Download the rest</string>
+    <string name="player_queue_close">Close the list</string>
 </resources>

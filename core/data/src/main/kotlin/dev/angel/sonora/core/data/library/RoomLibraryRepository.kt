@@ -140,6 +140,10 @@ class RoomLibraryRepository @Inject constructor(
             }
     }
 
+    override suspend fun playedAmong(ids: List<TrackId>): Set<TrackId> = withContext(io) {
+        if (ids.isEmpty()) emptySet() else signalDao.playedAmong(ids.map { it.value }).mapTo(HashSet()) { TrackId(it) }
+    }
+
     override suspend fun moveLiked(id: TrackId, toIndex: Int) = withContext(io) {
         val order = signalDao.likedOrder().toMutableList()
         val from = order.indexOf(id.value)

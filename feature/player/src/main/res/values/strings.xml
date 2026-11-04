@@ -71,4 +71,10 @@
     <string name="car_radio">Radio</string>
     <string name="car_shuffle">Aleatorio</string>
     <string name="player_queue_remove">Quitar de la cola</string>
+    <string name="player_queue_all">Todo</string>
+    <string name="player_queue_known">Música conocida</string>
+    <string name="player_queue_discover">Música por descubrir</string>
+    <string name="player_queue_save">Guardar</string>
+    <string name="player_queue_download">Descargar lo que falta</string>
+    <string name="player_queue_close">Cerrar la lista</string>
 </resources>
