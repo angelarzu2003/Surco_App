@@ -27,4 +27,10 @@ class NewPipeStreamHeadersTest {
         assertEquals("https://www.youtube.com", headers["Origin"])
         assertEquals("https://www.youtube.com", headers["Referer"])
     }
+
+    @Test
+    fun `urls outside youtube are left alone`() {
+        assertTrue(youTubeStreamHeaders("https://api.audius.co/v1/tracks/x/stream").isEmpty())
+        assertTrue(youTubeStreamHeaders("https://example.com/videoplayback?c=ANDROID").isEmpty())
+    }
 }

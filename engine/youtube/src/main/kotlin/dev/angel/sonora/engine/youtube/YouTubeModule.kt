@@ -8,6 +8,7 @@ import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
 import dev.angel.sonora.core.domain.repository.VideoSource
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.domain.streaming.YouTubeStreamHeaders
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -24,4 +25,8 @@ abstract class YouTubeModule {
     /** Videos de YouTube (función oculta). */
     @Binds
     abstract fun videos(impl: NewPipeVideoSource): VideoSource
+
+    /** Cabeceras por URL para el reproductor y las descargas de videos. */
+    @Binds
+    abstract fun streamHeaders(impl: NewPipeStreamHeaders): YouTubeStreamHeaders
 }
