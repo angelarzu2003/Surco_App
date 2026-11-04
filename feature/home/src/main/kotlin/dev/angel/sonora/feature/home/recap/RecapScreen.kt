@@ -50,6 +50,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.home.R as HomeR
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Month
@@ -69,7 +70,7 @@ fun RecapRoute(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) 
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.recap_title)) },
+                title = { Text(stringResource(HomeR.string.recap_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -81,8 +82,8 @@ fun RecapRoute(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) 
 
             state.periods.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.Insights,
-                title = stringResource(R.string.recap_empty_title),
-                message = stringResource(R.string.recap_empty_message),
+                title = stringResource(HomeR.string.recap_empty_title),
+                message = stringResource(HomeR.string.recap_empty_message),
                 modifier = Modifier.padding(padding),
             )
 
@@ -119,7 +120,7 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, m
                     SkeletonLines(Modifier.padding(24.dp), lines = 5)
 
                 recap.isEmpty -> Text(
-                    stringResource(R.string.recap_period_empty),
+                    stringResource(HomeR.string.recap_period_empty),
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
                 )
 
@@ -135,7 +136,7 @@ private fun ShareableRecap(recap: Recap) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
-    val chooserTitle = stringResource(R.string.recap_share)
+    val chooserTitle = stringResource(HomeR.string.recap_share)
     Column(
         Modifier.padding(horizontal = Dimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -166,9 +167,9 @@ fun RecapCard(onOpen: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(stringResource(R.string.recap_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(HomeR.string.recap_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(R.string.recap_card_message, month),
+                    stringResource(HomeR.string.recap_card_message, month),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

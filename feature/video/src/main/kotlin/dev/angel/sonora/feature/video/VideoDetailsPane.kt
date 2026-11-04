@@ -61,6 +61,7 @@ import dev.angel.sonora.core.ui.component.skeleton
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.video.R as VideoR
 
 /** Debajo del video: título, canal, botones, descripción, capítulos y videos relacionados. */
 @Composable
@@ -72,9 +73,9 @@ internal fun VideoDetailsPane(state: VideoUiState, actions: DetailsActions) {
             Column(Modifier.padding(Dimens.ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     state.failed -> {
-                        Text(stringResource(R.string.videos_failed), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(VideoR.string.videos_failed), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            stringResource(R.string.videos_failed_desc),
+                            stringResource(VideoR.string.videos_failed_desc),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -97,7 +98,7 @@ internal fun VideoDetailsPane(state: VideoUiState, actions: DetailsActions) {
             }
         }
         if (details != null && details.chapters.isNotEmpty()) {
-            item(key = "chapters") { SectionHeader(stringResource(R.string.videos_chapters)) }
+            item(key = "chapters") { SectionHeader(stringResource(VideoR.string.videos_chapters)) }
             items(details.chapters, key = { "c_${it.startMs}" }) { chapter ->
                 Row(
                     modifier = Modifier
@@ -116,7 +117,7 @@ internal fun VideoDetailsPane(state: VideoUiState, actions: DetailsActions) {
             }
         }
         if (details != null && details.related.isNotEmpty()) {
-            item(key = "related") { SectionHeader(stringResource(R.string.videos_related)) }
+            item(key = "related") { SectionHeader(stringResource(VideoR.string.videos_related)) }
             items(details.related, key = { "r_${it.id}" }) { video -> VideoRow(video, onClick = { actions.onOpen(video.id) }) }
         }
         item(key = "end") { Box(Modifier.navigationBarsPadding()) }
@@ -131,15 +132,15 @@ private fun ActionsRow(state: VideoUiState, actions: DetailsActions, onOpenYouTu
             ActionButton(Icons.Rounded.Tune, actions.qualityLabel, actions.onQuality)
         }
         if (state.resumedFromMs != null) {
-            ActionButton(Icons.Rounded.Replay, stringResource(R.string.videos_from_start)) { actions.onSeek(0) }
+            ActionButton(Icons.Rounded.Replay, stringResource(VideoR.string.videos_from_start)) { actions.onSeek(0) }
         }
-        ActionButton(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.videos_floating_window), actions.onFloatingWindow)
+        ActionButton(Icons.Rounded.PictureInPictureAlt, stringResource(VideoR.string.videos_floating_window), actions.onFloatingWindow)
         if (state.details?.streams?.isNotEmpty() == true) {
-            ActionButton(Icons.Rounded.Download, stringResource(R.string.videos_download), actions.onDownload)
+            ActionButton(Icons.Rounded.Download, stringResource(VideoR.string.videos_download), actions.onDownload)
         }
-        ActionButton(Icons.Rounded.Search, stringResource(R.string.videos_search_other), actions.onSearch)
+        ActionButton(Icons.Rounded.Search, stringResource(VideoR.string.videos_search_other), actions.onSearch)
         state.opened?.let { id ->
-            ActionButton(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.videos_open_youtube)) { onOpenYouTube(id) }
+            ActionButton(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(VideoR.string.videos_open_youtube)) { onOpenYouTube(id) }
         }
     }
 }
@@ -198,7 +199,7 @@ internal fun VideoRow(
                 placeholder = Icons.Rounded.OndemandVideo,
             )
             val badge = if (video.isLive) {
-                stringResource(R.string.videos_live)
+                stringResource(VideoR.string.videos_live)
             } else {
                 video.durationMs.takeIf { it > 0 }?.let(::formatDuration)
             }
@@ -237,7 +238,7 @@ internal fun VideoRow(
             )
         }
         onRemove?.let {
-            IconButton(onClick = it) { Icon(Icons.Rounded.Close, stringResource(R.string.videos_history_remove)) }
+            IconButton(onClick = it) { Icon(Icons.Rounded.Close, stringResource(VideoR.string.videos_history_remove)) }
         }
     }
 }
@@ -266,7 +267,7 @@ internal fun SkeletonVideoList() {
 private fun viewsText(views: Long): String {
     val format = CompactDecimalFormat.getInstance(LocalLocale.current.platformLocale, CompactDecimalFormat.CompactStyle.SHORT)
     val compact = format.format(views)
-    return stringResource(R.string.videos_views, compact)
+    return stringResource(VideoR.string.videos_views, compact)
 }
 
 private val THUMB_WIDTH = 160.dp

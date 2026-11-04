@@ -25,6 +25,7 @@ import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraDialog
+import dev.angel.sonora.feature.settings.R as SettingsR
 
 /**
  * Ajustes → Calidad de audio: un perfil para escuchar en línea y otro para descargar. La descarga del audio al chip
@@ -41,29 +42,41 @@ internal fun AudioQualitySettings(
 ) {
     var choosing by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = streaming, false = descargas
 
-    ProfileRow(stringResource(R.string.settings_stream_quality), settings.streamQuality) { choosing = true }
-    ProfileRow(stringResource(R.string.settings_download_quality), settings.downloadQuality) { choosing = false }
+    ProfileRow(stringResource(SettingsR.string.settings_stream_quality), settings.streamQuality) { choosing = true }
+    ProfileRow(stringResource(SettingsR.string.settings_download_quality), settings.downloadQuality) { choosing = false }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_equalizer)) },
+        headlineContent = { Text(stringResource(SettingsR.string.settings_equalizer)) },
         supportingContent = {
-            Text(if (audio.equalizerEnabled) stringResource(audio.preset.labelRes) else stringResource(R.string.settings_equalizer_off))
+            Text(
+                if (audio.equalizerEnabled) {
+                    stringResource(
+                        audio.preset.labelRes,
+                    )
+                } else {
+                    stringResource(SettingsR.string.settings_equalizer_off)
+                },
+            )
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onOpenEqualizer),
     )
-    SwitchItem(stringResource(R.string.settings_normalize), stringResource(R.string.settings_normalize_desc), audio.normalizeVolume) {
+    SwitchItem(
+        stringResource(SettingsR.string.settings_normalize),
+        stringResource(SettingsR.string.settings_normalize_desc),
+        audio.normalizeVolume,
+    ) {
         onUpdateAudio { a -> a.copy(normalizeVolume = it) }
     }
     if (technical) {
         SwitchItem(
-            stringResource(R.string.settings_offload),
+            stringResource(SettingsR.string.settings_offload),
             stringResource(
                 if (audio.batteryOffload &&
                     !audio.offloadActive
                 ) {
-                    R.string.settings_offload_blocked
+                    SettingsR.string.settings_offload_blocked
                 } else {
-                    R.string.settings_offload_desc
+                    SettingsR.string.settings_offload_desc
                 },
             ),
             audio.batteryOffload,
@@ -72,8 +85,8 @@ internal fun AudioQualitySettings(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             SwitchItem(
-                stringResource(R.string.settings_bit_perfect),
-                stringResource(R.string.settings_bit_perfect_desc),
+                stringResource(SettingsR.string.settings_bit_perfect),
+                stringResource(SettingsR.string.settings_bit_perfect_desc),
                 audio.bitPerfectUsb,
             ) {
                 onUpdateAudio { a -> a.copy(bitPerfectUsb = it) }
@@ -84,7 +97,7 @@ internal fun AudioQualitySettings(
     choosing?.let { streaming ->
         val current = if (streaming) settings.streamQuality else settings.downloadQuality
         ProfileDialog(
-            title = stringResource(if (streaming) R.string.settings_stream_quality else R.string.settings_download_quality),
+            title = stringResource(if (streaming) SettingsR.string.settings_stream_quality else SettingsR.string.settings_download_quality),
             selected = current,
             onDismiss = { choosing = null },
             onSelect = { profile ->
@@ -108,15 +121,15 @@ private fun SwitchItem(title: String, description: String, checked: Boolean, onC
 
 private val EqPreset.labelRes: Int
     get() = when (this) {
-        EqPreset.FLAT -> R.string.eq_flat
-        EqPreset.BASS -> R.string.eq_bass
-        EqPreset.TREBLE -> R.string.eq_treble
-        EqPreset.VOCAL -> R.string.eq_vocal
-        EqPreset.ROCK -> R.string.eq_rock
-        EqPreset.ELECTRONIC -> R.string.eq_electronic
-        EqPreset.ACOUSTIC -> R.string.eq_acoustic
-        EqPreset.CLASSICAL -> R.string.eq_classical
-        EqPreset.CUSTOM -> R.string.eq_custom
+        EqPreset.FLAT -> SettingsR.string.eq_flat
+        EqPreset.BASS -> SettingsR.string.eq_bass
+        EqPreset.TREBLE -> SettingsR.string.eq_treble
+        EqPreset.VOCAL -> SettingsR.string.eq_vocal
+        EqPreset.ROCK -> SettingsR.string.eq_rock
+        EqPreset.ELECTRONIC -> SettingsR.string.eq_electronic
+        EqPreset.ACOUSTIC -> SettingsR.string.eq_acoustic
+        EqPreset.CLASSICAL -> SettingsR.string.eq_classical
+        EqPreset.CUSTOM -> SettingsR.string.eq_custom
     }
 
 @Composable
@@ -153,18 +166,18 @@ private fun ProfileDialog(title: String, selected: QualityProfile, onDismiss: ()
 
 private val QualityProfile.label: Int
     get() = when (this) {
-        QualityProfile.MAX -> R.string.quality_profile_max
-        QualityProfile.HIGH -> R.string.quality_profile_high
-        QualityProfile.BALANCED -> R.string.quality_profile_balanced
-        QualityProfile.SAVER -> R.string.quality_profile_saver
-        QualityProfile.AUTO -> R.string.quality_profile_auto
+        QualityProfile.MAX -> SettingsR.string.quality_profile_max
+        QualityProfile.HIGH -> SettingsR.string.quality_profile_high
+        QualityProfile.BALANCED -> SettingsR.string.quality_profile_balanced
+        QualityProfile.SAVER -> SettingsR.string.quality_profile_saver
+        QualityProfile.AUTO -> SettingsR.string.quality_profile_auto
     }
 
 private val QualityProfile.description: Int
     get() = when (this) {
-        QualityProfile.MAX -> R.string.quality_profile_max_desc
-        QualityProfile.HIGH -> R.string.quality_profile_high_desc
-        QualityProfile.BALANCED -> R.string.quality_profile_balanced_desc
-        QualityProfile.SAVER -> R.string.quality_profile_saver_desc
-        QualityProfile.AUTO -> R.string.quality_profile_auto_desc
+        QualityProfile.MAX -> SettingsR.string.quality_profile_max_desc
+        QualityProfile.HIGH -> SettingsR.string.quality_profile_high_desc
+        QualityProfile.BALANCED -> SettingsR.string.quality_profile_balanced_desc
+        QualityProfile.SAVER -> SettingsR.string.quality_profile_saver_desc
+        QualityProfile.AUTO -> SettingsR.string.quality_profile_auto_desc
     }

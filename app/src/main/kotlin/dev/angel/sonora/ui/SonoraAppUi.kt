@@ -108,6 +108,7 @@ import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.crash.CrashReportDialog
 import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
 import dev.angel.sonora.feature.downloads.downloadsScreen
 import dev.angel.sonora.feature.explore.EXPLORE_ROUTE
@@ -410,6 +411,7 @@ fun SonoraAppUi(
         }
 
         FirstRun()
+        CrashReportDialog()
 
         // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; cerrarlo lo deja en Ajustes.
         var dismissedUpdate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -418,7 +420,8 @@ fun SonoraAppUi(
                 update = available,
                 progress = updateProgress,
                 onUpdate = onInstallUpdate,
-                onDismiss = { dismissedUpdate = available.version },
+                // Una versión obligatoria no se puede dejar para después.
+                onDismiss = { if (!available.required) dismissedUpdate = available.version },
             )
         }
 

@@ -35,9 +35,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import dev.angel.sonora.core.domain.model.SkipCategory
 import dev.angel.sonora.core.domain.model.VideoLinks
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.format.formatDuration
-import dev.angel.sonora.feature.video.download.DownloadOption
+import dev.angel.sonora.engine.video.VideoPlaybackService
+import dev.angel.sonora.engine.video.download.DownloadOption
+import dev.angel.sonora.feature.video.R
 import kotlinx.coroutines.delay
 
 /**

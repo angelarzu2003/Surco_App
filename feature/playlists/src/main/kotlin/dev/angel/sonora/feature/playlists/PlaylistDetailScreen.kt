@@ -91,6 +91,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.playlists.R as PlaylistsR
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -105,18 +106,18 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     var editing by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
-    val removedText = stringResource(R.string.playlist_entry_removed)
-    val deletedText = stringResource(R.string.playlist_deleted)
-    val undoLabel = stringResource(R.string.action_undo)
-    val coverFailedText = stringResource(R.string.playlist_cover_failed)
+    val removedText = stringResource(PlaylistsR.string.playlist_entry_removed)
+    val deletedText = stringResource(PlaylistsR.string.playlist_deleted)
+    val undoLabel = stringResource(PlaylistsR.string.action_undo)
+    val coverFailedText = stringResource(PlaylistsR.string.playlist_cover_failed)
 
-    val exportedText = stringResource(R.string.playlist_exported)
-    val refreshedText = stringResource(R.string.playlist_refreshed)
-    val upToDateText = stringResource(R.string.playlist_up_to_date)
+    val exportedText = stringResource(PlaylistsR.string.playlist_exported)
+    val refreshedText = stringResource(PlaylistsR.string.playlist_refreshed)
+    val upToDateText = stringResource(PlaylistsR.string.playlist_up_to_date)
     val refreshFailedText = stringResource(R.string.link_import_unreadable)
-    val duplicatesRemovedText = stringResource(R.string.playlist_duplicates_removed)
-    val noDuplicatesText = stringResource(R.string.playlist_no_duplicates)
-    val exportFailedText = stringResource(R.string.playlist_export_failed)
+    val duplicatesRemovedText = stringResource(PlaylistsR.string.playlist_duplicates_removed)
+    val noDuplicatesText = stringResource(PlaylistsR.string.playlist_no_duplicates)
+    val exportFailedText = stringResource(PlaylistsR.string.playlist_export_failed)
     fun exportTo(format: PlaylistFormat, uri: Uri?) {
         if (uri == null) return
         scope.launch {
@@ -163,14 +164,14 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
                 actions = {
-                    LiquidIconButton(Icons.Rounded.Edit, stringResource(R.string.action_edit), onClick = { editing = true })
+                    LiquidIconButton(Icons.Rounded.Edit, stringResource(PlaylistsR.string.action_edit), onClick = { editing = true })
                     Box {
                         LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menuOpen = true })
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             // Importada de YouTube Music o Spotify: se puede traer lo que le agregaron allá.
                             if (state.playlist?.sourceUrl != null) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.playlist_refresh)) },
+                                    text = { Text(stringResource(PlaylistsR.string.playlist_refresh)) },
                                     leadingIcon = { Icon(Icons.Rounded.Sync, contentDescription = null) },
                                     onClick = {
                                         menuOpen = false
@@ -188,7 +189,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.playlist_remove_duplicates)) },
+                                text = { Text(stringResource(PlaylistsR.string.playlist_remove_duplicates)) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
@@ -199,7 +200,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.playlist_change_cover)) },
+                                text = { Text(stringResource(PlaylistsR.string.playlist_change_cover)) },
                                 leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
@@ -208,7 +209,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                             )
                             if (state.playlist?.coverUri != null) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.playlist_remove_cover)) },
+                                    text = { Text(stringResource(PlaylistsR.string.playlist_remove_cover)) },
                                     leadingIcon = { Icon(Icons.Rounded.HideImage, contentDescription = null) },
                                     onClick = {
                                         menuOpen = false
@@ -218,7 +219,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                             }
                             listOf(PlaylistFormat.M3U to exportM3u, PlaylistFormat.CSV to exportCsv).forEach { (format, launcher) ->
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.playlist_export, format.name)) },
+                                    text = { Text(stringResource(PlaylistsR.string.playlist_export, format.name)) },
                                     leadingIcon = { Icon(Icons.Rounded.IosShare, contentDescription = null) },
                                     onClick = {
                                         menuOpen = false
@@ -227,7 +228,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_delete_playlist)) },
+                                text = { Text(stringResource(PlaylistsR.string.action_delete_playlist)) },
                                 leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
@@ -267,7 +268,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     val playlist = state.playlist
     if (editing && playlist != null) {
         PlaylistDialog(
-            title = stringResource(R.string.playlist_edit),
+            title = stringResource(PlaylistsR.string.playlist_edit),
             confirmLabel = stringResource(R.string.action_save),
             initialName = playlist.name,
             initialDescription = playlist.description,
@@ -292,7 +293,7 @@ private fun ReorderableEntries(
 ) {
     val actions = LocalTrackActions.current
     val haptics = LocalHapticFeedback.current
-    val removeLabel = stringResource(R.string.action_remove_from_playlist)
+    val removeLabel = stringResource(PlaylistsR.string.action_remove_from_playlist)
     val moveUpLabel = stringResource(R.string.action_move_up)
     val moveDownLabel = stringResource(R.string.action_move_down)
     val locked = LocalReorderLocked.current
@@ -328,7 +329,7 @@ private fun ReorderableEntries(
         if (items.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    text = stringResource(R.string.playlist_empty),
+                    text = stringResource(PlaylistsR.string.playlist_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(32.dp),

@@ -1,55 +1,50 @@
 #!/usr/bin/env bash
-# Publica una versión de Sonora para que los teléfonos reciban el aviso "Sonora X disponible".
+# Publica una versión de Sonora para que los teléfonos reciban el cuadro "Sonora X disponible" (ver ADR 0027 y 0028).
 #
-# Uso (desde Git Bash, en la carpeta del proyecto):   tools/publicar.sh ["notas de la versión"]
+# Uso (desde Git Bash, en la carpeta del proyecto):
+#   tools/publicar.sh notas.md                 # notas en un archivo (recomendado: acentos y varias líneas)
+#   tools/publicar.sh "Una línea de notas"
+#   ROLLOUT=20 tools/publicar.sh notas.md      # solo al 20 % de los teléfonos (1.8.7 o más nueva)
+#   MINIMA=1.8.7 tools/publicar.sh notas.md    # quien tenga algo más viejo que 1.8.7 no puede posponerla
 #
-# 1. Compila la versión release (firmada con tu clave, keystore.properties) con el versionName de app/build.gradle.kts.
-# 2. La copia a app/release/Sonora-<versión>.apk.
-# 3. Crea el Release "v<versión>" en el repositorio público angelarzu2003/sonora-releases y le sube el APK.
-#    Sin notas, usa el mensaje del último commit.
+# 1. Compila el release firmado con la clave de keystore.properties y el versionName de app/build.gradle.kts.
+# 2. Se niega a seguir si la firma o el motor nativo no llevan la huella de producción (CLAVE-SONORA): un APK con otra
+#    firma no se puede instalar encima y la app lo rechazaría.
+# 3. Sube el APK a un pre-release "v<versión>-instalar" y crea el Release "v<versión>" SIN APK adjunto, con el enlace en
+#    la primera línea de las notas. Así la 1.7.1 (clave vieja) nunca baja un archivo que Android rechazaría.
 #
-# Usa las credenciales de GitHub que git ya tiene guardadas (las mismas de "git push"); no hace falta gh ni un token.
-# El código sigue en el repositorio privado: al público solo va el APK.
+# Usa las credenciales de GitHub que git ya tiene guardadas (las mismas de "git push"); no hace falta gh. El token
+# nunca se imprime. El código sigue en el repositorio privado: al público solo va el APK.
 set -euo pipefail
 export PYTHONIOENCODING=utf-8
 cd "$(dirname "$0")/.."
 
-REPO="angelarzu2003/sonora-releases"
+PROD_CERT=20546b8c36d782935d4641b139a1e3da18115dbb9c8f116862956f361d7131d8
 VERSION=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+CODE=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
 APK="app/release/Sonora-$VERSION.apk"
-NOTES="${1:-$(git log -1 --pretty=%B)}"
+NOTES_ARG="${1:-}"
+[ -n "$NOTES_ARG" ] || { echo "Faltan las notas: tools/publicar.sh notas.md"; exit 1; }
+[ -f keystore.properties ] || { echo "Falta keystore.properties (ver CLAVE-SONORA)."; exit 1; }
+[ -f secrets.properties ] || echo "Aviso: sin secrets.properties, la versión sale sin las claves de Last.fm y AcoustID."
 : "${JAVA_HOME:=/c/Program Files/Android/Android Studio/jbr}"
 export JAVA_HOME
 
-echo "Sonora $VERSION"
+echo "Sonora $VERSION ($CODE)"
 TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill 2>/dev/null | sed -n 's/^password=//p')
 [ -n "$TOKEN" ] || { echo "No hay credenciales de GitHub guardadas (haz un git push primero)."; exit 1; }
-api() { curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
-
-if [ "$(api -o /dev/null -w '%{http_code}' "https://api.github.com/repos/$REPO/releases/tags/v$VERSION")" = "200" ]; then
-    echo "La versión $VERSION ya está publicada. Sube versionCode/versionName en app/build.gradle.kts."
-    exit 1
-fi
+export GH_TOKEN_PUBLISH="$TOKEN"
 
 echo "Compilando…"
 ./gradlew -q :app:assembleRelease
 mkdir -p app/release
 cp app/build/outputs/apk/release/app-release.apk "$APK"
 
-echo "Creando el Release v$VERSION…"
-BODY=$(mktemp)
-python - "$VERSION" "$NOTES" > "$BODY" <<'EOF'
-import json, sys
-version, notes = sys.argv[1], sys.argv[2]
-# Solo ASCII (los acentos van escapados): el Python de Windows no escribe UTF-8 por defecto.
-print(json.dumps({"tag_name": f"v{version}", "name": f"Sonora {version}", "body": notes}, ensure_ascii=True))
-EOF
-RELEASE_ID=$(api -X POST -H "Content-Type: application/json; charset=utf-8" --data-binary @"$BODY" \
-    "https://api.github.com/repos/$REPO/releases" | python -c "import json,sys; print(json.load(sys.stdin)['id'])")
-rm -f "$BODY"
+echo "Comprobando firma y motor…"
+SDK=$(sed -n 's/^sdk\.dir=//p' local.properties | sed 's/\\:/:/g; s/\\\\/\//g')
+TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+python -I tools/comprobar_apk.py "$APK" "$TOOLS" "$PROD_CERT" "$VERSION" "$CODE"
 
-echo "Subiendo $APK…"
-api -X POST -H "Content-Type: application/vnd.android.package-archive" --data-binary @"$APK" \
-    "https://uploads.github.com/repos/$REPO/releases/$RELEASE_ID/assets?name=Sonora-$VERSION.apk" \
-    | python -c "import json,sys; print('Listo:', json.load(sys.stdin)['browser_download_url'])"
+echo "Publicando…"
+python -I tools/publicar_release.py "v$VERSION" "$APK" "$NOTES_ARG" "${ROLLOUT:-}" "${MINIMA:-}"
 echo "Los teléfonos con Sonora verán el aviso al abrir la app (y una notificación en menos de un día)."

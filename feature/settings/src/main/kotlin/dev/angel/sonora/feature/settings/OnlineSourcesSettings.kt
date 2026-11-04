@@ -32,6 +32,7 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.format.formatStorage
+import dev.angel.sonora.feature.settings.R as SettingsR
 
 /** Qué texto se está editando en el diálogo. */
 private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, LASTFM_KEY, ACOUSTID_KEY }
@@ -51,50 +52,61 @@ internal fun OnlineSourcesSettings(
 ) {
     var editing by rememberSaveable { mutableStateOf<EditField?>(null) }
 
-    SwitchRow(stringResource(R.string.source_audius), stringResource(R.string.settings_audius_desc), settings.audiusEnabled) {
+    SwitchRow(stringResource(R.string.source_audius), stringResource(SettingsR.string.settings_audius_desc), settings.audiusEnabled) {
         onUpdate { s -> s.copy(audiusEnabled = it) }
     }
-    SwitchRow(stringResource(R.string.source_archive), stringResource(R.string.settings_archive_desc), settings.archiveEnabled) {
+    SwitchRow(stringResource(R.string.source_archive), stringResource(SettingsR.string.settings_archive_desc), settings.archiveEnabled) {
         onUpdate { s -> s.copy(archiveEnabled = it) }
     }
-    SwitchRow(stringResource(R.string.source_jamendo), stringResource(R.string.settings_jamendo_desc), settings.jamendoEnabled) {
+    SwitchRow(stringResource(R.string.source_jamendo), stringResource(SettingsR.string.settings_jamendo_desc), settings.jamendoEnabled) {
         onUpdate { s -> s.copy(jamendoEnabled = it) }
     }
     if (settings.jamendoEnabled) {
-        ValueRow(stringResource(R.string.settings_jamendo_client_id), masked(settings.jamendoClientId)) { editing = EditField.JAMENDO_ID }
+        ValueRow(stringResource(SettingsR.string.settings_jamendo_client_id), masked(settings.jamendoClientId)) {
+            editing =
+                EditField.JAMENDO_ID
+        }
     }
     HorizontalDivider()
-    SwitchRow(stringResource(R.string.source_youtube), stringResource(R.string.settings_youtube_desc), settings.youtubeEnabled) {
+    SwitchRow(stringResource(R.string.source_youtube), stringResource(SettingsR.string.settings_youtube_desc), settings.youtubeEnabled) {
         onUpdate { s -> s.copy(youtubeEnabled = it) }
     }
     if (technical && settings.youtubeEnabled) {
-        SwitchRow(stringResource(R.string.settings_newpipe), null, settings.newPipeEnabled) {
+        SwitchRow(stringResource(SettingsR.string.settings_newpipe), null, settings.newPipeEnabled) {
             onUpdate { s -> s.copy(newPipeEnabled = it) }
         }
         // Sin dirección propia, los planes B y C usan servidores públicos que se eligen solos.
-        ValueRow(stringResource(R.string.settings_ytdlp), settings.ytDlpUrl.ifBlank { stringResource(R.string.settings_ytdlp_auto) }) {
+        ValueRow(
+            stringResource(SettingsR.string.settings_ytdlp),
+            settings.ytDlpUrl.ifBlank {
+                stringResource(SettingsR.string.settings_ytdlp_auto)
+            },
+        ) {
             editing = EditField.YTDLP_URL
         }
         if (settings.ytDlpUrl.isNotBlank()) {
-            ValueRow(stringResource(R.string.settings_ytdlp_token), masked(settings.ytDlpToken)) { editing = EditField.YTDLP_TOKEN }
+            ValueRow(stringResource(SettingsR.string.settings_ytdlp_token), masked(settings.ytDlpToken)) { editing = EditField.YTDLP_TOKEN }
             // Huellas fijadas en la primera conexión: olvidarlas solo si renovaste el certificado del servicio.
             if (settings.ytDlpPins.isNotEmpty()) {
-                ValueRow(stringResource(R.string.settings_ytdlp_pinned), stringResource(R.string.settings_ytdlp_forget_pin)) {
+                ValueRow(
+                    stringResource(SettingsR.string.settings_ytdlp_pinned),
+                    stringResource(SettingsR.string.settings_ytdlp_forget_pin),
+                ) {
                     onUpdate { it.copy(ytDlpPins = emptySet()) }
                 }
             }
         }
         SwitchRow(
-            stringResource(R.string.settings_innertube),
-            stringResource(R.string.settings_innertube_desc),
+            stringResource(SettingsR.string.settings_innertube),
+            stringResource(SettingsR.string.settings_innertube_desc),
             settings.innerTubeEnabled,
         ) {
             onUpdate { s -> s.copy(innerTubeEnabled = it) }
         }
         if (settings.ytDlpUrl.isBlank()) {
             SwitchRow(
-                stringResource(R.string.settings_public_servers),
-                stringResource(R.string.settings_public_servers_desc),
+                stringResource(SettingsR.string.settings_public_servers),
+                stringResource(SettingsR.string.settings_public_servers_desc),
                 settings.publicServersAllowed,
             ) {
                 onUpdate { s -> s.copy(publicServersAllowed = it) }
@@ -103,25 +115,29 @@ internal fun OnlineSourcesSettings(
     }
     if (technical) {
         ValueRow(
-            stringResource(R.string.settings_lastfm),
-            keySummary(settings.lastFmApiKey, included.lastFm, R.string.settings_lastfm_desc),
+            stringResource(SettingsR.string.settings_lastfm),
+            keySummary(settings.lastFmApiKey, included.lastFm, SettingsR.string.settings_lastfm_desc),
         ) { editing = EditField.LASTFM_KEY }
         ValueRow(
-            stringResource(R.string.settings_acoustid),
-            keySummary(settings.acoustIdKey, included.acoustId, R.string.settings_acoustid_desc),
+            stringResource(SettingsR.string.settings_acoustid),
+            keySummary(settings.acoustIdKey, included.acoustId, SettingsR.string.settings_acoustid_desc),
         ) { editing = EditField.ACOUSTID_KEY }
     }
     HorizontalDivider()
-    SwitchRow(stringResource(R.string.settings_offline_mode), stringResource(R.string.settings_offline_mode_desc), settings.offlineMode) {
+    SwitchRow(
+        stringResource(SettingsR.string.settings_offline_mode),
+        stringResource(SettingsR.string.settings_offline_mode_desc),
+        settings.offlineMode,
+    ) {
         onUpdate { s -> s.copy(offlineMode = it) }
     }
-    SwitchRow(stringResource(R.string.settings_wifi_only), null, settings.downloadOnWifiOnly) {
+    SwitchRow(stringResource(SettingsR.string.settings_wifi_only), null, settings.downloadOnWifiOnly) {
         onUpdate { s -> s.copy(downloadOnWifiOnly = it) }
     }
     if (technical) {
         SwitchRow(
-            stringResource(R.string.settings_encrypt_downloads),
-            stringResource(R.string.settings_encrypt_downloads_desc),
+            stringResource(SettingsR.string.settings_encrypt_downloads),
+            stringResource(SettingsR.string.settings_encrypt_downloads_desc),
             settings.encryptDownloads,
         ) {
             onUpdate { s -> s.copy(encryptDownloads = it) }
@@ -129,21 +145,30 @@ internal fun OnlineSourcesSettings(
     }
     val limit = settings.downloadLimitMb
     ValueRow(
-        stringResource(R.string.settings_download_limit),
-        if (limit == 0) stringResource(R.string.settings_download_limit_none) else formatStorage(limit * DownloadStorage.BYTES_PER_MB),
+        stringResource(SettingsR.string.settings_download_limit),
+        if (limit ==
+            0
+        ) {
+            stringResource(SettingsR.string.settings_download_limit_none)
+        } else {
+            formatStorage(limit * DownloadStorage.BYTES_PER_MB)
+        },
     ) {
         val limits = StreamingSettings.DOWNLOAD_LIMITS_MB
         onUpdate { s -> s.copy(downloadLimitMb = limits[(limits.indexOf(limit) + 1) % limits.size]) }
     }
     if (technical) {
-        ValueRow(stringResource(R.string.settings_cache), stringResource(R.string.settings_cache_value, settings.cacheSizeMb)) {
+        ValueRow(
+            stringResource(SettingsR.string.settings_cache),
+            stringResource(SettingsR.string.settings_cache_value, settings.cacheSizeMb),
+        ) {
             val sizes = StreamingSettings.CACHE_SIZES_MB
             val next = sizes[(sizes.indexOf(settings.cacheSizeMb) + 1) % sizes.size]
             onUpdate { s -> s.copy(cacheSizeMb = next) }
         }
         ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_diagnostics)) },
-            supportingContent = { Text(stringResource(R.string.settings_diagnostics_desc)) },
+            headlineContent = { Text(stringResource(SettingsR.string.settings_diagnostics)) },
+            supportingContent = { Text(stringResource(SettingsR.string.settings_diagnostics_desc)) },
             trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
             colors = Transparent,
             modifier = Modifier.clickable(onClick = onOpenDiagnostics),
@@ -152,11 +177,11 @@ internal fun OnlineSourcesSettings(
 
     editing?.let { field ->
         val (title, current) = when (field) {
-            EditField.JAMENDO_ID -> stringResource(R.string.settings_jamendo_client_id) to settings.jamendoClientId
-            EditField.YTDLP_URL -> stringResource(R.string.settings_ytdlp_url) to settings.ytDlpUrl
-            EditField.YTDLP_TOKEN -> stringResource(R.string.settings_ytdlp_token) to settings.ytDlpToken
-            EditField.LASTFM_KEY -> stringResource(R.string.settings_lastfm) to settings.lastFmApiKey
-            EditField.ACOUSTID_KEY -> stringResource(R.string.settings_acoustid) to settings.acoustIdKey
+            EditField.JAMENDO_ID -> stringResource(SettingsR.string.settings_jamendo_client_id) to settings.jamendoClientId
+            EditField.YTDLP_URL -> stringResource(SettingsR.string.settings_ytdlp_url) to settings.ytDlpUrl
+            EditField.YTDLP_TOKEN -> stringResource(SettingsR.string.settings_ytdlp_token) to settings.ytDlpToken
+            EditField.LASTFM_KEY -> stringResource(SettingsR.string.settings_lastfm) to settings.lastFmApiKey
+            EditField.ACOUSTID_KEY -> stringResource(SettingsR.string.settings_acoustid) to settings.acoustIdKey
         }
         TextFieldDialog(
             title = title,
@@ -199,7 +224,7 @@ private fun ValueRow(title: String, value: String?, onClick: () -> Unit) {
         headlineContent = { Text(title) },
         supportingContent = {
             Text(
-                text = value ?: stringResource(R.string.settings_not_set),
+                text = value ?: stringResource(SettingsR.string.settings_not_set),
                 color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = NOT_SET_ALPHA) else Color.Unspecified,
             )
         },
@@ -211,7 +236,7 @@ private fun ValueRow(title: String, value: String?, onClick: () -> Unit) {
 /** La clave propia (oculta) si hay una; si no, si Sonora ya trae la suya. */
 @Composable
 private fun keySummary(key: String, included: Boolean, description: Int): String = masked(key) ?: stringResource(
-    if (included) R.string.settings_key_included else description,
+    if (included) SettingsR.string.settings_key_included else description,
 )
 
 /** Los secretos se muestran a medias: "abcd••••". */
@@ -239,7 +264,7 @@ private fun TextFieldDialog(
                 singleLine = true,
                 isError = invalid,
                 supportingText = if (invalid) {
-                    { Text(stringResource(R.string.settings_must_be_https)) }
+                    { Text(stringResource(SettingsR.string.settings_must_be_https)) }
                 } else {
                     null
                 },

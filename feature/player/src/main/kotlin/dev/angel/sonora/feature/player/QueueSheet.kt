@@ -68,6 +68,7 @@ import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.player.R as PlayerR
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -102,25 +103,25 @@ internal fun QueueSheet(
     val locked = LocalReorderLocked.current
     val moves = moveActions()
     val playNextLabel = stringResource(R.string.action_play_next)
-    val removeLabel = stringResource(R.string.player_queue_remove)
+    val removeLabel = stringResource(PlayerR.string.player_queue_remove)
 
     SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.player_up_next),
+                text = stringResource(PlayerR.string.player_up_next),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
             if (onOrderForMix != null && items.size > 2) {
                 TextButton(onClick = onOrderForMix) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text(stringResource(R.string.queue_order_for_mix))
+                    Text(stringResource(PlayerR.string.queue_order_for_mix))
                 }
             }
         }
         if (items.isEmpty()) {
             Text(
-                text = stringResource(R.string.player_queue_empty),
+                text = stringResource(PlayerR.string.player_queue_empty),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp),
             )

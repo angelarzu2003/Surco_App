@@ -13,6 +13,10 @@
     <string name="tile_timer_off">Apagado</string>
     <string name="tile_timer_minutes">%d min</string>
     <string name="update_channel">Actualizaciones</string>
+    <string name="crash_title">Sonora se cerró sin querer</string>
+    <string name="crash_message">¿Quieres compartir el reporte para que lo arreglen? Solo lleva la versión, el modelo del teléfono y el error; nada de tu música ni tus listas.</string>
+    <string name="crash_share">Compartir</string>
+    <string name="crash_discard">Descartar</string>
     <string name="update_notification_title">Sonora %s disponible</string>
     <string name="update_notification_text">Toca para actualizar</string>
 </resources>

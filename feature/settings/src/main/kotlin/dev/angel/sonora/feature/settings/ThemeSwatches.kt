@@ -12,8 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.ThemeMode
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.theme.themeSwatches
+import dev.angel.sonora.feature.settings.R
 
 /** Orden en Ajustes: Rosa junto a Oscuro, que son los dos "personales". */
 internal val THEME_ORDER = listOf(ThemeMode.DARK, ThemeMode.PINK, ThemeMode.LIGHT, ThemeMode.SYSTEM)

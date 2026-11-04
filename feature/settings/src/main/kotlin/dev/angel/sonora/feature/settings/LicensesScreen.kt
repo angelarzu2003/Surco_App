@@ -25,6 +25,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.settings.R as SettingsR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +35,7 @@ fun LicensesRoute(onBack: () -> Unit) {
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.settings_licenses)) },
+                title = { Text(stringResource(SettingsR.string.settings_licenses)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -47,7 +48,7 @@ fun LicensesRoute(onBack: () -> Unit) {
         ) {
             item(key = "note") {
                 Text(
-                    stringResource(R.string.licenses_note),
+                    stringResource(SettingsR.string.licenses_note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),

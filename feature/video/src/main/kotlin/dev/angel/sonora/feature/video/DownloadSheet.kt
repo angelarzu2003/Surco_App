@@ -22,12 +22,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.VideoAudio
 import dev.angel.sonora.core.domain.model.VideoDetails
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.feature.video.download.DownloadOption
-import dev.angel.sonora.feature.video.download.VideoDownloadOptions
+import dev.angel.sonora.engine.video.download.DownloadOption
+import dev.angel.sonora.engine.video.download.VideoDownloadOptions
+import dev.angel.sonora.feature.video.R
 
 /** "Descargar": cada calidad con su formato y tamaño aproximado; se guarda en Películas/Sonora. */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -41,6 +41,7 @@ import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.playlists.R as PlaylistsR
 import kotlinx.coroutines.launch
 
 private data class PendingDuplicates(val playlist: Playlist, val duplicates: Set<TrackId>)
@@ -58,7 +59,7 @@ fun SaveToPlaylistSheet(tracks: List<Track>, onDismiss: () -> Unit, viewModel: S
     val trackIds = remember(tracks) { tracks.map { it.id } }
 
     fun announce(count: Int, playlistName: String) {
-        messenger.show(resources.getQuantityString(R.plurals.playlist_added, count, count, playlistName))
+        messenger.show(resources.getQuantityString(PlaylistsR.plurals.playlist_added, count, count, playlistName))
     }
 
     fun addTo(playlist: Playlist, ids: List<TrackId>, allowDuplicates: Boolean) {
@@ -76,7 +77,7 @@ fun SaveToPlaylistSheet(tracks: List<Track>, onDismiss: () -> Unit, viewModel: S
 
     SonoraSheet(onDismissRequest = onDismiss) {
         Text(
-            text = stringResource(R.string.playlist_save_to),
+            text = stringResource(PlaylistsR.string.playlist_save_to),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
@@ -132,11 +133,11 @@ fun SaveToPlaylistSheet(tracks: List<Track>, onDismiss: () -> Unit, viewModel: S
         val newOnes = trackIds.filterNot { it in dup.duplicates }
         SonoraDialog(
             onDismissRequest = { pending = null },
-            title = { Text(stringResource(R.string.playlist_duplicates_title)) },
+            title = { Text(stringResource(PlaylistsR.string.playlist_duplicates_title)) },
             text = {
                 Text(
                     pluralStringResource(
-                        R.plurals.playlist_duplicates_message,
+                        PlaylistsR.plurals.playlist_duplicates_message,
                         dup.duplicates.size,
                         dup.duplicates.size,
                         dup.playlist.name,
@@ -147,14 +148,14 @@ fun SaveToPlaylistSheet(tracks: List<Track>, onDismiss: () -> Unit, viewModel: S
                 TextButton(onClick = {
                     pending = null
                     addTo(dup.playlist, trackIds, allowDuplicates = true)
-                }) { Text(stringResource(R.string.action_add_anyway)) }
+                }) { Text(stringResource(PlaylistsR.string.action_add_anyway)) }
             },
             dismissButton = {
                 if (newOnes.isNotEmpty()) {
                     TextButton(onClick = {
                         pending = null
                         addTo(dup.playlist, newOnes, allowDuplicates = true)
-                    }) { Text(stringResource(R.string.action_add_only_new)) }
+                    }) { Text(stringResource(PlaylistsR.string.action_add_only_new)) }
                 } else {
                     TextButton(onClick = { pending = null }) { Text(stringResource(R.string.action_cancel)) }
                 }

@@ -54,6 +54,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.explore.R as ExploreR
 
 @Composable
 fun ExploreRoute(
@@ -109,14 +110,14 @@ fun ExploreScreen(
             state.offline -> EmptyState(
                 icon = Icons.Rounded.CloudOff,
                 title = stringResource(R.string.nav_explore),
-                message = stringResource(R.string.explore_offline),
+                message = stringResource(ExploreR.string.explore_offline),
                 modifier = Modifier.padding(padding),
             )
 
             sources.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.CloudOff,
                 title = stringResource(R.string.nav_explore),
-                message = stringResource(R.string.explore_no_sources),
+                message = stringResource(ExploreR.string.explore_no_sources),
                 modifier = Modifier.padding(padding),
             )
 
@@ -130,7 +131,7 @@ private fun ExploreContent(state: ExploreUiState, onOpenGenre: (ExploreGenre) ->
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
         if (state.genre == null) {
             item(key = "genres") {
-                SectionHeader(stringResource(R.string.explore_genres))
+                SectionHeader(stringResource(ExploreR.string.explore_genres))
                 GenreGrid(onOpenGenre)
             }
         }
@@ -139,7 +140,7 @@ private fun ExploreContent(state: ExploreUiState, onOpenGenre: (ExploreGenre) ->
 }
 
 private fun LazyListScope.trendingSection(section: TrendingSection, onRetry: () -> Unit) {
-    item(key = "h_${section.source.key}") { SectionHeader(stringResource(R.string.explore_trending, sourceLabel(section.source))) }
+    item(key = "h_${section.source.key}") { SectionHeader(stringResource(ExploreR.string.explore_trending, sourceLabel(section.source))) }
     when (val state = section.state) {
         SectionState.Loading -> item(key = "l_${section.source.key}") {
             SkeletonTrackList(rows = 4)
@@ -151,7 +152,7 @@ private fun LazyListScope.trendingSection(section: TrendingSection, onRetry: () 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.explore_error),
+                    stringResource(ExploreR.string.explore_error),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )

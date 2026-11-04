@@ -5,6 +5,9 @@ App de música para Android estilo YouTube Music. Este repositorio implementa la
 teléfono con motor en Rust)**, la **Fase 5 (Automix tipo DJ)**, la **Fase 6 (auditoría de seguridad y resumen
 mensual/anual)** y la **Fase 7 (cierre de la versión 1.0)** del [plan de desarrollo](Plan%20de%20desarrollo%20—%20App%20de%20música%20estilo%20YouTube%20Music.md).
 
+Para retomar el proyecto en otra PC (archivos fuera de git, firma, publicación y estado actual), empieza por
+[docs/guia-completa.md](docs/guia-completa.md).
+
 ## Compilar y probar
 
 Requisitos: Android Studio (trae el JDK), el SDK de Android 37 y, para el motor nativo, Rust estable con los
@@ -46,6 +49,27 @@ llave. `.\gradlew.bat :app:assembleRelease` deja `app/build/outputs/apk/release/
 de esa llave activa la verificación de firma y el bloqueo del motor (ADR 0011). Guarda una copia de la llave fuera de
 la PC: sin ella no se puede actualizar la app instalada.
 
+### Publicar una versión
+
+Las versiones salen en [sonora-releases](https://github.com/angelarzu2003/sonora-releases) (ADR 0027). Todo esto lo
+hace `tools/publicar.sh notas.md` desde Git Bash (`ROLLOUT=10` y `MINIMA=1.8.7` delante agregan las marcas del paso
+4). Comprueba la firma y el motor antes de subir nada. A mano:
+
+1. Sube `versionCode` y `versionName` en `app/build.gradle.kts` y compila el release con la clave de siempre (huella
+   `20546b8c…31d8`). Otra clave haría que Android rechace la actualización.
+2. Crea el pre-release `vX.Y.Z-instalar` con el APK adjunto.
+3. Crea el Release `vX.Y.Z` **sin APK adjunto**. La primera línea de sus notas es
+   `**Descargar:** [Sonora-X.Y.Z.apk](enlace al APK del paso 2)`. Lo que va antes de `<!-- solo-pagina -->` aparece en el
+   cuadro de novedades de la app, y lo que va después, solo en la página.
+4. Opcional, después de `<!-- solo-pagina -->`:
+   - `<!-- rollout: 10 -->` la muestra solo a un 10 % de los teléfonos (cada teléfono tiene un número fijo del 0 al 99).
+     Si llegan reportes de cierres, se corrige antes de que les llegue a todos. Para abrirla a más teléfonos, edita el
+     número en las notas; no hace falta otra versión.
+   - `<!-- minima: 1.8.7 -->` vuelve obligatoria la actualización para quien tenga una versión anterior: el cuadro no
+     se puede cerrar, y la versión le llega aunque haya publicación gradual. Es para fallos graves o de seguridad.
+
+Ambas marcas funcionan desde la 1.8.7. Las versiones anteriores las ignoran y ven el Release de inmediato.
+
 ### Claves incluidas
 
 `secrets.properties` (no se sube a git; ver `secrets.properties.example`) lleva las claves que se compilan dentro de la
@@ -65,15 +89,16 @@ seguido de las tareas que la usan (o las del CI).
 | `:core:security` | Cifrado con Tink (AES-256-GCM) y clave maestra en el Android Keystore. |
 | `:core:database` | Room cifrado con SQLCipher: canciones (+ índice FTS4), listas, escuchas y "Me gusta". |
 | `:core:data` | Escáner de MediaStore, repositorios, ajustes cifrados, portadas de listas. |
-| `:core:ui` | Tema, textos (es/en), componentes compartidos y acciones de canción. |
+| `:core:ui` | Tema, textos compartidos (es/en), componentes compartidos y acciones de canción. |
 | `:core:testing` | Dobles de prueba (repositorios y reproductor falsos) para las pruebas de ViewModels. |
 | `:engine:playback` | Servicio Media3 en segundo plano (notificación, bloqueo, audífonos, Android Auto), controlador, crossfade, caché de streaming y recuperación a mitad de canción. |
 | `:engine:streaming` | Proveedores Audius, Jamendo, yt-dlp (Plan B) y Piped (Plan C), cadena de respaldo con interruptores y puntaje, catálogo en línea y descargas. |
 | `:engine:youtube` | Plan A con NewPipe Extractor (GPLv3), aislado: quitarlo deja la cadena con B, C y D. |
 | `:engine:audio-analysis` | Motor en Rust (`rust/`, Symphonia + RealFFT, enlazado con UniFFI): tempo, tonalidad, LUFS, energía, corte espectral, embedding e índice de vectores; trabajo de análisis en segundo plano. |
+| `:engine:video` | Motor de la función de videos: reproductor compartido, fuentes y calidades, SponsorBlock, servicio de solo audio con la pantalla apagada y descargas (ver ADR 0028). |
 | `:engine:recommender` | Señales con decaimiento, grupos de gusto, sesión, candidatas, ranking con MMR y bandido, radio y estados de ánimo. |
-| `:feature:*` | Inicio, Explorar, Biblioteca, Descargas, Búsqueda, Listas, Reproductor y Ajustes. Solo dependen del dominio y la UI común. |
-| `:app` | Actividad, permisos, navegación e inyección de dependencias. |
+| `:feature:*` | Inicio, Explorar, Biblioteca, Descargas, Búsqueda, Listas, Reproductor, Ajustes y Videos. Solo dependen del dominio y la UI común (Videos, además, de su motor). Cada una lleva sus propios textos (es/en); en `:core:ui` quedan los compartidos. |
+| `:app` | Actividad, permisos, navegación, inyección de dependencias, actualizaciones (ADR 0022 y 0027) y reporte de cierres (ADR 0028). |
 | `build-logic` | Plugins de convención de Gradle y firma del release (`keystore.properties`). |
 | `:baselineprofile` | Genera el Baseline Profile y mide el arranque con Macrobenchmark. Ver [tools/baseline-profile.md](tools/baseline-profile.md). |
 | `tools/ytdlp-service` | Servicio yt-dlp para tu PC (Plan B), publicado por Tailscale con HTTPS. Ver su [README](tools/ytdlp-service/README.md). |
@@ -196,10 +221,11 @@ español e inglés (idioma por app en Android 13+).
 
 ## Calidad
 
-269 pruebas automáticas (246 en Kotlin: dominio, base de datos real y sus migraciones, ajustes cifrados, cadena de
+457 pruebas automáticas (434 en Kotlin: dominio, base de datos real y sus migraciones, ajustes cifrados, cadena de
 respaldo, contratos de cada API (incluido Last.fm), pinning, descargas cifradas, resumen, listas M3U/CSV, espacio de
 descargas, historial de búsqueda, relevancia de la búsqueda, carátulas (Deezer/iTunes y su guardado), AcoustID, árbol de Android Auto, espectro del visualizador, recomendador, ViewModels, pantallas y el motor nativo llamado desde la JVM; 23 en Rust: sonoridad BS.1770, tempo, tonalidad, corte espectral, estructura para Automix, huella acústica, etiquetas, k-means, MMR y decodificación), ktlint,
 Detekt, Clippy y Android Lint sin hallazgos, y CI en GitHub Actions (`.github/workflows/ci.yml`) con gitleaks y
 osv-scanner, `cargo audit` y `cargo deny`; escaneo MobSF documentado en [docs/security](docs/security/mobsf-1.0.0.md). La versión release (R8, arm64 + x86_64) pesa ~16,7 MB. Arranque en frío medido con Macrobenchmark: la mitad del
-tiempo con el Baseline Profile (ver ADR 0012).
+tiempo con el Baseline Profile (ver ADR 0012). Arranque y fluidez de cada versión, y cómo medirlos, en
+[docs/rendimiento.md](docs/rendimiento.md).
 Decisiones de arquitectura en [`docs/adr`](docs/adr).

@@ -49,6 +49,7 @@ import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.video.R as VideoR
 
 /** Buscar por nombre o pegar un enlace (con el botón de pegar si el portapapeles tiene uno). */
 @Composable
@@ -80,7 +81,7 @@ internal fun VideoSearch(
             value = state.query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
-            placeholder = { Text(stringResource(R.string.videos_search_hint)) },
+            placeholder = { Text(stringResource(VideoR.string.videos_search_hint)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { submit() }),
@@ -91,7 +92,7 @@ internal fun VideoSearch(
                             onQueryChange(it)
                             submit()
                         }
-                    }) { Icon(Icons.Rounded.ContentPaste, stringResource(R.string.videos_paste)) }
+                    }) { Icon(Icons.Rounded.ContentPaste, stringResource(VideoR.string.videos_paste)) }
                 } else {
                     IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.action_clear)) }
                 }
@@ -102,24 +103,24 @@ internal fun VideoSearch(
 
             state.searchFailed -> EmptyState(
                 icon = Icons.Rounded.WifiOff,
-                title = stringResource(R.string.videos_search_failed),
-                message = stringResource(R.string.videos_search_failed_desc),
+                title = stringResource(VideoR.string.videos_search_failed),
+                message = stringResource(VideoR.string.videos_search_failed_desc),
                 action = { PrimaryButton(onClick = submit) { Text(stringResource(R.string.action_retry)) } },
             )
 
             state.searched && state.results.isEmpty() ->
                 EmptyState(
                     icon = Icons.Rounded.SearchOff,
-                    title = stringResource(R.string.videos_no_results),
-                    message = stringResource(R.string.videos_empty_message),
+                    title = stringResource(VideoR.string.videos_no_results),
+                    message = stringResource(VideoR.string.videos_empty_message),
                 )
 
             state.results.isEmpty() && watched.isNotEmpty() -> History(watched, onOpen, onRemove, onClearHistory)
 
             state.results.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.OndemandVideo,
-                title = stringResource(R.string.videos_empty_title),
-                message = stringResource(R.string.videos_empty_message),
+                title = stringResource(VideoR.string.videos_empty_title),
+                message = stringResource(VideoR.string.videos_empty_message),
             )
 
             else -> Results(state, onOpen, onLoadMore)
@@ -156,8 +157,8 @@ private fun Results(state: VideoSearchState, onOpen: (String) -> Unit, onLoadMor
 private fun History(watched: List<WatchedVideo>, onOpen: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "header") {
-            SectionHeader(stringResource(R.string.videos_history)) {
-                TextButton(onClick = onClear) { Text(stringResource(R.string.videos_history_clear)) }
+            SectionHeader(stringResource(VideoR.string.videos_history)) {
+                TextButton(onClick = onClear) { Text(stringResource(VideoR.string.videos_history_clear)) }
             }
         }
         items(watched, key = { "h_${it.video.id}" }) { entry ->

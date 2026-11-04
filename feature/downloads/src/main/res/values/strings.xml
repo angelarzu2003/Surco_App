@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_empty">Aún no hay descargas. En una canción en línea, toca ⋮ → Descargar.</string>
+    <string name="download_queued">En espera</string>
+    <string name="download_failed">No se pudo descargar</string>
+    <string name="downloads_storage">Descargas: %1$s · libres en el teléfono: %2$s</string>
+    <string name="downloads_storage_limit">Descargas: %1$s de %2$s · libres en el teléfono: %3$s</string>
+    <string name="downloads_low_space">Queda poco espacio: las descargas se detienen antes de dejar menos de %1$s libres</string>
+</resources>

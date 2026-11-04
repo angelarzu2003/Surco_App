@@ -113,6 +113,7 @@ import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.player.R as PlayerR
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -177,11 +178,11 @@ fun FullPlayer(
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         LiquidIconButton(
                             icon = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.player_collapse),
+                            contentDescription = stringResource(PlayerR.string.player_collapse),
                             onClick = onCollapse,
                         )
                         Spacer(Modifier.weight(1f))
-                        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(R.string.car_mode), onClick = { carOpen = true })
+                        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(PlayerR.string.car_mode), onClick = { carOpen = true })
                     }
                 }
                 // La portada usa el espacio que sobra: el cuadrado más grande que cabe. Así los controles
@@ -213,7 +214,7 @@ fun FullPlayer(
                             ) {
                                 Artwork(
                                     model = current?.artworkUri,
-                                    contentDescription = stringResource(R.string.artwork_description),
+                                    contentDescription = stringResource(PlayerR.string.artwork_description),
                                     shape = shape,
                                     modifier = Modifier.matchParentSize(),
                                 )
@@ -369,9 +370,9 @@ private fun PlayerDetails(
         // Indicador de calidad: "FLAC · 24-bit / 96 kHz · Hi-Res".
         val error = state.error
         val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
-        val conversion = stringResource(R.string.quality_possible_conversion).takeIf { authenticity?.result?.suspicious == true }
+        val conversion = stringResource(PlayerR.string.quality_possible_conversion).takeIf { authenticity?.result?.suspicious == true }
         val caption = if (error != null) errorMessage(error) else joinSubtitle(qualityDescription(track, state.format), conversion)
-        val qualityHint = stringResource(R.string.quality_tap_hint)
+        val qualityHint = stringResource(PlayerR.string.quality_tap_hint)
         Text(
             text = caption.orEmpty(),
             style = MaterialTheme.typography.labelMedium,
@@ -401,12 +402,12 @@ private fun PlayerDetails(
         Spacer(Modifier.height(12.dp))
         // Cola, letra, temporizador y velocidad: botones compactos para que quepan en cualquier ancho.
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_up_next), onClick = onOpenQueue)
-            LiquidIconButton(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), onClick = onToggleLyrics)
+            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(PlayerR.string.player_up_next), onClick = onOpenQueue)
+            LiquidIconButton(Icons.Rounded.Lyrics, stringResource(PlayerR.string.player_lyrics), onClick = onToggleLyrics)
             if (!LocalEcoMode.current) VisualizerButton(visualizer)
             LiquidIconButton(
                 icon = if (state.sleepTimer != null) Icons.Rounded.Bedtime else Icons.Outlined.Bedtime,
-                contentDescription = state.sleepTimer?.let { sleepStatus(it) } ?: stringResource(R.string.player_sleep_timer),
+                contentDescription = state.sleepTimer?.let { sleepStatus(it) } ?: stringResource(PlayerR.string.player_sleep_timer),
                 onClick = onOpenTimer,
             )
             LiquidButton(onClick = onOpenSpeed) {
@@ -421,9 +422,9 @@ private fun PlayerDetails(
 private fun FeedbackButtons(feedback: Feedback?, onLike: () -> Unit, onDislike: () -> Unit) {
     IconToggleButton(checked = feedback == Feedback.DISLIKE, onCheckedChange = { onDislike() }) {
         if (feedback == Feedback.DISLIKE) {
-            Icon(Icons.Rounded.ThumbDown, stringResource(R.string.action_dislike))
+            Icon(Icons.Rounded.ThumbDown, stringResource(PlayerR.string.action_dislike))
         } else {
-            Icon(Icons.Outlined.ThumbDown, stringResource(R.string.action_dislike))
+            Icon(Icons.Outlined.ThumbDown, stringResource(PlayerR.string.action_dislike))
         }
     }
     IconToggleButton(checked = feedback == Feedback.LIKE, onCheckedChange = { onLike() }) {
@@ -441,7 +442,7 @@ private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit
     // Mientras se arrastra se muestra la posición del dedo, no la del reproductor.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: progress.fraction
-    val seekLabel = stringResource(R.string.player_seek)
+    val seekLabel = stringResource(PlayerR.string.player_seek)
     MinimalSlider(
         value = fraction,
         onValueChange = { dragging = it },
@@ -486,12 +487,12 @@ private fun Controls(
         IconButton(onClick = onShuffle) {
             Icon(
                 Icons.Rounded.Shuffle,
-                stringResource(if (shuffle) R.string.player_shuffle_on else R.string.player_shuffle_off),
+                stringResource(if (shuffle) PlayerR.string.player_shuffle_on else PlayerR.string.player_shuffle_off),
                 tint = if (shuffle) active else inactive,
             )
         }
         IconButton(onClick = onPrevious, modifier = Modifier.size(CONTROL_SIZE)) {
-            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), Modifier.size(ICON_SIZE))
+            Icon(Icons.Rounded.SkipPrevious, stringResource(PlayerR.string.player_previous), Modifier.size(ICON_SIZE))
         }
         FilledIconButton(
             onClick = onPlayPause,
@@ -503,20 +504,20 @@ private fun Controls(
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.surface) {
                 if (isPlaying) {
-                    Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause), Modifier.size(ICON_SIZE))
+                    Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause), Modifier.size(ICON_SIZE))
                 } else {
-                    Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play), Modifier.size(ICON_SIZE))
+                    Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play), Modifier.size(ICON_SIZE))
                 }
             }
         }
         IconButton(onClick = onNext, enabled = hasNext, modifier = Modifier.size(CONTROL_SIZE)) {
-            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(ICON_SIZE))
+            Icon(Icons.Rounded.SkipNext, stringResource(PlayerR.string.player_next), Modifier.size(ICON_SIZE))
         }
         IconButton(onClick = onRepeat) {
             when (repeat) {
-                RepeatMode.OFF -> Icon(Icons.Rounded.Repeat, stringResource(R.string.player_repeat_off), tint = inactive)
-                RepeatMode.ALL -> Icon(Icons.Rounded.Repeat, stringResource(R.string.player_repeat_all), tint = active)
-                RepeatMode.ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(R.string.player_repeat_one), tint = active)
+                RepeatMode.OFF -> Icon(Icons.Rounded.Repeat, stringResource(PlayerR.string.player_repeat_off), tint = inactive)
+                RepeatMode.ALL -> Icon(Icons.Rounded.Repeat, stringResource(PlayerR.string.player_repeat_all), tint = active)
+                RepeatMode.ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(PlayerR.string.player_repeat_one), tint = active)
             }
         }
     }

@@ -31,6 +31,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
+import dev.angel.sonora.engine.video.VideoPlayerHolder
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 

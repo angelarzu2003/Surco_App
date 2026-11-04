@@ -45,7 +45,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.engine.video.VideoPlayerHolder
+import dev.angel.sonora.feature.video.R
 import kotlinx.coroutines.delay
 
 /**

@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Mood
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.MediaCard
@@ -34,6 +33,7 @@ import dev.angel.sonora.core.ui.format.moodLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.home.R
 
 /** Chips de estado de ánimo arriba de Inicio, como en YouTube Music. */
 @Composable

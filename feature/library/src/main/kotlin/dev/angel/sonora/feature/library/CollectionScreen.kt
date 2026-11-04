@@ -68,6 +68,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.library.R as LibraryR
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -76,7 +77,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun CollectionRoute(onBack: () -> Unit, viewModel: CollectionViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val title = state.title ?: when (state.type) {
-        CollectionType.LIKED -> stringResource(R.string.library_liked_songs)
+        CollectionType.LIKED -> stringResource(LibraryR.string.library_liked_songs)
         CollectionType.ARTIST -> stringResource(R.string.unknown_artist)
         else -> stringResource(R.string.unknown_album)
     }

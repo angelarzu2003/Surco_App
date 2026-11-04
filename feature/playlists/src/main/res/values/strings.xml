@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_undo">Deshacer</string>
+    <string name="action_delete_playlist">Eliminar lista</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_remove_from_playlist">Quitar de la lista</string>
+    <string name="action_add_anyway">Agregar de todos modos</string>
+    <string name="action_add_only_new">Agregar solo las nuevas</string>
+    <string name="playlist_edit">Editar lista</string>
+    <string name="playlist_deleted">Se eliminó “%s”</string>
+    <string name="playlist_entry_removed">Se quitó “%s”</string>
+    <string name="playlist_empty">Lista vacía. Agrega canciones desde su menú ⋮.</string>
+    <string name="playlist_save_to">Guardar en lista</string>
+    <string name="playlist_change_cover">Cambiar portada</string>
+    <string name="playlist_remove_cover">Quitar portada</string>
+    <string name="playlist_cover_failed">No se pudo usar esa imagen</string>
+    <string name="playlist_duplicates_title">Ya está en la lista</string>
+    <plurals name="playlist_added">
+        <item quantity="one">Se agregó %1$d canción a “%2$s”</item>
+        <item quantity="many">Se agregaron %1$d canciones a “%2$s”</item>
+        <item quantity="other">Se agregaron %1$d canciones a “%2$s”</item>
+    </plurals>
+    <plurals name="playlist_duplicates_message">
+        <item quantity="one">%1$d canción ya está en “%2$s”.</item>
+        <item quantity="many">%1$d canciones ya están en “%2$s”.</item>
+        <item quantity="other">%1$d canciones ya están en “%2$s”.</item>
+    </plurals>
+    <string name="playlist_export">Exportar como %1$s</string>
+    <string name="playlist_exported">Lista exportada (%1$d canciones)</string>
+    <string name="playlist_export_failed">No se pudo guardar el archivo</string>
+    <string name="playlist_refresh">Actualizar desde el enlace</string>
+    <string name="playlist_refreshed">Lista al día: %d canciones nuevas</string>
+    <string name="playlist_up_to_date">La lista ya estaba al día</string>
+    <string name="playlist_remove_duplicates">Quitar repetidas</string>
+    <string name="playlist_duplicates_removed">Se quitaron %d repetidas</string>
+    <string name="playlist_no_duplicates">La lista no tiene repetidas</string>
+</resources>

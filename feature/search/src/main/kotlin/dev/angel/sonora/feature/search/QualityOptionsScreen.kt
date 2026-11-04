@@ -52,6 +52,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.search.R as SearchR
 
 /**
  * "Buscar canción y opciones de calidad" del plan: todas las versiones encontradas, la mejor arriba y resaltada,
@@ -68,7 +69,7 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
             SonoraTopBar(
                 title = {
                     Column {
-                        Text(stringResource(R.string.options_title))
+                        Text(stringResource(SearchR.string.options_title))
                         Text(
                             joinSubtitle(state.title, state.artist),
                             style = MaterialTheme.typography.bodySmall,
@@ -89,7 +90,7 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
             // Buscar en todas las fuentes tarda unos segundos: el texto dice qué está pasando.
             options == null -> Column(Modifier.fillMaxSize().padding(padding)) {
                 Text(
-                    stringResource(R.string.options_searching),
+                    stringResource(SearchR.string.options_searching),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
@@ -98,8 +99,8 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
 
             options.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.SearchOff,
-                title = stringResource(R.string.options_title),
-                message = stringResource(if (state.offline) R.string.options_offline else R.string.options_empty),
+                title = stringResource(SearchR.string.options_title),
+                message = stringResource(if (state.offline) SearchR.string.options_offline else SearchR.string.options_empty),
                 modifier = Modifier.padding(padding),
             )
 
@@ -114,7 +115,7 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (state.offline) {
-                    item { Text(stringResource(R.string.options_offline), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { Text(stringResource(SearchR.string.options_offline), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 itemsIndexed(options, key = { index, o -> "$index-${o.candidate.url}" }) { index, option ->
                     OptionRow(option, best = index == 0)
@@ -147,7 +148,7 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (best) {
                 Text(
-                    stringResource(R.string.options_best),
+                    stringResource(SearchR.string.options_best),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -156,7 +157,7 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
             Text(
                 joinSubtitle(
                     qualityLevelLabel(candidate.quality),
-                    option.remote?.let { sourceLabel(it.source) } ?: stringResource(R.string.options_on_phone),
+                    option.remote?.let { sourceLabel(it.source) } ?: stringResource(SearchR.string.options_on_phone),
                     option.title.takeIf { option.remote != null },
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -167,7 +168,7 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
             // LDAC/LHDC no son archivos: es cómo viaja el audio a los audífonos. Una fuente sin pérdida los aprovecha.
             if (candidate.codec.isLossless) {
                 Text(
-                    stringResource(R.string.options_ldac),
+                    stringResource(SearchR.string.options_ldac),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
@@ -185,7 +186,7 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
                 Box(Modifier.padding(top = 4.dp)) {
                     Text(
                         stringResource(
-                            if (option.sizeEstimated) R.string.options_size_estimated else R.string.options_size,
+                            if (option.sizeEstimated) SearchR.string.options_size_estimated else SearchR.string.options_size,
                             formatMegabytes(bytes),
                         ),
                         style = MaterialTheme.typography.labelSmall,

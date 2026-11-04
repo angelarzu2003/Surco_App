@@ -91,6 +91,7 @@ import dev.angel.sonora.core.ui.glass.TAB_CONTENT_MS
 import dev.angel.sonora.core.ui.glass.tabContentTransform
 import dev.angel.sonora.core.ui.navigation.fadeWithoutLayer
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.library.R as LibraryR
 import kotlin.math.sign
 import kotlinx.coroutines.launch
 
@@ -109,9 +110,9 @@ fun LibraryRoute(
     var creating by rememberSaveable { mutableStateOf(false) }
     val messenger = LocalMessenger.current
     val scope = rememberCoroutineScope()
-    val importedText = stringResource(R.string.playlist_imported)
-    val importFailedText = stringResource(R.string.playlist_import_failed)
-    val importedName = stringResource(R.string.playlist_imported_default_name)
+    val importedText = stringResource(LibraryR.string.playlist_imported)
+    val importFailedText = stringResource(LibraryR.string.playlist_import_failed)
+    val importedName = stringResource(LibraryR.string.playlist_imported_default_name)
     // Selector de documentos: la app solo recibe permiso para el archivo elegido.
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -265,7 +266,7 @@ private fun LibraryTopBar(
             if (showGridToggle) {
                 LiquidIconButton(
                     icon = if (grid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
-                    contentDescription = stringResource(if (grid) R.string.action_list_view else R.string.action_grid_view),
+                    contentDescription = stringResource(if (grid) LibraryR.string.action_list_view else LibraryR.string.action_grid_view),
                     onClick = onToggleGrid,
                 )
             }
@@ -283,7 +284,7 @@ private fun SelectionTopBar(selected: List<Track>, onClear: () -> Unit) {
         navigationIcon = {
             LiquidIconButton(Icons.Rounded.Close, stringResource(R.string.action_close), onClick = onClear)
         },
-        title = { Text(pluralStringResource(R.plurals.count_selected, selected.size, selected.size)) },
+        title = { Text(pluralStringResource(LibraryR.plurals.count_selected, selected.size, selected.size)) },
         actions = {
             LiquidIconButton(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), onClick = {
                 actions.playNext(selected)
@@ -319,8 +320,8 @@ private val LibraryTab.label: Int
         LibraryTab.SONGS -> R.string.library_songs
         LibraryTab.ALBUMS -> R.string.library_albums
         LibraryTab.ARTISTS -> R.string.library_artists
-        LibraryTab.GENRES -> R.string.library_genres
-        LibraryTab.FOLDERS -> R.string.library_folders
+        LibraryTab.GENRES -> LibraryR.string.library_genres
+        LibraryTab.FOLDERS -> LibraryR.string.library_folders
     }
 
 @Composable
@@ -332,7 +333,7 @@ private fun Loading() {
 private fun EmptyTab() {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(
-            text = stringResource(R.string.library_empty),
+            text = stringResource(LibraryR.string.library_empty),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -360,11 +361,11 @@ private fun PlaylistsTab(
             Box {
                 TextButton(onClick = { importMenu = true }) {
                     Icon(Icons.Rounded.FileOpen, contentDescription = null)
-                    Text(stringResource(R.string.playlist_import), modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(LibraryR.string.playlist_import), modifier = Modifier.padding(start = 8.dp))
                 }
                 DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.playlist_import_link)) },
+                        text = { Text(stringResource(LibraryR.string.playlist_import_link)) },
                         leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
                         onClick = {
                             importMenu = false
@@ -372,7 +373,7 @@ private fun PlaylistsTab(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.playlist_import_file)) },
+                        text = { Text(stringResource(LibraryR.string.playlist_import_file)) },
                         leadingIcon = { Icon(Icons.Rounded.FileOpen, contentDescription = null) },
                         onClick = {
                             importMenu = false
@@ -382,7 +383,7 @@ private fun PlaylistsTab(
                 }
             }
         }
-        val liked = GroupItem(LIKED_KEY, stringResource(R.string.library_liked_songs), null, null, liked = true)
+        val liked = GroupItem(LIKED_KEY, stringResource(LibraryR.string.library_liked_songs), null, null, liked = true)
         val items = listOf(liked) + playlists.map {
             GroupItem(it.id.value.toString(), it.name, songCount(it.trackCount), it.artwork.firstOrNull(), collage = it.artwork)
         }
@@ -411,7 +412,7 @@ private fun SongsTab(
         item(key = "sort") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SortRow(sort, onSort)
-                GlassChip(selected = hiResOnly, onClick = onToggleHiRes, label = stringResource(R.string.filter_hi_res))
+                GlassChip(selected = hiResOnly, onClick = onToggleHiRes, label = stringResource(LibraryR.string.filter_hi_res))
             }
         }
         items(count = songs.itemCount, key = songs.itemKey { it.id.value }) { index ->
@@ -435,7 +436,7 @@ private fun SortRow(sort: TrackSort, onSort: (TrackSort) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.padding(horizontal = 8.dp)) {
         TextButton(onClick = { open = true }) {
-            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(R.string.action_sort))
+            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(LibraryR.string.action_sort))
             Text(stringResource(sort.label), modifier = Modifier.padding(start = 8.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -454,9 +455,9 @@ private fun SortRow(sort: TrackSort, onSort: (TrackSort) -> Unit) {
 
 private val TrackSort.label: Int
     get() = when (this) {
-        TrackSort.TITLE -> R.string.sort_title
-        TrackSort.RECENTLY_ADDED -> R.string.sort_recently_added
-        TrackSort.MOST_PLAYED -> R.string.sort_most_played
+        TrackSort.TITLE -> LibraryR.string.sort_title
+        TrackSort.RECENTLY_ADDED -> LibraryR.string.sort_recently_added
+        TrackSort.MOST_PLAYED -> LibraryR.string.sort_most_played
     }
 
 internal data class GroupItem(

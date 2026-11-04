@@ -53,6 +53,7 @@ import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.theme.Hsl
 import dev.angel.sonora.core.ui.theme.PastelColors
 import dev.angel.sonora.core.ui.theme.PastelPresets
+import dev.angel.sonora.feature.settings.R as SettingsR
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -65,7 +66,7 @@ internal fun PalettePicker(selected: String, customColor: Int?, onSelect: (Strin
     var choosingColor by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
-            stringResource(R.string.settings_palette),
+            stringResource(SettingsR.string.settings_palette),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
@@ -81,7 +82,10 @@ internal fun PalettePicker(selected: String, customColor: Int?, onSelect: (Strin
                     }
                 }
             }
-            PaletteOption(stringResource(R.string.palette_custom), selected == PastelPresets.CUSTOM, onClick = { choosingColor = true }) {
+            PaletteOption(stringResource(SettingsR.string.palette_custom), selected == PastelPresets.CUSTOM, onClick = {
+                choosingColor =
+                    true
+            }) {
                 Box(Modifier.size(DOT_SIZE).background(Brush.sweepGradient(HUES), CircleShape))
             }
         }
@@ -143,11 +147,11 @@ private fun ColorWheelDialog(initial: Color, onDismiss: () -> Unit, onConfirm: (
     var lightness by remember { mutableFloatStateOf(start.lightness.coerceIn(MIN_LIGHTNESS, MAX_LIGHTNESS)) }
     val chosen = Hsl(hue, saturation, lightness).color
     val preview = remember(chosen) { PastelColors.fromCustom(chosen).scheme }
-    val wheelLabel = stringResource(R.string.palette_wheel)
+    val wheelLabel = stringResource(SettingsR.string.palette_wheel)
 
     SonoraDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.palette_custom_title)) },
+        title = { Text(stringResource(SettingsR.string.palette_custom_title)) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ColorWheel(
@@ -159,7 +163,7 @@ private fun ColorWheelDialog(initial: Color, onDismiss: () -> Unit, onConfirm: (
                     },
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription = wheelLabel },
                 )
-                Text(stringResource(R.string.palette_intensity), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(SettingsR.string.palette_intensity), style = MaterialTheme.typography.labelLarge)
                 Slider(value = lightness, onValueChange = { lightness = it }, valueRange = MIN_LIGHTNESS..MAX_LIGHTNESS)
                 // Cómo queda: fondo, vidrio, acento y acompañante.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +173,7 @@ private fun ColorWheelDialog(initial: Color, onDismiss: () -> Unit, onConfirm: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(chosen) }) { Text(stringResource(R.string.action_apply)) } },
+        confirmButton = { TextButton(onClick = { onConfirm(chosen) }) { Text(stringResource(SettingsR.string.action_apply)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

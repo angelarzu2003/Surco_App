@@ -26,12 +26,8 @@ internal fun MacrobenchmarkScope.waitForHome() {
 /** Lo que más se usa: desplazar Inicio, abrir Biblioteca, Descargas y Ajustes, y volver. */
 internal fun MacrobenchmarkScope.browse() {
     waitForHome()
-    device.findObject(By.scrollable(true))?.let { list ->
-        list.setGestureMargin(device.displayWidth / GESTURE_MARGIN_DIVISOR)
-        list.fling(Direction.DOWN)
-        device.waitForIdle()
-        list.fling(Direction.UP)
-    }
+    flingList(Direction.DOWN)
+    flingList(Direction.UP)
     listOf("Library|Biblioteca", "Downloads|Descargas", "Explore|Explorar", "Home|Inicio").forEach { tab ->
         device.findObject(By.text(Pattern.compile(tab)))?.click()
         device.waitForIdle()
@@ -64,6 +60,56 @@ internal fun MacrobenchmarkScope.openSubscreens() {
     tap("Home|Inicio")
 }
 
+/** La primera vez la app ofrece recuperar un respaldo: se empieza de cero para medir la app vacía de diálogos. */
+internal fun MacrobenchmarkScope.dismissFirstRun() {
+    device.wait(Until.findObject(By.text(Pattern.compile("Start fresh|Empezar de cero"))), FIRST_RUN_WAIT_MS)?.click()
+    device.waitForIdle()
+}
+
+/** Ajustes → Rendimiento: elige el modo ([label] en inglés o español) y vuelve a Inicio. */
+internal fun MacrobenchmarkScope.setPerformance(label: String) {
+    tapDescription("Settings|Ajustes")
+    val target = By.text(Pattern.compile(label))
+    device.wait(Until.hasObject(By.scrollable(true)), TAP_WAIT_MS)
+    // Ajustes se recompone mientras baja: se busca la lista otra vez en cada paso en vez de seguir un nodo viejo.
+    repeat(SETTINGS_SCROLLS) {
+        if (device.hasObject(target)) return@repeat
+        try {
+            device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, SCROLL_PERCENT)
+        } catch (_: StaleObjectException) {
+            device.waitForIdle()
+        }
+    }
+    tapWhenReady(target)
+    device.pressBack()
+    device.waitForIdle()
+}
+
+/** Biblioteca → Canciones. */
+internal fun MacrobenchmarkScope.openSongs() {
+    tap("Library|Biblioteca")
+    tap("Songs|Canciones")
+    device.wait(Until.hasObject(By.scrollable(true)), TAP_WAIT_MS)
+}
+
+/**
+ * Desliza la lista principal (la más alta: en Biblioteca la fila de pestañas también se desplaza, de lado). Inicio se
+ * recompone mientras carga y el nodo puede quedar viejo: se busca otra vez y se reintenta.
+ */
+internal fun MacrobenchmarkScope.flingList(direction: Direction) {
+    repeat(TAP_ATTEMPTS) {
+        try {
+            val list = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: return
+            list.setGestureMargin(device.displayWidth / GESTURE_MARGIN_DIVISOR)
+            list.fling(direction)
+            device.waitForIdle()
+            return
+        } catch (_: StaleObjectException) {
+            device.waitForIdle()
+        }
+    }
+}
+
 private fun MacrobenchmarkScope.tap(text: String) = tapWhenReady(By.text(Pattern.compile(text)))
 
 private fun MacrobenchmarkScope.tapDescription(description: String) = tapWhenReady(By.desc(Pattern.compile(description)))
@@ -82,5 +128,8 @@ private fun MacrobenchmarkScope.tapWhenReady(selector: BySelector) {
 }
 
 private const val TAP_ATTEMPTS = 3
+private const val SETTINGS_SCROLLS = 12
+private const val SCROLL_PERCENT = 0.8f
+private const val FIRST_RUN_WAIT_MS = 4_000L
 private const val TAP_WAIT_MS = 5_000L
 private const val GESTURE_MARGIN_DIVISOR = 5

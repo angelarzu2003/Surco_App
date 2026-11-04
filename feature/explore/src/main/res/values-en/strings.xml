@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="explore_genres">Genres and moods</string>
+    <string name="explore_trending">Trending on %s</string>
+    <string name="explore_no_sources">No online sources are enabled. Turn them on in Settings → Online sources.</string>
+    <string name="explore_error">Couldn’t load. Check your connection.</string>
+    <string name="explore_offline">You’re offline. Explore comes back on its own when the connection returns.</string>
+</resources>

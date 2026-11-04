@@ -67,6 +67,7 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.search.R as SearchR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +100,7 @@ fun SearchRoute(
                     TextField(
                         value = query,
                         onValueChange = viewModel::onQueryChange,
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
+                        placeholder = { Text(stringResource(SearchR.string.search_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
@@ -146,7 +147,7 @@ fun SearchRoute(
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
-                        text = stringResource(R.string.search_no_results, query),
+                        text = stringResource(SearchR.string.search_no_results, query),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -174,12 +175,12 @@ private fun FilterChips(selected: SearchFilter, onSelect: (SearchFilter) -> Unit
 
 private val SearchFilter.label: Int
     get() = when (this) {
-        SearchFilter.ALL -> R.string.filter_all
+        SearchFilter.ALL -> SearchR.string.filter_all
         SearchFilter.SONGS -> R.string.library_songs
         SearchFilter.ALBUMS -> R.string.library_albums
         SearchFilter.ARTISTS -> R.string.library_artists
         SearchFilter.PLAYLISTS -> R.string.library_playlists
-        SearchFilter.ONLINE -> R.string.filter_online
+        SearchFilter.ONLINE -> SearchR.string.filter_online
     }
 
 @Composable
@@ -271,14 +272,22 @@ private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActio
         }
     }
     when {
-        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(R.string.search_offline), onRetry) }
+        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(SearchR.string.search_offline), onRetry) }
 
         online.loading -> item(key = "online_loading") {
             DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } }
         }
 
         online.results.failed.isNotEmpty() -> item(key = "online_failed") {
-            OnlineNote(stringResource(R.string.search_online_failed, online.results.failed.map { sourceLabel(it) }.joinToString()), onRetry)
+            OnlineNote(
+                stringResource(
+                    SearchR.string.search_online_failed,
+                    online.results.failed.map {
+                        sourceLabel(it)
+                    }.joinToString(),
+                ),
+                onRetry,
+            )
         }
     }
 }

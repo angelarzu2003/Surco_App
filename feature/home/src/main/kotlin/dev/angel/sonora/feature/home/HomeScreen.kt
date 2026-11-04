@@ -62,6 +62,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.home.R as HomeR
 import dev.angel.sonora.feature.home.recap.RecapCard
 
 @Composable
@@ -126,8 +127,8 @@ fun HomeScreen(
 
             state.isEmpty -> EmptyState(
                 icon = Icons.Rounded.LibraryMusic,
-                title = stringResource(R.string.home_empty_title),
-                message = stringResource(R.string.home_empty_message),
+                title = stringResource(HomeR.string.home_empty_title),
+                message = stringResource(HomeR.string.home_empty_message),
                 modifier = Modifier.padding(padding),
                 action = {
                     if (state.scanning) {
@@ -166,7 +167,7 @@ private fun HomeContent(
         if (recs.fromPhone && forYou != null) {
             item(key = "from_phone") {
                 Text(
-                    text = stringResource(R.string.home_recommendations_from_phone),
+                    text = stringResource(HomeR.string.home_recommendations_from_phone),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp),
@@ -180,13 +181,13 @@ private fun HomeContent(
             }
         } else if (state.quickPicks.isNotEmpty() && !canStream) {
             item(key = "quick_picks") {
-                SectionHeader(stringResource(R.string.home_quick_picks))
+                SectionHeader(stringResource(HomeR.string.home_quick_picks))
                 QuickPicks(state.quickPicks) { index -> actions.play(state.quickPicks, index) }
             }
         }
         if (recs.clusterMixes.isNotEmpty()) {
             item(key = "mixes") {
-                SectionHeader(stringResource(R.string.home_your_mixes))
+                SectionHeader(stringResource(HomeR.string.home_your_mixes))
                 MixCarousel(recs.clusterMixes) { mix -> actions.playRecommended(mix.tracks) }
             }
         }
@@ -200,7 +201,7 @@ private fun HomeContent(
             // Ya hay escuchas: el resumen tiene algo que contar.
             item(key = "recap") { RecapCard(onOpenRecap) }
             item(key = "listen_again") {
-                SectionHeader(stringResource(R.string.home_listen_again))
+                SectionHeader(stringResource(HomeR.string.home_listen_again))
                 TrackCarousel(state.listenAgain) { index -> actions.play(state.listenAgain, index) }
             }
         }
@@ -212,13 +213,13 @@ private fun HomeContent(
         }
         if (state.playlists.isNotEmpty()) {
             item(key = "playlists") {
-                SectionHeader(stringResource(R.string.home_your_playlists))
+                SectionHeader(stringResource(HomeR.string.home_your_playlists))
                 PlaylistCarousel(state.playlists, onOpenPlaylist)
             }
         }
         if (state.recentlyAdded.isNotEmpty()) {
             item(key = "recently_added") {
-                SectionHeader(stringResource(R.string.home_recently_added))
+                SectionHeader(stringResource(HomeR.string.home_recently_added))
                 TrackCarousel(state.recentlyAdded) { index -> actions.play(state.recentlyAdded, index) }
             }
         }

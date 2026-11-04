@@ -41,6 +41,7 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.settings.R as SettingsR
 import java.text.DecimalFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,11 +53,11 @@ fun EqualizerRoute(onBack: () -> Unit, viewModel: EqualizerViewModel = hiltViewM
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.settings_equalizer)) },
+                title = { Text(stringResource(SettingsR.string.settings_equalizer)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
-                actions = { TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.eq_reset)) } },
+                actions = { TextButton(onClick = viewModel::reset) { Text(stringResource(SettingsR.string.eq_reset)) } },
             )
         },
     ) { padding ->
@@ -68,7 +69,7 @@ fun EqualizerRoute(onBack: () -> Unit, viewModel: EqualizerViewModel = hiltViewM
             item {
                 GlassCard {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.eq_enabled)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.eq_enabled)) },
                         trailingContent = { Switch(checked = audio.equalizerEnabled, onCheckedChange = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setEnabled(!audio.equalizerEnabled) },
@@ -87,7 +88,7 @@ fun EqualizerRoute(onBack: () -> Unit, viewModel: EqualizerViewModel = hiltViewM
                 GlassCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         // La preamplificación tiene un nombre largo: va como título sobre su barra.
-                        Text(stringResource(R.string.eq_preamp), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(SettingsR.string.eq_preamp), style = MaterialTheme.typography.labelLarge)
                         GainRow(
                             "",
                             audio.preampDb,
@@ -112,7 +113,7 @@ fun EqualizerRoute(onBack: () -> Unit, viewModel: EqualizerViewModel = hiltViewM
             }
             item {
                 Text(
-                    stringResource(R.string.eq_hint),
+                    stringResource(SettingsR.string.eq_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
@@ -128,7 +129,7 @@ private fun GainRow(label: String, value: Float, range: ClosedFloatingPointRange
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(LABEL_WIDTH))
         MinimalSlider(value = value, onValueChange = onChange, valueRange = range, enabled = enabled, modifier = Modifier.weight(1f))
         Text(
-            stringResource(R.string.eq_db, DB_FORMAT.format(value)),
+            stringResource(SettingsR.string.eq_db, DB_FORMAT.format(value)),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(VALUE_WIDTH).padding(start = 8.dp),
@@ -138,22 +139,22 @@ private fun GainRow(label: String, value: Float, range: ClosedFloatingPointRange
 
 @Composable
 private fun bandLabel(hz: Int): String = if (hz >= HZ_PER_KHZ) {
-    stringResource(R.string.eq_band_khz, DecimalFormat("0.#").format(hz / HZ_PER_KHZ.toDouble()))
+    stringResource(SettingsR.string.eq_band_khz, DecimalFormat("0.#").format(hz / HZ_PER_KHZ.toDouble()))
 } else {
-    stringResource(R.string.eq_band_hz, hz.toString())
+    stringResource(SettingsR.string.eq_band_hz, hz.toString())
 }
 
 private val EqPreset.label: Int
     get() = when (this) {
-        EqPreset.FLAT -> R.string.eq_flat
-        EqPreset.BASS -> R.string.eq_bass
-        EqPreset.TREBLE -> R.string.eq_treble
-        EqPreset.VOCAL -> R.string.eq_vocal
-        EqPreset.ROCK -> R.string.eq_rock
-        EqPreset.ELECTRONIC -> R.string.eq_electronic
-        EqPreset.ACOUSTIC -> R.string.eq_acoustic
-        EqPreset.CLASSICAL -> R.string.eq_classical
-        EqPreset.CUSTOM -> R.string.eq_custom
+        EqPreset.FLAT -> SettingsR.string.eq_flat
+        EqPreset.BASS -> SettingsR.string.eq_bass
+        EqPreset.TREBLE -> SettingsR.string.eq_treble
+        EqPreset.VOCAL -> SettingsR.string.eq_vocal
+        EqPreset.ROCK -> SettingsR.string.eq_rock
+        EqPreset.ELECTRONIC -> SettingsR.string.eq_electronic
+        EqPreset.ACOUSTIC -> SettingsR.string.eq_acoustic
+        EqPreset.CLASSICAL -> SettingsR.string.eq_classical
+        EqPreset.CUSTOM -> SettingsR.string.eq_custom
     }
 
 private val DB_FORMAT = DecimalFormat("+0.#;-0.#")

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_quick_picks">Quick picks</string>
+    <string name="home_listen_again">Listen again</string>
+    <string name="home_recently_added">Recently added</string>
+    <string name="home_your_playlists">Your playlists</string>
+    <string name="home_empty_title">No music yet</string>
+    <string name="home_empty_message">Search for music online, or give access to your music in Library → Folders.</string>
+    <string name="home_your_mixes">Your mixes</string>
+    <string name="home_recommendations_from_phone">Can’t reach the catalogs: music from your phone for now.</string>
+    <string name="home_play_all">Play all</string>
+    <string name="mood_empty">Analyze your library in Settings → Your data to use moods</string>
+    <string name="home_onboarding_title">Tell us what you like</string>
+    <string name="home_onboarding_message">Pick a few artists and genres for your first recommendations.</string>
+    <string name="home_onboarding_action">Choose</string>
+    <string name="onboarding_title">Your taste</string>
+    <string name="onboarding_artists">Artists</string>
+    <string name="onboarding_genres">Genres</string>
+    <string name="onboarding_add_artist">Add an artist</string>
+    <string name="onboarding_hint">Pick 3 to 5. You can change this in Settings → Your data.</string>
+    <string name="onboarding_save">Done</string>
+    <string name="onboarding_skip">Skip</string>
+    <plurals name="recap_minutes">
+        <item quantity="one">minute listened</item>
+        <item quantity="other">minutes listened</item>
+    </plurals>
+    <plurals name="recap_new_songs_value">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="recap_title">Your recap</string>
+    <string name="recap_card_message">What you played most in %1$s, ready to share</string>
+    <string name="recap_brand">Sonora · Your recap</string>
+    <string name="recap_plays">Plays</string>
+    <string name="recap_songs">Songs</string>
+    <string name="recap_artists">Artists</string>
+    <string name="recap_top_artists">Top artists</string>
+    <string name="recap_top_songs">Top songs</string>
+    <string name="recap_top_genre">Genre</string>
+    <string name="recap_bpm">Average tempo</string>
+    <string name="recap_bpm_value">%1$d BPM</string>
+    <string name="recap_favorite_hour">Favourite hour</string>
+    <string name="recap_discovery">Discovery</string>
+    <string name="recap_new_songs">New to you</string>
+    <string name="recap_share">Share image</string>
+    <string name="recap_empty_title">No recap yet</string>
+    <string name="recap_empty_message">Play a few songs to the end and your month and year will show up here.</string>
+    <string name="recap_period_empty">No full plays in this period.</string>
+</resources>

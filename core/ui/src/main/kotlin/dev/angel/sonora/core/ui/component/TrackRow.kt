@@ -135,7 +135,8 @@ private fun TrackRowLayout(
                 if (selected) this.selected = true
                 onMoreClick?.let { more -> customActions = listOf(CustomAccessibilityAction(moreLabel) { more().let { true } }) }
             }
-            .alpha(if (dimmed) DIMMED_ALPHA else 1f)
+            // Solo atenuada lleva capa propia: con alpha 1 cada fila de la lista sumaba una capa de dibujo sin efecto.
+            .then(if (dimmed) Modifier.alpha(DIMMED_ALPHA) else Modifier)
             .padding(start = Dimens.ScreenPadding, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

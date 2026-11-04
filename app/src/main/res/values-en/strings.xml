@@ -12,6 +12,10 @@
     <string name="tile_timer_off">Off</string>
     <string name="tile_timer_minutes">%d min</string>
     <string name="update_channel">Updates</string>
+    <string name="crash_title">Sonora closed unexpectedly</string>
+    <string name="crash_message">Do you want to share the report so it can be fixed? It only has the version, the phone model and the error; nothing about your music or playlists.</string>
+    <string name="crash_share">Share</string>
+    <string name="crash_discard">Discard</string>
     <string name="update_notification_title">Sonora %s available</string>
     <string name="update_notification_text">Tap to update</string>
 </resources>
