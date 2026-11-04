@@ -526,7 +526,9 @@ private fun Controls(
 }
 
 /**
- * Deslizar la portada cambia de canción: hacia la derecha la siguiente, hacia la izquierda la anterior. La portada
+ * Deslizar la portada cambia de canción: hacia la izquierda la siguiente, hacia la derecha la anterior (igual que el
+ * mini reproductor, el modo coche y las demás apps de música; antes iba al revés y, en la primera canción de la
+ * cola, deslizar a la izquierda volvía a empezar la misma). La portada
  * sigue al dedo; si no pasa del umbral (o no hay siguiente), regresa a su lugar. Al cambiar, sale por el lado del
  * gesto y la nueva entra por el contrario.
  */
@@ -545,8 +547,8 @@ private fun Modifier.swipeToChangeTrack(canGoNext: Boolean, onNext: () -> Unit, 
                     scope.launch {
                         val x = offset.value
                         val action = when {
-                            x > threshold && canGoNext -> next
-                            x < -threshold -> previous
+                            x < -threshold && canGoNext -> next
+                            x > threshold -> previous
                             else -> null
                         }
                         if (action == null) {

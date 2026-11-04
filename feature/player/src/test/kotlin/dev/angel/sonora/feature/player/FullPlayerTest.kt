@@ -86,7 +86,7 @@ class FullPlayerTest {
 
     @Test
     @Config(qualifiers = "es-w411dp-h891dp")
-    fun `swiping the cover right plays the next song and left the previous one`() {
+    fun `swiping the cover left plays the next song and right the previous one`() {
         // En la segunda de tres: hay anterior y siguiente.
         controller.setQueue(tracks + testTrack(3, title = "Faro"), currentIndex = 1)
         val viewModel =
@@ -95,12 +95,12 @@ class FullPlayerTest {
         compose.setContent { SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer) } }
 
         val cover = compose.onNodeWithTag(ARTWORK_TAG)
-        cover.performTouchInput { swipeRight() }
-        compose.waitForIdle()
         cover.performTouchInput { swipeLeft() }
         compose.waitForIdle()
+        cover.performTouchInput { swipeRight() }
+        compose.waitForIdle()
         // Un toque corto no cambia nada.
-        cover.performTouchInput { swipeRight(startX = centerX, endX = centerX + 20f) }
+        cover.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 20f) }
         compose.waitForIdle()
         assertEquals(listOf("skipNext", "playQueueItem(0)"), controller.calls)
     }
