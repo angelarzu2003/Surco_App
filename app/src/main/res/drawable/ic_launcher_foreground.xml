@@ -1,14 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Logo provisional: círculo de acento con un "play" y una onda. Cambiar aquí cuando haya logo definitivo. -->
+<!--
+  Logo "01 Surco" (Logos de la app de música.pdf): tres surcos de disco que se abren hacia abajo a la derecha, como una
+  espiral, y el punto naranja al centro. Colores del PDF: surcos #F2EDE4, punto #FF5A1F, fondo #141414
+  (ic_launcher_background). Todo cabe en la zona segura del ícono adaptable (radio 33 dp alrededor del centro).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Surco exterior: abierto a la derecha (de -27° a 28°). -->
     <path
-        android:fillColor="#FF4F7B"
-        android:pathData="M26,54a28,28 0,1 1,56 0a28,28 0,1 1,-56 0z" />
+        android:pathData="M73.16,44.24A21.5,21.5 0,1 0,72.98 64.09"
+        android:strokeWidth="4"
+        android:strokeColor="#F2EDE4"
+        android:strokeLineCap="round" />
+    <!-- Surco del medio: la abertura gira un poco hacia abajo (de -3° a 53°). -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M47,41L69,54L47,67Z" />
+        android:pathData="M69.08,53.21A15.1,15.1 0,1 0,63.09 66.06"
+        android:strokeWidth="4"
+        android:strokeColor="#F2EDE4"
+        android:strokeLineCap="round" />
+    <!-- Surco interior: la abertura queda abajo a la derecha (de 18° a 81°). -->
+    <path
+        android:pathData="M62.12,56.64A8.54,8.54 0,1 0,55.33 62.43"
+        android:strokeWidth="4"
+        android:strokeColor="#F2EDE4"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FF5A1F"
+        android:pathData="M51.56,54a2.44,2.44 0,1 1,4.88 0a2.44,2.44 0,1 1,-4.88 0z" />
 </vector>

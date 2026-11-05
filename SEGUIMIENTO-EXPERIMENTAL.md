@@ -5,7 +5,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 ## Lo esencial
 
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Sonora Exp", versión
-  `1.9.8-exp` (versionCode 198). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `1.9.9-exp` (versionCode 199). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 1.9.8 todavía **no se publicó** en Releases.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -35,6 +35,7 @@ Revisión completa: `gradlew ktlintCheck detekt testDebugUnitTest lintDebug`.
 | 1.9.7 | La cola ("A continuación") sube desde abajo siguiendo al dedo: se ve toda la animación, se puede detener o regresar a medio camino, y al soltar se abre o se cierra según la velocidad y la posición. Se cierra arrastrando hacia abajo, tocando arriba de ella o con "atrás". | `feature/player/.../QueuePanel.kt` (nuevo), `QueueList.kt` (antes `QueueSheet.kt`), `FullPlayer.kt` |
 | 1.9.8 | **Arreglos urgentes** (ver abajo). | ver abajo |
 | Calidad | ktlint, Detekt, la prueba del recomendador y Lint (ver abajo). | ver abajo |
+| 1.9.9 | Se trajo todo lo de `respaldo-experimental-local` (ver abajo) y el logo nuevo "01 Surco". | ver abajo |
 
 ### 1.9.8: arreglos urgentes
 
@@ -75,42 +76,42 @@ Se probó en el emulador (API 33), instalada encima de la 1.9.7:
   - Fuera una comprobación de versión que siempre era cierta (`GitHubUpdateNotice.kt`).
   - Se agregó `@ChecksSdkIntAtLeast` en `FileLibraryBackup.kt`.
 
+### 1.9.9: lo de la rama de respaldo y el logo
+
+Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya resolvían, se quedó lo de la 1.9.8: su
+`StreamProbe` para los planes B y C, y su permiso de notificaciones al sonar.
+
+- **Carpeta Sonora** (`core/data/.../backup/SonoraDataFolder.kt`).
+  - Los datos sobreviven a desinstalar, con el cuadro "Usar datos de usuario guardados" en `app/.../ui/RestoreOffer.kt`.
+  - Las descargas pueden ir en `Sonora/Descargas`.
+  - Se guardan también los gustos.
+- **Búsqueda.**
+  - Álbumes y artistas de YouTube Music (`engine/youtube/.../YouTubeMusicBrowser.kt`).
+  - Pantallas de álbum y artista en línea (`feature/search/.../OnlineAlbumScreen.kt`, `OnlineArtistScreen.kt`).
+  - Listas que contienen la canción.
+  - Sin audios cortos (`SongFilter`).
+- **Inicio.** "Selecciones rápidas" en columnas (`QuickPicks`) y "Acceso rápido" 3×3 con fijados
+  (`QuickAccessViewModel.kt`, `RoomQuickAccessRepository`).
+- **Reproductor.**
+  - Línea sin círculo, título chico, "Letra" con texto y la rayita (`PlayerQueuePanel.kt`).
+  - Dentro de la cola de la 1.9.7 (`QueueList.kt`): "Reproduciendo de…", Guardar, Descargar lo que falta y los filtros.
+- **Recomendaciones** sin entrevistas ni programas de TV (`Recommendable`). En Acceso rápido, sin canales de un solo video.
+- **Base de datos 13.** Los fijados de Acceso rápido entran como `AutoMigration(12, 13)`. La 11 se sigue saltando, y
+  `ForeignSchemaMigration` (11 → 13) los conserva.
+  - Probado en el emulador:
+    - la 1.9.1 sobre la 1.9.8 abre;
+    - la 1.9.8 sobre la 1.9.9 abre.
+- **Logo "01 Surco"** de `Logos de la app de música.pdf`.
+  - Vector en `drawable/ic_launcher_foreground.xml` y versión de un solo color en `ic_launcher_monochrome.xml` (íconos con
+    tema).
+  - Fondo `#141414`, también en la experimental, que antes era morada.
+  - La estable conserva el logo anterior hasta que se actualice.
+
 ## Pendiente
 
-### Lo que hay que traer de `respaldo-experimental-local` (está en la otra PC, no en GitHub)
+### Rama de respaldo
 
-Primero, en la PC que la tiene: `git push origin respaldo-experimental-local`. Luego hay que traer cada punto y
-acomodarlo a la 1.9.8:
-
-- **Carpeta Sonora.** Los datos sobreviven a desinstalar, con el cuadro "Usar datos de usuario guardados" y la opción de
-  guardar las descargas ahí.
-- **Búsqueda completa.**
-  - Álbumes y artistas de YouTube Music en sus pestañas.
-  - Pantalla del álbum con Guardar y Descargar.
-  - Listas que contienen la canción.
-  - Sin audios cortos.
-- **Inicio.**
-  - "Selecciones rápidas" en columnas de 4 que se deslizan.
-  - "Acceso rápido" en cuadrícula 3×3 con fijados.
-- **Reproductor.**
-  - Línea de avance sin círculo.
-  - Título y artista chicos.
-  - Botón "Letra" con texto y la rayita abajo.
-- **Dentro de la cola nueva de la 1.9.7.**
-  - "Reproduciendo de…".
-  - Guardar y "Descargar lo que falta".
-  - Filtros Todo / Conocida / Por descubrir.
-- **Recomendaciones más limpias.**
-  - Sin entrevistas, reacciones ni programas de TV.
-  - En Acceso rápido, sin canales que solo subieron un video.
-  - Los gustos de "Dinos qué te gusta" guardados en la carpeta Sonora.
-
-**Cuidado con la base de datos al unir.** La rama de respaldo usa la versión 11 para sus tablas nuevas, pero aquí la
-11 se saltó.
-- Sus cambios entran como **versión 13**: hay que subir `SonoraDatabase.VERSION` y agregar `AutoMigration(12, 13)`.
-- `ForeignSchemaMigration` lleva una base 11 directamente a la versión actual, así que los teléfonos con la 1.9.1
-  conservarán también las tablas y columnas de la otra rama que esta línea ya tenga.
-- `sonoraMigrations()` no se toca: la migración 10 → 12 se queda en 12.
+Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como referencia.
 
 ### Opcional (Lint)
 

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "01 Surco" en un solo color, para los íconos con tema (Android 13+): el sistema pinta todo con el color del tema. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M73.16,44.24A21.5,21.5 0,1 0,72.98 64.09"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M69.08,53.21A15.1,15.1 0,1 0,63.09 66.06"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M62.12,56.64A8.54,8.54 0,1 0,55.33 62.43"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51.56,54a2.44,2.44 0,1 1,4.88 0a2.44,2.44 0,1 1,-4.88 0z" />
+</vector>
