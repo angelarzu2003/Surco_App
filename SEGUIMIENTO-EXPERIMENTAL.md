@@ -173,6 +173,20 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 - La 2.0 en el teléfono: el nombre al instalar, el explorador de carpetas con la música real y que no salgan
   pódcasts en Selecciones rápidas durante unos días.
 
+### Pedidos nuevos (pendientes, sin tocar código todavía)
+
+- **Etiqueta "Opus · Baja" injusta.** `QualityClassifier` (`core/domain/.../model/AudioQuality.kt`) usa los mismos
+  umbrales para todo (<160 kbps Baja, 160–255 Estándar, ≥256 Alta), pensados para MP3. YouTube gratis da Opus de
+  ~128–160 kbps con VBR (promedio real 110–140), que suena como un MP3 de 256 o mejor, así que casi todo sale "Baja".
+  Propuesta: umbrales por códec; para Opus, ≥128 kbps = Alta y 96–127 = Estándar. Solo cambia la etiqueta, no el
+  audio. Sí es baja de verdad cuando entra un plan de respaldo con Opus de 50–70 kbps o con ahorro de datos.
+- **Pulir el filtro de "solo música".** En las recomendaciones salió "cindys Florida LLC", que es un comercial o
+  anuncio. Ideas: reconocer nombres de empresa en el título o canal (LLC, Inc, Corp, S.A. de C.V., Ltd, "official
+  store", "commercial", "anuncio", "promo", "spot", "advert"); exigir algo de señal musical a los "relacionados" de
+  YouTube (canal "- Topic", VEVO, que también aparezca en la búsqueda de música), o descartar los de muy pocas
+  vistas. Va en `Recommendable` (`engine/recommender/.../SongIdentity.kt`) y `NewPipeRelatedTracks.kt`; agregar el
+  caso a `OnlineCandidatesTest`.
+
 ## Notas del entorno
 
 En la PC donde se hizo esto (Windows, sin Rust ni NDK) fallan 7 de 451 pruebas, y no es por el código:
