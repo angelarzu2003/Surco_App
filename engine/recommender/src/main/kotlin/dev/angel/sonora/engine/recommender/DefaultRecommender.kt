@@ -106,7 +106,7 @@ class DefaultRecommender @Inject internal constructor(
             val needsOnboarding = !settings.settings.first().recommendations.onboardingDone && !model.hasProfile
             // Al abrir la app, Inicio no espera a internet (cada fuente puede tardar segundos): lo último recomendado.
             if (home.value == null && network.canStream.value) {
-                MixBuilder(model, weights, config, externalOnly = true).lastServed()?.let { last ->
+                MixBuilder(model, weights, config, externalOnly = true).lastServed()?.musicOnly()?.let { last ->
                     home.value = HomeRecommendations(forYou = last, needsOnboarding = needsOnboarding, provisional = true)
                 }
             }
@@ -115,7 +115,7 @@ class DefaultRecommender @Inject internal constructor(
                 phoneHome(MixBuilder(model, weights, config), needsOnboarding)
             } else {
                 externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
-            }
+            }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
             home.value = result
             lastRefreshMs = now
@@ -126,7 +126,7 @@ class DefaultRecommender @Inject internal constructor(
     override suspend fun radio(seed: Track): Mix = withModel { model, arm, weights ->
         val remote = if (network.canStream.value) coroutineScope { remoteForSeed(seed, Queries(model, this)) } else emptyList()
         // Sin nada en línea (sin red o sin respuesta), el radio sigue con lo del teléfono.
-        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).radio(seed, remote)
+        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).radio(seed, remote).musicOnly()
             .also { serve(arm, listOf(it), model.nowMs) }
     }
 
@@ -142,7 +142,7 @@ class DefaultRecommender @Inject internal constructor(
         } else {
             emptyList()
         }
-        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).mood(mood, remote)
+        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).mood(mood, remote).musicOnly()
             .also { serve(arm, listOf(it), model.nowMs) }
     }
 
@@ -206,6 +206,16 @@ class DefaultRecommender @Inject internal constructor(
             // Sin recomendaciones nuevas Inicio sigue mostrando lo anterior; no vale la pena tumbar la app.
         }
     }
+
+    /** Selecciones rápidas, mixes, radio y estados de ánimo: nada de pódcasts, entrevistas ni audios hablados. */
+    private fun Mix.musicOnly(): Mix = copy(items = items.filter { Recommendable.isMusic(it.track, config) })
+
+    private fun HomeRecommendations.musicOnly(): HomeRecommendations = copy(
+        forYou = forYou?.musicOnly(),
+        clusterMixes = clusterMixes.map { it.musicOnly() }.filter { it.items.isNotEmpty() },
+        similarTo = similarTo?.musicOnly()?.takeIf { it.items.isNotEmpty() },
+        discoveries = discoveries?.musicOnly()?.takeIf { it.items.isNotEmpty() },
+    )
 
     private suspend fun serve(arm: String, mixes: List<Mix>, nowMs: Long) {
         val served = mixes.flatMap { it.items }.distinctBy { it.track.id }.map { ServedRecommendation(it.track.id, arm, it.reason, nowMs) }

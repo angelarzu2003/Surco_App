@@ -83,6 +83,7 @@ import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.library.R as LibraryR
 import sh.calvin.reorderable.ReorderableItem
@@ -106,7 +107,7 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { TopBarTitle(title) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },

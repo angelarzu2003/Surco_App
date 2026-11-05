@@ -31,7 +31,7 @@
     <string name="quality_downloaded">descargada</string>
     <string name="quality_codecs_supported">Codecs Bluetooth del teléfono: %s</string>
     <string name="quality_codecs_permission">Ver qué codecs soporta tu teléfono</string>
-    <string name="quality_codec_help">Android elige el códec Bluetooth; Sonora no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>
+    <string name="quality_codec_help">Android elige el códec Bluetooth; Surco no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>
     <string name="quality_lossy_warning">La calidad real está limitada por el archivo: %s es con pérdida.</string>
     <string name="action_find_better">Buscar mejor versión</string>
     <string name="quality_tap_hint">Ver detalle de calidad</string>
@@ -61,7 +61,7 @@
     <string name="visualizer_on">Encender visualizador</string>
     <string name="visualizer_off">Apagar visualizador</string>
     <string name="visualizer_permission_title">Visualizador</string>
-    <string name="visualizer_permission_body">Android pide el permiso de grabar audio para que el visualizador lea el sonido que ya suena. Sonora no usa el micrófono.</string>
+    <string name="visualizer_permission_body">Android pide el permiso de grabar audio para que el visualizador lea el sonido que ya suena. Surco no usa el micrófono.</string>
     <string name="visualizer_denied">Sin ese permiso el visualizador no puede funcionar</string>
     <string name="action_continue">Continuar</string>
     <string name="car_mode">Modo coche</string>

@@ -31,7 +31,7 @@
     <string name="videos_audio_other">Other track</string>
     <string name="videos_subtitles_auto">%s (auto-generated)</string>
     <string name="videos_resumed">Resuming from %s</string>
-    <string name="videos_download_started">Downloading… it\'ll be in Movies/Sonora</string>
+    <string name="videos_download_started">Downloading… it\'ll be in Movies/Surco</string>
     <string name="videos_floating_window">Floating window</string>
     <string name="videos_seek_forward">+%d s</string>
     <string name="videos_seek_back">−%d s</string>
@@ -44,7 +44,7 @@
     <string name="videos_background_audio">Keep playing with the screen off</string>
     <string name="videos_background_audio_desc">When the screen turns off or you open another app, the audio keeps going, with controls in the notification</string>
     <string name="videos_download_title">Download video</string>
-    <string name="videos_download_where">Saved to Movies/Sonora, with the audio you\'re listening to</string>
+    <string name="videos_download_where">Saved to Movies/Surco, with the audio you\'re listening to</string>
     <string name="videos_download_none">This video can\'t be downloaded</string>
     <string name="videos_download_size">≈ %d MB</string>
 </resources>

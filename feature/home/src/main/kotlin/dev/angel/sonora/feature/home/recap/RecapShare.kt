@@ -35,7 +35,7 @@ internal suspend fun shareRecapImage(context: Context, image: ImageBitmap, choos
 /** Debe coincidir con el `<provider>` del manifiesto de la app y con `res/xml/shared_paths.xml`. */
 private const val AUTHORITY_SUFFIX = ".files"
 private const val SHARED_FOLDER = "shared"
-private const val FILE_NAME = "sonora-resumen.png"
+private const val FILE_NAME = "surco-resumen.png"
 
 /** PNG no tiene pérdida: el valor se ignora, pero la API lo pide. */
 private const val PNG_QUALITY = 100

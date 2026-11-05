@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_title" translatable="false">Sonora</string>
+    <string name="app_title" translatable="false">Surco</string>
     <string name="home_quick_picks">Selecciones rápidas</string>
     <string name="home_listen_again">Volver a escuchar</string>
     <string name="home_recently_added">Agregadas recientemente</string>
@@ -33,7 +33,7 @@
     </plurals>
     <string name="recap_title">Tu resumen</string>
     <string name="recap_card_message">Lo que más escuchaste en %1$s, listo para compartir</string>
-    <string name="recap_brand">Sonora · Tu resumen</string>
+    <string name="recap_brand">Surco · Tu resumen</string>
     <string name="recap_plays">Reproducciones</string>
     <string name="recap_songs">Canciones</string>
     <string name="recap_artists">Artistas</string>

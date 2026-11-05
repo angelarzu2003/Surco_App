@@ -24,6 +24,7 @@ import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.settings.R as SettingsR
 
@@ -35,7 +36,7 @@ fun LicensesRoute(onBack: () -> Unit) {
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(SettingsR.string.settings_licenses)) },
+                title = { TopBarTitle(stringResource(SettingsR.string.settings_licenses)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },

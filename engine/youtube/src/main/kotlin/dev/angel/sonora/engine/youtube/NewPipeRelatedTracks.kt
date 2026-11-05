@@ -15,6 +15,7 @@ import javax.inject.Singleton
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
  * Lo que YouTube sugiere después de una canción: es lo que más se parece a "qué sigue" y conoce música que ni
@@ -30,7 +31,11 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
         val videoId = videoIdOf(track) ?: return emptyList()
         return newPipe.blocking {
             val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId")
-            with(newPipe) { info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toRemote() } }.take(limit)
+            // Sin transmisiones en vivo ni Shorts: entre los relacionados vienen programas y clips que no son canciones.
+            val items = info.relatedItems.filterIsInstance<StreamInfoItem>()
+                .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.AUDIO_STREAM }
+                .filterNot { it.isShortFormContent }
+            with(newPipe) { items.mapNotNull { it.toRemote() } }.take(limit)
         }
     }
 

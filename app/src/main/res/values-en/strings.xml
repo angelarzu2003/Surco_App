@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_name">Sonora</string>
+    <string name="widget_name">Surco</string>
+    <string name="app_label_full">Surco: Music Player</string>
     <string name="widget_description">What\'s playing and its controls</string>
     <string name="widget_idle">Nothing playing</string>
     <string name="widget_artwork">Cover</string>
     <string name="widget_previous">Previous</string>
     <string name="widget_play">Play or pause</string>
     <string name="widget_next">Next</string>
-    <string name="tile_play">Sonora</string>
+    <string name="tile_play">Surco</string>
     <string name="tile_timer">Sleep timer</string>
     <string name="tile_timer_off">Off</string>
     <string name="tile_timer_minutes">%d min</string>
     <string name="update_channel">Updates</string>
-    <string name="crash_title">Sonora closed unexpectedly</string>
+    <string name="crash_title">Surco closed unexpectedly</string>
     <string name="crash_message">Do you want to share the report so it can be fixed? It only has the version, the phone model and the error; nothing about your music or playlists.</string>
     <string name="crash_share">Share</string>
     <string name="crash_discard">Discard</string>
-    <string name="update_notification_title">Sonora %s available</string>
+    <string name="update_notification_title">Surco %s available</string>
     <string name="update_notification_text">Tap to update</string>
 </resources>

@@ -1,6 +1,8 @@
 package dev.angel.sonora.feature.settings
 
 import android.os.Build
+import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +39,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +72,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.PastelPresets
 import dev.angel.sonora.feature.settings.R as SettingsR
@@ -80,6 +87,7 @@ fun SettingsRoute(
     onOpenYourData: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -93,7 +101,7 @@ fun SettingsRoute(
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(SettingsR.string.settings_title)) },
+                title = { TopBarTitle(stringResource(SettingsR.string.settings_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -209,7 +217,11 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(SettingsR.string.settings_online)) }
+            item {
+                SectionHeader(
+                    stringResource(if (state.settings.technicalMode) SettingsR.string.settings_online else R.string.nav_downloads),
+                )
+            }
             item(key = "online") {
                 GlassCard {
                     OnlineSourcesSettings(
@@ -247,37 +259,43 @@ fun SettingsRoute(
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
-            item { SectionHeader(stringResource(SettingsR.string.settings_advanced)) }
-            item(key = "advanced") {
-                GlassCard {
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_technical_mode)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_technical_mode_desc)) },
-                        trailingContent = { Switch(checked = state.settings.technicalMode, onCheckedChange = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setTechnicalMode(!state.settings.technicalMode) },
-                    )
-                    // Función oculta: solo se ve con el modo técnico (o si ya está encendida, para poder apagarla).
-                    if (state.settings.technicalMode || state.settings.hiddenVideos) {
+            // Como las opciones de desarrollador de Android: "Avanzado" aparece al tocar 5 veces "Versión" y se va al
+            // apagar el modo técnico (los videos ocultos, si siguen encendidos, la mantienen para poder apagarlos).
+            if (state.settings.technicalMode || state.settings.hiddenVideos) {
+                item { SectionHeader(stringResource(SettingsR.string.settings_advanced)) }
+                item(key = "advanced") {
+                    GlassCard {
                         ListItem(
-                            headlineContent = { Text(stringResource(SettingsR.string.settings_hidden_videos)) },
-                            supportingContent = { Text(stringResource(SettingsR.string.settings_hidden_videos_desc)) },
-                            leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
-                            trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
+                            headlineContent = { Text(stringResource(SettingsR.string.settings_technical_mode)) },
+                            supportingContent = { Text(stringResource(SettingsR.string.settings_technical_mode_desc)) },
+                            trailingContent = { Switch(checked = state.settings.technicalMode, onCheckedChange = null) },
                             colors = TransparentItem,
-                            modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHiddenVideos(!state.settings.hiddenVideos) },
+                            modifier = Modifier.clickable(role = Role.Switch) { viewModel.setTechnicalMode(!state.settings.technicalMode) },
                         )
-                        if (state.settings.hiddenVideos) {
+                        // Función oculta: solo se ve con el modo técnico (o si ya está encendida, para poder apagarla).
+                        if (state.settings.technicalMode || state.settings.hiddenVideos) {
                             ListItem(
-                                headlineContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors)) },
-                                supportingContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors_desc)) },
-                                leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
-                                trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
+                                headlineContent = { Text(stringResource(SettingsR.string.settings_hidden_videos)) },
+                                supportingContent = { Text(stringResource(SettingsR.string.settings_hidden_videos_desc)) },
+                                leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
+                                trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
                                 colors = TransparentItem,
                                 modifier = Modifier.clickable(role = Role.Switch) {
-                                    viewModel.setSkipSponsors(!state.settings.skipSponsors)
+                                    viewModel.setHiddenVideos(!state.settings.hiddenVideos)
                                 },
                             )
+                            if (state.settings.hiddenVideos) {
+                                ListItem(
+                                    headlineContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors)) },
+                                    supportingContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors_desc)) },
+                                    leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
+                                    trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
+                                    colors = TransparentItem,
+                                    modifier = Modifier.clickable(role = Role.Switch) {
+                                        viewModel.setSkipSponsors(!state.settings.skipSponsors)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -286,9 +304,7 @@ fun SettingsRoute(
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
             item(key = "about") {
                 GlassCard {
-                    ListItem(headlineContent = {
-                        Text(stringResource(SettingsR.string.settings_version, version))
-                    }, colors = TransparentItem)
+                    VersionRow(version, technical = state.settings.technicalMode) { viewModel.setTechnicalMode(true) }
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.settings_licenses)) },
                         supportingContent = { Text(stringResource(SettingsR.string.settings_licenses_desc)) },
@@ -296,11 +312,63 @@ fun SettingsRoute(
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenLicenses),
                     )
+                    // Al final de Ajustes, como en las apps de siempre.
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.privacy_title)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.privacy_entry_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.PrivacyTip, contentDescription = null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenPrivacy),
+                    )
                 }
             }
         }
     }
 }
+
+/**
+ * "Versión 2.0.0". Cinco toques seguidos encienden el modo técnico (servidores de YouTube, claves, diagnóstico),
+ * igual que las opciones de desarrollador de Android; desde el tercero avisa cuántos faltan.
+ */
+@Composable
+private fun VersionRow(version: String, technical: Boolean, onUnlock: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var taps by remember { mutableIntStateOf(0) }
+    var lastTap by remember { mutableLongStateOf(0L) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable {
+            val now = SystemClock.elapsedRealtime()
+            taps = if (now - lastTap > TAP_WINDOW_MS) 1 else taps + 1
+            lastTap = now
+            val message = when {
+                technical -> resources.getString(SettingsR.string.settings_technical_already)
+
+                taps >= TAPS_TO_UNLOCK -> {
+                    taps = 0
+                    onUnlock()
+                    resources.getString(SettingsR.string.settings_technical_unlocked)
+                }
+
+                taps >= TAPS_BEFORE_HINT -> resources.getQuantityString(
+                    SettingsR.plurals.settings_technical_taps_left,
+                    TAPS_TO_UNLOCK - taps,
+                    TAPS_TO_UNLOCK - taps,
+                )
+
+                else -> null
+            }
+            message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        },
+    )
+}
+
+private const val TAPS_TO_UNLOCK = 5
+private const val TAPS_BEFORE_HINT = 2
+private const val TAP_WINDOW_MS = 1_500L
 
 @Composable
 private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel, onOpenFolders: () -> Unit) {

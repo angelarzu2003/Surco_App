@@ -39,7 +39,7 @@ object CrashReports {
     fun shareIntent(report: String): Intent = Intent.createChooser(
         Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Sonora ${BuildConfig.VERSION_NAME}: cierre inesperado")
+            .putExtra(Intent.EXTRA_SUBJECT, "Surco ${BuildConfig.VERSION_NAME}: cierre inesperado")
             .putExtra(Intent.EXTRA_TEXT, report),
         null,
     )
@@ -48,7 +48,7 @@ object CrashReports {
     internal fun format(thread: String, error: Throwable, at: Date = Date()): String {
         val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString().take(MAX_STACK_CHARS)
         return buildString {
-            appendLine("Sonora ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine("Surco ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(at) + " · hilo $thread")
             appendLine()

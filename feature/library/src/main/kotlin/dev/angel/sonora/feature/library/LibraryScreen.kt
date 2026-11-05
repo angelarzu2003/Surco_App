@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -41,6 +43,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,6 +95,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TAB_CONTENT_MS
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.glass.tabContentTransform
 import dev.angel.sonora.core.ui.navigation.fadeWithoutLayer
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -103,6 +110,7 @@ fun LibraryRoute(
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenCollection: (CollectionType, String?) -> Unit,
     onImportLink: () -> Unit,
+    onChooseFolders: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val tab by viewModel.tab.collectAsStateWithLifecycle()
@@ -231,6 +239,7 @@ fun LibraryRoute(
                             FoldersTab(
                                 viewModel = viewModel,
                                 onOpenFolder = { onOpenCollection(CollectionType.FOLDER, it) },
+                                onChooseFolders = onChooseFolders,
                             ) { items, onClick -> GroupList(items, grid, onClick) }
                         }
                     }
@@ -262,7 +271,7 @@ private fun LibraryTopBar(
     onOpenSettings: () -> Unit,
 ) {
     SonoraTopBar(
-        title = { Text(stringResource(R.string.nav_library)) },
+        title = { TopBarTitle(stringResource(R.string.nav_library)) },
         actions = {
             if (showGridToggle) {
                 LiquidIconButton(
@@ -281,33 +290,78 @@ private fun LibraryTopBar(
 @Composable
 private fun SelectionTopBar(selected: List<Track>, onClear: () -> Unit) {
     val actions = LocalTrackActions.current
+    var menuOpen by remember { mutableStateOf(false) }
     SonoraTopBar(
         navigationIcon = {
             LiquidIconButton(Icons.Rounded.Close, stringResource(R.string.action_close), onClick = onClear)
         },
-        title = { Text(pluralStringResource(LibraryR.plurals.count_selected, selected.size, selected.size)) },
+        title = { SelectedCount(selected.size) },
         actions = {
             LiquidIconButton(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), onClick = {
                 actions.playNext(selected)
-                onClear()
-            })
-            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), onClick = {
-                actions.addToQueue(selected)
                 onClear()
             })
             LiquidIconButton(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_save_to_playlist), onClick = {
                 actions.saveToPlaylist(selected)
                 onClear()
             })
-            // Para limpiar de una vez lo que se coló (notas de voz, grabaciones): borra los archivos del teléfono.
-            if (selected.any { !it.isRemote }) {
-                LiquidIconButton(Icons.Rounded.DeleteForever, stringResource(R.string.action_delete_from_device), onClick = {
-                    actions.deleteFromDevice(selected)
-                    onClear()
-                })
+            // Lo demás va en ⋮: con cuatro botones el título quedaba tan angosto que se partía letra por letra.
+            Box {
+                LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menuOpen = true })
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_add_to_queue)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            actions.addToQueue(selected)
+                            onClear()
+                        },
+                    )
+                    // Para limpiar de una vez lo que se coló (notas de voz, grabaciones): borra los archivos del teléfono.
+                    if (selected.any { !it.isRemote }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_delete_from_device), color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            },
+                            onClick = {
+                                menuOpen = false
+                                actions.deleteFromDevice(selected)
+                                onClear()
+                            },
+                        )
+                    }
+                }
             }
         },
     )
+}
+
+/** "(3) seleccionadas" en una sola línea: el número en una pastilla del color de acento y la palabra al lado. */
+@Composable
+private fun SelectedCount(count: Int) {
+    val spoken = pluralStringResource(LibraryR.plurals.count_selected, count, count)
+    Row(
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+        )
+        ProvideTextStyle(MaterialTheme.typography.titleMedium) {
+            TopBarTitle(pluralStringResource(LibraryR.plurals.selected_word, count))
+        }
+    }
 }
 
 @Composable

@@ -110,7 +110,7 @@ class LrcLibLyricsRepository @Inject constructor(
         val RETRY_MISSING = 7.days
 
         /** LRCLIB pide identificar la app en el User-Agent. */
-        val HEADERS = mapOf("User-Agent" to "Sonora/0.1 (app personal; letras sincronizadas)")
+        val HEADERS = mapOf("User-Agent" to "Surco/2.0 (app personal; letras sincronizadas)")
     }
 }
 

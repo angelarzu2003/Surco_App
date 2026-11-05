@@ -43,18 +43,23 @@ class SonoraDataFolderTest : DatabaseTest() {
     private var settings = FakeSettingsRepository()
 
     @Suppress("DEPRECATION")
-    private val root: File get() = File(Environment.getExternalStorageDirectory(), "Sonora")
+    private val root: File get() = File(Environment.getExternalStorageDirectory(), "Surco")
+
+    @Suppress("DEPRECATION")
+    private val oldRoot: File get() = File(Environment.getExternalStorageDirectory(), "Sonora")
 
     private var access = true
 
     @Before
     fun emptyFolder() {
         root.deleteRecursively()
+        oldRoot.deleteRecursively()
     }
 
     @After
     fun cleanUp() {
         root.deleteRecursively()
+        oldRoot.deleteRecursively()
     }
 
     private fun catalog(): OnlineCatalog {
@@ -167,7 +172,7 @@ class SonoraDataFolderTest : DatabaseTest() {
         seed(entity("1"))
         val previous = File(root, "datos/anteriores").apply { mkdirs() }
         val old = (1..3).map { day ->
-            File(previous, "sonora-datos-2026010$day-000000.json").apply {
+            File(previous, "surco-datos-2026010$day-000000.json").apply {
                 writeText("{}")
                 // La más nueva es de hace un rato: hoy ya hay copia.
                 setLastModified(if (day == 3) System.currentTimeMillis() else day * 1_000L)
@@ -196,6 +201,31 @@ class SonoraDataFolderTest : DatabaseTest() {
     }
 
     @Test
+    fun `the old Sonora folder with only data becomes Surco`() = runTest {
+        File(oldRoot, "datos").mkdirs()
+        File(oldRoot, "datos/${SonoraDataFolder.OLD_DATA_FILE}").writeText(
+            """{"likes":[{"source":"youtube","id":"20zVdUxZdwg","title":"Glimpse of Us","artist":"Joji"}],"playlists":[]}""",
+        )
+        assertEquals(1, folder().saved()?.likes)
+        assertFalse(oldRoot.exists())
+        assertTrue(File(root, "datos/${SonoraDataFolder.DATA_FILE}").isFile)
+    }
+
+    @Test
+    fun `the old Sonora folder with downloads stays where it is`() = runTest {
+        File(oldRoot, "datos").mkdirs()
+        File(oldRoot, "datos/${SonoraDataFolder.OLD_DATA_FILE}").writeText("""{"likes":[],"playlists":[]}""")
+        File(oldRoot, "Descargas").mkdirs()
+        File(oldRoot, "Descargas/youtube-abc.m4a").writeText("audio")
+        settings.setDownloadsInSonoraFolder(true)
+        val folder = folder()
+        assertNotNull(folder.saved())
+        assertFalse(root.exists())
+        assertEquals(File(oldRoot, "Descargas").canonicalPath, folder.downloadsDirectory()?.canonicalPath)
+        assertTrue(folder.isInDownloads(File(oldRoot, "Descargas/youtube-abc.m4a")))
+    }
+
+    @Test
     fun `a damaged file counts as no saved data`() = runTest {
         File(root, "datos").mkdirs()
         File(root, "datos/${SonoraDataFolder.DATA_FILE}").writeText("{ esto no es json")
@@ -220,7 +250,7 @@ class SonoraDataFolderTest : DatabaseTest() {
         val downloads = folder.downloadsDirectory()
         assertEquals(File(root, "Descargas").canonicalPath, downloads?.canonicalPath)
         assertTrue(folder.isInDownloads(File(downloads, "youtube_x.m4a")))
-        assertFalse(folder.isInDownloads(File(root, "datos/sonora-datos.json")))
+        assertFalse(folder.isInDownloads(File(root, "datos/surco-datos.json")))
     }
 
     @Test

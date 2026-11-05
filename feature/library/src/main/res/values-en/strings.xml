@@ -7,6 +7,11 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
+    <!-- Solo la palabra: el número va aparte, en la pastilla de la barra de selección. -->
+    <plurals name="selected_word">
+        <item quantity="one">selected</item>
+        <item quantity="other">selected</item>
+    </plurals>
     <string name="library_genres">Genres</string>
     <string name="library_folders">Folders</string>
     <string name="library_liked_songs">Liked songs</string>
@@ -23,12 +28,6 @@
     <string name="playlist_import_file">From a file (M3U, CSV)</string>
     <string name="folders_manage">Manage</string>
     <string name="folders_songs_here">Songs in this folder</string>
-    <string name="folders_up">Up one level</string>
-    <string name="folder_name_music">Music</string>
-    <string name="folder_name_download">Downloads</string>
-    <string name="folder_name_recordings">Recordings</string>
-    <string name="folder_name_podcasts">Podcasts</string>
-    <string name="folder_name_audiobooks">Audiobooks</string>
     <plurals name="count_subfolders">
         <item quantity="one">%d subfolder</item>
         <item quantity="other">%d subfolders</item>

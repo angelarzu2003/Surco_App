@@ -91,6 +91,7 @@ import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.playlists.R as PlaylistsR
 import kotlinx.coroutines.launch
@@ -158,9 +159,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = {
-                    Text(state.playlist?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
+                title = { TopBarTitle(state.playlist?.name.orEmpty()) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },

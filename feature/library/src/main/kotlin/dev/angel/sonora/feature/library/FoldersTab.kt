@@ -39,11 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.FolderNode
 import dev.angel.sonora.core.domain.model.FolderTree
+import dev.angel.sonora.core.ui.R as CoreR
 import dev.angel.sonora.core.ui.folders.MusicFolderSetup
-import dev.angel.sonora.core.ui.folders.MusicFoldersSheet
 import dev.angel.sonora.core.ui.folders.ReadingProgress
 import dev.angel.sonora.core.ui.folders.foldersSummary
-import dev.angel.sonora.core.ui.folders.rememberMusicFolderPicker
+import dev.angel.sonora.core.ui.folders.friendlyFolderName
 import dev.angel.sonora.core.ui.folders.rememberPhoneAccessRequest
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
@@ -58,15 +58,14 @@ import dev.angel.sonora.feature.library.R
 internal fun FoldersTab(
     viewModel: LibraryViewModel,
     onOpenFolder: (String) -> Unit,
+    onChooseFolders: () -> Unit,
     list: @Composable (items: List<GroupItem>?, onClick: (String) -> Unit) -> Unit,
 ) {
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val musicFolders by viewModel.musicFolders.collectAsStateWithLifecycle()
     val phoneAccess by viewModel.phoneAccess.collectAsStateWithLifecycle()
     val progress by viewModel.scanProgress.collectAsStateWithLifecycle()
-    val pickFolder = rememberMusicFolderPicker(viewModel::addFolder)
     val askPhoneAccess = rememberPhoneAccessRequest(viewModel::rescan)
-    var managing by rememberSaveable { mutableStateOf(false) }
     var path by rememberSaveable { mutableStateOf<String?>(null) }
 
     val tree = remember(folders) { FolderTree.build(folders.orEmpty()) }
@@ -76,30 +75,16 @@ internal fun FoldersTab(
         path = trail.getOrNull(trail.lastIndex - 1)?.path
     }
 
-    if (managing) {
-        MusicFoldersSheet(
-            folders = musicFolders,
-            phoneAccess = phoneAccess,
-            progress = progress,
-            onAdd = viewModel::addFolder,
-            onReplace = viewModel::replaceFolder,
-            onRemove = viewModel::removeFolder,
-            onRescan = viewModel::rescan,
-            onDismiss = { managing = false },
-        )
-    }
-
     if (musicFolders.isEmpty() && !phoneAccess && folders.isNullOrEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            MusicFolderSetup(onPickFolder = pickFolder, onUsePhone = askPhoneAccess)
+            MusicFolderSetup(onPickFolder = onChooseFolders, onUsePhone = askPhoneAccess)
         }
         return
     }
 
     Column(Modifier.fillMaxSize()) {
-        // Con acceso a toda la música no hay carpetas que administrar, salvo las que se eligieron a mano.
-        val canManage = musicFolders.isNotEmpty() || !phoneAccess
-        FoldersHeader(foldersSummary(musicFolders.size, phoneAccess), onManage = { managing = true }.takeIf { canManage })
+        // "Administrar" abre el explorador de carpetas de la app (Elegir carpetas), no el selector del sistema.
+        FoldersHeader(foldersSummary(musicFolders.size, phoneAccess), onManage = onChooseFolders)
         progress?.let { ReadingProgress(it, Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp)) }
         if (current != null) {
             Breadcrumbs(
@@ -142,7 +127,7 @@ private fun FoldersHeader(summary: String, onManage: (() -> Unit)?) {
 @Composable
 private fun Breadcrumbs(trail: List<FolderNode>, onOpen: (String?) -> Unit, onUp: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = Dimens.ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onUp) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.folders_up)) }
+        IconButton(onClick = onUp) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(CoreR.string.folders_up)) }
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
@@ -196,16 +181,3 @@ private fun FolderNode.toItem(): GroupItem {
     }
     return GroupItem(path, friendlyFolderName(name), subtitle, artworkUri, folder = true)
 }
-
-/** Los nombres que Android pone en inglés, en el idioma de la app; "Music/Discos" se traduce por partes. */
-@Composable
-private fun friendlyFolderName(name: String): String = name.split('/').map { part ->
-    when (part.lowercase()) {
-        "music" -> stringResource(R.string.folder_name_music)
-        "download", "downloads" -> stringResource(R.string.folder_name_download)
-        "recordings" -> stringResource(R.string.folder_name_recordings)
-        "podcasts" -> stringResource(R.string.folder_name_podcasts)
-        "audiobooks" -> stringResource(R.string.folder_name_audiobooks)
-        else -> part
-    }
-}.joinToString(" / ")

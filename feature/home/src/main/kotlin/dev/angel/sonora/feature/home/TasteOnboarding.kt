@@ -48,6 +48,7 @@ import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
 import javax.inject.Inject
@@ -158,7 +159,7 @@ fun TasteOnboardingRoute(onBack: () -> Unit, viewModel: TasteOnboardingViewModel
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(HomeR.string.onboarding_title)) },
+                title = { TopBarTitle(stringResource(HomeR.string.onboarding_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },

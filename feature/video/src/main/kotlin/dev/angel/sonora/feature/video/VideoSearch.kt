@@ -48,6 +48,7 @@ import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.video.R as VideoR
 
@@ -72,7 +73,7 @@ internal fun VideoSearch(
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         SonoraTopBar(
-            title = { Text(stringResource(R.string.videos_title), fontWeight = FontWeight.SemiBold) },
+            title = { TopBarTitle(stringResource(R.string.videos_title), fontWeight = FontWeight.SemiBold) },
             navigationIcon = {
                 LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
             },

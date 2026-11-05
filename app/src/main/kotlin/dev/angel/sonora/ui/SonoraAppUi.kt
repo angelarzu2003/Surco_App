@@ -145,6 +145,7 @@ import dev.angel.sonora.feature.settings.navigateToDiagnostics
 import dev.angel.sonora.feature.settings.navigateToEqualizer
 import dev.angel.sonora.feature.settings.navigateToFoldersSettings
 import dev.angel.sonora.feature.settings.navigateToLicenses
+import dev.angel.sonora.feature.settings.navigateToPrivacy
 import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
 import dev.angel.sonora.feature.video.VideoActivity
@@ -538,6 +539,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenCollection = navController::navigateToCollection,
             onImportLink = onImportLink,
             onBack = back,
+            onChooseFolders = navController::navigateToFoldersSettings,
         )
         searchScreen(
             onBack = back,
@@ -555,6 +557,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenLicenses = navController::navigateToLicenses,
             onChangeTaste = navController::navigateToTasteOnboarding,
             onOpenFolders = navController::navigateToFoldersSettings,
+            onOpenPrivacy = navController::navigateToPrivacy,
         )
     }
 }

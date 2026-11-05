@@ -84,7 +84,7 @@ class ListenBrainzSimilarArtists @Inject constructor(
     private companion object {
         const val CACHE_ENTRIES = 64
         const val LOAD_FACTOR = 0.75f
-        val HEADERS = mapOf("User-Agent" to "Sonora/0.1 (app personal; recomendaciones)")
+        val HEADERS = mapOf("User-Agent" to "Surco/2.0 (app personal; recomendaciones)")
     }
 }
 

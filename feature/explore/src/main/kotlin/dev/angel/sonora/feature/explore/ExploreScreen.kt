@@ -53,6 +53,7 @@ import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.explore.R as ExploreR
 
@@ -84,8 +85,10 @@ fun ExploreScreen(
         topBar = {
             SonoraTopBar(
                 title = {
-                    Text(
-                        text = state.genre?.let { genreLabel(it) } ?: stringResource(R.string.nav_explore),
+                    TopBarTitle(
+                        state.genre?.let {
+                            genreLabel(it)
+                        } ?: stringResource(R.string.nav_explore),
                         fontWeight = FontWeight.SemiBold,
                     )
                 },

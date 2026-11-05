@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +58,7 @@ import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonFeed
+import dev.angel.sonora.core.ui.component.SurcoTitle
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.mixTitle
@@ -116,12 +116,7 @@ fun HomeScreen(
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = {
-                    Text(
-                        text = stringResource(dev.angel.sonora.feature.home.R.string.app_title),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
+                title = { SurcoTitle(stringResource(HomeR.string.app_title)) },
                 actions = {
                     if (videos) LiquidIconButton(Icons.Rounded.OndemandVideo, stringResource(R.string.videos_title), onClick = onOpenVideos)
                     LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)

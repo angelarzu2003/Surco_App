@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Sonora</string>
-    <string name="widget_name">Sonora</string>
+    <string name="app_name" translatable="false">Surco</string>
+    <!-- Al instalar y en Ajustes → Apps; en el lanzador y dentro de la app solo "Surco". -->
+    <string name="app_label_full">Surco: Reproductor Música</string>
+    <string name="widget_name">Surco</string>
     <string name="widget_description">Lo que suena y sus controles</string>
     <string name="widget_idle">Nada sonando</string>
     <string name="widget_artwork">Portada</string>
     <string name="widget_previous">Anterior</string>
     <string name="widget_play">Reproducir o pausar</string>
     <string name="widget_next">Siguiente</string>
-    <string name="tile_play">Sonora</string>
+    <string name="tile_play">Surco</string>
     <string name="tile_timer">Temporizador</string>
     <string name="tile_timer_off">Apagado</string>
     <string name="tile_timer_minutes">%d min</string>
     <string name="update_channel">Actualizaciones</string>
-    <string name="crash_title">Sonora se cerró sin querer</string>
+    <string name="crash_title">Surco se cerró sin querer</string>
     <string name="crash_message">¿Quieres compartir el reporte para que lo arreglen? Solo lleva la versión, el modelo del teléfono y el error; nada de tu música ni tus listas.</string>
     <string name="crash_share">Compartir</string>
     <string name="crash_discard">Descartar</string>
-    <string name="update_notification_title">Sonora %s disponible</string>
+    <string name="update_notification_title">Surco %s disponible</string>
     <string name="update_notification_text">Toca para actualizar</string>
 </resources>

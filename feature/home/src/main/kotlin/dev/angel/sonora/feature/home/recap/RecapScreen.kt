@@ -49,6 +49,7 @@ import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
 import java.time.LocalDate
@@ -70,7 +71,7 @@ fun RecapRoute(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) 
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(HomeR.string.recap_title)) },
+                title = { TopBarTitle(stringResource(HomeR.string.recap_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },

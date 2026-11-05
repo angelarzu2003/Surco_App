@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_title">Privacy notice</string>
+    <string name="privacy_entry_desc">What data Surco uses, why, and how to delete it</string>
+    <string name="privacy_updated">Last updated: November 5, 2026</string>
+    <string name="privacy_summary">In short: Surco has no accounts, ads or analytics. Your music, tastes and history stay on your phone. It only goes online to search, play and download music, lyrics and artwork, and to check for updates.</string>
+
+    <string name="privacy_who_title">1. Who is responsible</string>
+    <string name="privacy_who_body">Surco is an independent music player made and maintained by its developer. It has no servers of its own that receive your data. This notice explains what information the app uses, why, and what control you have, following the principles of Mexico\'s Federal Law on the Protection of Personal Data Held by Private Parties and the EU General Data Protection Regulation.</string>
+
+    <string name="privacy_not_title">2. What Surco does NOT collect</string>
+    <string name="privacy_not_body">• No name, email, phone number or account.\n• No analytics, ads, trackers or advertising IDs.\n• Your data is never sold, rented or shared.\n• Your history, playlists and tastes are never sent to the developer\'s servers.\n• The microphone is never used to record (see Permissions).</string>
+
+    <string name="privacy_device_title">3. Data stored on your phone</string>
+    <string name="privacy_device_body">To work, Surco keeps in its private storage:\n• Your library: songs found in the folders you chose, artwork and your edits.\n• Likes, playlists and downloaded songs.\n• Listening history (what played, how long and when) and the tastes you picked: used for recommendations, Quick picks and your recap.\n• Audio analysis (tempo, energy) for mixes and transitions.\n• Saved lyrics and settings. Keys and server addresses are stored encrypted.\nAndroid\'s automatic backup is turned off so this information never leaves the phone unless you decide so.</string>
+
+    <string name="privacy_folder_title">4. The Surco folder (optional)</string>
+    <string name="privacy_folder_body">If you grant \"All files access\", Surco keeps a copy of your likes, playlists, history and settings in the Surco folder of your storage, and your downloads too if you choose so. It keeps everything safe when you uninstall or switch versions. The folder holds no keys, but other apps with file access could see it. You can delete it anytime from a file manager.</string>
+
+    <string name="privacy_online_title">5. Online services it uses</string>
+    <string name="privacy_online_body">Surco connects directly, with no servers of its own in between, to:\n• YouTube and YouTube Music, Audius, Internet Archive and Jamendo: search, play and download music and videos.\n• LRCLIB: song lyrics.\n• ListenBrainz and MusicBrainz: similar artists for recommendations.\n• Apple iTunes and Deezer: artwork.\n• SponsorBlock: skip sponsored segments (videos only, if enabled).\n• GitHub: check for a new version.\n• In technical mode, if you set them up: Last.fm, AcoustID and yt-dlp or Invidious servers.\nThese services only receive what they need to answer: your IP address, what you search or the song name, and technical connection data. Each one follows its own privacy policy. Surco never sends them your history or anything that identifies you. With \"Downloaded only\" the app stops going online to play.</string>
+
+    <string name="privacy_permissions_title">6. Permissions and what they are for</string>
+    <string name="privacy_permissions_body">• Music and audio: read the songs on your phone.\n• Notifications: playback controls and download and update notices.\n• Record audio: only for the visualizer; Android requires it to read the waveform of what is already playing. Nothing is recorded or sent.\n• Nearby devices (Bluetooth): show your headphones\' codec.\n• All files access (optional): the Surco folder.\n• Install apps: install Surco updates, only if signed by its developer.\n• Internet and network state: online music and honoring \"Download on Wi-Fi only\".\nYou can revoke any permission in Android settings; the app keeps working with what is left.</string>
+
+    <string name="privacy_crash_title">7. Crash reports</string>
+    <string name="privacy_crash_body">If Surco closes unexpectedly, it keeps a technical report on the phone (app version, device model, Android version and the error). It is never sent automatically: it only leaves if you tap Share and choose where to send it.</string>
+
+    <string name="privacy_retention_title">8. How long data is kept and how to delete it</string>
+    <string name="privacy_retention_body">Your data is kept while the app is installed (and in the Surco folder, if enabled, until you delete it). You can:\n• Delete history and taste profile in Settings → Your data.\n• Remove downloads from Downloads.\n• Export your likes and playlists in Settings → Your data.\n• Delete everything by uninstalling the app (and the Surco folder, if any).</string>
+
+    <string name="privacy_rights_title">9. Your rights</string>
+    <string name="privacy_rights_body">You have the right to access, correct, delete and object to the use of your data, and to take it elsewhere. Since everything lives on your phone, you can exercise them directly: view and export them in Your data, edit them in the library, delete them with the options above and stop using online services with \"Downloaded only\".</string>
+
+    <string name="privacy_kids_title">10. Children</string>
+    <string name="privacy_kids_body">Surco is not directed at children under 13 and does not knowingly collect their data. What a music service shows is governed by that service\'s rules.</string>
+
+    <string name="privacy_security_title">11. Security</string>
+    <string name="privacy_security_body">Connections are encrypted (HTTPS), keys are stored encrypted on the phone and updates are installed only if their signature matches the installed app. No system is completely secure: keep your phone updated and use a screen lock.</string>
+
+    <string name="privacy_changes_title">12. Changes to this notice</string>
+    <string name="privacy_changes_body">If the way Surco uses your data changes, this notice will be updated with the app and the date above will change. Important changes are mentioned in the release notes.</string>
+
+    <string name="privacy_contact_title">13. Contact</string>
+    <string name="privacy_contact_body">For questions about this notice or your data, write to the developer on Surco\'s releases page on GitHub, where updates are downloaded from.</string>
+
+    <string name="privacy_trademarks">Surco is not affiliated with YouTube, Google, Audius, Internet Archive, Jamendo or the other services mentioned; their names belong to their owners.</string>
+</resources>

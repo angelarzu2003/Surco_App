@@ -90,7 +90,7 @@ class FileLibraryBackup @Inject constructor(
     private fun read(source: String): BackupFile {
         val text = readText(source)
         // Otro JSON se lee sin error (todo es opcional). No sirve mirar "app": las copias de hasta 1.8.0 no lo escriben.
-        return if (CONTENT_KEYS.any(text::contains)) parse(text) else throw IOException("No es una copia de Sonora")
+        return if (CONTENT_KEYS.any(text::contains)) parse(text) else throw IOException("No es una copia de Surco")
     }
 
     private fun parse(text: String): BackupFile = try {
@@ -98,7 +98,7 @@ class FileLibraryBackup @Inject constructor(
     } catch (
         @Suppress("SwallowedException") e: SerializationException,
     ) {
-        throw IOException("No es una copia de Sonora")
+        throw IOException("No es una copia de Surco")
     }
 
     private fun readText(source: String): String = context.contentResolver.openInputStream(Uri.parse(source))?.use { input ->
@@ -196,9 +196,9 @@ class FileLibraryBackup @Inject constructor(
             encodeDefaults = true
         }
         val CONTENT_KEYS = listOf("\"likes\"", "\"playlists\"")
-        const val FILE_NAME = "sonora-respaldo.json"
+        const val FILE_NAME = "surco-respaldo.json"
         const val MIME = "application/json"
-        val DEVICE_FOLDER = "${Environment.DIRECTORY_DOWNLOADS}/Sonora/"
+        val DEVICE_FOLDER = "${Environment.DIRECTORY_DOWNLOADS}/Surco/"
         const val MAX_FILE_BYTES = 10 * 1024 * 1024
         const val BUFFER_BYTES = 8 * 1024
         const val DURATION_TOLERANCE_MS = 3_000L
@@ -209,7 +209,7 @@ class FileLibraryBackup @Inject constructor(
 
 @Serializable
 internal data class BackupFile(
-    val app: String = "Sonora",
+    val app: String = "Surco",
     val version: Int = 1,
     val likes: List<BackupTrack> = emptyList(),
     val playlists: List<BackupPlaylist> = emptyList(),

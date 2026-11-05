@@ -72,7 +72,7 @@ data class StreamingConfig(
     val suggestionTimeoutMs: Long = 1_500,
     val requestTimeout: Duration = 10.seconds,
     /** Nombre con que la app se identifica ante Audius (lo pide su API). */
-    val audiusAppName: String = "Sonora",
+    val audiusAppName: String = "Surco",
     val audiusApiUrl: String = "https://api.audius.co",
     val jamendoApiUrl: String = "https://api.jamendo.com/v3.0",
     val archiveSearchUrl: String = "https://archive.org/advancedsearch.php",

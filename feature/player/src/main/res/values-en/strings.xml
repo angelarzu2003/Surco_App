@@ -31,7 +31,7 @@
     <string name="quality_downloaded">downloaded</string>
     <string name="quality_codecs_supported">Phone Bluetooth codecs: %s</string>
     <string name="quality_codecs_permission">See which codecs your phone supports</string>
-    <string name="quality_codec_help">Android picks the Bluetooth codec; Sonora can\'t force it. For LDAC: Developer options → Bluetooth audio codec.</string>
+    <string name="quality_codec_help">Android picks the Bluetooth codec; Surco can\'t force it. For LDAC: Developer options → Bluetooth audio codec.</string>
     <string name="quality_lossy_warning">The real quality is limited by the file: %s is lossy.</string>
     <string name="action_find_better">Find a better version</string>
     <string name="quality_tap_hint">Quality details</string>
@@ -61,7 +61,7 @@
     <string name="visualizer_on">Turn on visualizer</string>
     <string name="visualizer_off">Turn off visualizer</string>
     <string name="visualizer_permission_title">Visualizer</string>
-    <string name="visualizer_permission_body">Android asks for the record audio permission so the visualizer can read the sound already playing. Sonora doesn\'t use the microphone.</string>
+    <string name="visualizer_permission_body">Android asks for the record audio permission so the visualizer can read the sound already playing. Surco doesn\'t use the microphone.</string>
     <string name="visualizer_denied">The visualizer can\'t work without that permission</string>
     <string name="action_continue">Continue</string>
     <string name="car_mode">Car mode</string>

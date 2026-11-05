@@ -55,6 +55,7 @@ class UpdateCheckWorker @AssistedInject constructor(
             0,
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_UPDATE)
+                .putExtra(UpdateIntentToken.EXTRA, UpdateIntentToken.issue(context))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

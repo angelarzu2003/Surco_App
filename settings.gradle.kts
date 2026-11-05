@@ -25,7 +25,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Sonora"
+rootProject.name = "Surco"
 
 include(":app")
 include(":core:domain")

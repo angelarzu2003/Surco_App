@@ -1,13 +1,15 @@
-# Seguimiento de Sonora Exp (rama `experimental/ui`)
+# Seguimiento de Surco Exp (rama `experimental/ui`)
 
 Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en la nube sin repetir nada.
 
 ## Lo esencial
 
-- **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Sonora Exp", versión
-  `1.9.9-exp` (versionCode 199). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+- **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
+  cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
+- **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
+  `2.0.0-exp` (versionCode 200). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
-- La 1.9.8 todavía **no se publicó** en Releases.
+- La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
 
@@ -36,6 +38,7 @@ Revisión completa: `gradlew ktlintCheck detekt testDebugUnitTest lintDebug`.
 | 1.9.8 | **Arreglos urgentes** (ver abajo). | ver abajo |
 | Calidad | ktlint, Detekt, la prueba del recomendador y Lint (ver abajo). | ver abajo |
 | 1.9.9 | Se trajo todo lo de `respaldo-experimental-local` (ver abajo) y el logo nuevo "01 Surco". | ver abajo |
+| 2.0.0 | **Surco**: nombre nuevo, selección legible, solo música en recomendaciones, Ajustes simplificado, explorador de carpetas, aviso de privacidad y seguridad (ver abajo). | ver abajo |
 
 ### 1.9.8: arreglos urgentes
 
@@ -107,6 +110,41 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
   - Fondo `#141414`, también en la experimental, que antes era morada.
   - La estable conserva el logo anterior hasta que se actualice.
 
+### 2.0.0: Surco
+
+- **Nombre**: al instalar y en Ajustes de Android dice "Surco: Reproductor Música" (`app_label_full`, en el
+  `<application>`); en el lanzador y dentro de la app solo "Surco" (`app_name`, en `MainActivity`). La experimental:
+  "Surco Exp". Todos los textos, el widget, el ajuste rápido, Android Auto, el reporte de errores, los agentes de
+  usuario (LRCLIB, ListenBrainz, ExoPlayer) y `rootProject.name` dicen Surco.
+- **Título de Inicio**: "Surco" con el logo dibujado al lado (`core/ui/.../component/SurcoMark.kt`, mismas medidas que
+  el ícono; los surcos toman el color del texto y el punto es #FF5A1F).
+- **Carpetas en el teléfono**: `Surco/` (o `Surco Exp/`), `Descargas/Surco` para el respaldo (`surco-respaldo.json`) y
+  `Películas/Surco` para videos. La carpeta vieja `Sonora/` se renombra sola la primera vez, **salvo que tenga
+  canciones en `Descargas/`**: la base guarda la ruta completa de cada descarga, así que en ese caso se sigue usando
+  la vieja (`SonoraDataFolder.chooseRoot`). `sonora-datos.json` pasa a `surco-datos.json`. Probado en el emulador.
+- **"1 seleccionado" partido letra por letra** (Biblioteca → Canciones): ahora el número va en una pastilla de color y
+  la palabra al lado, en una línea; "Agregar a la cola" y "Eliminar del teléfono" pasaron al menú ⋮. Todos los
+  títulos de barra usan `TopBarTitle` (una línea, se achica hasta 15 sp y si no cabe termina en "…"). Probado en
+  español con letra al 130 %: Inicio, Biblioteca, Explorar, Descargas, Ajustes, reproductor y cola.
+- **Solo música en recomendaciones**: `Recommendable` reconoce pódcasts, episodios, audiolibros, ASMR, noticias,
+  conferencias, gameplay, etc. (sin palabras que también son canciones, como "Good News" o "How to Save a Life") y se
+  aplica al final de todo lo que sale: Selecciones rápidas, mixes, radio, estados de ánimo y lo provisional. Los
+  "relacionados" de YouTube ya no traen en vivo ni Shorts.
+- **Ajustes**: la sección "Fuentes en línea" se volvió "Descargas" (Solo descargadas, Descargar solo con Wi-Fi,
+  Límite de descargas). Catálogos, cadena de YouTube, claves, cifrado, caché y diagnóstico solo con el **modo
+  técnico**, que se enciende tocando 5 veces "Versión" (como las opciones de desarrollador) y se esconde al apagarlo.
+- **Aviso de privacidad** al final de Ajustes (`PrivacyScreen.kt`, textos en `privacy.xml`): estructura de avisos
+  reales (LFPDPPP y RGPD) con lo que Surco hace de verdad. Si cambia el uso de datos, actualizarlo y su fecha.
+- **Elegir carpetas** (`FoldersSettingsScreen.kt`): explorador dentro de la app, sin el selector del sistema. Árbol
+  de carpetas con música, casilla por carpeta (incluye o quita todo lo de dentro), conteos, migas de pan, buscador y
+  atajos. Sin permiso explica y lo pide con el diálogo de Android; el selector del sistema queda para SD o USB.
+  Biblioteca → Carpetas → "Administrar" abre esta pantalla. Probado: quitar "Podcasts" saca su canción de la biblioteca.
+- **Seguridad**: la notificación de actualización lleva una clave de un solo uso (`UpdateIntentToken`); antes otra app
+  podía abrir MainActivity con la acción de actualizar y disparar la descarga e instalación. Nombres de videos sin
+  caracteres de control ni puntos al inicio. Revisado sin hallazgos: manifiesto (exportados, FileProvider, receptores),
+  red solo HTTPS, sin WebView, SQL sin datos de fuera, nombres de descargas, verificación de firma de actualizaciones,
+  secretos fuera de git, respaldo de Android apagado.
+
 ## Pendiente
 
 ### Rama de respaldo
@@ -131,6 +169,9 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
   - el widget;
   - el modo coche;
   - "Descargar mix (50)".
+
+- La 2.0 en el teléfono: el nombre al instalar, el explorador de carpetas con la música real y que no salgan
+  pódcasts en Selecciones rápidas durante unos días.
 
 ## Notas del entorno
 

@@ -49,6 +49,17 @@ class OnlineCandidatesTest {
         assertFalse(Recommendable.allows("Avance", 20_000, config))
         assertFalse(Recommendable.allows("Mix", 3_600_000, config))
         assertFalse(Recommendable.allows("Éxitos - Álbum Completo", 200_000, config))
+        // Pódcasts y audios hablados de duración de canción (se colaban en Selecciones rápidas).
+        assertFalse(Recommendable.allows("Episodio 45: hablamos de todo", 420_000, config))
+        assertFalse(Recommendable.allows("La Cotorrisa - EP 120", 540_000, config, "La Cotorrisa"))
+        assertFalse(Recommendable.allows("Lo mejor de la semana", 300_000, config, "Nopal Podcast"))
+        assertFalse(Recommendable.allows("Historia del rock | Análisis", 480_000, config))
+        assertFalse(Recommendable.allows("Sonidos para dormir", 540_000, config))
+        // Las canciones siguen pasando, aunque lleven palabras parecidas.
+        assertTrue(Recommendable.allows("Historia de un Amor", 200_000, config))
+        assertTrue(Recommendable.allows("Good News", 342_000, config, "Mac Miller"))
+        assertTrue(Recommendable.allows("How to Save a Life", 262_000, config, "The Fray"))
+        assertTrue(Recommendable.allows("Lluvia", 230_000, config, "Eddie Santiago"))
         assertFalse(Recommendable.allows("Canción (Karaoke)", 200_000, config))
     }
 

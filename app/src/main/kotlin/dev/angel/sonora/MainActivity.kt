@@ -27,6 +27,7 @@ import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.SonoraAppUi
 import dev.angel.sonora.ui.applyRefreshRate
 import dev.angel.sonora.update.UpdateCheckWorker
+import dev.angel.sonora.update.UpdateIntentToken
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -100,7 +101,8 @@ class MainActivity : ComponentActivity() {
     /** Tocar la notificación "Sonora X disponible": empieza a descargar e instalar. */
     private fun readUpdate(intent: Intent?) {
         if (intent?.action != UpdateCheckWorker.ACTION_UPDATE) return
-        viewModel.installUpdate()
+        // Solo con la clave de la notificación real: otra app no puede disparar la descarga e instalación.
+        if (UpdateIntentToken.consume(this, intent.getStringExtra(UpdateIntentToken.EXTRA))) viewModel.installUpdate()
         intent.action = null
     }
 

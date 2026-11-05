@@ -68,7 +68,7 @@ class ProvidersTest {
         assertEquals(180_000L, results.single().durationMs)
         assertEquals("https://x/480.jpg", results.single().artworkUrl)
         val request = server.takeRequest()
-        assertEquals("Sonora", request.url.queryParameter("app_name"))
+        assertEquals("Surco", request.url.queryParameter("app_name"))
         assertEquals("floor", request.url.queryParameter("query"))
     }
 

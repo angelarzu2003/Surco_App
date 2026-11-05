@@ -43,6 +43,7 @@ import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.settings.R as SettingsR
 import java.util.Locale
@@ -58,7 +59,7 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(SettingsR.string.settings_diagnostics)) },
+                title = { TopBarTitle(stringResource(SettingsR.string.settings_diagnostics)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },

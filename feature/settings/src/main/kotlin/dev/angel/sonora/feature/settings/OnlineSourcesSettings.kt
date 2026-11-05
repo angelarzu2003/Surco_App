@@ -38,9 +38,9 @@ import dev.angel.sonora.feature.settings.R as SettingsR
 private enum class EditField { JAMENDO_ID, YTDLP_URL, YTDLP_TOKEN, LASTFM_KEY, ACOUSTID_KEY }
 
 /**
- * Fuentes en línea: interruptores por catálogo, la cadena de YouTube A–D y sus direcciones, descargas y caché.
- * Claves y direcciones se guardan cifradas; nunca van en el APK. Sin [technical] solo se ve lo de todos los días
- * (qué catálogos usar y cómo descargar); servidores, claves, cifrado, caché y diagnóstico quedan en el modo técnico.
+ * Descargas y, en el modo técnico, las fuentes en línea: interruptores por catálogo, la cadena de YouTube A–D y sus
+ * direcciones, claves, cifrado, caché y diagnóstico. Claves y direcciones se guardan cifradas; nunca van en el APK.
+ * Sin [technical] solo se ve "Solo descargadas", "Descargar solo con Wi-Fi" y "Límite de descargas".
  */
 @Composable
 internal fun OnlineSourcesSettings(
@@ -52,78 +52,12 @@ internal fun OnlineSourcesSettings(
 ) {
     var editing by rememberSaveable { mutableStateOf<EditField?>(null) }
 
-    SwitchRow(stringResource(R.string.source_audius), stringResource(SettingsR.string.settings_audius_desc), settings.audiusEnabled) {
-        onUpdate { s -> s.copy(audiusEnabled = it) }
-    }
-    SwitchRow(stringResource(R.string.source_archive), stringResource(SettingsR.string.settings_archive_desc), settings.archiveEnabled) {
-        onUpdate { s -> s.copy(archiveEnabled = it) }
-    }
-    SwitchRow(stringResource(R.string.source_jamendo), stringResource(SettingsR.string.settings_jamendo_desc), settings.jamendoEnabled) {
-        onUpdate { s -> s.copy(jamendoEnabled = it) }
-    }
-    if (settings.jamendoEnabled) {
-        ValueRow(stringResource(SettingsR.string.settings_jamendo_client_id), masked(settings.jamendoClientId)) {
-            editing =
-                EditField.JAMENDO_ID
-        }
-    }
-    HorizontalDivider()
-    SwitchRow(stringResource(R.string.source_youtube), stringResource(SettingsR.string.settings_youtube_desc), settings.youtubeEnabled) {
-        onUpdate { s -> s.copy(youtubeEnabled = it) }
-    }
-    if (technical && settings.youtubeEnabled) {
-        SwitchRow(stringResource(SettingsR.string.settings_newpipe), null, settings.newPipeEnabled) {
-            onUpdate { s -> s.copy(newPipeEnabled = it) }
-        }
-        // Sin dirección propia, los planes B y C usan servidores públicos que se eligen solos.
-        ValueRow(
-            stringResource(SettingsR.string.settings_ytdlp),
-            settings.ytDlpUrl.ifBlank {
-                stringResource(SettingsR.string.settings_ytdlp_auto)
-            },
-        ) {
-            editing = EditField.YTDLP_URL
-        }
-        if (settings.ytDlpUrl.isNotBlank()) {
-            ValueRow(stringResource(SettingsR.string.settings_ytdlp_token), masked(settings.ytDlpToken)) { editing = EditField.YTDLP_TOKEN }
-            // Huellas fijadas en la primera conexión: olvidarlas solo si renovaste el certificado del servicio.
-            if (settings.ytDlpPins.isNotEmpty()) {
-                ValueRow(
-                    stringResource(SettingsR.string.settings_ytdlp_pinned),
-                    stringResource(SettingsR.string.settings_ytdlp_forget_pin),
-                ) {
-                    onUpdate { it.copy(ytDlpPins = emptySet()) }
-                }
-            }
-        }
-        SwitchRow(
-            stringResource(SettingsR.string.settings_innertube),
-            stringResource(SettingsR.string.settings_innertube_desc),
-            settings.innerTubeEnabled,
-        ) {
-            onUpdate { s -> s.copy(innerTubeEnabled = it) }
-        }
-        if (settings.ytDlpUrl.isBlank()) {
-            SwitchRow(
-                stringResource(SettingsR.string.settings_public_servers),
-                stringResource(SettingsR.string.settings_public_servers_desc),
-                settings.publicServersAllowed,
-            ) {
-                onUpdate { s -> s.copy(publicServersAllowed = it) }
-            }
-        }
-    }
+    // Catálogos, cadena de YouTube y claves: solo en el modo técnico. En el uso normal no aportan nada (todo viene
+    // encendido como debe) y la sección se queda con lo de descargar.
     if (technical) {
-        ValueRow(
-            stringResource(SettingsR.string.settings_lastfm),
-            keySummary(settings.lastFmApiKey, included.lastFm, SettingsR.string.settings_lastfm_desc),
-        ) { editing = EditField.LASTFM_KEY }
-        ValueRow(
-            stringResource(SettingsR.string.settings_acoustid),
-            keySummary(settings.acoustIdKey, included.acoustId, SettingsR.string.settings_acoustid_desc),
-        ) { editing = EditField.ACOUSTID_KEY }
+        CatalogRows(settings, onUpdate, included) { editing = it }
+        HorizontalDivider()
     }
-    HorizontalDivider()
     SwitchRow(
         stringResource(SettingsR.string.settings_offline_mode),
         stringResource(SettingsR.string.settings_offline_mode_desc),
@@ -204,6 +138,86 @@ internal fun OnlineSourcesSettings(
                 }
             },
         )
+    }
+}
+
+/** Catálogos (Audius, Archive, Jamendo, YouTube) y la cadena de YouTube con sus claves: lo del modo técnico. */
+@Composable
+private fun CatalogRows(
+    settings: StreamingSettings,
+    onUpdate: ((StreamingSettings) -> StreamingSettings) -> Unit,
+    included: IncludedKeys,
+    onEdit: (EditField) -> Unit,
+) {
+    SwitchRow(stringResource(R.string.source_audius), stringResource(SettingsR.string.settings_audius_desc), settings.audiusEnabled) {
+        onUpdate { s -> s.copy(audiusEnabled = it) }
+    }
+    SwitchRow(stringResource(R.string.source_archive), stringResource(SettingsR.string.settings_archive_desc), settings.archiveEnabled) {
+        onUpdate { s -> s.copy(archiveEnabled = it) }
+    }
+    SwitchRow(stringResource(R.string.source_jamendo), stringResource(SettingsR.string.settings_jamendo_desc), settings.jamendoEnabled) {
+        onUpdate { s -> s.copy(jamendoEnabled = it) }
+    }
+    if (settings.jamendoEnabled) {
+        ValueRow(stringResource(SettingsR.string.settings_jamendo_client_id), masked(settings.jamendoClientId)) {
+            onEdit(EditField.JAMENDO_ID)
+        }
+    }
+    HorizontalDivider()
+    SwitchRow(stringResource(R.string.source_youtube), stringResource(SettingsR.string.settings_youtube_desc), settings.youtubeEnabled) {
+        onUpdate { s -> s.copy(youtubeEnabled = it) }
+    }
+    if (settings.youtubeEnabled) {
+        SwitchRow(stringResource(SettingsR.string.settings_newpipe), null, settings.newPipeEnabled) {
+            onUpdate { s -> s.copy(newPipeEnabled = it) }
+        }
+        // Sin dirección propia, los planes B y C usan servidores públicos que se eligen solos.
+        ValueRow(
+            stringResource(SettingsR.string.settings_ytdlp),
+            settings.ytDlpUrl.ifBlank {
+                stringResource(SettingsR.string.settings_ytdlp_auto)
+            },
+        ) {
+            onEdit(EditField.YTDLP_URL)
+        }
+        if (settings.ytDlpUrl.isNotBlank()) {
+            ValueRow(stringResource(SettingsR.string.settings_ytdlp_token), masked(settings.ytDlpToken)) { onEdit(EditField.YTDLP_TOKEN) }
+            // Huellas fijadas en la primera conexión: olvidarlas solo si renovaste el certificado del servicio.
+            if (settings.ytDlpPins.isNotEmpty()) {
+                ValueRow(
+                    stringResource(SettingsR.string.settings_ytdlp_pinned),
+                    stringResource(SettingsR.string.settings_ytdlp_forget_pin),
+                ) {
+                    onUpdate { it.copy(ytDlpPins = emptySet()) }
+                }
+            }
+        }
+        SwitchRow(
+            stringResource(SettingsR.string.settings_innertube),
+            stringResource(SettingsR.string.settings_innertube_desc),
+            settings.innerTubeEnabled,
+        ) {
+            onUpdate { s -> s.copy(innerTubeEnabled = it) }
+        }
+        if (settings.ytDlpUrl.isBlank()) {
+            SwitchRow(
+                stringResource(SettingsR.string.settings_public_servers),
+                stringResource(SettingsR.string.settings_public_servers_desc),
+                settings.publicServersAllowed,
+            ) {
+                onUpdate { s -> s.copy(publicServersAllowed = it) }
+            }
+        }
+    }
+    run {
+        ValueRow(
+            stringResource(SettingsR.string.settings_lastfm),
+            keySummary(settings.lastFmApiKey, included.lastFm, SettingsR.string.settings_lastfm_desc),
+        ) { onEdit(EditField.LASTFM_KEY) }
+        ValueRow(
+            stringResource(SettingsR.string.settings_acoustid),
+            keySummary(settings.acoustIdKey, included.acoustId, SettingsR.string.settings_acoustid_desc),
+        ) { onEdit(EditField.ACOUSTID_KEY) }
     }
 }
 

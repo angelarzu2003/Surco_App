@@ -235,7 +235,7 @@ class VideoDownloadWorker @AssistedInject constructor(
         const val KEY_AUDIO_URL = "audio"
         const val KEY_WEBM = "webm"
         private const val CHANNEL_ID = "video_downloads"
-        private const val FOLDER = "Sonora"
+        private const val FOLDER = "Surco"
         private const val CHUNK_BYTES = 4L * 1024 * 1024
         private const val REPORT_EVERY_BYTES = 1L * 1024 * 1024
         private const val PERCENT = 100L
@@ -245,8 +245,11 @@ class VideoDownloadWorker @AssistedInject constructor(
         private const val HTTP_PARTIAL = 206
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
-        /** Sin caracteres que los sistemas de archivos no aceptan. */
-        fun safeName(title: String): String = title.replace(Regex("""[\\/:*?"<>|\n\r]"""), " ").trim().take(MAX_NAME).ifBlank { "video" }
+        /** Sin caracteres que los sistemas de archivos no aceptan, ni de control, ni puntos al inicio (".." u ocultos). */
+        fun safeName(title: String): String =
+            title.replace(UNSAFE_NAME, " ").trim().trimStart('.').trim().take(MAX_NAME).ifBlank { "video" }
+
+        private val UNSAFE_NAME = Regex("""[\\/:*?"<>|\u0000-\u001F\u007F]""")
 
         private const val MAX_NAME = 120
     }

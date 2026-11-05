@@ -68,7 +68,7 @@ class VideoPlayerHolder @Inject constructor(@ApplicationContext context: Context
 
     companion object {
         const val SEEK_STEP_MS = 10_000L
-        private const val USER_AGENT = "Sonora/0.1 (Android; ExoPlayer)"
+        private const val USER_AGENT = "Surco/2.0 (Android; ExoPlayer)"
         private const val USER_AGENT_HEADER = "User-Agent"
 
         /** 4 MB: YouTube entrega rápido hasta ~10 MB por pedido; más grande, lo frena. */

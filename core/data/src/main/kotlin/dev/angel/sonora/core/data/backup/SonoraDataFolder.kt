@@ -56,7 +56,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * La carpeta `Sonora/` (o `Sonora Exp/` en la versión experimental) en la raíz del almacenamiento: `datos/` con
+ * La carpeta `Surco/` (o `Surco Exp/` en la versión experimental) en la raíz del almacenamiento: `datos/` con
  * Me gusta, listas, historial y ajustes, y `Descargas/` si el usuario lo eligió. Sobrevive a desinstalar la app; al
  * instalar desde cero se ofrece usar lo guardado (ADR 0029). Sin permiso no hace nada.
  */
@@ -77,8 +77,10 @@ class SonoraDataFolder @Inject constructor(
     private val writing = Mutex()
     private var autoSave: Job? = null
 
+    @Volatile private var chosenRoot: File? = null
+
     private val root: File
-        get() = File(storageRoot(), if (context.packageName.endsWith(EXPERIMENTAL_SUFFIX)) "Sonora Exp" else "Sonora")
+        get() = chosenRoot ?: chooseRoot().also { if (hasAccess) chosenRoot = it }
     private val dataDir: File get() = File(root, DATA_DIR)
     private val dataFile: File get() = File(dataDir, DATA_FILE)
 
@@ -177,7 +179,7 @@ class SonoraDataFolder @Inject constructor(
     }
 
     override suspend fun restore(): BackupSummary = withContext(io) {
-        val data = read() ?: throw IOException("No hay datos de Sonora en la carpeta")
+        val data = read() ?: throw IOException("No hay datos de Surco en la carpeta")
         val summary = backup.restore(BackupFile(likes = data.likes, playlists = data.playlists))
         restoreHistory(data)
         data.settings?.applyTo(settings)
@@ -215,7 +217,7 @@ class SonoraDataFolder @Inject constructor(
         events.chunked(INSERT_CHUNK).forEach { signals.insertPlayEvents(it) }
     }
 
-    /** Las canciones en línea que ya estaban descargadas en `Sonora/Descargas` vuelven a contar como descargadas. */
+    /** Las canciones en línea que ya estaban descargadas en `Surco/Descargas` vuelven a contar como descargadas. */
     private suspend fun relinkDownloads(data: UserDataFile) {
         val folder = File(root, DOWNLOADS_DIR).takeIf { it.isDirectory } ?: return
         val files = folder.listFiles().orEmpty().filter { it.isFile }.associateBy { it.nameWithoutExtension }
@@ -277,7 +279,9 @@ class SonoraDataFolder @Inject constructor(
     private fun keepPrevious() {
         if (!dataFile.isFile) return
         val previous = File(dataDir, PREVIOUS_DIR).apply { mkdirs() }
-        val copies = previous.listFiles().orEmpty().filter { it.name.startsWith(PREVIOUS_PREFIX) }.sortedByDescending { it.name }
+        val copies = previous.listFiles().orEmpty()
+            .filter { it.name.startsWith(PREVIOUS_PREFIX) || it.name.startsWith(OLD_PREVIOUS_PREFIX) }
+            .sortedByDescending { it.name }
         val newest = copies.firstOrNull()?.lastModified() ?: 0L
         if (System.currentTimeMillis() - newest < DAY_MS) return
         dataFile.copyTo(File(previous, "$PREVIOUS_PREFIX${stamp()}.json"), overwrite = true)
@@ -302,12 +306,38 @@ class SonoraDataFolder @Inject constructor(
     @Suppress("DEPRECATION") // Con "Acceso a todos los archivos" esta es la raíz real del almacenamiento compartido.
     private fun storageRoot(): File = Environment.getExternalStorageDirectory()
 
+    /**
+     * Hasta la 1.9 la carpeta se llamaba `Sonora/`. Si quedó y todavía no hay `Surco/`, se renombra, salvo que tenga
+     * canciones en `Descargas/`: la base guarda la ruta completa de cada descarga y Android las tiene indexadas ahí,
+     * así que en ese caso se sigue usando la carpeta vieja tal cual (nada se rompe ni se pierde).
+     */
+    private fun chooseRoot(): File {
+        val experimental = context.packageName.endsWith(EXPERIMENTAL_SUFFIX)
+        val current = File(storageRoot(), if (experimental) "Surco Exp" else "Surco")
+        val old = File(storageRoot(), if (experimental) "Sonora Exp" else "Sonora")
+        if (current.exists() || !old.isDirectory || !hasAccess) return current.also(::renameOldDataFile)
+        val hasDownloads = File(old, DOWNLOADS_DIR).listFiles().orEmpty().any { it.isFile }
+        val chosen = if (hasDownloads || !old.renameTo(current)) old else current
+        return chosen.also(::renameOldDataFile)
+    }
+
+    /** `sonora-datos.json` → `surco-datos.json` dentro de la misma carpeta (si no existe ya el nuevo). */
+    private fun renameOldDataFile(folder: File) {
+        val old = File(folder, "$DATA_DIR/$OLD_DATA_FILE")
+        val current = File(folder, "$DATA_DIR/$DATA_FILE")
+        if (old.isFile && !current.exists()) old.renameTo(current)
+    }
+
     internal companion object {
         const val DATA_DIR = "datos"
-        const val DATA_FILE = "sonora-datos.json"
+        const val DATA_FILE = "surco-datos.json"
+        const val OLD_DATA_FILE = "sonora-datos.json"
         const val DOWNLOADS_DIR = "Descargas"
         private const val PREVIOUS_DIR = "anteriores"
-        private const val PREVIOUS_PREFIX = "sonora-datos-"
+        private const val PREVIOUS_PREFIX = "surco-datos-"
+
+        // Las copias de antes de la 2.0: "surco-" va después de "sonora-" al ordenar, así que se borran primero.
+        private const val OLD_PREVIOUS_PREFIX = "sonora-datos-"
         private const val EXPERIMENTAL_SUFFIX = ".experimental"
         private const val RESTORED_OUTPUT = "restored"
         private const val MAX_HISTORY = 5_000
@@ -325,12 +355,12 @@ class SonoraDataFolder @Inject constructor(
 }
 
 /**
- * `sonora-datos.json`. Lleva "likes" y "playlists" como el respaldo de siempre: "Recuperar respaldo" también lo lee.
+ * `surco-datos.json`. Lleva "likes" y "playlists" como el respaldo de siempre: "Recuperar respaldo" también lo lee.
  * El historial apunta a [tracks] por posición para no repetir cada canción en cada escucha.
  */
 @Serializable
 internal data class UserDataFile(
-    val app: String = "Sonora",
+    val app: String = "Surco",
     val version: Int = 2,
     val savedAt: Long = 0,
     val likes: List<BackupTrack> = emptyList(),

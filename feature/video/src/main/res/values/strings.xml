@@ -31,7 +31,7 @@
     <string name="videos_audio_other">Otra pista</string>
     <string name="videos_subtitles_auto">%s (automáticos)</string>
     <string name="videos_resumed">Continuando desde %s</string>
-    <string name="videos_download_started">Descargando… quedará en Películas/Sonora</string>
+    <string name="videos_download_started">Descargando… quedará en Películas/Surco</string>
     <string name="videos_floating_window">Ventana flotante</string>
     <string name="videos_seek_forward">+%d s</string>
     <string name="videos_seek_back">−%d s</string>
@@ -44,7 +44,7 @@
     <string name="videos_background_audio">Seguir sonando con la pantalla apagada</string>
     <string name="videos_background_audio_desc">Al apagar la pantalla o abrir otra app sigue el audio, con controles en la notificación</string>
     <string name="videos_download_title">Descargar video</string>
-    <string name="videos_download_where">Se guarda en Películas/Sonora, con el audio que estás escuchando</string>
+    <string name="videos_download_where">Se guarda en Películas/Surco, con el audio que estás escuchando</string>
     <string name="videos_download_none">Este video no se puede descargar</string>
     <string name="videos_download_size">≈ %d MB</string>
 </resources>

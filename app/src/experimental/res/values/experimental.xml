@@ -2,8 +2,9 @@
 <resources>
     <!-- La versión experimental se distingue en el lanzador por el nombre y por el logo nuevo "01 Surco" (la estable
          sigue con el anterior hasta que se actualice). -->
-    <string name="app_name" translatable="false">Sonora Exp</string>
+    <string name="app_name" translatable="false">Surco Exp</string>
+    <string name="app_label_full">Surco Exp: Reproductor Música</string>
     <!-- El widget también: con el mismo nombre que el de la estable, en la lista de widgets parecía que no había. -->
-    <string name="widget_name">Sonora Exp</string>
+    <string name="widget_name">Surco Exp</string>
     <color name="ic_launcher_background">#141414</color>
 </resources>

@@ -260,13 +260,13 @@ class FirstRunViewModel @Inject constructor(
     }
 }
 
-/** Abre en Descargas/Sonora, donde "Guardar respaldo" deja el archivo. */
+/** Abre en Descargas/Surco, donde "Guardar respaldo" deja el archivo. */
 private class OpenBackupFile : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
         super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, BACKUP_FOLDER_HINT.toUri())
 }
 
-private const val BACKUP_FOLDER_HINT = "content://com.android.externalstorage.documents/document/primary%3ADownload%2FSonora"
+private const val BACKUP_FOLDER_HINT = "content://com.android.externalstorage.documents/document/primary%3ADownload%2FSurco"
 private val BACKUP_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
 
 @Composable

@@ -73,6 +73,7 @@ import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.feature.settings.R as SettingsR
 import java.text.DecimalFormat
 import javax.inject.Inject
@@ -218,7 +219,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(SettingsR.string.your_data_title)) },
+                title = { TopBarTitle(stringResource(SettingsR.string.your_data_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -326,7 +327,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
     if (confirmForget) {
         SonoraDialog(
             onDismissRequest = { confirmForget = false },
-            title = { Text(stringResource(SettingsR.string.your_data_forget_title)) },
+            title = { TopBarTitle(stringResource(SettingsR.string.your_data_forget_title)) },
             text = { Text(stringResource(SettingsR.string.your_data_forget_message)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -422,7 +423,7 @@ private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
 private val Transparent @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 private const val BACKUP_MIME = "application/json"
-private const val BACKUP_FILE_NAME = "sonora-respaldo.json"
+private const val BACKUP_FILE_NAME = "surco-respaldo.json"
 
 /** "primary:Música/Respaldos" → "Música/Respaldos": lo legible de la carpeta elegida. */
 private fun folderName(treeUri: String): String = Uri.decode(treeUri.substringAfterLast("/tree/")).substringAfter(':').ifBlank { "/" }

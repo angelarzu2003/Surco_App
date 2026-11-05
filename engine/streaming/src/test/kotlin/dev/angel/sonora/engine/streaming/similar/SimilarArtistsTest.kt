@@ -48,7 +48,7 @@ class SimilarArtistsTest {
         assertEquals(listOf("Gustavo Cerati", "Café Tacvba"), source.similarTo("Soda Stereo", 5))
         val lookup = server.takeRequest()
         assertEquals("artist:\"Soda Stereo\"", lookup.url.queryParameter("query"))
-        assertTrue(lookup.headers["User-Agent"]!!.startsWith("Sonora"))
+        assertTrue(lookup.headers["User-Agent"]!!.startsWith("Surco"))
         assertEquals("3f8a5e5b", server.takeRequest().url.queryParameter("artist_mbids"))
 
         // Segunda vez: desde la memoria, sin red.

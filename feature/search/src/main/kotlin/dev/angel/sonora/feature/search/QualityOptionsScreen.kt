@@ -51,6 +51,7 @@ import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.search.R as SearchR
 
@@ -69,7 +70,7 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
             SonoraTopBar(
                 title = {
                     Column {
-                        Text(stringResource(SearchR.string.options_title))
+                        TopBarTitle(stringResource(SearchR.string.options_title))
                         Text(
                             joinSubtitle(state.title, state.artist),
                             style = MaterialTheme.typography.bodySmall,

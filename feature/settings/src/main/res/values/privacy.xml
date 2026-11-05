@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Aviso de privacidad (Ajustes → al final). Sigue la estructura de los avisos reales (responsable, datos, finalidades,
+  terceros, permisos, conservación, derechos ARCO, menores, seguridad, cambios y contacto: LFPDPPP de México y RGPD)
+  pero describe solo lo que Surco hace de verdad. Si la app empieza a usar datos de otra forma, actualizar aquí y la fecha.
+-->
+<resources>
+    <string name="privacy_title">Aviso de privacidad</string>
+    <string name="privacy_entry_desc">Qué datos usa Surco, para qué y cómo borrarlos</string>
+    <string name="privacy_updated">Última actualización: 5 de noviembre de 2026</string>
+    <string name="privacy_summary">En corto: Surco no tiene cuentas, publicidad ni analítica. Tu música, tus gustos y tu historial se quedan en tu teléfono. Solo se conecta a internet para buscar, reproducir y descargar música, letras y carátulas, y para avisar de actualizaciones.</string>
+
+    <string name="privacy_who_title">1. Quién es responsable</string>
+    <string name="privacy_who_body">Surco es un reproductor de música independiente, hecho y mantenido por su desarrollador. No tiene servidores propios que reciban tus datos. Este aviso explica qué información usa la app, con qué fin y qué control tienes sobre ella, siguiendo los principios de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (México) y del Reglamento General de Protección de Datos (Unión Europea).</string>
+
+    <string name="privacy_not_title">2. Lo que Surco NO recopila</string>
+    <string name="privacy_not_body">• No pide nombre, correo, teléfono ni ninguna cuenta.\n• No usa analítica, publicidad, rastreadores ni identificadores de publicidad.\n• No vende, renta ni comparte tus datos con nadie.\n• No envía tu historial, tus listas ni tus gustos a servidores del desarrollador.\n• No usa el micrófono para grabar (ver Permisos).</string>
+
+    <string name="privacy_device_title">3. Datos que se guardan en tu teléfono</string>
+    <string name="privacy_device_body">Para funcionar, Surco guarda dentro de su almacenamiento privado:\n• Tu biblioteca: canciones encontradas en las carpetas que elegiste, carátulas y ediciones que hagas.\n• Me gusta, listas y canciones descargadas.\n• Historial de escucha (qué sonó, cuánto y cuándo) y tus gustos elegidos: sirven para las recomendaciones, las Selecciones rápidas y tu resumen.\n• Análisis del audio (ritmo, energía) para los mixes y transiciones.\n• Letras guardadas y ajustes. Las claves y direcciones de servidores se guardan cifradas.\nLa copia de seguridad automática de Android está desactivada para que esta información no salga del teléfono sin que lo decidas.</string>
+
+    <string name="privacy_folder_title">4. La carpeta Surco (opcional)</string>
+    <string name="privacy_folder_body">Si das el permiso \"Acceso a todos los archivos\", Surco guarda una copia de tus Me gusta, listas, historial y ajustes en la carpeta Surco del almacenamiento, y ahí también tus descargas si así lo eliges. Sirve para no perder nada al desinstalar o cambiar de versión. Esa carpeta no lleva claves, pero otras apps con acceso a archivos podrían verla. Puedes borrarla cuando quieras desde el administrador de archivos.</string>
+
+    <string name="privacy_online_title">5. Servicios en línea que usa</string>
+    <string name="privacy_online_body">Surco se conecta directamente, sin intermediarios propios, a:\n• YouTube y YouTube Music, Audius, Internet Archive y Jamendo: buscar, reproducir y descargar música y videos.\n• LRCLIB: letras de canciones.\n• ListenBrainz y MusicBrainz: artistas parecidos para recomendar.\n• Apple iTunes y Deezer: carátulas.\n• SponsorBlock: saltar partes patrocinadas (solo en videos, si lo activas).\n• GitHub: revisar si hay una versión nueva.\n• En el modo técnico, si los configuras: Last.fm, AcoustID y servidores de yt-dlp o Invidious.\nEstos servicios reciben solo lo necesario para responder: tu dirección IP, lo que buscas o el nombre de la canción y datos técnicos de la conexión. Cada uno se rige por su propia política de privacidad. Surco no les envía tu historial ni datos que te identifiquen. Con \"Solo descargadas\" la app deja de conectarse para reproducir.</string>
+
+    <string name="privacy_permissions_title">6. Permisos y para qué se usan</string>
+    <string name="privacy_permissions_body">• Música y audio: leer las canciones de tu teléfono.\n• Notificaciones: controles de lo que suena y avisos de descargas y actualizaciones.\n• Grabar audio: solo para el visualizador; Android lo exige para leer la onda de lo que ya está sonando. No se graba ni se envía nada.\n• Dispositivos cercanos (Bluetooth): mostrar el códec de tus audífonos.\n• Acceso a todos los archivos (opcional): la carpeta Surco.\n• Instalar apps: instalar actualizaciones de Surco, solo si están firmadas por su desarrollador.\n• Internet y estado de la red: música en línea y respetar \"Descargar solo con Wi-Fi\".\nPuedes quitar cualquier permiso en Ajustes de Android; la app sigue funcionando con lo que quede.</string>
+
+    <string name="privacy_crash_title">7. Reportes de errores</string>
+    <string name="privacy_crash_body">Si Surco se cierra de forma inesperada, guarda en el teléfono un reporte técnico (versión de la app, modelo y versión de Android, y el error). Nunca se envía solo: únicamente sale si tú tocas Compartir y eliges a dónde mandarlo.</string>
+
+    <string name="privacy_retention_title">8. Cuánto tiempo se conservan y cómo borrarlos</string>
+    <string name="privacy_retention_body">Tus datos se conservan mientras la app esté instalada (y en la carpeta Surco, si la activaste, hasta que la borres). Puedes:\n• Borrar historial y perfil de gustos en Ajustes → Tus datos.\n• Quitar descargas desde Descargas.\n• Exportar tus Me gusta y listas en Ajustes → Tus datos.\n• Borrar todo desinstalando la app (y la carpeta Surco, si existe).</string>
+
+    <string name="privacy_rights_title">9. Tus derechos</string>
+    <string name="privacy_rights_body">Tienes derecho a acceder a tus datos, corregirlos, cancelarlos (borrarlos) y oponerte a su uso (derechos ARCO), así como a llevarlos a otro lugar. Como todo vive en tu teléfono, puedes ejercerlos directamente: verlos y exportarlos en Tus datos, editarlos en la biblioteca, borrarlos con las opciones de arriba y dejar de usar servicios en línea con \"Solo descargadas\".</string>
+
+    <string name="privacy_kids_title">10. Menores de edad</string>
+    <string name="privacy_kids_body">Surco no está dirigida a menores de 13 años y no recopila a sabiendas datos de ellos. Lo que algún servicio de música muestre se rige por las reglas de ese servicio.</string>
+
+    <string name="privacy_security_title">11. Seguridad</string>
+    <string name="privacy_security_body">Las conexiones van cifradas (HTTPS), las claves se guardan cifradas en el teléfono y las actualizaciones se instalan solo si su firma coincide con la de la app instalada. Ningún sistema es totalmente seguro: mantén tu teléfono actualizado y con bloqueo de pantalla.</string>
+
+    <string name="privacy_changes_title">12. Cambios a este aviso</string>
+    <string name="privacy_changes_body">Si cambia la forma en que Surco usa tus datos, este aviso se actualizará junto con la app y cambiará la fecha de arriba. Las novedades importantes se mencionan en las notas de la versión.</string>
+
+    <string name="privacy_contact_title">13. Contacto</string>
+    <string name="privacy_contact_body">Para dudas sobre este aviso o sobre tus datos, escribe al desarrollador en la página de publicaciones de Surco en GitHub, desde donde se descargan las actualizaciones.</string>
+
+    <string name="privacy_trademarks">Surco no está afiliada a YouTube, Google, Audius, Internet Archive, Jamendo ni a los demás servicios mencionados; sus nombres son de sus dueños.</string>
+</resources>

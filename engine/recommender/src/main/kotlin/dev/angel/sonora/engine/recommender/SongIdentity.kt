@@ -70,19 +70,39 @@ internal object Recommendable {
      * el canal (los programas de TV se reconocen por su nombre).
      */
     private val NOT_MUSIC = Regex(
-        "\\b(interview|entrevista|podcast|talks|hears|for the first time|por primera vez|reacts|reacting|reaccionando|" +
+        "\\b(interview|entrevista|podcasts?|talks|hears|for the first time|por primera vez|reacts|reacting|reaccionando|" +
             "review|resena|explains|explica|documentary|documental|behind the scenes|vlog|unboxing|como tocar|ever seen|" +
-            "tonight show|late show|jimmy fallon|jimmy kimmel|colbert|drumeo)\\b",
+            "tonight show|late show|jimmy fallon|jimmy kimmel|colbert|drumeo|" +
+            // Pódcasts, programas y audios hablados que se cuelan entre los "relacionados" de YouTube.
+            "episodios?|episodes?|ep\\.? ?\\d+|capitulos? \\d+|temporada \\d+|season \\d+|full episode|programa completo|" +
+            "audiolibros?|audiobooks?|asmr|guided meditation|meditacion guiada|sermon|predica|conferencia|ted ?x?talks?|tedx|" +
+            "gameplay|walkthrough|lets play|official trailer|teaser|noticias|noticiero|" +
+            "q ?& ?a|preguntas y respuestas|storytime|white noise|ruido blanco|rain sounds|sleep sounds|sonidos para dormir|" +
+            "leccion|clase de|curso de|analisis|shorts)\\b",
     )
+
+    /** Sin importar la duración: el título y el canal no delatan un pódcast, entrevista, programa o audio hablado. */
+    fun soundsLikeMusic(title: String, artist: String = ""): Boolean {
+        val plainTitle = SongIdentity.plain(title)
+        return !NOISE.containsMatchIn(plainTitle) && !NOT_MUSIC.containsMatchIn(plainTitle) &&
+            !NOT_MUSIC.containsMatchIn(SongIdentity.plain(artist))
+    }
+
+    /**
+     * El último filtro antes de mostrar o reproducir una recomendación: lo en línea también por duración (lo que ya
+     * estaba guardado de antes, como algo que se recomendó en otra versión, pasa otra vez por aquí); lo del teléfono
+     * solo por nombre, porque una canción tuya larga sigue siendo tuya.
+     */
+    fun isMusic(track: Track, config: RecommenderConfig): Boolean = if (track.isRemote) {
+        allows(track.title, track.durationMs, config, track.artist)
+    } else {
+        soundsLikeMusic(track.title, track.artist)
+    }
 
     fun allows(title: String, durationMs: Long, config: RecommenderConfig, artist: String = ""): Boolean {
         // 0 = la fuente no dio duración (no por eso se descarta).
         val rightLength = durationMs == 0L ||
             durationMs in config.minRecommendedDuration.inWholeMilliseconds..config.maxRecommendedDuration.inWholeMilliseconds
-        val plainTitle = SongIdentity.plain(title)
-        return rightLength &&
-            !NOISE.containsMatchIn(plainTitle) &&
-            !NOT_MUSIC.containsMatchIn(plainTitle) &&
-            !NOT_MUSIC.containsMatchIn(SongIdentity.plain(artist))
+        return rightLength && soundsLikeMusic(title, artist)
     }
 }

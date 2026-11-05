@@ -14,7 +14,7 @@ class CrashReportsTest {
     @Test
     fun `the report says version, phone and error, nothing else`() {
         val report = CrashReports.format("main", IllegalStateException("se rompió algo"), Date(0))
-        assertTrue(report.startsWith("Sonora "))
+        assertTrue(report.startsWith("Surco "))
         assertTrue(report.contains("Android "))
         assertTrue(report.contains("hilo main"))
         assertTrue(report.contains("IllegalStateException: se rompió algo"))

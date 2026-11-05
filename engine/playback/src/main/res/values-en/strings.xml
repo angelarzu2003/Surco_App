@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="browse_root">Sonora</string>
+    <string name="browse_root">Surco</string>
     <string name="browse_songs">Songs</string>
     <string name="browse_playlists">Playlists</string>
     <string name="browse_for_you">For you</string>

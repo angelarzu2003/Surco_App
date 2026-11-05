@@ -122,7 +122,7 @@ class StreamingMediaSource @Inject constructor(
 
         /** Nunca se pide: CacheDataSource sirve todo desde la caché. */
         const val OFFLINE_PLACEHOLDER = "https://offline.invalid/"
-        const val USER_AGENT = "Sonora/0.1 (Android; ExoPlayer)"
+        const val USER_AGENT = "Surco/2.0 (Android; ExoPlayer)"
         const val USER_AGENT_HEADER = "User-Agent"
         const val CONNECT_TIMEOUT_MS = 6_000
         const val READ_TIMEOUT_MS = 10_000

@@ -48,6 +48,7 @@ import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.downloads.R as DownloadsR
 
@@ -68,7 +69,7 @@ fun DownloadsScreen(state: DownloadsUiState, onOpenSearch: () -> Unit, onOpenSet
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.nav_downloads), fontWeight = FontWeight.SemiBold) },
+                title = { TopBarTitle(stringResource(R.string.nav_downloads), fontWeight = FontWeight.SemiBold) },
                 actions = {
                     if (state.playable.isNotEmpty()) {
                         LiquidIconButton(Icons.Rounded.Shuffle, stringResource(R.string.action_shuffle), onClick = {

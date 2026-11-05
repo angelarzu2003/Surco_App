@@ -13,8 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 199
-        versionName = "1.9.9"
+        versionCode = 200
+        versionName = "2.0.0"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
@@ -76,7 +76,7 @@ android {
             matchingFallbacks += "release"
             proguardFile("benchmark-rules.pro")
         }
-        // Versión experimental (rama experimental/ui): igual que release, pero otra app en el teléfono ("Sonora Exp",
+        // Versión experimental (rama experimental/ui): igual que release, pero otra app en el teléfono ("Surco Exp",
         // dev.angel.sonora.experimental) que se instala junto a la estable. Volver atrás = desinstalarla.
         create("experimental") {
             initWith(getByName("release"))

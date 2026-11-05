@@ -123,8 +123,8 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     /** Se baja una sola vez por versión: si ya está completo (p. ej. faltaba el permiso), se usa el mismo. */
     private suspend fun download(url: String, version: String): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
-        val apk = File(dir, "Sonora-$version.apk")
-        val done = File(dir, "Sonora-$version.ok")
+        val apk = File(dir, "Surco-$version.apk")
+        val done = File(dir, "Surco-$version.ok")
         if (apk.exists() && done.exists()) return@withContext apk
         dir.listFiles()?.forEach { it.delete() }
         _progress.value = UpdateProgress.Downloading(0)
