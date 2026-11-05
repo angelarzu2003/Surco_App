@@ -13,9 +13,7 @@ import kotlin.math.abs
  * no provocar un cambio de resolución.
  */
 fun Activity.applyRefreshRate(hz: Int) {
-    val display: Display = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else null)
-        ?: @Suppress("DEPRECATION") windowManager.defaultDisplay
-        ?: return
+    val display = currentDisplay() ?: return
     val current = display.mode
     val modes = display.supportedModes.filter {
         it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
@@ -32,3 +30,9 @@ fun Activity.applyRefreshRate(hz: Int) {
     window.attributes = attributes
 }
 
+/** La pantalla de la ventana; antes de Android 11 (o si aún no tiene) se usa la del sistema. */
+private fun Activity.currentDisplay(): Display? {
+    val own = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else null
+    @Suppress("DEPRECATION")
+    return own ?: windowManager.defaultDisplay
+}

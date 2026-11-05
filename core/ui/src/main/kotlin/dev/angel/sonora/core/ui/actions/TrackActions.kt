@@ -12,8 +12,10 @@ data class MenuAction(val label: String, val icon: ImageVector, val onClick: () 
 
 /**
  * Acciones sobre canciones disponibles en cualquier pantalla. Las implementa la app, así las
- * funcionalidades no dependen entre sí (la de listas no conoce a la de búsqueda y viceversa).
+ * funcionalidades no dependen entre sí (la de listas no conoce a la de búsqueda y viceversa). Va una función por
+ * acción; partirla obligaría a cada pantalla a pedir varias interfaces.
  */
+@Suppress("TooManyFunctions")
 @Stable
 interface TrackActions {
     fun play(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false)

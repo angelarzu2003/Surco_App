@@ -40,7 +40,11 @@ sealed interface ActionEvent {
     data class MixDownloadQueued(val count: Int) : ActionEvent
 }
 
-/** Implementa las acciones sobre canciones que cualquier pantalla puede pedir. */
+/**
+ * Implementa las acciones sobre canciones que cualquier pantalla puede pedir. Tiene una función por acción del menú
+ * de canción (reproducir, radio, descargar, borrar…): separarlas no aclararía nada.
+ */
+@Suppress("TooManyFunctions")
 @HiltViewModel
 class TrackActionsViewModel @Inject constructor(
     private val playback: PlaybackController,

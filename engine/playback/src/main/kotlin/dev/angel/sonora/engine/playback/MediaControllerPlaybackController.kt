@@ -246,14 +246,16 @@ class MediaControllerPlaybackController @Inject constructor(
         val ids = items.map { it.mediaId }
         var result = items.shuffled(random)
         var attempts = 0
-        while (attempts++ < MAX_SHUFFLE_ATTEMPTS && items.size > 2 &&
-            result.map { it.mediaId }.let { it == lastShuffle || it == ids }
-        ) {
+        while (attempts++ < MAX_SHUFFLE_ATTEMPTS && items.size > 2 && repeatsAnOrder(result, ids)) {
             result = items.shuffled(random)
         }
         lastShuffle = result.map { it.mediaId }
         return result
     }
+
+    /** El orden barajado quedó igual al anterior o al original (con pocas canciones pasa seguido). */
+    private fun repeatsAnOrder(result: List<MediaItem>, original: List<String>): Boolean =
+        result.map { it.mediaId }.let { it == lastShuffle || it == original }
 
     override fun cycleRepeatMode() = withController { c ->
         c.repeatMode = when (c.repeatMode.toDomain().next()) {

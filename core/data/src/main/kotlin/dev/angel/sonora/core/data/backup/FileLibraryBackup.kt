@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
@@ -49,6 +50,7 @@ class FileLibraryBackup @Inject constructor(
         BackupSummary(likes = file.likes.size, playlists = file.playlists.size)
     }
 
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
     override val canSaveToDevice: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 

@@ -108,8 +108,18 @@ object PlaylistFiles {
     /** Sin `#EXTINF`: el nombre del archivo ("Faros - Luz de neón.flac") es lo único que hay. */
     private fun fromFileName(location: String): PlaylistFileEntry {
         val file = location.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-        val (artist, title) = splitArtistTitle(java.net.URLDecoder.decode(file.replace("+", "%2B"), Charsets.UTF_8))
+        val (artist, title) = splitArtistTitle(decodeFileName(file))
         return PlaylistFileEntry(title, artist, location = location)
+    }
+
+    /**
+     * "Luz%20de%20ne%C3%B3n" → "Luz de neón". Con el nombre de la codificación (la versión con `Charset` solo existe
+     * desde Android 13 y en los anteriores cerraba la app). Un `%` suelto ("100% Love") no es un escape: queda tal cual.
+     */
+    private fun decodeFileName(file: String): String = try {
+        java.net.URLDecoder.decode(file.replace("+", "%2B"), "UTF-8")
+    } catch (_: IllegalArgumentException) {
+        file
     }
 
     private fun splitArtistTitle(text: String): Pair<String, String> {

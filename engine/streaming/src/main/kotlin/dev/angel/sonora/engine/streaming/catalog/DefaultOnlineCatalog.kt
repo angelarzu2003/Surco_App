@@ -48,8 +48,7 @@ class DefaultOnlineCatalog @Inject constructor(
 
     /** Resultados recientes por texto: volver atrás o reescribir lo mismo responde al instante. */
     private val searchCache = object : LinkedHashMap<String, Pair<Long, OnlineSearchResults>>(SEARCH_CACHE_SIZE, LOAD_FACTOR, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, OnlineSearchResults>>?) =
-            size > SEARCH_CACHE_SIZE
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, OnlineSearchResults>>?) = size > SEARCH_CACHE_SIZE
     }
 
     override suspend fun search(query: String): OnlineSearchResults = searchProgressive(query).last()

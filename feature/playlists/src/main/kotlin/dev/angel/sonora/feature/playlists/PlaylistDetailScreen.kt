@@ -171,7 +171,9 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                             // Borrar va primero (en rojo y con "Deshacer"): no hay que buscarlo hasta abajo.
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_delete_playlist), color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                },
                                 onClick = {
                                     menuOpen = false
                                     scope.launch {

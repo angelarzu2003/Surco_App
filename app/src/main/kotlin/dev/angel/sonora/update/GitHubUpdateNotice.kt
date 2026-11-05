@@ -3,7 +3,6 @@ package dev.angel.sonora.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import dagger.Binds
 import dagger.Module
@@ -145,7 +144,8 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
      * nuevo (el APK ya está bajado).
      */
     private fun openInstaller(apk: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+        // Desde Android 8 (el mínimo de la app) hace falta este permiso.
+        if (!context.packageManager.canRequestPackageInstalls()) {
             _progress.value = UpdateProgress.NeedsPermission
             val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             context.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

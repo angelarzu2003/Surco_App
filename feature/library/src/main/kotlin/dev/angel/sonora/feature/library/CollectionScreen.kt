@@ -352,7 +352,13 @@ private fun AlbumGridRow(row: List<ArtistAlbum>, onOpen: (ArtistAlbum) -> Unit) 
  * el catálogo completo del artista.
  */
 @Composable
-private fun DownloadAllButton(albumCount: Int, songCount: Int, state: DownloadAllState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DownloadAllButton(
+    albumCount: Int,
+    songCount: Int,
+    state: DownloadAllState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val busy = state == DownloadAllState.Preparing
@@ -399,8 +405,10 @@ private fun DownloadAllButton(albumCount: Int, songCount: Int, state: DownloadAl
         }
         when {
             busy -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+
             state is DownloadAllState.Queued || state == DownloadAllState.NothingToDo ->
                 Icon(Icons.Rounded.DownloadDone, contentDescription = null, tint = colors.primary)
+
             else -> Icon(Icons.Rounded.KeyboardDoubleArrowDown, contentDescription = null, tint = colors.primary)
         }
     }

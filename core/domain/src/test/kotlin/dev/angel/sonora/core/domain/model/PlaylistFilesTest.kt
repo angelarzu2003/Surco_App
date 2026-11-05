@@ -64,6 +64,18 @@ class PlaylistFilesTest {
     }
 
     @Test
+    fun `file names are decoded and a loose percent does not break the import`() {
+        val text = """
+            #EXTM3U
+            /musica/Faros%20-%20Luz%20de%20ne%C3%B3n.flac
+            /musica/Faros - 100% Ruta.mp3
+        """.trimIndent()
+        val entries = PlaylistFiles.parse(text, "Viaje.m3u").entries
+        assertEquals(listOf("Luz de neón", "100% Ruta"), entries.map { it.title })
+        assertEquals(listOf("Faros", "Faros"), entries.map { it.artist })
+    }
+
+    @Test
     fun `csv round trip handles commas and quotes inside fields`() {
         val odd = track(9, "Hola, \"amigo\"", "Faros, y más", album = "Uno,\nDos")
         val text = PlaylistFiles.export("x", listOf(odd), PlaylistFormat.CSV)

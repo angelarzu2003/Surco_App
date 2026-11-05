@@ -122,13 +122,27 @@ fun TrackMenuSheet(
                 } else {
                     QuickAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.action_like), close(onToggleLike))
                 }
-                QuickAction(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_save_to_playlist_short), close(onSaveToPlaylist))
+                QuickAction(
+                    Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    stringResource(R.string.action_save_to_playlist_short),
+                    close(onSaveToPlaylist),
+                )
                 when {
                     onDeleteFromDevice != null ->
-                        QuickAction(Icons.Rounded.DeleteForever, stringResource(R.string.action_delete), close(onDeleteFromDevice), destructive = true)
+                        QuickAction(
+                            Icons.Rounded.DeleteForever,
+                            stringResource(R.string.action_delete),
+                            close(onDeleteFromDevice),
+                            destructive = true,
+                        )
 
                     downloaded ->
-                        QuickAction(Icons.Rounded.Delete, stringResource(R.string.action_delete_download_short), close(onRemoveDownload), destructive = true)
+                        QuickAction(
+                            Icons.Rounded.Delete,
+                            stringResource(R.string.action_delete_download_short),
+                            close(onRemoveDownload),
+                            destructive = true,
+                        )
                 }
             }
             HorizontalDivider()

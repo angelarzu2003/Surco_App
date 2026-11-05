@@ -140,7 +140,7 @@ fun ExpandablePlayer(
                 val radius = if (p >= 1f - DONE) 0f else lerp(pillRadiusPx, screenRadiusPx, p)
                 shape = InsetRoundedShape(lerp(insetPx, 0f, p), radius)
                 clip = true
-                shadowElevation = lerp(0f, SHADOW_PX, (p * 4f).coerceAtMost(1f))
+                shadowElevation = lerp(0f, SHADOW_PX, (p / SHADOW_FULL_AT).coerceAtMost(1f))
             }
             .background(container),
     ) {
@@ -154,7 +154,7 @@ fun ExpandablePlayer(
                     val scale = lerp(CONTENT_START_SCALE, 1f, p)
                     scaleX = scale
                     scaleY = scale
-                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    transformOrigin = CONTENT_ORIGIN
                 },
         ) { content() }
     }
@@ -195,6 +195,12 @@ private data class InsetRoundedShape(val insetPx: Float, val radiusPx: Float) : 
 private val PILL_RADIUS = 36.dp
 private val SCREEN_RADIUS = 28.dp
 private const val SHADOW_PX = 24f
+
+/** La sombra llega completa en el primer cuarto del gesto. */
+private const val SHADOW_FULL_AT = 0.25f
+
+/** El contenido crece desde arriba al centro, como si saliera de la píldora. */
+private val CONTENT_ORIGIN = TransformOrigin(0.5f, 0f)
 private const val CONTENT_FADE_START = 0.08f
 private const val CONTENT_FADE_LENGTH = 0.42f
 private const val CONTENT_START_SCALE = 0.94f
