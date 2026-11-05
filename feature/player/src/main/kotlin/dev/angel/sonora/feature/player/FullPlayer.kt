@@ -2,15 +2,12 @@ package dev.angel.sonora.feature.player
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -76,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -132,6 +130,8 @@ fun FullPlayer(
     onFindBetterVersion: (Track) -> Unit = {},
     visualizer: VisualizerViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
+    mixer: QueueMixViewModel = hiltViewModel(),
+    queueTracks: QueueViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
@@ -139,9 +139,8 @@ fun FullPlayer(
     val stream by viewModel.stream.collectAsStateWithLifecycle()
     val route by viewModel.route.collectAsStateWithLifecycle()
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
-    // La lista dentro del reproductor (se abre con la rayita): la portada se encoge arriba a la izquierda.
-    var queueExpanded by rememberSaveable { mutableStateOf(false) }
+    // La cola sube desde abajo siguiendo al dedo (deslizar hacia arriba en cualquier parte del reproductor).
+    val queue = rememberPlayerSheetState(expanded = false)
     var qualityOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var timerOpen by rememberSaveable { mutableStateOf(false) }
@@ -157,7 +156,7 @@ fun FullPlayer(
     BackHandler(
         onBack = {
             when {
-                queueExpanded -> queueExpanded = false
+                queue.expanded -> queue.animateTo(false)
                 lyricsOpen -> lyricsOpen = false
                 else -> onCollapse()
             }
@@ -177,8 +176,7 @@ fun FullPlayer(
     val playerBackdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
     val eco = LocalEcoMode.current
-    // Con la lista abierta, deslizar hacia abajo mueve la lista (no cierra el reproductor).
-    Box(Modifier.fillMaxSize().then(if (queueExpanded) Modifier else Modifier.collapseOnSwipeDown(sheet, onCollapse))) {
+    Box(Modifier.fillMaxSize().verticalSwipes(sheet, queue, onCollapse)) {
         PlayerBackdrop(
             artworkUri = current?.artworkUri,
             tint = dominant,
@@ -189,6 +187,8 @@ fun FullPlayer(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Mientras sube la cola, el reproductor se aleja un poco detrás de ella.
+                    .behindPlayer(queue)
                     .safeDrawingPadding()
                     .padding(horizontal = PLAYER_PADDING),
             ) {
@@ -253,7 +253,7 @@ fun FullPlayer(
                         feedback = feedback,
                         viewModel = viewModel,
                         visualizer = visualizer,
-                        onOpenQueue = { queueOpen = true },
+                        onOpenQueue = { queue.animateTo(true) },
                         onOpenQuality = { qualityOpen = true },
                         onToggleLyrics = { lyricsOpen = !lyricsOpen },
                         onOpenTimer = { timerOpen = true },
@@ -276,58 +276,34 @@ fun FullPlayer(
                         }
                     }
                 } else {
-                    SharedTransitionLayout(Modifier.fillMaxSize()) {
-                        AnimatedContent(
-                            targetState = queueExpanded,
-                            transitionSpec = { fadeIn(tween(QUEUE_ANIMATION_MS)) togetherWith fadeOut(tween(QUEUE_ANIMATION_MS)) },
-                            label = "queue",
-                        ) { expanded ->
-                            // La misma portada en las dos vistas: Compose la lleva de grande a chica (y de vuelta).
-                            val shared = Modifier.sharedElement(rememberSharedContentState(ARTWORK_SHARED_KEY), this@AnimatedContent)
-                            if (expanded) {
-                                ExpandedQueue(
-                                    state = state,
-                                    artworkModifier = shared,
-                                    onPlayPause = viewModel::togglePlayPause,
-                                    onPlay = viewModel::playQueueItem,
-                                    onMove = viewModel::moveQueueItem,
-                                    onRemove = viewModel::removeQueueItem,
-                                    onClose = { queueExpanded = false },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    collapse()
-                                    artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), shared)
-                                    details(true)
-                                    QueueGrip(onOpen = { queueExpanded = true }, opensUp = true) {
-                                        Text(
-                                            // Como YouTube Music: abajo dice de dónde viene lo que suena ("Mix otukare").
-                                            state.queueTitle ?: stringResource(PlayerR.string.player_up_next),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            modifier = Modifier.padding(top = 6.dp),
-                                        )
-                                    }
-                                }
-                            }
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        collapse()
+                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), Modifier)
+                        details(true)
+                        QueueGrip(onOpen = { queue.animateTo(true) }) {
+                            Text(
+                                // Como YouTube Music: abajo dice de dónde viene lo que suena ("Mix otukare").
+                                state.queueTitle ?: stringResource(PlayerR.string.player_up_next),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
                         }
                     }
                 }
             }
         }
-    }
-
-    if (queueOpen) {
-        val mixer: QueueMixViewModel = hiltViewModel()
-        val automix by mixer.automix.collectAsStateWithLifecycle()
-        QueueSheet(
-            state = state,
-            onPlay = viewModel::playQueueItem,
-            onMove = viewModel::moveQueueItem,
-            onRemove = viewModel::removeQueueItem,
-            onDismiss = { queueOpen = false },
-            onOrderForMix = if (automix) mixer::orderForMix else null,
-        )
+        QueuePanel(queue) { nestedScroll ->
+            val automix by mixer.automix.collectAsStateWithLifecycle()
+            QueueList(
+                state = state,
+                onPlay = viewModel::playQueueItem,
+                onMove = viewModel::moveQueueItem,
+                onRemove = viewModel::removeQueueItem,
+                onOrderForMix = if (automix) mixer::orderForMix else null,
+                queue = queueTracks,
+                nestedScroll = nestedScroll,
+            )
+        }
     }
 
     if (carOpen) CarModeScreen(onExit = { carOpen = false })
@@ -593,7 +569,9 @@ private fun Controls(
 }
 
 /**
- * Deslizar la portada cambia de canción: hacia la derecha la siguiente, hacia la izquierda la anterior. La portada
+ * Deslizar la portada cambia de canción: hacia la izquierda la siguiente, hacia la derecha la anterior (igual que el
+ * mini reproductor, el modo coche y las demás apps de música; antes iba al revés y, en la primera canción de la
+ * cola, deslizar a la izquierda volvía a empezar la misma). La portada
  * sigue al dedo; si no pasa del umbral (o no hay siguiente), regresa a su lugar. Al cambiar, sale por el lado del
  * gesto y la nueva entra por el contrario.
  */
@@ -612,8 +590,8 @@ private fun Modifier.swipeToChangeTrack(canGoNext: Boolean, onNext: () -> Unit, 
                     scope.launch {
                         val x = offset.value
                         val action = when {
-                            x > threshold && canGoNext -> next
-                            x < -threshold -> previous
+                            x < -threshold && canGoNext -> next
+                            x > threshold -> previous
                             else -> null
                         }
                         if (action == null) {
@@ -647,33 +625,48 @@ private const val SWIPE_ENTER_FRACTION = 0.35f
 private const val SWIPE_FADE = 0.6f
 
 /**
- * Deslizar hacia abajo minimiza el reproductor. Con [sheet], el reproductor baja con el dedo (se puede
- * arrepentir a medio camino) y al soltar termina con la velocidad del gesto; sin él, basta pasar un umbral.
+ * Gestos verticales del reproductor; el primer movimiento decide a quién le toca todo el gesto:
+ * - Hacia arriba sube la cola ([queue]) con el dedo, desde abajo y sin saltos: se ve toda la animación, se puede
+ *   detener o regresar a medio camino y al soltar se abre o se cierra según la velocidad y la posición.
+ * - Hacia abajo minimiza el reproductor. Con [sheet], el reproductor baja con el dedo (se puede arrepentir a medio
+ *   camino) y al soltar termina con la velocidad del gesto; sin él, basta pasar un umbral.
+ *
+ * La velocidad se mide con el recorrido del dedo: el reproductor se mueve con él y su posición local no sirve.
  */
-private fun Modifier.collapseOnSwipeDown(sheet: PlayerSheetState?, onCollapse: () -> Unit): Modifier = pointerInput(sheet) {
-    val threshold = COLLAPSE_THRESHOLD.toPx()
-    var total = 0f
-    val tracker = VelocityTracker()
-    detectVerticalDragGestures(
-        onDragStart = {
-            total = 0f
-            tracker.resetTracking()
-        },
-        onDragEnd = {
+private fun Modifier.verticalSwipes(sheet: PlayerSheetState?, queue: PlayerSheetState, onCollapse: () -> Unit): Modifier =
+    pointerInput(sheet, queue) {
+        val threshold = COLLAPSE_THRESHOLD.toPx()
+        var total = 0f
+        var opensQueue: Boolean? = null
+        val tracker = VelocityTracker()
+        detectVerticalDragGestures(
+            onDragStart = {
+                total = 0f
+                opensQueue = null
+                tracker.resetTracking()
+            },
+            onDragEnd = {
+                val velocity = tracker.calculateVelocity().y
+                when {
+                    opensQueue == true -> queue.settle(velocity)
+                    sheet != null -> if (!sheet.settle(velocity)) onCollapse()
+                    total > threshold -> onCollapse()
+                }
+            },
+            onDragCancel = { if (opensQueue == true) queue.settle(0f) else sheet?.settle(0f) },
+        ) { change, dy ->
+            change.consume()
+            total += dy
+            tracker.addPosition(change.uptimeMillis, Offset(0f, total))
+            val toQueue = opensQueue ?: (dy < 0f).also { opensQueue = it }
             when {
-                sheet != null -> if (!sheet.settle(tracker.calculateVelocity().y)) onCollapse()
-                total > threshold -> onCollapse()
+                toQueue -> queue.dragBy(dy)
+
+                // Ya arriba del todo el reproductor solo baja.
+                sheet != null && (dy > 0 || sheet.progress.value < 1f) -> sheet.dragBy(dy)
             }
-        },
-        onDragCancel = { sheet?.settle(0f) },
-    ) { change, dy ->
-        change.consume()
-        tracker.addPosition(change.uptimeMillis, change.position)
-        total += dy
-        // Hacia arriba no hay a dónde ir: solo baja.
-        if (sheet != null && (dy > 0 || sheet.progress.value < 1f)) sheet.dragBy(dy)
+        }
     }
-}
 
 private const val BACKDROP_ART_ALPHA = 0.55f
 private const val BACKDROP_SCRIM_ALPHA = 0.85f
@@ -684,5 +677,3 @@ private val CONTROL_SIZE = 56.dp
 private val PLAY_BUTTON_SIZE = 72.dp
 private val ICON_SIZE = 36.dp
 private val COLLAPSE_THRESHOLD = 96.dp
-private const val QUEUE_ANIMATION_MS = 350
-private const val ARTWORK_SHARED_KEY = "player-artwork"

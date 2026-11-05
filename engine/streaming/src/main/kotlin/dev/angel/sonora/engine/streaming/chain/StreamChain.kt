@@ -23,17 +23,14 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Ningún plan pudo entregar audio para la canción. */
 open class NoStreamException(message: String) : IOException(message)
@@ -69,6 +66,13 @@ class StreamChain @Inject constructor(
     /** Lo que se entregó por canción (incluidas descargas), para el indicador de calidad. */
     private val served = LruCache<String, ResolvedStream>(URL_CACHE_SIZE)
 
+    /**
+     * Planes cuyo audio no se pudo reproducir para cada canción (p. ej. YouTube contestó 403 a la URL que dieron), con
+     * la hora del fallo. Resolver sí les sale bien, así que su puntaje casi no baja: sin esto el reintento le volvía a
+     * pedir la canción al mismo plan, recibía otra URL igual de rechazada y terminaba saltando a la siguiente.
+     */
+    private val failedPlayback = LruCache<String, Map<ProviderId, Long>>(URL_CACHE_SIZE)
+
     /** Bloqueos repartidos por clave: memoria fija aunque se escuchen miles de canciones. */
     private val locks = Array(LOCK_STRIPES) { Mutex() }
 
@@ -82,7 +86,10 @@ class StreamChain @Inject constructor(
             val track = remoteTracks.get(source, sourceId)
             offline(track)?.let { return@withLock it.also { served[key] = it } }
             urlCache[key]?.takeIf { isFresh(it) }?.let { return@withLock ResolvedStream(it).also { served[key] = it } }
-            val candidates = resolveCandidates(track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0))
+            val candidates = resolveCandidates(
+                track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0),
+                skip = recentPlaybackFailures(key),
+            )
             // El perfil de calidad elige entre lo que ofrece el plan que respondió (p. ej. FLAC u Opus).
             val best = CandidateSelector.pick(candidates, settings.get().streamQuality, network.isMetered.value) ?: candidates.first()
             urlCache[key] = best
@@ -93,67 +100,28 @@ class StreamChain @Inject constructor(
     /**
      * Todas las opciones de audio, mejor primero (para descargar se elige la de más calidad).
      * [background] da más tiempo a cada plan: lo usan las descargas, donde nadie está esperando.
+     * [skip]: planes cuyo audio ya falló al reproducir esta canción; se pasa directo a los demás (y al Plan D).
      */
-    suspend fun resolveCandidates(track: RemoteTrack, background: Boolean = false): List<StreamCandidate> {
+    suspend fun resolveCandidates(
+        track: RemoteTrack,
+        background: Boolean = false,
+        skip: Set<ProviderId> = emptySet(),
+    ): List<StreamCandidate> {
         if (!network.canStream.value) throw OfflineException()
         val current = settings.get()
         scope.launch { policy.refreshIfStale() }
-        val chain = health.order(providersFor(track.source, current).map { it.id })
-        if (background) {
-            // Descargas: nadie espera, así que se prueba un plan a la vez sin gastar peticiones de más.
-            for (id in chain) {
-                val provider = providers.getValue(id)
-                attempt(provider.id, true) { safeResolve(provider, track, current) }?.takeIf { it.isNotEmpty() }?.let { return it }
-            }
-        } else {
-            hedged(chain, track, current)?.let { return it }
+        val chain = health.order(providersFor(track.source, current).map { it.id }).filterNot { it in skip }
+        // Un plan a la vez, esperando a cada uno, como en la versión estable (1.8.6). En la 1.9.0 se lanzaba el siguiente
+        // en paralelo si el primero tardaba más de 0,7 s; en el teléfono NewPipe casi siempre tarda más (descifra el
+        // reproductor de YouTube), así que ganaban yt-dlp o el cliente de iPhone, cuyas URLs YouTube rechaza (403) al
+        // pedirlas desde el teléfono: la canción se quedaba cargando y se saltaba.
+        for (id in chain) {
+            val provider = providers.getValue(id)
+            attempt(provider.id, background) { safeResolve(provider, track, current) }?.takeIf { it.isNotEmpty() }?.let { return it }
         }
         return fallback(track, current, background)
             ?: throw NoStreamException("Ningún plan pudo reproducir ${track.source.key}/${track.sourceId}")
     }
-
-    /**
-     * Petición cubierta: arranca el plan con mejor puntaje y, si no contesta en [ResilienceConfig.hedgeDelay]
-     * (o falla), lanza el siguiente en paralelo. Gana el primero que entregue audio y los demás se cancelan.
-     * Así el tiempo hasta que suena es el del plan más rápido, no la suma de los límites de los lentos.
-     */
-    private suspend fun hedged(chain: List<ProviderId>, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate>? {
-        if (chain.isEmpty()) return null
-        return coroutineScope {
-            val results = Channel<List<StreamCandidate>?>(Channel.UNLIMITED)
-            var launched = 0
-            var finished = 0
-            fun launchNext() {
-                val provider = providers.getValue(chain[launched++])
-                launch {
-                    results.send(attempt(provider.id, false) { safeResolve(provider, track, current) }?.takeIf { it.isNotEmpty() })
-                }
-            }
-            launchNext()
-            var answer: List<StreamCandidate>? = null
-            while (answer == null && (finished < launched || launched < chain.size)) {
-                if (finished == launched) {
-                    launchNext()
-                    continue
-                }
-                val received = if (launched < chain.size) {
-                    withTimeoutOrNull(config.hedgeDelay) { Received(results.receive()) }
-                } else {
-                    Received(results.receive())
-                }
-                if (received == null) {
-                    launchNext()
-                } else {
-                    finished++
-                    answer = received.candidates
-                }
-            }
-            coroutineContext.cancelChildren()
-            answer
-        }
-    }
-
-    private class Received(val candidates: List<StreamCandidate>?)
 
     /** Lo descargado de este proveedor no era la canción: baja su puntaje para que la próxima vez se pruebe otro. */
     fun reportBadContent(provider: ProviderId, reason: String) {
@@ -163,8 +131,18 @@ class StreamChain @Inject constructor(
     override fun lastServed(source: TrackSource, sourceId: String): ResolvedStream? = served[key(source, sourceId)]
 
     override fun reportPlaybackFailure(source: TrackSource, sourceId: String, error: String?) {
-        val failed = urlCache.remove(key(source, sourceId)) ?: return
+        val key = key(source, sourceId)
+        val failed = urlCache.remove(key) ?: return
+        failedPlayback[key] = recentPlaybackFailuresAt(key) + (failed.provider to clock.nowMs())
         scope.launch { health.recordFailure(failed.provider, 0, error ?: "Falló a mitad de canción") }
+    }
+
+    private fun recentPlaybackFailures(key: String): Set<ProviderId> = recentPlaybackFailuresAt(key).keys
+
+    /** Pasado [PLAYBACK_FAILURE_MEMORY] el plan vuelve a probarse con esa canción (YouTube cambia seguido). */
+    private fun recentPlaybackFailuresAt(key: String): Map<ProviderId, Long> {
+        val since = clock.nowMs() - PLAYBACK_FAILURE_MEMORY.inWholeMilliseconds
+        return failedPlayback[key].orEmpty().filterValues { it >= since }
     }
 
     override suspend fun prefetch(items: List<Pair<TrackSource, String>>) {
@@ -296,6 +274,9 @@ class StreamChain @Inject constructor(
         /** URLs resueltas que se recuerdan (la cola y lo reciente); las más viejas se descartan. */
         const val URL_CACHE_SIZE = 200
         const val TIMEOUT = "Tiempo agotado"
+
+        /** Cuánto se evita, para una canción, el plan cuyo audio no se pudo reproducir. */
+        val PLAYBACK_FAILURE_MEMORY = 30.minutes
 
         fun describe(e: Exception): String = when (e) {
             is HttpStatusException -> "HTTP ${e.code}"

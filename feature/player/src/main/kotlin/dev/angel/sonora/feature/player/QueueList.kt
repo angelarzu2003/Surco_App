@@ -4,19 +4,24 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -24,22 +29,22 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -59,6 +66,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.QueueItem
 import dev.angel.sonora.core.domain.model.TrackId
@@ -68,7 +77,6 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
-import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -77,43 +85,75 @@ import dev.angel.sonora.feature.player.R as PlayerR
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** "A continuación": ver la cola, reordenar arrastrando y quitar deslizando. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * "A continuación" dentro de [QueuePanel] (sube desde abajo siguiendo al dedo): de dónde viene la cola, Guardar y
+ * Descargar lo de internet, el mix infinito, los filtros Todo / Música conocida / Por descubrir y la lista. Con
+ * [nestedScroll] la lista le pasa al panel lo que no usa (bajar estando ya en la primera canción lo cierra).
+ */
 @Composable
-internal fun QueueSheet(
+internal fun QueueList(
     state: PlaybackState,
     onPlay: (Int) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
     onRemove: (Int) -> Unit,
-    onDismiss: () -> Unit,
     /** Con Automix: ordena lo que viene para que las mezclas encajen (tonalidad y tempo). */
     onOrderForMix: (() -> Unit)? = null,
+    nestedScroll: NestedScrollConnection? = null,
+    queue: QueueViewModel = hiltViewModel(),
 ) {
-    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val tracks by queue.tracks.collectAsStateWithLifecycle()
+    val filter by queue.filter.collectAsStateWithLifecycle()
+    val visible by queue.visible.collectAsStateWithLifecycle()
+    val actions = LocalTrackActions.current
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(PlayerR.string.player_up_next),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-            )
-            if (onOrderForMix != null && state.queue.size > 2) {
-                TextButton(onClick = onOrderForMix) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text(stringResource(PlayerR.string.queue_order_for_mix))
+            QueueHeading(state.queueTitle, Modifier.weight(1f).padding(vertical = 4.dp))
+            // Lo de internet: "Guardar" lo pone en una lista sin descargar; "Descargar" lo baja.
+            OutlinedButton(onClick = { actions.saveToPlaylist(tracks.tracks) }, enabled = tracks.tracks.isNotEmpty()) {
+                Icon(Icons.Rounded.PlaylistAdd, null, Modifier.size(18.dp))
+                Text(stringResource(PlayerR.string.player_queue_save), Modifier.padding(start = 6.dp))
+            }
+            if (tracks.notDownloaded.isNotEmpty()) {
+                IconButton(onClick = { actions.download(tracks.notDownloaded) }) {
+                    Icon(Icons.Rounded.Download, stringResource(PlayerR.string.player_queue_download))
                 }
             }
         }
+        if (onOrderForMix != null && state.queue.size > 2) {
+            TextButton(onClick = onOrderForMix, modifier = Modifier.padding(start = 12.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                Text(stringResource(PlayerR.string.queue_order_for_mix))
+            }
+        }
         InfiniteMixRow(state, Modifier.padding(start = 24.dp, end = 12.dp, bottom = 4.dp))
-        QueueList(
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QueueFilter.entries.forEach { option ->
+                FilterChip(selected = filter == option, onClick = {
+                    queue.setFilter(option)
+                }, label = { Text(stringResource(option.label)) })
+            }
+        }
+        QueueRows(
             state = state,
             onPlay = onPlay,
             onMove = onMove,
             onRemove = onRemove,
-            rowColor = BottomSheetDefaults.ContainerColor,
-            modifier = Modifier.navigationBarsPadding(),
+            rowColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            visible = visible,
+            nestedScroll = nestedScroll,
         )
     }
 }
+
+private val QueueFilter.label: Int
+    get() = when (this) {
+        QueueFilter.ALL -> PlayerR.string.player_queue_all
+        QueueFilter.KNOWN -> PlayerR.string.player_queue_known
+        QueueFilter.DISCOVER -> PlayerR.string.player_queue_discover
+    }
 
 /** Mix del recomendador: la cola se alarga sola. Como no se puede bajar algo infinito, se descargan las próximas 50. */
 @Composable
@@ -141,8 +181,9 @@ internal fun InfiniteMixRow(state: PlaybackState, modifier: Modifier = Modifier)
 }
 
 /** Las filas de la cola: reordenar arrastrando, quitar deslizando y menú con el orden bloqueado. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun QueueList(
+internal fun QueueRows(
     state: PlaybackState,
     onPlay: (Int) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
@@ -151,6 +192,7 @@ internal fun QueueList(
     modifier: Modifier = Modifier,
     /** Solo estas canciones (filtro "Música conocida" / "Por descubrir"); null muestra todas. */
     visible: Set<TrackId>? = null,
+    nestedScroll: NestedScrollConnection? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     var items by remember { mutableStateOf(state.queue) }
@@ -184,7 +226,11 @@ internal fun QueueList(
         )
         return
     }
-    LazyColumn(state = listState, modifier = modifier) {
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize().then(if (nestedScroll != null) Modifier.nestedScroll(nestedScroll) else Modifier),
+        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+    ) {
         itemsIndexed(shown, key = { _, item -> item.key }) { _, item ->
             // La posición real en la cola (con un filtro, la fila visible no coincide).
             val index = items.indexOfFirst { it.key == item.key }

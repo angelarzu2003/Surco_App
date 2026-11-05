@@ -2,6 +2,16 @@ package dev.angel.sonora.feature.home
 
 import app.cash.turbine.test
 import dev.angel.sonora.core.domain.config.LibraryConfig
+import dev.angel.sonora.core.domain.model.HomeRecommendations
+import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.MixKind
+import dev.angel.sonora.core.domain.model.Recommendation
+import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.ResolvedStream
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaylistRepository
@@ -21,7 +31,46 @@ class HomeViewModelTest {
 
     private val library = FakeLibraryRepository()
     private val scanner = FakeLibraryScanner()
-    private val viewModel by lazy { HomeViewModel(library, FakePlaylistRepository(), scanner, FakeRecommender(), LibraryConfig()) }
+    private val recommender = FakeRecommender()
+    private val resolver = RecordingResolver()
+    private val viewModel by lazy { HomeViewModel(library, FakePlaylistRepository(), scanner, recommender, LibraryConfig(), resolver) }
+
+    @Test
+    fun `the first online songs of each section get their address ahead of time, once`() = runTest {
+        val online = (1L..4L).map {
+            testTrack(it).copy(source = TrackSource.YOUTUBE, uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "v$it"))
+        }
+        val local = testTrack(9)
+        fun mix(kind: MixKind, tracks: List<Track>) =
+            Mix(kind.name, kind, "", tracks.map { Recommendation(it, RecommendationReason.Session, 1f) })
+        recommender.home.value = HomeRecommendations(
+            forYou = mix(MixKind.FOR_YOU, listOf(local) + online),
+            discoveries = mix(MixKind.DISCOVERIES, online.drop(1)),
+        )
+
+        viewModel.uiState.test {
+            expectMostRecentItem()
+            // Las del teléfono no se piden; la 2 sale en las dos secciones y se pide una vez.
+            assertEquals(listOf("v1", "v2", "v3"), resolver.prefetched.map { it.second })
+            recommender.home.value = recommender.home.value.copy(provisional = false)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(3, resolver.prefetched.size)
+    }
+
+    private class RecordingResolver : StreamResolver {
+        val prefetched = mutableListOf<Pair<TrackSource, String>>()
+
+        override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream = error("no se usa")
+
+        override fun reportPlaybackFailure(source: TrackSource, sourceId: String, error: String?) = Unit
+
+        override suspend fun prefetch(items: List<Pair<TrackSource, String>>) {
+            prefetched += items
+        }
+
+        override fun lastServed(source: TrackSource, sourceId: String): ResolvedStream? = null
+    }
 
     @Test
     fun `without listening history quick picks use the newest songs`() = runTest {

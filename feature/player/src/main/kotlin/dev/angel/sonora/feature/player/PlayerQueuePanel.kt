@@ -125,25 +125,13 @@ internal fun SeekLine(
     )
 }
 
-/** La rayita: arrastrarla hacia arriba (o tocarla) abre la lista; con la lista abierta, hacia abajo la cierra. */
+/** La rayita de abajo: tocarla abre la cola; deslizar hacia arriba en el reproductor la sube siguiendo al dedo. */
 @Composable
-internal fun QueueGrip(onOpen: () -> Unit, opensUp: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
-    val label = stringResource(if (opensUp) PlayerR.string.player_up_next else PlayerR.string.player_queue_close)
+internal fun QueueGrip(onOpen: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
     Column(
         modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = label, onClick = onOpen)
-            .pointerInput(opensUp) {
-                val threshold = GRIP_THRESHOLD.toPx()
-                var total = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = { if (if (opensUp) total < -threshold else total > threshold) onOpen() },
-                ) { change, dy ->
-                    change.consume()
-                    total += dy
-                }
-            }
+            .clickable(onClickLabel = stringResource(PlayerR.string.player_up_next), onClick = onOpen)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -157,111 +145,6 @@ internal fun QueueGrip(onOpen: () -> Unit, opensUp: Boolean, modifier: Modifier 
     }
 }
 
-/**
- * La lista abierta dentro del reproductor: arriba la canción en chico (la portada llega aquí con una animación) y
- * debajo un panel con Guardar, Descargar, los filtros y la cola completa.
- */
-@Composable
-internal fun ExpandedQueue(
-    state: PlaybackState,
-    artworkModifier: Modifier,
-    onPlayPause: () -> Unit,
-    onPlay: (Int) -> Unit,
-    onMove: (Int, Int) -> Unit,
-    onRemove: (Int) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    queue: QueueViewModel = hiltViewModel(),
-) {
-    val current = state.current
-    val tracks by queue.tracks.collectAsStateWithLifecycle()
-    val filter by queue.filter.collectAsStateWithLifecycle()
-    val visible by queue.visible.collectAsStateWithLifecycle()
-    val actions = LocalTrackActions.current
-    Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(artworkModifier.size(SMALL_ARTWORK).clip(RoundedCornerShape(SMALL_CORNER))) {
-                Artwork(current?.artworkUri, null, Modifier.size(SMALL_ARTWORK), shape = RoundedCornerShape(SMALL_CORNER))
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(current?.title.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    artistOrUnknown(current?.artist.orEmpty()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(onClick = onPlayPause) {
-                if (state.isPlaying) {
-                    Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause))
-                } else {
-                    Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play))
-                }
-            }
-        }
-        val panel = MaterialTheme.colorScheme.surfaceContainer
-        Surface(color = panel, shape = RoundedCornerShape(topStart = PANEL_CORNER, topEnd = PANEL_CORNER), modifier = Modifier.weight(1f)) {
-            Column {
-                QueueGrip(onOpen = onClose, opensUp = false)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    QueueHeading(state.queueTitle, Modifier.weight(1f))
-                    // Lo de internet: "Guardar" lo pone en una lista sin descargar; "Descargar" lo baja.
-                    OutlinedButton(onClick = { actions.saveToPlaylist(tracks.tracks) }, enabled = tracks.tracks.isNotEmpty()) {
-                        Icon(Icons.Rounded.PlaylistAdd, null, Modifier.size(18.dp))
-                        Text(stringResource(PlayerR.string.player_queue_save), Modifier.padding(start = 6.dp))
-                    }
-                    if (tracks.notDownloaded.isNotEmpty()) {
-                        IconButton(onClick = { actions.download(tracks.notDownloaded) }) {
-                            Icon(Icons.Rounded.Download, stringResource(PlayerR.string.player_queue_download))
-                        }
-                    }
-                }
-                InfiniteMixRow(state, Modifier.padding(horizontal = 16.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    QueueFilter.entries.forEach { option ->
-                        FilterChip(selected = filter == option, onClick = {
-                            queue.setFilter(option)
-                        }, label = { Text(stringResource(option.label)) })
-                    }
-                }
-                QueueList(
-                    state = state,
-                    onPlay = onPlay,
-                    onMove = onMove,
-                    onRemove = onRemove,
-                    rowColor = panel,
-                    visible = visible,
-                )
-            }
-        }
-    }
-}
-
-private val QueueFilter.label: Int
-    get() = when (this) {
-        QueueFilter.ALL -> PlayerR.string.player_queue_all
-        QueueFilter.KNOWN -> PlayerR.string.player_queue_known
-        QueueFilter.DISCOVER -> PlayerR.string.player_queue_discover
-    }
-
-private val SEEK_THICKNESS = 3.dp
-private val SEEK_DRAGGING = 5.dp
-private val SEEK_TOUCH = 24.dp
-private const val TRACK_ALPHA = 0.25f
-private val GRIP_WIDTH = 36.dp
-private val GRIP_HEIGHT = 4.dp
-private const val GRIP_ALPHA = 0.5f
-private val GRIP_THRESHOLD = 48.dp
-private val SMALL_ARTWORK = 48.dp
-private val SMALL_CORNER = 6.dp
-private val PANEL_CORNER = 20.dp
-
-/** "Reproduciendo de / Nectar" como en YouTube Music; sin nombre, "A continuación". */
 @Composable
 internal fun QueueHeading(title: String?, modifier: Modifier = Modifier) {
     if (title == null) {
@@ -277,3 +160,11 @@ internal fun QueueHeading(title: String?, modifier: Modifier = Modifier) {
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+private val SEEK_THICKNESS = 3.dp
+private val SEEK_DRAGGING = 5.dp
+private val SEEK_TOUCH = 24.dp
+private const val TRACK_ALPHA = 0.25f
+private val GRIP_WIDTH = 36.dp
+private val GRIP_HEIGHT = 4.dp
+private const val GRIP_ALPHA = 0.5f

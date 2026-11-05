@@ -173,3 +173,25 @@ Nota: `CrashReportsTest` falla a veces en la corrida completa y pasa sola. Ya pa
   - **`CrashReportsTest` determinista:** llama directo al manejador. Fallaba según cómo el entorno de pruebas manejara
     los hilos.
 - **Videos (cloud 1.9.2):** comprobados desde la computadora; las direcciones visionOS de video responden 206.
+
+## 1.9.7 (4 nov 2026): unión con `origin/experimental/ui`
+
+El dueño subió desde la nube 1.9.3–1.9.7 a `origin/experimental/ui`. Partían de la 1.9.2 de la nube, sin la 1.8.7 ni
+las fases de la 1.9 locales. **Regla del dueño: la rama experimental de GitHub es la que más se modificó; en los
+conflictos gana su versión.**
+
+- **Tomado de GitHub:**
+  - un plan de streaming a la vez, sin la carrera, y no repetir el plan que falló;
+  - precarga de las URLs de Inicio;
+  - deslizar la portada a la izquierda pasa a la siguiente;
+  - el widget "Sonora Exp";
+  - la cola que sube siguiendo al dedo (`QueuePanel`);
+  - versión 1.9.7 (197).
+- **Se conserva de lo local** (sin chocar con lo anterior):
+  - Dentro de `QueuePanel`, `QueueList` (`QueueList.kt`) trae "Reproduciendo de…", Guardar, Descargar lo que falta,
+    el mix infinito, los filtros Todo / Música conocida / Por descubrir y `QueueRows` (la lista, con `nestedScroll`
+    para cerrar el panel).
+  - La rayita de abajo del reproductor solo se toca; deslizar hacia arriba lo maneja `verticalSwipes` de la 1.9.7.
+  - La animación compartida de la portada (fase 4) se quitó: la reemplaza el panel que sigue al dedo.
+  - Siguen la comprobación de audio de los planes B y C (`PlayableCheck`) y lo demás de la 1.9.1.
+- `FullPlayer` recibe `queueTracks: QueueViewModel` (como `mixer`) para poder probarlo sin Hilt.

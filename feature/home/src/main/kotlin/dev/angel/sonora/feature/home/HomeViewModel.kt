@@ -9,12 +9,15 @@ import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.streaming.StreamResolver
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
@@ -54,11 +58,15 @@ class HomeViewModel @Inject constructor(
     private val scanner: LibraryScanner,
     private val recommender: Recommender,
     config: LibraryConfig,
+    private val resolver: StreamResolver,
 ) : ViewModel() {
 
     private val size = config.homeSectionSize
     private val mood = MutableStateFlow<MoodState?>(null)
     private var moodJob: Job? = null
+
+    /** Canciones cuya URL ya se pidió por adelantado: cada una una sola vez mientras Inicio está abierto. */
+    private val prefetched = HashSet<String>()
 
     private val sections = combine(
         library.observeMostPlayed(size),
@@ -98,7 +106,9 @@ class HomeViewModel @Inject constructor(
                 recommendations = stableRecommendations(previous.recommendations, current.recommendations),
             )
         }
-    }.filterNotNull().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
+    }.filterNotNull()
+        .onEach { prefetchFirst(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
     fun rescan() {
         viewModelScope.launch { scanner.scan() }
@@ -126,6 +136,36 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Pide por adelantado la URL de las primeras canciones en línea de cada sección (y del estado de ánimo elegido):
+     * al tocarlas, el reproductor ya no espera a YouTube y empieza a sonar en menos de un segundo. Pocas y una sola
+     * vez cada una, para no gastar datos ni pedirle de más a YouTube.
+     */
+    private fun prefetchFirst(state: HomeUiState) {
+        val recs = state.recommendations
+        val mixes = listOfNotNull(state.mood?.mix, recs.forYou, recs.similarTo, recs.discoveries) + recs.clusterMixes
+        val pending = mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) }
+            .mapNotNull { RemoteTrack.parseUri(it.uri) }
+            .distinct()
+            .filter { (source, id) -> "${source.key}:$id" !in prefetched }
+            .take(PREFETCH_MAX)
+        if (pending.isEmpty()) return
+        pending.forEach { (source, id) -> prefetched += "${source.key}:$id" }
+        viewModelScope.launch { prefetchQuietly(pending) }
+    }
+
+    private suspend fun prefetchQuietly(items: List<Pair<TrackSource, String>>) {
+        try {
+            resolver.prefetch(items)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            // Solo era una ayuda: al tocarla se resuelve como siempre.
+        }
+    }
+
     internal companion object {
         /**
          * Conserva el orden que ya se mostró: quedan las que siguen (con sus datos nuevos, p. ej. "Me gusta"),
@@ -148,5 +188,9 @@ class HomeViewModel @Inject constructor(
 
         const val MIN_QUICK_PICKS = 4
         const val STOP_TIMEOUT_MS = 5_000L
+
+        /** Primeras canciones de cada sección que se dejan listas, y cuántas como máximo cada vez que cambia Inicio. */
+        const val PREFETCH_PER_SECTION = 2
+        const val PREFETCH_MAX = 8
     }
 }

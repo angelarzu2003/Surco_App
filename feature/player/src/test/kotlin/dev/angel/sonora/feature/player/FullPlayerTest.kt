@@ -11,8 +11,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.QueueItem
@@ -50,6 +52,10 @@ class FullPlayerTest {
     private val controller = FakePlaybackController().apply { setQueue(tracks, currentIndex = 0) }
     private val library = FakeLibraryRepository().apply { this.tracks.value = this@FullPlayerTest.tracks }
 
+    /** Fuera de la composición, como el resto de los ViewModels de la prueba. */
+    private val queueTracks by lazy { QueueViewModel(controller, library) }
+    private val mixer by lazy { QueueMixViewModel(controller, features, FakeSettingsRepository()) }
+
     @Test
     fun `shows the song, the real quality and reacts to the controls`() {
         var collapsed = false
@@ -58,7 +64,9 @@ class FullPlayerTest {
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
-                FullPlayer(onCollapse = { collapsed = true }, viewModel = viewModel, visualizer = visualizer)
+                FullPlayer(onCollapse = {
+                    collapsed = true
+                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
             }
         }
 
@@ -86,23 +94,54 @@ class FullPlayerTest {
 
     @Test
     @Config(qualifiers = "es-w411dp-h891dp")
-    fun `swiping the cover right plays the next song and left the previous one`() {
+    fun `swiping the cover left plays the next song and right the previous one`() {
         // En la segunda de tres: hay anterior y siguiente.
         controller.setQueue(tracks + testTrack(3, title = "Faro"), currentIndex = 1)
         val viewModel =
             PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
-        compose.setContent { SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer) } }
+        compose.setContent {
+            SonoraTheme {
+                FullPlayer(onCollapse = {
+                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
+            }
+        }
 
         val cover = compose.onNodeWithTag(ARTWORK_TAG)
-        cover.performTouchInput { swipeRight() }
-        compose.waitForIdle()
         cover.performTouchInput { swipeLeft() }
         compose.waitForIdle()
+        cover.performTouchInput { swipeRight() }
+        compose.waitForIdle()
         // Un toque corto no cambia nada.
-        cover.performTouchInput { swipeRight(startX = centerX, endX = centerX + 20f) }
+        cover.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 20f) }
         compose.waitForIdle()
         assertEquals(listOf("skipNext", "playQueueItem(0)"), controller.calls)
+    }
+
+    @Test
+    @Config(qualifiers = "es-w411dp-h891dp")
+    fun `swiping up brings the queue up with the finger and swiping it down hides it`() {
+        val viewModel =
+            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
+        compose.setContent {
+            SonoraTheme {
+                FullPlayer(onCollapse = {
+                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
+            }
+        }
+
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ARTWORK_TAG).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Ruta 66").assertIsDisplayed()
+
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(QUEUE_PANEL_TAG).assertDoesNotExist()
+        // Subir la cola no cambia de canción ni minimiza el reproductor.
+        assertEquals(emptyList<String>(), controller.calls)
     }
 
     @Test
@@ -130,7 +169,13 @@ class FullPlayerTest {
         compose.setContent {
             SonoraTheme {
                 CompositionLocalProvider(LocalReorderLocked provides true) {
-                    QueueSheet(state = queue, onPlay = {}, onMove = { from, to -> moves += from to to }, onRemove = {}, onDismiss = {})
+                    QueueList(
+                        state = queue,
+                        onPlay = {},
+                        onMove = { from, to -> moves += from to to },
+                        onRemove = {},
+                        queue = queueTracks,
+                    )
                 }
             }
         }
