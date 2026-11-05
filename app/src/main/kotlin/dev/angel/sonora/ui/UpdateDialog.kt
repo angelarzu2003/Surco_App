@@ -41,6 +41,7 @@ internal fun UpdateDialog(update: AppUpdate, progress: UpdateProgress, onUpdate:
                 Column(Modifier.heightIn(max = NOTES_MAX_HEIGHT).verticalScroll(rememberScrollState())) {
                     Text(notes.ifEmpty { stringResource(R.string.update_hint) })
                 }
+                if (update.required) Text(stringResource(R.string.update_required), color = MaterialTheme.colorScheme.error)
                 UpdateStatus(progress)
             }
         },

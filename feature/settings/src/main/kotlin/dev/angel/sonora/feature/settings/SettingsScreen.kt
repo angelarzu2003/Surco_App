@@ -68,6 +68,7 @@ import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.PastelPresets
+import dev.angel.sonora.feature.settings.R as SettingsR
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +93,7 @@ fun SettingsRoute(
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(SettingsR.string.settings_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -128,11 +129,11 @@ fun SettingsRoute(
                     }
                 }
             }
-            item { SectionHeader(stringResource(R.string.settings_appearance)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_appearance)) }
             item(key = "appearance") {
                 GlassCard {
                     Text(
-                        text = stringResource(R.string.settings_theme),
+                        text = stringResource(SettingsR.string.settings_theme),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
@@ -163,8 +164,8 @@ fun SettingsRoute(
                     // El tema Rosa tiene su propia paleta: los colores del fondo de pantalla no aplican.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.settings.themeMode != ThemeMode.PINK) {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
-                            supportingContent = { Text(stringResource(R.string.settings_dynamic_color_desc)) },
+                            headlineContent = { Text(stringResource(SettingsR.string.settings_dynamic_color)) },
+                            supportingContent = { Text(stringResource(SettingsR.string.settings_dynamic_color_desc)) },
                             trailingContent = {
                                 Switch(checked = state.settings.dynamicColor, onCheckedChange = null)
                             },
@@ -180,13 +181,13 @@ fun SettingsRoute(
             item(key = "performance") { PerformanceSetting(state.settings.performanceMode, viewModel::setPerformanceMode) }
             item(key = "refresh_rate") { RefreshRateSetting(state.settings.refreshRateHz, viewModel::setRefreshRate) }
 
-            item { SectionHeader(stringResource(R.string.settings_playback)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_playback)) }
             item(key = "crossfade") {
                 GlassCard {
                     CrossfadeSetting(state.settings.crossfadeSeconds, viewModel::setCrossfadeSeconds)
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_automix)) },
-                        supportingContent = { Text(stringResource(R.string.settings_automix_desc)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_automix)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_automix_desc)) },
                         trailingContent = { Switch(checked = state.settings.automix, onCheckedChange = null) },
                         colors = TransparentItem,
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setAutomix(!state.settings.automix) },
@@ -194,7 +195,7 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.settings_audio_quality)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_audio_quality)) }
             item(key = "audio_quality") {
                 GlassCard {
                     AudioQualitySettings(
@@ -208,7 +209,7 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.settings_online)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_online)) }
             item(key = "online") {
                 GlassCard {
                     OnlineSourcesSettings(
@@ -221,19 +222,19 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.settings_your_data)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_your_data)) }
             item(key = "your_data") {
                 GlassCard {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_your_data)) },
-                        supportingContent = { Text(stringResource(R.string.settings_your_data_summary)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_your_data)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_your_data_summary)) },
                         leadingContent = { Icon(Icons.Rounded.Insights, contentDescription = null) },
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenYourData),
                     )
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_backup)) },
-                        supportingContent = { Text(stringResource(R.string.settings_backup_summary)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_backup)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_backup_summary)) },
                         leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenYourData),
@@ -241,17 +242,17 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.settings_library)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_library)) }
             item(key = "library") {
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
-            item { SectionHeader(stringResource(R.string.settings_advanced)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_advanced)) }
             item(key = "advanced") {
                 GlassCard {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_technical_mode)) },
-                        supportingContent = { Text(stringResource(R.string.settings_technical_mode_desc)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_technical_mode)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_technical_mode_desc)) },
                         trailingContent = { Switch(checked = state.settings.technicalMode, onCheckedChange = null) },
                         colors = TransparentItem,
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setTechnicalMode(!state.settings.technicalMode) },
@@ -259,8 +260,8 @@ fun SettingsRoute(
                     // Función oculta: solo se ve con el modo técnico (o si ya está encendida, para poder apagarla).
                     if (state.settings.technicalMode || state.settings.hiddenVideos) {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.settings_hidden_videos)) },
-                            supportingContent = { Text(stringResource(R.string.settings_hidden_videos_desc)) },
+                            headlineContent = { Text(stringResource(SettingsR.string.settings_hidden_videos)) },
+                            supportingContent = { Text(stringResource(SettingsR.string.settings_hidden_videos_desc)) },
                             leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
                             trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
                             colors = TransparentItem,
@@ -268,8 +269,8 @@ fun SettingsRoute(
                         )
                         if (state.settings.hiddenVideos) {
                             ListItem(
-                                headlineContent = { Text(stringResource(R.string.settings_skip_sponsors)) },
-                                supportingContent = { Text(stringResource(R.string.settings_skip_sponsors_desc)) },
+                                headlineContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors)) },
+                                supportingContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors_desc)) },
                                 leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
                                 trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
                                 colors = TransparentItem,
@@ -282,13 +283,15 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.settings_about)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
             item(key = "about") {
                 GlassCard {
-                    ListItem(headlineContent = { Text(stringResource(R.string.settings_version, version)) }, colors = TransparentItem)
+                    ListItem(headlineContent = {
+                        Text(stringResource(SettingsR.string.settings_version, version))
+                    }, colors = TransparentItem)
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_licenses)) },
-                        supportingContent = { Text(stringResource(R.string.settings_licenses_desc)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_licenses)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_licenses_desc)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenLicenses),
@@ -307,8 +310,8 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         supportingContent = {
             Text(
                 when (state.scanState) {
-                    ScanState.Scanning -> stringResource(R.string.settings_scanning)
-                    is ScanState.Failed -> stringResource(R.string.settings_scan_failed)
+                    ScanState.Scanning -> stringResource(SettingsR.string.settings_scanning)
+                    is ScanState.Failed -> stringResource(SettingsR.string.settings_scan_failed)
                     else -> songCount(state.trackCount)
                 },
             )
@@ -326,16 +329,16 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
     FindArtworkRow(viewModel)
     var duplicates by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.duplicates_title)) },
-        supportingContent = { Text(stringResource(R.string.duplicates_desc)) },
+        headlineContent = { Text(stringResource(SettingsR.string.duplicates_title)) },
+        supportingContent = { Text(stringResource(SettingsR.string.duplicates_desc)) },
         trailingContent = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
         colors = TransparentItem,
         modifier = Modifier.clickable { duplicates = true },
     )
     if (duplicates) DuplicatesSheet(onDismiss = { duplicates = false })
     ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_reorder_locked)) },
-        supportingContent = { Text(stringResource(R.string.settings_reorder_locked_desc)) },
+        headlineContent = { Text(stringResource(SettingsR.string.settings_reorder_locked)) },
+        supportingContent = { Text(stringResource(SettingsR.string.settings_reorder_locked_desc)) },
         trailingContent = { Switch(checked = state.settings.reorderLocked, onCheckedChange = null) },
         colors = TransparentItem,
         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setReorderLocked(!state.settings.reorderLocked) },
@@ -370,7 +373,7 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         supportingContent = {
             Text(
                 if (state.folders.isEmpty()) {
-                    stringResource(R.string.settings_folders_empty)
+                    stringResource(SettingsR.string.settings_folders_empty)
                 } else {
                     stringResource(R.string.folders_scan_summary, included, state.folders.size)
                 },
@@ -388,28 +391,34 @@ private fun FindArtworkRow(viewModel: SettingsViewModel) {
     val artwork by viewModel.artworkState.collectAsStateWithLifecycle()
     val running = artwork is ArtworkFixState.Running
     ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_find_artwork)) },
+        headlineContent = { Text(stringResource(SettingsR.string.settings_find_artwork)) },
         supportingContent = {
             Text(
                 when (val state = artwork) {
                     is ArtworkFixState.Running -> if (state.total == 0) {
-                        stringResource(R.string.settings_find_artwork_starting)
+                        stringResource(SettingsR.string.settings_find_artwork_starting)
                     } else {
                         val position = minOf(state.done + 1, state.total)
-                        stringResource(R.string.settings_find_artwork_running, position, state.total, state.current)
+                        stringResource(SettingsR.string.settings_find_artwork_running, position, state.total, state.current)
                     }
 
                     is ArtworkFixState.Done -> if (state.pending > 0) {
-                        stringResource(R.string.settings_find_artwork_done_pending, state.found, state.own, state.defaulted, state.pending)
+                        stringResource(
+                            SettingsR.string.settings_find_artwork_done_pending,
+                            state.found,
+                            state.own,
+                            state.defaulted,
+                            state.pending,
+                        )
                     } else {
-                        stringResource(R.string.settings_find_artwork_done, state.found, state.own, state.defaulted)
+                        stringResource(SettingsR.string.settings_find_artwork_done, state.found, state.own, state.defaulted)
                     }
 
-                    is ArtworkFixState.Paused -> stringResource(R.string.settings_find_artwork_paused, state.done, state.total)
+                    is ArtworkFixState.Paused -> stringResource(SettingsR.string.settings_find_artwork_paused, state.done, state.total)
 
                     ArtworkFixState.Offline -> stringResource(R.string.settings_find_artwork_offline)
 
-                    ArtworkFixState.Idle -> stringResource(R.string.settings_find_artwork_desc)
+                    ArtworkFixState.Idle -> stringResource(SettingsR.string.settings_find_artwork_desc)
                 },
             )
         },
@@ -436,7 +445,7 @@ private fun PerformanceSetting(selected: PerformanceMode, onSelect: (Performance
     val lowEnd = remember { isLowEndDevice(context) }
     GlassCard(Modifier.padding(top = 12.dp)) {
         Text(
-            text = stringResource(R.string.settings_performance),
+            text = stringResource(SettingsR.string.settings_performance),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
@@ -444,12 +453,12 @@ private fun PerformanceSetting(selected: PerformanceMode, onSelect: (Performance
         PerformanceMode.entries.forEach { mode ->
             val (title, description) = when (mode) {
                 PerformanceMode.AUTO ->
-                    R.string.settings_performance_auto to
-                        if (lowEnd) R.string.settings_performance_auto_on else R.string.settings_performance_auto_off
+                    SettingsR.string.settings_performance_auto to
+                        if (lowEnd) SettingsR.string.settings_performance_auto_on else SettingsR.string.settings_performance_auto_off
 
-                PerformanceMode.ECO -> R.string.settings_performance_eco to R.string.settings_performance_eco_desc
+                PerformanceMode.ECO -> SettingsR.string.settings_performance_eco to SettingsR.string.settings_performance_eco_desc
 
-                PerformanceMode.FULL -> R.string.settings_performance_full to R.string.settings_performance_full_desc
+                PerformanceMode.FULL -> SettingsR.string.settings_performance_full to SettingsR.string.settings_performance_full_desc
             }
             ListItem(
                 headlineContent = { Text(stringResource(title)) },
@@ -506,12 +515,12 @@ private fun CrossfadeSetting(seconds: Int, onChange: (Int) -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging?.roundToInt() ?: seconds
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(R.string.settings_crossfade), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(SettingsR.string.settings_crossfade), style = MaterialTheme.typography.bodyLarge)
         Text(
             text = if (shown == 0) {
-                stringResource(R.string.settings_crossfade_off)
+                stringResource(SettingsR.string.settings_crossfade_off)
             } else {
-                stringResource(R.string.settings_crossfade_seconds, shown)
+                stringResource(SettingsR.string.settings_crossfade_seconds, shown)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -531,8 +540,8 @@ private fun CrossfadeSetting(seconds: Int, onChange: (Int) -> Unit) {
 
 private val ThemeMode.label: Int
     get() = when (this) {
-        ThemeMode.DARK -> R.string.theme_dark
-        ThemeMode.LIGHT -> R.string.theme_light
-        ThemeMode.PINK -> R.string.theme_pink
-        ThemeMode.SYSTEM -> R.string.theme_system
+        ThemeMode.DARK -> SettingsR.string.theme_dark
+        ThemeMode.LIGHT -> SettingsR.string.theme_light
+        ThemeMode.PINK -> SettingsR.string.theme_pink
+        ThemeMode.SYSTEM -> SettingsR.string.theme_system
     }

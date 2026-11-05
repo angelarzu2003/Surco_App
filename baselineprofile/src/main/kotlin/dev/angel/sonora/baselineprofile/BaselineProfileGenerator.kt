@@ -18,6 +18,7 @@ class BaselineProfileGenerator {
         grantPermissions()
         pressHome()
         startActivityAndWait()
+        dismissFirstRun()
         browse()
         openSubscreens()
     }

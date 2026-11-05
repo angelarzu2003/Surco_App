@@ -1,5 +1,8 @@
 # Prompt para el agente de Android Studio
 
+> **Histórico (versión 1.0.0).** Las versiones, la clave de firma y el proceso de publicación cambiaron desde entonces
+> (ADR 0027 y 0028). Para el estado actual usa [guia-completa.md](guia-completa.md).
+
 Copia todo lo que está debajo de la línea y pégalo en el agente.
 
 ---

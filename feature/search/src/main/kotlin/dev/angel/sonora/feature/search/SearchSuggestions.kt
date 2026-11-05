@@ -24,10 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.search.R
 
 /** Con el campo vacío: lo último que buscaste, para repetirlo de un toque. */
 @Composable

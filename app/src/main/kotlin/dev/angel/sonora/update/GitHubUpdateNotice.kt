@@ -61,7 +61,10 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
 
     /** La versión publicada si es más nueva que la instalada; null si no, o si no se pudo preguntar. */
     suspend fun newer(): AppUpdate? = try {
-        latest()?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }?.also { _available.value = it }
+        latest()
+            ?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
+            ?.takeIf { it.required || rolloutBucket() < it.rolloutPercent }
+            ?.also { _available.value = it }
     } catch (e: CancellationException) {
         throw e
     } catch (
@@ -94,6 +97,13 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
                 _progress.value = UpdateProgress.Failed
             }
         }
+    }
+
+    /** Número fijo de este teléfono (0–99), elegido al azar una vez: decide si entra en una publicación gradual. */
+    private fun rolloutBucket(): Int {
+        val prefs = context.getSharedPreferences(ROLLOUT_PREFS, Context.MODE_PRIVATE)
+        return prefs.getInt(KEY_BUCKET, -1).takeIf { it >= 0 }
+            ?: kotlin.random.Random.nextInt(PERCENT).also { prefs.edit().putInt(KEY_BUCKET, it).apply() }
     }
 
     /** Sin límite total (con internet lento el APK tarda minutos); solo se corta si deja de llegar. */
@@ -188,8 +198,16 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
                 // Desde 1.8.1 el APK va enlazado en las notas y no adjunto: así la 1.7.1 (otra firma) abre la página con
                 // los pasos en vez de bajar algo que Android rechazaría. Solo vale un enlace a este mismo repositorio.
                 apkUrl = attached ?: LINKED_APK.find(notes)?.value,
+                rolloutPercent = ROLLOUT.find(notes)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, PERCENT) ?: PERCENT,
+                required = MINIMUM.find(notes)?.groupValues?.get(1)?.let { isNewer(it, BuildConfig.VERSION_NAME) } == true,
             )
         }
+
+        /** En las notas, invisibles en la página: `<!-- rollout: 10 -->` y `<!-- minima: 1.8.6 -->`. */
+        private val ROLLOUT = Regex("""<!--\s*rollout:\s*(\d+)\s*-->""")
+        private val MINIMUM = Regex("""<!--\s*minima:\s*([\d.]+)\s*-->""")
+        private const val ROLLOUT_PREFS = "updates_rollout"
+        private const val KEY_BUCKET = "bucket"
 
         private val LINKED_APK = Regex("""https://github\.com/${Regex.escape(REPOSITORY)}/releases/download/[\w.-]+/[\w.-]+\.apk""")
 

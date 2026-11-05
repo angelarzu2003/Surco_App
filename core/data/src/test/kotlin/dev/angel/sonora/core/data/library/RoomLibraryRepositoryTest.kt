@@ -49,6 +49,24 @@ class RoomLibraryRepositoryTest : DatabaseTest() {
     }
 
     @Test
+    fun `search finds the playlists that have the song, with the song`() = runTest {
+        val (luz, marea, otra) = seed(
+            entity("1", title = "Luz de Neón", artist = "Faros"),
+            entity("2", title = "Marea alta", artist = "Faros"),
+            entity("3", title = "Otra", artist = "Nadie"),
+        )
+        val pato = playlists.create("pato")
+        playlists.addTracks(pato, listOf(otra.id, luz.id), allowDuplicates = true)
+        val mar = playlists.create("mar")
+        playlists.addTracks(mar, listOf(marea.id), allowDuplicates = true)
+
+        val hits = library.search("luz").playlistHits
+
+        assertEquals(listOf("pato"), hits.map { it.playlist.name })
+        assertEquals(listOf("Luz de Neón"), hits.single().tracks.map { it.title })
+    }
+
+    @Test
     fun `search with FTS operators or quotes does not crash`() = runTest {
         seed(entity("1", title = "Uno"))
         for (query in listOf("\"", "uno\" OR \"", "*", "-uno", "NEAR(uno)", "'; DROP TABLE tracks; --")) {

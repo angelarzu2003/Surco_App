@@ -24,8 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.angel.sonora.core.domain.model.Recap
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.feature.home.R
 import java.text.NumberFormat
 import java.util.Locale
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_sort">Sort</string>
+    <string name="action_grid_view">Grid view</string>
+    <string name="action_list_view">List view</string>
+    <plurals name="count_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="library_genres">Genres</string>
+    <string name="library_folders">Folders</string>
+    <string name="library_liked_songs">Liked songs</string>
+    <string name="library_empty">Nothing here yet.</string>
+    <string name="sort_title">A–Z</string>
+    <string name="sort_recently_added">Recently added</string>
+    <string name="sort_most_played">Most played</string>
+    <string name="filter_hi_res">Hi-Res only</string>
+    <string name="playlist_import">Import</string>
+    <string name="playlist_imported">“%1$s”: %2$d of %3$d songs found in your library</string>
+    <string name="playlist_import_failed">Couldn\'t read that playlist file</string>
+    <string name="playlist_imported_default_name">Imported playlist</string>
+    <string name="playlist_import_link">From a link (YouTube Music, Spotify)</string>
+    <string name="playlist_import_file">From a file (M3U, CSV)</string>
+    <string name="folders_manage">Manage</string>
+    <string name="folders_songs_here">Songs in this folder</string>
+    <string name="folders_up">Up one level</string>
+    <string name="folder_name_music">Music</string>
+    <string name="folder_name_download">Downloads</string>
+    <string name="folder_name_recordings">Recordings</string>
+    <string name="folder_name_podcasts">Podcasts</string>
+    <string name="folder_name_audiobooks">Audiobooks</string>
+    <plurals name="count_subfolders">
+        <item quantity="one">%d subfolder</item>
+        <item quantity="other">%d subfolders</item>
+    </plurals>
+</resources>

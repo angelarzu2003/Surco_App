@@ -6,7 +6,16 @@ import kotlinx.coroutines.flow.StateFlow
  * Una versión de Sonora más nueva que la instalada. [url] es la página del Release; [apkUrl], el APK para descargar e
  * instalar desde la app (null si el Release no trae APK).
  */
-data class AppUpdate(val version: String, val url: String, val notes: String, val apkUrl: String? = null)
+data class AppUpdate(
+    val version: String,
+    val url: String,
+    val notes: String,
+    val apkUrl: String? = null,
+    /** Parte de los teléfonos que la ven (0–100): para publicar de a poco y frenar si algo falla. */
+    val rolloutPercent: Int = 100,
+    /** La instalada es más vieja que la mínima del Release: el aviso no se puede cerrar. */
+    val required: Boolean = false,
+)
 
 /** En qué va "Actualizar". */
 sealed interface UpdateProgress {

@@ -85,10 +85,10 @@ class DownloadWorker @AssistedInject constructor(
             store.markDone(id, file)
             Result.success()
         } catch (e: CancellationException) {
-            files.partial(remote.source, remote.sourceId).delete()
+            files.deletePartials(remote.source, remote.sourceId)
             throw e
         } catch (e: IOException) {
-            files.partial(remote.source, remote.sourceId).delete()
+            files.deletePartials(remote.source, remote.sourceId)
             failed(id, e)
         }
     }
@@ -118,8 +118,9 @@ class DownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun download(track: Track, remote: RemoteTrack, candidate: StreamCandidate): DownloadedFile {
-        val partial = files.partial(remote.source, remote.sourceId)
-        val encrypt = settings.get().encryptDownloads
+        val directory = files.current()
+        val partial = files.partial(remote.source, remote.sourceId, directory)
+        val encrypt = settings.get().encryptDownloads && !files.isShared(directory)
         val written = withContext(Dispatchers.IO) {
             val file = partial.outputStream()
             // Cifrado al escribir (los bloques llegan en orden): el audio nunca queda en claro en el disco.
@@ -128,7 +129,7 @@ class DownloadWorker @AssistedInject constructor(
         }
         if (AudioContent.isTooSmall(written, track.durationMs)) throw RejectedFileException("El archivo no es la canción completa")
         val mime = candidate.mimeType
-        val target = files.target(remote.source, remote.sourceId, mime, encrypted = encrypt)
+        val target = files.target(remote.source, remote.sourceId, mime, encrypted = encrypt, directory = directory)
         if (!partial.renameTo(target)) throw IOException("No se pudo guardar la descarga")
         return DownloadedFile(
             path = target.absolutePath,

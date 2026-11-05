@@ -1,0 +1,94 @@
+package dev.angel.sonora.core.domain.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class QuickAccessRankingTest {
+
+    private val now = 100L * QuickAccessRanking.HALF_LIFE_MS
+    private val day = QuickAccessRanking.HALF_LIFE_MS / 7
+
+    private fun play(track: Long, daysAgo: Long, albumId: Long? = track, artist: String = "Artista $track") =
+        PlayContext(TrackId(track), now - daysAgo * day, albumId, "Álbum $albumId", artist, "art://$track")
+
+    private fun playlist(id: Long, name: String, updated: Long = 0) = Playlist(
+        id = PlaylistId(id),
+        name = name,
+        description = "",
+        coverUri = null,
+        trackCount = 0,
+        createdAtMs = 0,
+        updatedAtMs = updated,
+        previewArtwork = emptyList(),
+    )
+
+    private fun rank(
+        plays: List<PlayContext>,
+        playlists: List<Playlist> = emptyList(),
+        inLists: Map<PlaylistId, Set<TrackId>> = emptyMap(),
+        liked: Set<TrackId> = emptySet(),
+        pins: List<String> = emptyList(),
+    ) = QuickAccessRanking.rank(QuickAccessSources(plays, playlists, inLists, liked, pins, now))
+
+    @Test
+    fun `what is played more lately comes first`() {
+        val plays = listOf(play(1, 0), play(2, 0), play(2, 1), play(2, 2))
+        val keys = rank(plays).map { it.target.key }
+        assertEquals("album:2", keys.first())
+        assertTrue(keys.indexOf("album:2") < keys.indexOf("album:1"))
+    }
+
+    @Test
+    fun `an old habit weighs less than a recent one`() {
+        // Tres escuchas hace 4 semanas (1/16 cada una) contra una de hoy.
+        val plays = listOf(play(1, 0), play(2, 28), play(2, 28), play(2, 28))
+        assertEquals("album:1", rank(plays).first().target.key)
+    }
+
+    @Test
+    fun `pinned items go first, in the order they were pinned, even without plays`() {
+        val lists = listOf(playlist(7, "pato"), playlist(8, "mar"))
+        val items = rank(listOf(play(1, 0), play(1, 0)), lists, pins = listOf("playlist:8", "playlist:7"))
+        assertEquals(listOf("playlist:8", "playlist:7"), items.take(2).map { it.target.key })
+        assertTrue(items.take(2).all { it.pinned })
+    }
+
+    @Test
+    fun `a playlist adds up the plays of its songs`() {
+        val lists = listOf(playlist(7, "pato"))
+        val plays = listOf(play(1, 0, albumId = null, artist = ""), play(2, 0, albumId = null, artist = ""))
+        val items = rank(plays, lists, mapOf(PlaylistId(7) to setOf(TrackId(1), TrackId(2))))
+        assertEquals(listOf("playlist:7"), items.map { it.target.key })
+    }
+
+    @Test
+    fun `liked songs appear when they are played`() {
+        val items = rank(listOf(play(1, 0)), liked = setOf(TrackId(1)))
+        assertTrue(items.any { it.target == QuickAccessTarget.LikedTarget })
+    }
+
+    @Test
+    fun `without history the newest playlists fill the section`() {
+        val lists = listOf(playlist(1, "vieja", updated = 1), playlist(2, "nueva", updated = 5))
+        assertEquals(listOf("nueva", "vieja"), rank(emptyList(), lists).map { it.title })
+    }
+
+    @Test
+    fun `at most 27 items`() {
+        val plays = (1L..40L).map { play(it, 0) }
+        assertEquals(QuickAccessRanking.MAX_ITEMS, rank(plays).size)
+    }
+
+    @Test
+    fun `a channel with a single song is not an artist, an artist with two songs is`() {
+        val plays = listOf(
+            play(1, 0, albumId = null, artist = "bayam400"),
+            play(1, 1, albumId = null, artist = "bayam400"),
+            play(2, 0, albumId = null, artist = "The Offspring"),
+            play(3, 1, albumId = null, artist = "The Offspring"),
+        )
+        val artists = rank(plays).map { it.target }.filterIsInstance<QuickAccessTarget.ArtistTarget>().map { it.name }
+        assertEquals(listOf("The Offspring"), artists)
+    }
+}

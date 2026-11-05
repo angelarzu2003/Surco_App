@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_all">Todo</string>
+    <string name="search_hint">Busca canciones, álbumes y artistas</string>
+    <string name="search_no_results">Sin resultados para “%s”</string>
+    <string name="filter_online">En línea</string>
+    <string name="search_online_failed">No respondió: %s</string>
+    <string name="search_offline">Sin conexión: solo se muestra lo que está en el teléfono.</string>
+    <string name="options_title">Opciones de calidad</string>
+    <string name="options_searching">Buscando la misma canción en todas las fuentes…</string>
+    <string name="options_empty">No se encontró otra versión de esta canción.</string>
+    <string name="options_ldac">Ideal para LDAC / LHDC</string>
+    <string name="options_on_phone">En tu teléfono</string>
+    <string name="options_best">Mejor calidad</string>
+    <string name="options_size">%s MB</string>
+    <string name="options_size_estimated">≈ %s MB</string>
+    <string name="options_offline">Sin conexión: solo se muestra lo que ya está en el teléfono.</string>
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="search_recent_clear">Borrar</string>
+    <string name="search_recent_remove">Quitar «%1$s» del historial</string>
+    <string name="online_album_subtitle">Álbum · %s</string>
+    <string name="online_artist_subtitle">Artista</string>
+    <string name="online_album_save">Guardar en Listas</string>
+    <string name="online_album_saved_label">Guardado en Listas</string>
+    <string name="online_album_download">Descargar álbum</string>
+    <string name="online_album_share">Compartir</string>
+    <string name="online_album_saved">Guardado en Listas, sin descargar</string>
+    <string name="online_album_downloading">Guardado en Listas; descargando el álbum</string>
+    <string name="online_album_failed">No se pudo guardar el álbum</string>
+    <string name="online_album_load_failed">No se pudo abrir. Revisa tu conexión.</string>
+</resources>

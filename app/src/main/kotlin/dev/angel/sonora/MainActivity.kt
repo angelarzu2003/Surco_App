@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
@@ -26,11 +27,14 @@ import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.SonoraAppUi
 import dev.angel.sonora.ui.applyRefreshRate
 import dev.angel.sonora.update.UpdateCheckWorker
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject lateinit var userData: UserDataFolder
     private val lowEndDevice by lazy { isLowEndDevice(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,6 +82,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onForeground()
+    }
+
+    /** Lo escuchado desde el último guardado llega a la carpeta Sonora aunque después cierren la app. */
+    override fun onStop() {
+        super.onStop()
+        userData.saveSoon()
     }
 
     override fun onNewIntent(intent: Intent) {

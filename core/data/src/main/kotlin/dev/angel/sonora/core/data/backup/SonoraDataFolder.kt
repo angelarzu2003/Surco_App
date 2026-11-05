@@ -1,0 +1,414 @@
+package dev.angel.sonora.core.data.backup
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import androidx.core.content.ContextCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.data.di.ApplicationScope
+import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.database.dao.SignalDao
+import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.DownloadNames
+import dev.angel.sonora.core.domain.model.DownloadedFile
+import dev.angel.sonora.core.domain.model.PerformanceMode
+import dev.angel.sonora.core.domain.model.QualityClassifier
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TasteSeed
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.model.TrackFilter
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.TasteStore
+import dev.angel.sonora.core.domain.repository.BackupSummary
+import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.SavedUserData
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.repository.UserDataFolder
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/**
+ * La carpeta `Sonora/` (o `Sonora Exp/` en la versión experimental) en la raíz del almacenamiento: `datos/` con
+ * Me gusta, listas, historial y ajustes, y `Descargas/` si el usuario lo eligió. Sobrevive a desinstalar la app; al
+ * instalar desde cero se ofrece usar lo guardado (ADR 0029). Sin permiso no hace nada.
+ */
+@Singleton
+class SonoraDataFolder @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val backup: FileLibraryBackup,
+    private val library: LibraryRepository,
+    private val playlists: PlaylistRepository,
+    private val settings: SettingsRepository,
+    private val signals: SignalDao,
+    private val downloads: DownloadStore,
+    private val taste: TasteStore,
+    @ApplicationScope private val scope: CoroutineScope,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) : UserDataFolder {
+
+    private val writing = Mutex()
+    private var autoSave: Job? = null
+
+    private val root: File
+        get() = File(storageRoot(), if (context.packageName.endsWith(EXPERIMENTAL_SUFFIX)) "Sonora Exp" else "Sonora")
+    private val dataDir: File get() = File(root, DATA_DIR)
+    private val dataFile: File get() = File(dataDir, DATA_FILE)
+
+    override val hasAccess: Boolean get() = accessCheck()
+
+    /** Las pruebas lo reemplazan: el permiso de "todos los archivos" no se puede dar en Robolectric. */
+    internal var accessCheck: () -> Boolean = ::systemAccess
+
+    private fun systemAccess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+
+    override suspend fun saved(): SavedUserData? = withContext(io) {
+        if (!hasAccess || !dataFile.isFile) return@withContext null
+        val data = read() ?: return@withContext null
+        SavedUserData(likes = data.likes.size, playlists = data.playlists.size, plays = data.history.size, savedAtMs = data.savedAt)
+    }
+
+    override suspend fun save() {
+        if (!hasAccess) return
+        withContext(io) {
+            writing.withLock {
+                val text = JSON.encodeToString(UserDataFile.serializer(), snapshot())
+                dataDir.mkdirs()
+                keepPrevious()
+                writeSafely(dataFile, text)
+            }
+        }
+    }
+
+    /** Lo de la biblioteca de [FileLibraryBackup] más el historial (con las canciones una sola vez) y los ajustes. */
+    private suspend fun snapshot(): UserDataFile {
+        val library = backup.snapshot()
+        val recent = signals.recentPlayEvents(MAX_HISTORY)
+        // Por id y no por la biblioteca: lo escuchado en línea sin guardarlo también cuenta.
+        val byId = this.library.getTracks(recent.map { TrackId(it.trackId) }.distinct()).associateBy { it.id.value }
+        val events = recent.filter { it.trackId in byId }
+        val tracks = events.map { it.trackId }.distinct()
+        val index = tracks.withIndex().associate { (i, id) -> id to i }
+        return UserDataFile(
+            savedAt = System.currentTimeMillis(),
+            likes = library.likes,
+            playlists = library.playlists,
+            tracks = tracks.mapNotNull { byId[it]?.toBackup() },
+            history = events.map {
+                HistoryEntry(index.getValue(it.trackId), it.startedAt, it.listenedMs, it.fraction, it.endReason, it.origin)
+            },
+            settings = SavedSettings.from(settings.settings.first()),
+            tastes = taste.seeds().map { SavedTaste(it.kind.name, it.value) },
+        )
+    }
+
+    @OptIn(FlowPreview::class)
+    override fun startAutoSave() {
+        if (autoSave?.isActive == true) return
+        autoSave = scope.launch {
+            // Tras cada cambio de Me gusta, listas o ajustes (los seguidos se juntan) y cada rato por el historial.
+            launch {
+                combine(
+                    library.observeTracks(TrackFilter.Liked),
+                    playlists.observePlaylists(),
+                    settings.settings,
+                    taste.observeSeeds(),
+                ) { _, _, _, _ -> }
+                    .drop(1)
+                    .debounce(CHANGE_DELAY_MS)
+                    .collect { saveQuietly() }
+            }
+            while (true) {
+                delay(PERIODIC_MS)
+                saveQuietly()
+            }
+        }
+    }
+
+    override fun saveSoon() {
+        scope.launch { saveQuietly() }
+    }
+
+    /**
+     * Hasta que se responde "Usar datos de usuario guardados" (o la app ya tenía datos) no se escribe nada: una
+     * instalación nueva y vacía pisaría lo guardado.
+     */
+    private suspend fun saveQuietly() {
+        if (!settings.settings.first().restoreOffered) return
+        try {
+            save()
+        } catch (
+            // Sin espacio o la carpeta se borró a mano: se intenta en el próximo cambio.
+            @Suppress("SwallowedException") e: IOException,
+        ) {
+            return
+        }
+    }
+
+    override suspend fun restore(): BackupSummary = withContext(io) {
+        val data = read() ?: throw IOException("No hay datos de Sonora en la carpeta")
+        val summary = backup.restore(BackupFile(likes = data.likes, playlists = data.playlists))
+        restoreHistory(data)
+        data.settings?.applyTo(settings)
+        restoreTastes(data)
+        relinkDownloads(data)
+        summary
+    }
+
+    /** Lo elegido en "Dinos qué te gusta": así no se vuelve a preguntar tras reinstalar. No pisa gustos ya elegidos. */
+    private suspend fun restoreTastes(data: UserDataFile) {
+        val saved = data.tastes.mapNotNull { taste ->
+            enumValues<TasteSeed.Kind>().firstOrNull { it.name == taste.kind }?.let { TasteSeed(it, taste.value) }
+        }
+        if (saved.isEmpty() || taste.seeds().isNotEmpty()) return
+        taste.setSeeds(saved)
+        settings.updateRecommendations { it.copy(onboardingDone = true) }
+    }
+
+    /** El historial solo se recupera en una app sin escuchas (si no, se duplicaría). */
+    private suspend fun restoreHistory(data: UserDataFile) {
+        if (data.history.isEmpty() || signals.playEventCount() > 0) return
+        val tracks = backup.resolve(data.tracks)
+        val events = data.history.mapNotNull { entry ->
+            val track = tracks.getOrNull(entry.track) ?: return@mapNotNull null
+            PlayEventEntity(
+                trackId = track.id.value,
+                startedAt = entry.at,
+                listenedMs = entry.listenedMs,
+                fraction = entry.fraction,
+                endReason = entry.end,
+                origin = entry.origin,
+                output = RESTORED_OUTPUT,
+            )
+        }
+        events.chunked(INSERT_CHUNK).forEach { signals.insertPlayEvents(it) }
+    }
+
+    /** Las canciones en línea que ya estaban descargadas en `Sonora/Descargas` vuelven a contar como descargadas. */
+    private suspend fun relinkDownloads(data: UserDataFile) {
+        val folder = File(root, DOWNLOADS_DIR).takeIf { it.isDirectory } ?: return
+        val files = folder.listFiles().orEmpty().filter { it.isFile }.associateBy { it.nameWithoutExtension }
+        if (files.isEmpty()) return
+        val remote = (data.likes + data.playlists.flatMap { it.tracks } + data.tracks)
+            .filter { files.containsKey(DownloadNames.baseName(TrackSource.fromKey(it.source), it.id)) }
+            .distinctBy { it.source to it.id }
+        backup.resolve(remote).filterNotNull().filter { it.isRemote }.forEach { track ->
+            val (source, id) = RemoteTrack.parseUri(track.uri) ?: return@forEach
+            val file = files[DownloadNames.baseName(source, id)] ?: return@forEach
+            if (downloads.get(track.id) != null) return@forEach
+            // El registro solo actualiza descargas que ya existen: primero se anota y luego se da por terminada.
+            downloads.markQueued(listOf(track.id))
+            downloads.markDone(
+                track.id,
+                DownloadedFile(
+                    path = file.absolutePath,
+                    mimeType = DownloadNames.mimeFor(file.extension),
+                    sizeBytes = file.length(),
+                    bitrateKbps = QualityClassifier.estimateBitrateKbps(file.length(), track.durationMs),
+                    sampleRateHz = null,
+                    bitDepth = null,
+                ),
+            )
+        }
+    }
+
+    override suspend fun setAside() {
+        withContext(io) {
+            if (!dataDir.isDirectory) return@withContext
+            val target = File(root, "$DATA_DIR-apartados-${stamp()}")
+            if (!dataDir.renameTo(target)) throw IOException("No se pudo apartar la carpeta de datos")
+        }
+    }
+
+    override suspend fun downloadsDirectory(): File? {
+        if (settings.settings.first().downloadsInSonoraFolder != true || !hasAccess) return null
+        return File(root, DOWNLOADS_DIR).takeIf { it.isDirectory || it.mkdirs() }
+    }
+
+    override fun isInDownloads(file: File): Boolean = file.canonicalFile.parentFile == File(root, DOWNLOADS_DIR).canonicalFile
+
+    private fun read(): UserDataFile? = try {
+        dataFile.takeIf {
+            it.isFile && it.length() <= MAX_FILE_BYTES
+        }?.readText()?.let { JSON.decodeFromString(UserDataFile.serializer(), it) }
+    } catch (
+        // Una copia dañada (p. ej. editada a mano) no rompe nada: se trata como si no hubiera datos.
+        @Suppress("SwallowedException") e: SerializationException,
+    ) {
+        null
+    } catch (
+        @Suppress("SwallowedException") e: IOException,
+    ) {
+        null
+    }
+
+    /** Una vez al día la copia actual pasa a `anteriores/`; se conservan las 3 más nuevas. */
+    private fun keepPrevious() {
+        if (!dataFile.isFile) return
+        val previous = File(dataDir, PREVIOUS_DIR).apply { mkdirs() }
+        val copies = previous.listFiles().orEmpty().filter { it.name.startsWith(PREVIOUS_PREFIX) }.sortedByDescending { it.name }
+        val newest = copies.firstOrNull()?.lastModified() ?: 0L
+        if (System.currentTimeMillis() - newest < DAY_MS) return
+        dataFile.copyTo(File(previous, "$PREVIOUS_PREFIX${stamp()}.json"), overwrite = true)
+        copies.drop(KEEP_PREVIOUS - 1).forEach { it.delete() }
+    }
+
+    /** Se escribe aparte y se renombra: si el teléfono se apaga a la mitad, queda la copia completa anterior. */
+    private fun writeSafely(target: File, text: String) {
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        FileOutputStream(temp).use { output ->
+            output.write(text.toByteArray())
+            output.fd.sync()
+        }
+        if (!temp.renameTo(target)) {
+            target.delete()
+            if (!temp.renameTo(target)) throw IOException("No se pudo guardar ${target.name}")
+        }
+    }
+
+    private fun stamp(): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+
+    @Suppress("DEPRECATION") // Con "Acceso a todos los archivos" esta es la raíz real del almacenamiento compartido.
+    private fun storageRoot(): File = Environment.getExternalStorageDirectory()
+
+    internal companion object {
+        const val DATA_DIR = "datos"
+        const val DATA_FILE = "sonora-datos.json"
+        const val DOWNLOADS_DIR = "Descargas"
+        private const val PREVIOUS_DIR = "anteriores"
+        private const val PREVIOUS_PREFIX = "sonora-datos-"
+        private const val EXPERIMENTAL_SUFFIX = ".experimental"
+        private const val RESTORED_OUTPUT = "restored"
+        private const val MAX_HISTORY = 5_000
+        private const val INSERT_CHUNK = 500
+        private const val KEEP_PREVIOUS = 3
+        private const val CHANGE_DELAY_MS = 5_000L
+        private const val PERIODIC_MS = 15 * 60 * 1000L
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+        private const val MAX_FILE_BYTES = 20L * 1024 * 1024
+        val JSON = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+    }
+}
+
+/**
+ * `sonora-datos.json`. Lleva "likes" y "playlists" como el respaldo de siempre: "Recuperar respaldo" también lo lee.
+ * El historial apunta a [tracks] por posición para no repetir cada canción en cada escucha.
+ */
+@Serializable
+internal data class UserDataFile(
+    val app: String = "Sonora",
+    val version: Int = 2,
+    val savedAt: Long = 0,
+    val likes: List<BackupTrack> = emptyList(),
+    val playlists: List<BackupPlaylist> = emptyList(),
+    val tracks: List<BackupTrack> = emptyList(),
+    val history: List<HistoryEntry> = emptyList(),
+    val settings: SavedSettings? = null,
+    /** "Dinos qué te gusta": artistas y géneros elegidos. */
+    val tastes: List<SavedTaste> = emptyList(),
+)
+
+@Serializable
+internal data class SavedTaste(val kind: String, val value: String)
+
+@Serializable
+internal data class HistoryEntry(
+    val track: Int,
+    val at: Long,
+    val listenedMs: Long,
+    val fraction: Float,
+    val end: String,
+    val origin: String,
+)
+
+/** Solo ajustes de gusto: nunca claves, tokens ni servidores propios. */
+@Serializable
+internal data class SavedSettings(
+    val themeMode: String? = null,
+    val performanceMode: String? = null,
+    val dynamicColor: Boolean? = null,
+    val pastelPalette: String? = null,
+    val customColor: Int? = null,
+    val crossfadeSeconds: Int? = null,
+    val automix: Boolean? = null,
+    val visualizer: Boolean? = null,
+    val reorderLocked: Boolean? = null,
+    val hiddenVideos: Boolean? = null,
+    val skipSponsors: Boolean? = null,
+    val videoBackgroundAudio: Boolean? = null,
+    val downloadsInSonoraFolder: Boolean? = null,
+) {
+    suspend fun applyTo(settings: SettingsRepository) {
+        applyLook(settings)
+        crossfadeSeconds?.let { settings.setCrossfadeSeconds(it) }
+        automix?.let { settings.setAutomix(it) }
+        visualizer?.let { settings.setVisualizer(it) }
+        reorderLocked?.let { settings.setReorderLocked(it) }
+        hiddenVideos?.let { settings.setHiddenVideos(it) }
+        skipSponsors?.let { settings.setSkipSponsors(it) }
+        videoBackgroundAudio?.let { settings.setVideoBackgroundAudio(it) }
+        downloadsInSonoraFolder?.let { settings.setDownloadsInSonoraFolder(it) }
+    }
+
+    /** Tema, Modo Eco y colores. */
+    private suspend fun applyLook(settings: SettingsRepository) {
+        themeMode?.let { name -> enumValues<ThemeMode>().firstOrNull { it.name == name } }
+            ?.let { settings.setThemeMode(it) }
+        performanceMode?.let { name -> enumValues<PerformanceMode>().firstOrNull { it.name == name } }
+            ?.let { settings.setPerformanceMode(it) }
+        dynamicColor?.let { settings.setDynamicColor(it) }
+        pastelPalette?.let { settings.setPastelPalette(it, customColor) }
+    }
+
+    companion object {
+        fun from(settings: AppSettings) = SavedSettings(
+            themeMode = settings.themeMode.name,
+            performanceMode = settings.performanceMode.name,
+            dynamicColor = settings.dynamicColor,
+            pastelPalette = settings.pastelPalette,
+            customColor = settings.customColor,
+            crossfadeSeconds = settings.crossfadeSeconds,
+            automix = settings.automix,
+            visualizer = settings.visualizer,
+            reorderLocked = settings.reorderLocked,
+            hiddenVideos = settings.hiddenVideos,
+            skipSponsors = settings.skipSponsors,
+            videoBackgroundAudio = settings.videoBackgroundAudio,
+            downloadsInSonoraFolder = settings.downloadsInSonoraFolder,
+        )
+    }
+}

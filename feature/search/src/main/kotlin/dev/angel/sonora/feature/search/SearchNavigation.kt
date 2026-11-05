@@ -7,6 +7,8 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.streaming.OnlineAlbum
+import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.navigation.screen
 
 const val SEARCH_ROUTE = "search"
@@ -16,14 +18,35 @@ private const val OPTIONS_ROUTE = "$OPTIONS_BASE?" +
     "${QualityOptionsViewModel.ARG_ARTIST}={${QualityOptionsViewModel.ARG_ARTIST}}&" +
     "${QualityOptionsViewModel.ARG_DURATION}={${QualityOptionsViewModel.ARG_DURATION}}"
 
+private const val ONLINE_ALBUM_BASE = "online-album"
+private const val ONLINE_ALBUM_ROUTE = "$ONLINE_ALBUM_BASE?" +
+    "${OnlineAlbumViewModel.ARG_URL}={${OnlineAlbumViewModel.ARG_URL}}&" +
+    "${OnlineAlbumViewModel.ARG_TITLE}={${OnlineAlbumViewModel.ARG_TITLE}}&" +
+    "${OnlineAlbumViewModel.ARG_ARTIST}={${OnlineAlbumViewModel.ARG_ARTIST}}&" +
+    "${OnlineAlbumViewModel.ARG_ARTWORK}={${OnlineAlbumViewModel.ARG_ARTWORK}}"
+private const val ONLINE_ARTIST_BASE = "online-artist"
+private const val ONLINE_ARTIST_ROUTE = "$ONLINE_ARTIST_BASE?" +
+    "${OnlineArtistViewModel.ARG_NAME}={${OnlineArtistViewModel.ARG_NAME}}&" +
+    "${OnlineArtistViewModel.ARG_ARTWORK}={${OnlineArtistViewModel.ARG_ARTWORK}}"
+
+/** Pantallas de búsqueda; [online] abre los álbumes y artistas de YouTube Music. */
+class OnlineNavigation(val openAlbum: (OnlineAlbum) -> Unit, val openArtist: (OnlineArtist) -> Unit)
+
 fun NavGraphBuilder.searchScreen(
     onBack: () -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
+    online: OnlineNavigation,
 ) {
     screen(SEARCH_ROUTE) {
-        SearchRoute(onBack, onOpenAlbum, onOpenArtist, onOpenPlaylist)
+        SearchRoute(onBack, onOpenAlbum, onOpenArtist, onOpenPlaylist, online)
+    }
+    screen(ONLINE_ALBUM_ROUTE, arguments = stringArgs(ONLINE_ALBUM_ARGS)) {
+        OnlineAlbumRoute(onBack)
+    }
+    screen(ONLINE_ARTIST_ROUTE, arguments = stringArgs(ONLINE_ARTIST_ARGS)) {
+        OnlineArtistRoute(onBack, online.openAlbum)
     }
     screen(
         OPTIONS_ROUTE,
@@ -41,4 +64,31 @@ fun NavGraphBuilder.searchScreen(
 fun NavController.navigateToQualityOptions(track: Track) = navigate(
     "$OPTIONS_BASE?${QualityOptionsViewModel.ARG_TITLE}=${Uri.encode(track.title)}&" +
         "${QualityOptionsViewModel.ARG_ARTIST}=${Uri.encode(track.artist)}&${QualityOptionsViewModel.ARG_DURATION}=${track.durationMs}",
+)
+
+private val ONLINE_ALBUM_ARGS = listOf(
+    OnlineAlbumViewModel.ARG_URL,
+    OnlineAlbumViewModel.ARG_TITLE,
+    OnlineAlbumViewModel.ARG_ARTIST,
+    OnlineAlbumViewModel.ARG_ARTWORK,
+)
+private val ONLINE_ARTIST_ARGS = listOf(OnlineArtistViewModel.ARG_NAME, OnlineArtistViewModel.ARG_ARTWORK)
+
+private fun stringArgs(names: List<String>) = names.map { name ->
+    navArgument(name) {
+        type = NavType.StringType
+        defaultValue = ""
+    }
+}
+
+fun NavController.navigateToOnlineAlbum(album: OnlineAlbum) = navigate(
+    "$ONLINE_ALBUM_BASE?${OnlineAlbumViewModel.ARG_URL}=${Uri.encode(album.url)}&" +
+        "${OnlineAlbumViewModel.ARG_TITLE}=${Uri.encode(album.title)}&" +
+        "${OnlineAlbumViewModel.ARG_ARTIST}=${Uri.encode(album.artist)}&" +
+        "${OnlineAlbumViewModel.ARG_ARTWORK}=${Uri.encode(album.artworkUrl.orEmpty())}",
+)
+
+fun NavController.navigateToOnlineArtist(artist: OnlineArtist) = navigate(
+    "$ONLINE_ARTIST_BASE?${OnlineArtistViewModel.ARG_NAME}=${Uri.encode(artist.name)}&" +
+        "${OnlineArtistViewModel.ARG_ARTWORK}=${Uri.encode(artist.artworkUrl.orEmpty())}",
 )

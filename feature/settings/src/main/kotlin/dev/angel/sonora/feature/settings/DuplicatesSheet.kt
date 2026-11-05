@@ -30,6 +30,7 @@ import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.settings.R as SettingsR
 
 /**
  * "Canciones repetidas": el mismo archivo varias veces en el teléfono (bajado dos veces, en dos carpetas). La primera
@@ -43,7 +44,7 @@ fun DuplicatesSheet(onDismiss: () -> Unit, viewModel: DuplicatesViewModel = hilt
     SonoraSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
-                stringResource(R.string.duplicates_title),
+                stringResource(SettingsR.string.duplicates_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
             )
@@ -52,7 +53,7 @@ fun DuplicatesSheet(onDismiss: () -> Unit, viewModel: DuplicatesViewModel = hilt
                 current == null -> SkeletonTrackList(rows = 4)
 
                 current.isEmpty() -> Text(
-                    stringResource(R.string.duplicates_none),
+                    stringResource(SettingsR.string.duplicates_none),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(Dimens.ScreenPadding),
                 )
@@ -60,14 +61,14 @@ fun DuplicatesSheet(onDismiss: () -> Unit, viewModel: DuplicatesViewModel = hilt
                 else -> {
                     val extras = current.flatMap { it.drop(1) }
                     Text(
-                        stringResource(R.string.duplicates_summary, current.size, extras.size),
+                        stringResource(SettingsR.string.duplicates_summary, current.size, extras.size),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
                     )
                     SecondaryButton(
                         onClick = { actions.deleteFromDevice(extras) },
                         modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
-                    ) { Text(stringResource(R.string.duplicates_delete_all)) }
+                    ) { Text(stringResource(SettingsR.string.duplicates_delete_all)) }
                     LazyColumn(Modifier.heightIn(max = LIST_MAX_HEIGHT)) {
                         current.forEach { group ->
                             val best = group.first()
@@ -80,7 +81,7 @@ fun DuplicatesSheet(onDismiss: () -> Unit, viewModel: DuplicatesViewModel = hilt
                                     trailing = {
                                         if (keep) {
                                             Text(
-                                                stringResource(R.string.duplicates_keep),
+                                                stringResource(SettingsR.string.duplicates_keep),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(end = 12.dp),

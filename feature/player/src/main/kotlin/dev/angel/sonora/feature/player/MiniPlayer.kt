@@ -35,12 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.PlaybackProgress
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.player.R
 
 /**
  * Mini reproductor sobre la barra inferior. Tocar o deslizar hacia arriba lo expande;

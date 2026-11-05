@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
+import dev.angel.sonora.core.database.dao.QuickAccessDao
 import dev.angel.sonora.core.database.dao.RecapDao
 import dev.angel.sonora.core.database.dao.RecommenderDao
 import dev.angel.sonora.core.database.dao.SignalDao
@@ -20,6 +21,7 @@ import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.database.entity.PlaylistEntity
 import dev.angel.sonora.core.database.entity.PlaylistTrackEntity
 import dev.angel.sonora.core.database.entity.ProviderEventEntity
+import dev.angel.sonora.core.database.entity.QuickAccessPinEntity
 import dev.angel.sonora.core.database.entity.ServedRecommendationEntity
 import dev.angel.sonora.core.database.entity.TasteClusterEntity
 import dev.angel.sonora.core.database.entity.TasteSeedEntity
@@ -47,13 +49,15 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         ServedRecommendationEntity::class,
         ArtworkOverrideEntity::class,
         VideoHistoryEntity::class,
+        QuickAccessPinEntity::class,
     ],
     version = SonoraDatabase.VERSION,
     exportSchema = true,
     // v2 (streaming), v3 (letras), v4 (recomendador), v5 (puntos de Automix), v6 (carátulas encontradas), v7 (orden
     // de "Me gusta"), v8 (nombre original de las canciones reconocidas), v9 (enlace de las listas importadas) y v10
     // (historial de videos) solo agregan tablas o columnas opcionales, así que Room genera las migraciones. La 12 es
-    // igual a la 10 y salta la 11, que usó otra rama; esas y la 11 están en sonoraMigrations().
+    // igual a la 10 y salta la 11, que usó otra rama; esas y la 11 están en sonoraMigrations(). La 13 agrega los
+    // fijados de Acceso rápido (Room genera la migración).
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -64,6 +68,7 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class SonoraDatabase : RoomDatabase() {
@@ -74,9 +79,10 @@ abstract class SonoraDatabase : RoomDatabase() {
     abstract fun recommenderDao(): RecommenderDao
     abstract fun recapDao(): RecapDao
     abstract fun videoHistoryDao(): VideoHistoryDao
+    abstract fun quickAccessDao(): QuickAccessDao
 
     companion object {
         const val NAME = "sonora.db"
-        const val VERSION = 12
+        const val VERSION = 13
     }
 }

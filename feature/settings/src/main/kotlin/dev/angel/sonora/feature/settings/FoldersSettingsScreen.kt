@@ -58,6 +58,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.settings.R as SettingsR
 
 /**
  * Ajustes → Carpetas escaneadas. Pensada para quien tiene cientos de carpetas:
@@ -179,7 +180,7 @@ fun FoldersSettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hilt
             if (state.folders.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        stringResource(R.string.settings_folders_empty),
+                        stringResource(SettingsR.string.settings_folders_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(Dimens.ScreenPadding),
                     )

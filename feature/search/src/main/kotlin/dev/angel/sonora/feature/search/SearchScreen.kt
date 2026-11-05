@@ -45,8 +45,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.model.AlbumSummary
+import dev.angel.sonora.core.domain.model.ArtistSummary
+import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.streaming.OnlineAlbum
+import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.TrackActions
@@ -59,6 +64,7 @@ import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.core.ui.format.playlistSubtitle
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
@@ -67,6 +73,7 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.search.R as SearchR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,12 +82,13 @@ fun SearchRoute(
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
+    online: OnlineNavigation,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
-    val online by viewModel.online.collectAsStateWithLifecycle()
+    val onlineState by viewModel.online.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
@@ -99,7 +107,7 @@ fun SearchRoute(
                     TextField(
                         value = query,
                         onValueChange = viewModel::onQueryChange,
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
+                        placeholder = { Text(stringResource(SearchR.string.search_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
@@ -137,23 +145,23 @@ fun SearchRoute(
                 FilterChips(filter, viewModel::onFilterChange)
             }
             val localEmpty = results.isEmpty || filter == SearchFilter.ONLINE
-            val onlineEmpty = online.results.isEmpty && !online.loading
+            val onlineEmpty = onlineState.isEmpty && !onlineState.loading
             when {
                 query.isBlank() -> RecentSearches(recent, viewModel::useSuggestion, viewModel::forget, viewModel::clearRecent)
 
-                results.query == query && online.query == query && localEmpty && onlineEmpty -> Box(
+                results.query == query && onlineState.query == query && localEmpty && onlineEmpty -> Box(
                     Modifier.fillMaxSize().padding(32.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
-                        text = stringResource(R.string.search_no_results, query),
+                        text = stringResource(SearchR.string.search_no_results, query),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
                 else -> Results(
                     results = results,
-                    online = online,
+                    online = onlineState,
                     filter = filter,
                     // Usar un resultado cuenta como búsqueda hecha (aunque no se haya tocado "Buscar").
                     onUsed = { viewModel.remember() },
@@ -161,11 +169,14 @@ fun SearchRoute(
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
+                    navigation = online,
                 )
             }
         }
     }
 }
+
+private val OnlineState.isEmpty: Boolean get() = results.isEmpty && albums.isEmpty() && artists.isEmpty()
 
 @Composable
 private fun FilterChips(selected: SearchFilter, onSelect: (SearchFilter) -> Unit) {
@@ -174,12 +185,12 @@ private fun FilterChips(selected: SearchFilter, onSelect: (SearchFilter) -> Unit
 
 private val SearchFilter.label: Int
     get() = when (this) {
-        SearchFilter.ALL -> R.string.filter_all
+        SearchFilter.ALL -> SearchR.string.filter_all
         SearchFilter.SONGS -> R.string.library_songs
         SearchFilter.ALBUMS -> R.string.library_albums
         SearchFilter.ARTISTS -> R.string.library_artists
         SearchFilter.PLAYLISTS -> R.string.library_playlists
-        SearchFilter.ONLINE -> R.string.filter_online
+        SearchFilter.ONLINE -> SearchR.string.filter_online
     }
 
 @Composable
@@ -192,15 +203,21 @@ private fun Results(
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
+    navigation: OnlineNavigation,
 ) {
     val actions = LocalTrackActions.current
     val show = { section: SearchFilter -> filter == SearchFilter.ALL || filter == section }
-    val showOnline = filter == SearchFilter.ALL || filter == SearchFilter.ONLINE
+    // Cada pestaña junta lo del teléfono y lo de internet; "En línea" solo lo de internet.
+    val withOnline = { section: SearchFilter -> show(section) || filter == SearchFilter.ONLINE }
+    val local = filter != SearchFilter.ONLINE
     // En "Todo" se muestran unas pocas por sección, como YouTube Music.
     val limit = if (filter == SearchFilter.ALL) PREVIEW_PER_SECTION else Int.MAX_VALUE
+    val open = OpenActions(onUsed, onOpenAlbum, onOpenArtist, onOpenPlaylist, navigation)
+    val localAlbums = if (local && show(SearchFilter.ALBUMS)) results.albums.take(limit) else emptyList()
+    val localArtists = if (local && show(SearchFilter.ARTISTS)) results.artists.take(limit) else emptyList()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
-        if (show(SearchFilter.SONGS) && results.tracks.isNotEmpty()) {
+        if (local && show(SearchFilter.SONGS) && results.tracks.isNotEmpty()) {
             item(key = "h_songs") { SectionHeader(stringResource(R.string.library_songs)) }
             itemsIndexed(results.tracks.take(limit), key = { _, t -> "t${t.id.value}" }) { index, track ->
                 TrackRow(
@@ -213,73 +230,110 @@ private fun Results(
                 )
             }
         }
-        if (show(SearchFilter.ALBUMS) && results.albums.isNotEmpty()) {
-            item(key = "h_albums") { SectionHeader(stringResource(R.string.library_albums)) }
-            items(results.albums.take(limit), key = { "a${it.id}" }) { album ->
-                CollectionRow(album.title, artistOrUnknown(album.artist), onClick = {
-                    onUsed()
-                    onOpenAlbum(album.id)
-                }) {
-                    Artwork(album.artworkUri, null, it, placeholder = Icons.Rounded.Album)
-                }
-            }
+        albums(localAlbums, online.albumsIf(withOnline(SearchFilter.ALBUMS), limit), open)
+        artists(localArtists, online.artistsIf(withOnline(SearchFilter.ARTISTS), limit), open)
+        if (local && show(SearchFilter.PLAYLISTS)) playlists(results, limit, actions, open)
+        if (withOnline(SearchFilter.SONGS)) {
+            onlineResults(online, actions, onUsed, onRetryOnline)
+        } else if (online.loading && (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS)) {
+            item(key = "online_loading") { DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } } }
         }
-        if (show(SearchFilter.ARTISTS) && results.artists.isNotEmpty()) {
-            item(key = "h_artists") { SectionHeader(stringResource(R.string.library_artists)) }
-            items(results.artists.take(limit), key = { "r${it.name}" }) { artist ->
-                CollectionRow(artist.name, null, onClick = {
-                    onUsed()
-                    onOpenArtist(artist.name)
-                }) {
-                    Artwork(artist.artworkUri, null, it, shape = CircleShape, placeholder = Icons.Rounded.Person)
-                }
-            }
-        }
-        if (show(SearchFilter.PLAYLISTS) && results.playlists.isNotEmpty()) {
-            item(key = "h_playlists") { SectionHeader(stringResource(R.string.library_playlists)) }
-            items(results.playlists.take(limit), key = { "p${it.id.value}" }) { playlist ->
-                CollectionRow(playlist.name, songCount(playlist.trackCount), onClick = {
-                    onUsed()
-                    onOpenPlaylist(playlist.id)
-                }) {
-                    if (playlist.artwork.isEmpty()) {
-                        Artwork(null, null, it, placeholder = Icons.AutoMirrored.Rounded.QueueMusic)
-                    } else {
-                        CollageArtwork(playlist.artwork, null, it)
-                    }
-                }
-            }
-        }
-        // Artista encontrado en línea que no está en tu biblioteca: abre su perfil con sus álbumes (cuadrícula).
-        val onlineArtist = onlineArtist(online, results)
-        if ((show(SearchFilter.ARTISTS) || showOnline) && onlineArtist != null) {
-            item(key = "online_artist") {
-                CollectionRow(onlineArtist.first, stringResource(R.string.search_artist_online), onClick = {
-                    onUsed()
-                    onOpenArtist(onlineArtist.first)
-                }) {
-                    Artwork(onlineArtist.second, null, it, shape = CircleShape, placeholder = Icons.Rounded.Person)
-                }
-            }
-        }
-        if (showOnline) onlineResults(online, actions, onUsed, onRetryOnline)
     }
 }
 
-/** (nombre, carátula) del artista buscado si aparece en los resultados en línea y no está ya en la biblioteca. */
-private fun onlineArtist(online: OnlineState, results: SearchResults): Pair<String, String?>? {
-    val query = online.query.trim()
-    if (query.length < 2) return null
-    val match = online.results.bySource.values.flatten().firstOrNull { it.artist.equals(query, ignoreCase = true) }
-        ?: online.results.bySource.values.flatten()
-            .groupBy { it.artist.lowercase() }
-            .filterKeys { it.contains(query.lowercase()) }
-            .maxByOrNull { it.value.size }
-            ?.value?.first()
-        ?: return null
-    if (results.artists.any { it.name.equals(match.artist, ignoreCase = true) }) return null
-    return match.artist to match.artworkUrl
+private fun OnlineState.albumsIf(visible: Boolean, limit: Int) = if (visible) albums.take(limit) else emptyList()
+
+private fun OnlineState.artistsIf(visible: Boolean, limit: Int) = if (visible) artists.take(limit) else emptyList()
+
+/** A dónde lleva tocar un resultado (y que cuente como búsqueda hecha). */
+private class OpenActions(
+    val used: () -> Unit,
+    val album: (Long) -> Unit,
+    val artist: (String) -> Unit,
+    val playlist: (PlaylistId) -> Unit,
+    val online: OnlineNavigation,
+)
+
+private fun LazyListScope.albums(local: List<AlbumSummary>, online: List<OnlineAlbum>, open: OpenActions) {
+    if (local.isEmpty() && online.isEmpty()) return
+    item(key = "h_albums") { SectionHeader(stringResource(R.string.library_albums)) }
+    items(local, key = { "a${it.id}" }) { album ->
+        CollectionRow(album.title, artistOrUnknown(album.artist), onClick = {
+            open.used()
+            open.album(album.id)
+        }) {
+            Artwork(album.artworkUri, null, it, placeholder = Icons.Rounded.Album)
+        }
+    }
+    items(online, key = { "oa${it.url}" }) { album ->
+        CollectionRow(album.title, stringResource(SearchR.string.online_album_subtitle, album.artist), onClick = {
+            open.used()
+            open.online.openAlbum(album)
+        }) {
+            Artwork(album.artworkUrl, null, it, placeholder = Icons.Rounded.Album)
+        }
+    }
 }
+
+private fun LazyListScope.artists(local: List<ArtistSummary>, online: List<OnlineArtist>, open: OpenActions) {
+    if (local.isEmpty() && online.isEmpty()) return
+    item(key = "h_artists") { SectionHeader(stringResource(R.string.library_artists)) }
+    items(local, key = { "r${it.name}" }) { artist ->
+        CollectionRow(artist.name, null, onClick = {
+            open.used()
+            open.artist(artist.name)
+        }) {
+            Artwork(artist.artworkUri, null, it, shape = CircleShape, placeholder = Icons.Rounded.Person)
+        }
+    }
+    items(online, key = { "or${it.url}" }) { artist ->
+        CollectionRow(artist.name, stringResource(SearchR.string.online_artist_subtitle), onClick = {
+            open.used()
+            open.online.openArtist(artist)
+        }) {
+            Artwork(artist.artworkUrl, null, it, shape = CircleShape, placeholder = Icons.Rounded.Person)
+        }
+    }
+}
+
+/** Primero las listas que tienen la canción, con esa canción debajo; luego las que solo coinciden por nombre. */
+private fun LazyListScope.playlists(results: SearchResults, limit: Int, actions: TrackActions, open: OpenActions) {
+    val hits = results.playlistHits.take(limit)
+    val byName = results.playlists.filter { named -> hits.none { it.playlist.id == named.id } }.take(limit)
+    if (hits.isEmpty() && byName.isEmpty()) return
+    item(key = "h_playlists") { SectionHeader(stringResource(R.string.library_playlists)) }
+    hits.forEach { hit ->
+        item(key = "ph${hit.playlist.id.value}") { PlaylistResult(hit.playlist, open) }
+        itemsIndexed(hit.tracks, key = { _, t -> "ph${hit.playlist.id.value}_${t.id.value}" }) { index, track ->
+            TrackRow(
+                track = track,
+                onClick = {
+                    open.used()
+                    actions.play(hit.tracks, index)
+                },
+                onMoreClick = { actions.openMenu(track) },
+                modifier = Modifier.padding(start = NESTED_INDENT),
+            )
+        }
+    }
+    items(byName, key = { "p${it.id.value}" }) { playlist -> PlaylistResult(playlist, open) }
+}
+
+@Composable
+private fun PlaylistResult(playlist: Playlist, open: OpenActions) {
+    CollectionRow(playlist.name, playlistSubtitle(playlist), onClick = {
+        open.used()
+        open.playlist(playlist.id)
+    }) {
+        if (playlist.artwork.isEmpty()) {
+            Artwork(null, null, it, placeholder = Icons.AutoMirrored.Rounded.QueueMusic)
+        } else {
+            CollageArtwork(playlist.artwork, null, it)
+        }
+    }
+}
+
+private val NESTED_INDENT = 24.dp
 
 /** Resultados de los catálogos en línea, una sección por fuente (Audius, Jamendo, YouTube). */
 private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActions, onUsed: () -> Unit, onRetry: () -> Unit) {
@@ -298,14 +352,22 @@ private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActio
         }
     }
     when {
-        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(R.string.search_offline), onRetry) }
+        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(SearchR.string.search_offline), onRetry) }
 
         online.loading -> item(key = "online_loading") {
             DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } }
         }
 
         online.results.failed.isNotEmpty() -> item(key = "online_failed") {
-            OnlineNote(stringResource(R.string.search_online_failed, online.results.failed.map { sourceLabel(it) }.joinToString()), onRetry)
+            OnlineNote(
+                stringResource(
+                    SearchR.string.search_online_failed,
+                    online.results.failed.map {
+                        sourceLabel(it)
+                    }.joinToString(),
+                ),
+                onRetry,
+            )
         }
     }
 }

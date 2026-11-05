@@ -3,16 +3,20 @@ package dev.angel.sonora.ui
 import dev.angel.sonora.core.domain.repository.BackupPreview
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.LibraryBackup
+import dev.angel.sonora.core.domain.repository.SavedUserData
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.core.testing.FakeUserDataFolder
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -26,6 +30,16 @@ class FirstRunViewModelTest {
     private val playlists = FakePlaylistRepository()
     private val scanner = FakeLibraryScanner()
     private val backup = FakeBackup()
+    private val folder = FakeUserDataFolder()
+    private val saved = SavedUserData(likes = 234, playlists = 12, plays = 900, savedAtMs = 1_000L)
+
+    /** Las pruebas del respaldo manual empiezan con lo de la carpeta Sonora ya contestado (sin permiso). */
+    @Before
+    fun folderAlreadyAsked() = runTest {
+        settings.setDataFolderAsked()
+    }
+
+    private fun notAskedYet() = settings.current.value.copy(dataFolderAsked = false).let { settings.current.value = it }
 
     private class FakeBackup : LibraryBackup {
         var preview = BackupPreview(likes = 2, playlists = 1, phoneSongs = 0)
@@ -41,7 +55,7 @@ class FirstRunViewModelTest {
         }
     }
 
-    private fun viewModel() = FirstRunViewModel(settings, library, playlists, scanner, backup)
+    private fun viewModel() = FirstRunViewModel(settings, library, playlists, scanner, backup, folder)
 
     /** Ya se contestó lo del permiso: la pantalla queda en la oferta del respaldo. */
     private suspend fun atOffer(): FirstRunViewModel {
@@ -149,5 +163,89 @@ class FirstRunViewModelTest {
         model.onFilePicked(null)
         assertEquals(FirstRunStep.Offer, model.step.value)
         assertFalse(settings.current.value.restoreOffered)
+    }
+
+    @Test
+    fun `the first launch asks for the Sonora folder, then for music`() = runTest {
+        notAskedYet()
+        val model = viewModel()
+        assertEquals(FirstRunStep.AskFiles, model.step.value)
+
+        model.onFilesAnswered()
+
+        assertTrue(settings.current.value.dataFolderAsked)
+        assertEquals(FirstRunStep.AskAccess, model.step.value)
+    }
+
+    @Test
+    fun `whoever already gave files access is not asked for it`() = runTest {
+        notAskedYet()
+        folder.hasAccess = true
+        assertEquals(FirstRunStep.AskAccess, viewModel().step.value)
+    }
+
+    @Test
+    fun `saved data in the Sonora folder is offered instead of the manual backup`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        assertEquals(FirstRunStep.OfferSaved(saved), atOffer().step.value)
+    }
+
+    @Test
+    fun `using the saved data restores it, saves and then asks about downloads`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        val model = atOffer()
+        model.useSaved()
+
+        assertEquals(1, folder.restored)
+        assertEquals(RestoreResult.Done(BackupSummary(234, 12)), model.result.value)
+        assertTrue(settings.current.value.restoreOffered)
+        assertEquals("la carpeta ya es de esta instalación", 1, folder.saves)
+        assertEquals(FirstRunStep.AskDownloads, model.step.value)
+
+        model.onDownloadsAnswered(true)
+        assertEquals(true, settings.current.value.downloadsInSonoraFolder)
+        assertEquals(FirstRunStep.Hidden, model.step.value)
+        assertEquals("no se vuelve a preguntar", FirstRunStep.Hidden, viewModel().step.value)
+    }
+
+    @Test
+    fun `starting from zero sets the saved data aside without restoring it`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        val model = atOffer()
+        model.startFresh()
+
+        assertEquals(1, folder.setAside)
+        assertEquals(0, folder.restored)
+        assertTrue(settings.current.value.restoreOffered)
+        assertEquals(FirstRunStep.AskDownloads, model.step.value)
+    }
+
+    @Test
+    fun `nothing is written to the folder before deciding about the saved data`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        atOffer()
+        assertEquals(0, folder.saves)
+    }
+
+    @Test
+    fun `an app that already has data only asks where downloads go`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        playlists.create("mi lista")
+        val model = atOffer()
+        assertEquals(FirstRunStep.AskDownloads, model.step.value)
+        assertEquals(0, folder.restored)
+    }
+
+    @Test
+    fun `without files access the downloads question is skipped`() = runTest {
+        val model = atOffer()
+        model.skipRestore()
+        assertEquals(FirstRunStep.Hidden, model.step.value)
+        assertNull(settings.current.value.downloadsInSonoraFolder)
     }
 }

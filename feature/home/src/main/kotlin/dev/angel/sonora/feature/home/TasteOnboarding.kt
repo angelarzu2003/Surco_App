@@ -49,6 +49,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.home.R as HomeR
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,12 +158,12 @@ fun TasteOnboardingRoute(onBack: () -> Unit, viewModel: TasteOnboardingViewModel
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.onboarding_title)) },
+                title = { Text(stringResource(HomeR.string.onboarding_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
                 actions = {
-                    TextButton(onClick = { viewModel.save(skip = true, onBack) }) { Text(stringResource(R.string.onboarding_skip)) }
+                    TextButton(onClick = { viewModel.save(skip = true, onBack) }) { Text(stringResource(HomeR.string.onboarding_skip)) }
                 },
             )
         },
@@ -179,14 +180,14 @@ fun TasteOnboardingRoute(onBack: () -> Unit, viewModel: TasteOnboardingViewModel
         ) {
             item {
                 Text(
-                    stringResource(R.string.onboarding_hint),
+                    stringResource(HomeR.string.onboarding_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.onboarding_genres), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(HomeR.string.onboarding_genres), style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ExploreGenre.entries.forEach { genre ->
                             GlassChip(selected = genre in state.selectedGenres, onClick = {
@@ -198,11 +199,11 @@ fun TasteOnboardingRoute(onBack: () -> Unit, viewModel: TasteOnboardingViewModel
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.onboarding_artists), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(HomeR.string.onboarding_artists), style = MaterialTheme.typography.titleMedium)
                     SonoraTextField(
                         value = artistInput,
                         onValueChange = { artistInput = it },
-                        label = { Text(stringResource(R.string.onboarding_add_artist)) },
+                        label = { Text(stringResource(HomeR.string.onboarding_add_artist)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = {
@@ -223,7 +224,7 @@ fun TasteOnboardingRoute(onBack: () -> Unit, viewModel: TasteOnboardingViewModel
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     LiquidButton(onClick = { viewModel.save(skip = false, onBack) }) {
-                        Text(stringResource(R.string.onboarding_save))
+                        Text(stringResource(HomeR.string.onboarding_save))
                     }
                 }
             }

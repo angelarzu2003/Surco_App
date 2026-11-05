@@ -51,6 +51,9 @@ class FullPlayerTest {
     private val features = FakeTrackFeaturesStore()
     private val controller = FakePlaybackController().apply { setQueue(tracks, currentIndex = 0) }
     private val library = FakeLibraryRepository().apply { this.tracks.value = this@FullPlayerTest.tracks }
+
+    /** Fuera de la composición, como el resto de los ViewModels de la prueba. */
+    private val queueTracks by lazy { QueueViewModel(controller, library) }
     private val mixer by lazy { QueueMixViewModel(controller, features, FakeSettingsRepository()) }
 
     @Test
@@ -61,7 +64,9 @@ class FullPlayerTest {
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
-                FullPlayer(onCollapse = { collapsed = true }, viewModel = viewModel, visualizer = visualizer, mixer = mixer)
+                FullPlayer(onCollapse = {
+                    collapsed = true
+                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
             }
         }
 
@@ -96,7 +101,10 @@ class FullPlayerTest {
             PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
-            SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer, mixer = mixer) }
+            SonoraTheme {
+                FullPlayer(onCollapse = {
+                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
+            }
         }
 
         val cover = compose.onNodeWithTag(ARTWORK_TAG)
@@ -117,7 +125,10 @@ class FullPlayerTest {
             PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
-            SonoraTheme { FullPlayer(onCollapse = {}, viewModel = viewModel, visualizer = visualizer, mixer = mixer) }
+            SonoraTheme {
+                FullPlayer(onCollapse = {
+                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
+            }
         }
 
         compose.onNodeWithTag(QUEUE_PANEL_TAG).assertDoesNotExist()
@@ -158,7 +169,13 @@ class FullPlayerTest {
         compose.setContent {
             SonoraTheme {
                 CompositionLocalProvider(LocalReorderLocked provides true) {
-                    QueueList(state = queue, onPlay = {}, onMove = { from, to -> moves += from to to }, onRemove = {})
+                    QueueList(
+                        state = queue,
+                        onPlay = {},
+                        onMove = { from, to -> moves += from to to },
+                        onRemove = {},
+                        queue = queueTracks,
+                    )
                 }
             }
         }

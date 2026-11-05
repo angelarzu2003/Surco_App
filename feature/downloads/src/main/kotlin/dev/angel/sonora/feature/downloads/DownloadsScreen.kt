@@ -49,6 +49,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.downloads.R as DownloadsR
 
 const val DOWNLOADS_ROUTE = "downloads"
 
@@ -87,7 +88,7 @@ fun DownloadsScreen(state: DownloadsUiState, onOpenSearch: () -> Unit, onOpenSet
             items.isEmpty() -> EmptyState(
                 icon = Icons.Rounded.DownloadDone,
                 title = stringResource(R.string.nav_downloads),
-                message = stringResource(R.string.downloads_empty),
+                message = stringResource(DownloadsR.string.downloads_empty),
                 modifier = Modifier.padding(padding),
             )
 
@@ -120,9 +121,9 @@ private fun StorageSummary(storage: DownloadStorage) {
     val free = formatStorage(storage.freeBytes)
     val limit = storage.limitBytes
     val text = if (limit == null) {
-        stringResource(R.string.downloads_storage, used, free)
+        stringResource(DownloadsR.string.downloads_storage, used, free)
     } else {
-        stringResource(R.string.downloads_storage_limit, used, formatStorage(limit), free)
+        stringResource(DownloadsR.string.downloads_storage_limit, used, formatStorage(limit), free)
     }
     Column(Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -134,7 +135,7 @@ private fun StorageSummary(storage: DownloadStorage) {
         }
         if (storage.lowSpace) {
             Text(
-                stringResource(R.string.downloads_low_space, formatStorage(storage.reserveBytes)),
+                stringResource(DownloadsR.string.downloads_low_space, formatStorage(storage.reserveBytes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp),
@@ -148,7 +149,15 @@ private fun StorageSummary(storage: DownloadStorage) {
 private fun DownloadStatus(download: Download) {
     when (download.state) {
         DownloadState.QUEUED, DownloadState.RUNNING -> {
-            val label = stringResource(if (download.state == DownloadState.QUEUED) R.string.download_queued else R.string.download_running)
+            val label = stringResource(
+                if (download.state ==
+                    DownloadState.QUEUED
+                ) {
+                    DownloadsR.string.download_queued
+                } else {
+                    R.string.download_running
+                },
+            )
             val progress = download.progress
             val modifier = Modifier.size(22.dp).semantics { contentDescription = label }
             if (progress == null) {
@@ -166,7 +175,7 @@ private fun DownloadStatus(download: Download) {
 
         DownloadState.FAILED -> Icon(
             Icons.Rounded.ErrorOutline,
-            contentDescription = joinSubtitle(stringResource(R.string.download_failed), download.error),
+            contentDescription = joinSubtitle(stringResource(DownloadsR.string.download_failed), download.error),
             tint = MaterialTheme.colorScheme.error,
         )
     }

@@ -49,9 +49,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.feature.player.R
 
 /**
  * Modo coche (plan, extras): negro para no encandilar de noche, textos grandes y botones de dedo entero (los más

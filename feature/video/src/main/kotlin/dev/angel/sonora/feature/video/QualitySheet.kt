@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.AudioKind
 import dev.angel.sonora.core.domain.model.VideoAudio
 import dev.angel.sonora.core.domain.model.VideoStream
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.video.R
 
 /** Calidades del video: "Automática" (según la conexión) y cada resolución que el teléfono puede reproducir. */
 @OptIn(ExperimentalMaterial3Api::class)

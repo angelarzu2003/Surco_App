@@ -168,7 +168,8 @@ data class RecommenderConfig(
     val reheardShare: Float = 0.2f,
     /** Lo más corto y lo más largo que se recomienda: fuera quedan avances y recopilaciones de horas. */
     val minRecommendedDuration: Duration = 60.seconds,
-    val maxRecommendedDuration: Duration = 15.minutes,
+    /** Más de 10 minutos casi nunca es una canción en YouTube (entrevistas, sesiones, mezclas). */
+    val maxRecommendedDuration: Duration = 10.minutes,
     /** Lo recomendado se recuerda este tiempo: Inicio lo muestra al abrir mientras responden los catálogos. */
     val servedMemory: Duration = 7.days,
     /** Lo que se recomendó hace menos de esto y no se tocó baja de puesto, para que Inicio se renueve. */

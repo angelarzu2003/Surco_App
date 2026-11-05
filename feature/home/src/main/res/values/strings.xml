@@ -1,4 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_title" translatable="false">Sonora</string>
+    <string name="home_quick_picks">Selecciones rápidas</string>
+    <string name="home_listen_again">Volver a escuchar</string>
+    <string name="home_recently_added">Agregadas recientemente</string>
+    <string name="home_your_playlists">Tus listas</string>
+    <string name="home_empty_title">Aún no hay música</string>
+    <string name="home_empty_message">Busca música en línea, o da acceso a tu música en Biblioteca → Carpetas.</string>
+    <string name="home_your_mixes">Tus mixes</string>
+    <string name="home_recommendations_from_phone">Sin conexión con los catálogos: por ahora, música de tu teléfono.</string>
+    <string name="home_play_all">Reproducir todo</string>
+    <string name="mood_empty">Analiza tu biblioteca en Ajustes → Tus datos para usar los estados de ánimo</string>
+    <string name="home_onboarding_title">Cuéntanos qué te gusta</string>
+    <string name="home_onboarding_message">Elige algunos artistas y géneros para tus primeras recomendaciones.</string>
+    <string name="home_onboarding_action">Elegir</string>
+    <string name="onboarding_title">Tus gustos</string>
+    <string name="onboarding_artists">Artistas</string>
+    <string name="onboarding_genres">Géneros</string>
+    <string name="onboarding_add_artist">Agregar un artista</string>
+    <string name="onboarding_hint">Elige de 3 a 5. Puedes cambiarlo en Ajustes → Tus datos.</string>
+    <string name="onboarding_save">Listo</string>
+    <string name="onboarding_skip">Omitir</string>
+    <plurals name="recap_minutes">
+        <item quantity="one">minuto escuchado</item>
+        <item quantity="many">minutos escuchados</item>
+        <item quantity="other">minutos escuchados</item>
+    </plurals>
+    <plurals name="recap_new_songs_value">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="many">%1$d canciones</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
+    <string name="recap_title">Tu resumen</string>
+    <string name="recap_card_message">Lo que más escuchaste en %1$s, listo para compartir</string>
+    <string name="recap_brand">Sonora · Tu resumen</string>
+    <string name="recap_plays">Reproducciones</string>
+    <string name="recap_songs">Canciones</string>
+    <string name="recap_artists">Artistas</string>
+    <string name="recap_top_artists">Top artistas</string>
+    <string name="recap_top_songs">Top canciones</string>
+    <string name="recap_top_genre">Género</string>
+    <string name="recap_bpm">Ritmo promedio</string>
+    <string name="recap_bpm_value">%1$d BPM</string>
+    <string name="recap_favorite_hour">Hora favorita</string>
+    <string name="recap_discovery">Descubrimiento</string>
+    <string name="recap_new_songs">Nuevas para ti</string>
+    <string name="recap_share">Compartir imagen</string>
+    <string name="recap_empty_title">Todavía no hay resumen</string>
+    <string name="recap_empty_message">Escucha unas canciones completas y aquí verás tu mes y tu año.</string>
+    <string name="recap_period_empty">En este periodo no hay escuchas completas.</string>
+    <string name="home_quick_access">Acceso rápido</string>
+    <string name="home_quick_access_pin">Fijar en Acceso rápido</string>
+    <string name="home_quick_access_unpin">Quitar de Acceso rápido</string>
+    <string name="home_quick_access_pinned">Fijado</string>
 </resources>

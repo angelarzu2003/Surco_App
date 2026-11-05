@@ -65,9 +65,9 @@ class TrackActionsViewModel @Inject constructor(
     val events: Flow<ActionEvent> = _events.receiveAsFlow()
 
     /** Sin red solo entra a la cola lo que suena sin conexión; si se tocó algo que no, se avisa. */
-    fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin = PlayOrigin.MANUAL) {
+    fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin = PlayOrigin.MANUAL, from: String? = null) {
         if (canStream.value || tracks.all { it.playableOffline }) {
-            playback.play(tracks, startIndex, shuffle, origin)
+            playback.play(tracks, startIndex, shuffle, origin, from)
             return
         }
         val chosen = tracks.getOrNull(startIndex)
@@ -76,10 +76,8 @@ class TrackActionsViewModel @Inject constructor(
             viewModelScope.launch { _events.send(ActionEvent.Unavailable) }
             return
         }
-        playback.play(playable, playable.indexOf(chosen).coerceAtLeast(0), shuffle, origin)
+        playback.play(playable, playable.indexOf(chosen).coerceAtLeast(0), shuffle, origin, from)
     }
-
-    fun playRecommended(tracks: List<Track>, startIndex: Int) = play(tracks, startIndex, shuffle = false, PlayOrigin.RECOMMENDATION)
 
     /** La radio se arma en el teléfono (y con los catálogos abiertos si hay red); suena en cuanto está lista. */
     fun startRadio(track: Track) {
@@ -114,9 +112,9 @@ class TrackActionsViewModel @Inject constructor(
     }
 
     /** Guarda los resultados en línea (necesitan id para cola, historial y listas) y reproduce. */
-    fun playRemote(tracks: List<RemoteTrack>, startIndex: Int) = withSaved(tracks) { saved ->
+    fun playRemote(tracks: List<RemoteTrack>, startIndex: Int, from: String? = null) = withSaved(tracks) { saved ->
         val start = saved.indexOfFirst { it.uri == tracks.getOrNull(startIndex)?.uri }.coerceAtLeast(0)
-        play(saved, start, shuffle = false)
+        play(saved, start, shuffle = false, from = from)
     }
 
     fun withSavedTrack(track: RemoteTrack, action: (Track) -> Unit) = withSaved(listOf(track)) { saved -> saved.firstOrNull()?.let(action) }
@@ -128,12 +126,10 @@ class TrackActionsViewModel @Inject constructor(
         }
     }
 
-    fun downloadMix(tracks: List<Track>) = infiniteMix.downloadMix(tracks) { count ->
-        viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) }
-    }
-
-    fun downloadUpNext() = infiniteMix.downloadUpNext { count ->
-        viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) }
+    /** Sin [tracks]: las próximas de la cola que suena. */
+    fun downloadMix(tracks: List<Track>?) {
+        val queued: (Int) -> Unit = { count -> viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) } }
+        if (tracks == null) infiniteMix.downloadUpNext(queued) else infiniteMix.downloadMix(tracks, queued)
     }
 
     /** Guarda la versión elegida y la descarga en ese formato. */

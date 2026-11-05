@@ -36,6 +36,7 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.feature.player.R as PlayerR
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,13 +82,13 @@ internal fun VisualizerButton(viewModel: VisualizerViewModel = hiltViewModel()) 
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
     var explaining by rememberSaveable { mutableStateOf(false) }
     val messenger = LocalMessenger.current
-    val deniedText = stringResource(R.string.visualizer_denied)
+    val deniedText = stringResource(PlayerR.string.visualizer_denied)
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) viewModel.setEnabled(true) else messenger.show(deniedText)
     }
     LiquidIconButton(
         icon = Icons.Rounded.GraphicEq,
-        contentDescription = stringResource(if (enabled) R.string.visualizer_off else R.string.visualizer_on),
+        contentDescription = stringResource(if (enabled) PlayerR.string.visualizer_off else PlayerR.string.visualizer_on),
         onClick = {
             when {
                 enabled -> viewModel.setEnabled(false)
@@ -100,13 +101,13 @@ internal fun VisualizerButton(viewModel: VisualizerViewModel = hiltViewModel()) 
     if (explaining) {
         SonoraDialog(
             onDismissRequest = { explaining = false },
-            title = { Text(stringResource(R.string.visualizer_permission_title)) },
-            text = { Text(stringResource(R.string.visualizer_permission_body)) },
+            title = { Text(stringResource(PlayerR.string.visualizer_permission_title)) },
+            text = { Text(stringResource(PlayerR.string.visualizer_permission_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     explaining = false
                     askPermission.launch(Manifest.permission.RECORD_AUDIO)
-                }) { Text(stringResource(R.string.action_continue)) }
+                }) { Text(stringResource(PlayerR.string.action_continue)) }
             },
             dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(R.string.action_cancel)) } },
         )

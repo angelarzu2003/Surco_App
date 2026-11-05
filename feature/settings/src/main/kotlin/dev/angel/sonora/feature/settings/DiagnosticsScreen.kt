@@ -44,6 +44,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.settings.R as SettingsR
 import java.util.Locale
 
 /** Estado de cada plan de la cadena, para ver qué pasa sin conectar el teléfono a la computadora. */
@@ -57,7 +58,7 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.settings_diagnostics)) },
+                title = { Text(stringResource(SettingsR.string.settings_diagnostics)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -78,7 +79,7 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
             if (list.all { it.successes24h + it.failures24h == 0 }) {
                 item {
                     Text(
-                        stringResource(R.string.diag_empty),
+                        stringResource(SettingsR.string.diag_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
                     )
@@ -92,10 +93,10 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
 @Composable
 private fun ProviderCard(status: ProviderStatus) {
     val (stateLabel, stateColor) = when {
-        !status.enabled -> stringResource(R.string.diag_off) to MaterialTheme.colorScheme.onSurfaceVariant
-        status.circuit == CircuitState.OPEN -> stringResource(R.string.diag_open) to MaterialTheme.colorScheme.error
-        status.circuit == CircuitState.HALF_OPEN -> stringResource(R.string.diag_half_open) to MaterialTheme.colorScheme.tertiary
-        else -> stringResource(R.string.diag_closed) to HEALTHY
+        !status.enabled -> stringResource(SettingsR.string.diag_off) to MaterialTheme.colorScheme.onSurfaceVariant
+        status.circuit == CircuitState.OPEN -> stringResource(SettingsR.string.diag_open) to MaterialTheme.colorScheme.error
+        status.circuit == CircuitState.HALF_OPEN -> stringResource(SettingsR.string.diag_half_open) to MaterialTheme.colorScheme.tertiary
+        else -> stringResource(SettingsR.string.diag_closed) to HEALTHY
     }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -106,16 +107,16 @@ private fun ProviderCard(status: ProviderStatus) {
         }
         Text(
             text = joinSubtitle(
-                stringResource(R.string.diag_stats, status.successes24h, status.failures24h),
-                status.latencyP95Ms?.let { stringResource(R.string.diag_latency, it) },
-                stringResource(R.string.diag_score, String.format(Locale.ROOT, "%.2f", status.score)),
+                stringResource(SettingsR.string.diag_stats, status.successes24h, status.failures24h),
+                status.latencyP95Ms?.let { stringResource(SettingsR.string.diag_latency, it) },
+                stringResource(SettingsR.string.diag_score, String.format(Locale.ROOT, "%.2f", status.score)),
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         status.lastError?.let {
             Text(
-                stringResource(R.string.diag_last_error, it),
+                stringResource(SettingsR.string.diag_last_error, it),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -132,23 +133,27 @@ private fun SecurityCard(report: IntegrityReport) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(color, CircleShape))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.diag_security), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(
-                stringResource(if (ok) R.string.diag_security_ok else R.string.diag_security_limited),
+                stringResource(SettingsR.string.diag_security),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(if (ok) SettingsR.string.diag_security_ok else SettingsR.string.diag_security_limited),
                 style = MaterialTheme.typography.labelMedium,
                 color = color,
             )
         }
         val signature = when (report.signature) {
-            SignatureState.VERIFIED -> R.string.diag_signature_verified
-            SignatureState.MISMATCH -> R.string.diag_signature_mismatch
-            SignatureState.NOT_CONFIGURED -> R.string.diag_signature_dev
+            SignatureState.VERIFIED -> SettingsR.string.diag_signature_verified
+            SignatureState.MISMATCH -> SettingsR.string.diag_signature_mismatch
+            SignatureState.NOT_CONFIGURED -> SettingsR.string.diag_signature_dev
         }
         SecurityLine(stringResource(signature))
-        SecurityLine(stringResource(if (report.rooted) R.string.diag_rooted else R.string.diag_not_rooted))
-        SecurityLine(stringResource(if (report.hooked) R.string.diag_hooked else R.string.diag_not_hooked))
-        if (!ok) SecurityLine(stringResource(R.string.diag_credentials_off))
-        SecurityLine(stringResource(R.string.diag_cert, report.certSha256.take(CERT_PREFIX).ifBlank { "—" }))
+        SecurityLine(stringResource(if (report.rooted) SettingsR.string.diag_rooted else SettingsR.string.diag_not_rooted))
+        SecurityLine(stringResource(if (report.hooked) SettingsR.string.diag_hooked else SettingsR.string.diag_not_hooked))
+        if (!ok) SecurityLine(stringResource(SettingsR.string.diag_credentials_off))
+        SecurityLine(stringResource(SettingsR.string.diag_cert, report.certSha256.take(CERT_PREFIX).ifBlank { "—" }))
     }
 }
 

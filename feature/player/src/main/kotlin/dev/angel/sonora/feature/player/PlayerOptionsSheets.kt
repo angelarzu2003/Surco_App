@@ -16,10 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.SleepTimer
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.glass.GlassChip
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.player.R
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.util.Date

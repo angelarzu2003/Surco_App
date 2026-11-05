@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_playback_channel">Videos en segundo plano</string>
+    <string name="videos_download_channel">Descargas de videos</string>
+    <string name="videos_download_running">Descargando…</string>
+    <string name="videos_download_joining">Uniendo imagen y sonido…</string>
+    <string name="videos_download_done">Video descargado · toca para verlo</string>
+    <string name="videos_download_failed">No se pudo descargar el video</string>
+</resources>

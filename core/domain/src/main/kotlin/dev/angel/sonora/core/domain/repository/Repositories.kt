@@ -57,6 +57,9 @@ interface LibraryRepository {
     fun observeMostPlayed(limit: Int): Flow<List<Track>>
     fun observeTrackCount(): Flow<Int>
     suspend fun getTracks(ids: List<TrackId>): List<Track>
+
+    /** Cuáles de estas canciones ya se escucharon alguna vez. */
+    suspend fun playedAmong(ids: List<TrackId>): Set<TrackId> = emptySet()
     suspend fun search(query: String): SearchResults
     suspend fun setLiked(id: TrackId, liked: Boolean)
 
@@ -173,6 +176,8 @@ interface SettingsRepository {
     suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setRestoreOffered()
     suspend fun setPhoneAccessAsked()
+    suspend fun setDataFolderAsked()
+    suspend fun setDownloadsInSonoraFolder(enabled: Boolean)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
 
     /** Igual que [setFolderExcluded] para muchas carpetas a la vez (una sola escritura). */

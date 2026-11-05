@@ -2,7 +2,9 @@ package dev.angel.sonora.update
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -33,6 +35,25 @@ class ReleaseParsingTest {
     fun `a link to another repository is not taken as the update`() {
         val notes = "[Sonora.apk](https://github.com/otro/sonora-releases/releases/download/v9/Sonora.apk)"
         assertNull(GitHubUpdateNotice.parseRelease(release("v9", notes)).apkUrl)
+    }
+
+    @Test
+    fun `without markers the release is for everyone and optional`() {
+        val update = GitHubUpdateNotice.parseRelease(release("v9.0.0", "Novedades"))
+        assertEquals(100, update.rolloutPercent)
+        assertFalse(update.required)
+    }
+
+    @Test
+    fun `the rollout marker limits which phones see the release`() {
+        assertEquals(10, GitHubUpdateNotice.parseRelease(release("v9.0.0", "Hola\n<!-- rollout: 10 -->")).rolloutPercent)
+        assertEquals(100, GitHubUpdateNotice.parseRelease(release("v9.0.0", "<!-- rollout: 500 -->")).rolloutPercent)
+    }
+
+    @Test
+    fun `a minimum newer than the installed version makes the update required`() {
+        assertTrue(GitHubUpdateNotice.parseRelease(release("v99.0.0", "<!-- minima: 98.0.0 -->")).required)
+        assertFalse(GitHubUpdateNotice.parseRelease(release("v99.0.0", "<!-- minima: 1.0.0 -->")).required)
     }
 
     private fun release(tag: String, notes: String): String = org.json.JSONObject(

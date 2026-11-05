@@ -1,0 +1,244 @@
+package dev.angel.sonora.core.data.backup
+
+import android.os.Environment
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.data.DatabaseTest
+import dev.angel.sonora.core.data.online.RoomDownloadStore
+import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
+import dev.angel.sonora.core.data.recommendation.RoomTasteStore
+import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.model.ExploreGenre
+import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.OnlineSearchResults
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TasteSeed
+import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackFilter
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.testing.FakeSettingsRepository
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SonoraDataFolderTest : DatabaseTest() {
+
+    private var settings = FakeSettingsRepository()
+
+    @Suppress("DEPRECATION")
+    private val root: File get() = File(Environment.getExternalStorageDirectory(), "Sonora")
+
+    private var access = true
+
+    @Before
+    fun emptyFolder() {
+        root.deleteRecursively()
+    }
+
+    @After
+    fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    private fun catalog(): OnlineCatalog {
+        val remote = RoomRemoteTrackRepository(db, db.trackDao(), Dispatchers.IO)
+        return object : OnlineCatalog {
+            override val availableSources: Flow<Set<TrackSource>> = flowOf(emptySet())
+            override suspend fun search(query: String) = OnlineSearchResults(query, emptyMap())
+            override suspend fun trending(source: TrackSource, genre: ExploreGenre?): List<RemoteTrack> = emptyList()
+            override suspend fun save(tracks: List<RemoteTrack>): List<Track> = remote.upsert(tracks)
+        }
+    }
+
+    private fun TestScope.folder(): SonoraDataFolder {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val backup = FileLibraryBackup(context, library, playlists, catalog(), Dispatchers.IO)
+        return SonoraDataFolder(
+            context = context,
+            backup = backup,
+            library = library,
+            playlists = playlists,
+            settings = settings,
+            signals = db.signalDao(),
+            taste = RoomTasteStore(db.recommenderDao(), Dispatchers.IO),
+            downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO),
+            scope = CoroutineScope(backgroundScope.coroutineContext),
+            io = Dispatchers.IO,
+        ).also { it.accessCheck = { access } }
+    }
+
+    private suspend fun play(track: Track, at: Long) = db.signalDao().insertPlayEvent(
+        PlayEventEntity(
+            trackId = track.id.value,
+            startedAt = at,
+            listenedMs = 180_000,
+            fraction = 0.9f,
+            endReason = "ended",
+            origin = "list",
+            output = "speaker",
+        ),
+    )
+
+    /** Otra instalación: base vacía, ajustes de fábrica y los mismos archivos de música en el teléfono. */
+    private fun reinstall() {
+        closeDatabase()
+        createDatabase()
+        settings = FakeSettingsRepository()
+    }
+
+    @Test
+    fun `likes, playlists, history and settings survive a reinstall`() = runTest {
+        val (luz, marea) = seed(entity("1", title = "Luz de neón", artist = "Faros"), entity("2", title = "Marea alta", artist = "Faros"))
+        val glimpse = catalog().save(
+            listOf(RemoteTrack(TrackSource.YOUTUBE, "20zVdUxZdwg", "Glimpse of Us", "Joji", durationMs = 234_000)),
+        ).single()
+        library.setFeedback(luz.id, Feedback.LIKE)
+        val list = playlists.create("pato")
+        playlists.addTracks(list, listOf(marea.id, glimpse.id), allowDuplicates = true)
+        playlists.setSource(list, "https://www.youtube.com/playlist?list=OLAK5uy_pato")
+        play(luz, at = 1_000)
+        play(glimpse, at = 2_000)
+        play(luz, at = 3_000)
+        settings.setThemeMode(ThemeMode.LIGHT)
+        RoomTasteStore(db.recommenderDao(), Dispatchers.IO).setSeeds(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Joji")))
+        folder().save()
+
+        reinstall()
+        seed(entity("7", title = "Luz de neón", artist = "Faros"), entity("8", title = "Marea alta", artist = "Faros"))
+        val saved = folder().saved()
+        assertNotNull(saved)
+        assertEquals(1, saved!!.likes)
+        assertEquals(1, saved.playlists)
+        assertEquals(3, saved.plays)
+
+        val summary = folder().restore()
+
+        assertEquals(1, summary.likes)
+        assertEquals(1, summary.playlists)
+        assertEquals(listOf("Luz de neón"), library.observeTracks(TrackFilter.Liked).first().map { it.title })
+        val restoredList = playlists.observePlaylists().first().single()
+        assertEquals("sigue marcada como de internet", "https://www.youtube.com/playlist?list=OLAK5uy_pato", restoredList.sourceUrl)
+        assertEquals(listOf("Marea alta", "Glimpse of Us"), playlists.getEntries(restoredList.id).map { it.track.title })
+        val events = db.signalDao().recentPlayEvents(10)
+        assertEquals(listOf(3_000L, 2_000L, 1_000L), events.map { it.startedAt })
+        assertEquals(ThemeMode.LIGHT, settings.current.value.themeMode)
+        assertEquals(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Joji")), RoomTasteStore(db.recommenderDao(), Dispatchers.IO).seeds())
+        assertTrue("no vuelve a preguntar los gustos", settings.current.value.recommendations.onboardingDone)
+    }
+
+    @Test
+    fun `history is not duplicated when the app already has plays`() = runTest {
+        val (luz) = seed(entity("1"))
+        play(luz, at = 1_000)
+        folder().save()
+        folder().restore()
+        assertEquals(1, db.signalDao().playEventCount())
+    }
+
+    @Test
+    fun `starting from zero renames the data instead of deleting it`() = runTest {
+        seed(entity("1")).first().let { library.setFeedback(it.id, Feedback.LIKE) }
+        folder().save()
+        folder().setAside()
+        assertNull(folder().saved())
+        val aside = root.listFiles().orEmpty().single { it.name.startsWith("datos-apartados-") }
+        assertTrue(File(aside, SonoraDataFolder.DATA_FILE).isFile)
+    }
+
+    @Test
+    fun `the previous copy is kept once a day and only three are kept`() = runTest {
+        seed(entity("1"))
+        val previous = File(root, "datos/anteriores").apply { mkdirs() }
+        val old = (1..3).map { day ->
+            File(previous, "sonora-datos-2026010$day-000000.json").apply {
+                writeText("{}")
+                // La más nueva es de hace un rato: hoy ya hay copia.
+                setLastModified(if (day == 3) System.currentTimeMillis() else day * 1_000L)
+            }
+        }
+        folder().save()
+        folder().save()
+        val copies = previous.listFiles().orEmpty().map { it.name }.sorted()
+        assertEquals("la primera vez todavía no hay copia actual", old.map { it.name }, copies)
+
+        old.last().setLastModified(0)
+        folder().save()
+        val after = previous.listFiles().orEmpty().map { it.name }
+        assertEquals(3, after.size)
+        assertFalse("se borra la más vieja", old.first().name in after)
+    }
+
+    @Test
+    fun `an old backup file (version 1) is read as saved data`() = runTest {
+        File(root, "datos").mkdirs()
+        File(root, "datos/${SonoraDataFolder.DATA_FILE}").writeText(
+            """{"likes":[{"source":"youtube","id":"20zVdUxZdwg","title":"Glimpse of Us","artist":"Joji"}],"playlists":[]}""",
+        )
+        assertEquals(1, folder().saved()?.likes)
+        assertEquals(1, folder().restore().likes)
+    }
+
+    @Test
+    fun `a damaged file counts as no saved data`() = runTest {
+        File(root, "datos").mkdirs()
+        File(root, "datos/${SonoraDataFolder.DATA_FILE}").writeText("{ esto no es json")
+        assertNull(folder().saved())
+    }
+
+    @Test
+    fun `without access nothing is read or written`() = runTest {
+        access = false
+        seed(entity("1"))
+        folder().save()
+        assertFalse(File(root, "datos").exists())
+        assertNull(folder().saved())
+        assertNull(folder().downloadsDirectory())
+    }
+
+    @Test
+    fun `downloads go to the Sonora folder only when the user chose it`() = runTest {
+        val folder = folder()
+        assertNull(folder.downloadsDirectory())
+        settings.setDownloadsInSonoraFolder(true)
+        val downloads = folder.downloadsDirectory()
+        assertEquals(File(root, "Descargas").canonicalPath, downloads?.canonicalPath)
+        assertTrue(folder.isInDownloads(File(downloads, "youtube_x.m4a")))
+        assertFalse(folder.isInDownloads(File(root, "datos/sonora-datos.json")))
+    }
+
+    @Test
+    fun `songs already in Sonora Descargas count as downloaded after a reinstall`() = runTest {
+        val glimpse = catalog().save(
+            listOf(RemoteTrack(TrackSource.YOUTUBE, "20zVdUxZdwg", "Glimpse of Us", "Joji", durationMs = 234_000)),
+        ).single()
+        library.setFeedback(glimpse.id, Feedback.LIKE)
+        folder().save()
+        File(root, "Descargas").mkdirs()
+        val song = File(root, "Descargas/youtube_20zVdUxZdwg.m4a").apply { writeBytes(ByteArray(4_000)) }
+
+        reinstall()
+        folder().restore()
+
+        val liked = library.observeTracks(TrackFilter.Liked).first().single()
+        val file = RoomDownloadStore(db.streamingDao(), Dispatchers.IO).file(liked.id)
+        assertEquals(song.absolutePath, file?.path)
+        assertEquals("audio/mp4", file?.mimeType)
+    }
+}

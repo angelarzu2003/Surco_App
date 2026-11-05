@@ -155,7 +155,10 @@ class FakePlaybackController : PlaybackController {
         )
     }
 
-    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin) {
+    var lastFrom: String? = null
+
+    override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin, from: String?) {
+        lastFrom = from
         calls +=
             if (origin ==
                 PlayOrigin.MANUAL
@@ -254,6 +257,8 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }
     override suspend fun setRestoreOffered() = current.update { it.copy(restoreOffered = true) }
     override suspend fun setPhoneAccessAsked() = current.update { it.copy(phoneAccessAsked = true) }
+    override suspend fun setDataFolderAsked() = current.update { it.copy(dataFolderAsked = true) }
+    override suspend fun setDownloadsInSonoraFolder(enabled: Boolean) = current.update { it.copy(downloadsInSonoraFolder = enabled) }
     override suspend fun setPastelPalette(id: String, customColor: Int?) =
         current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }
     override suspend fun setFolderExcluded(path: String, excluded: Boolean) = current.update {
@@ -471,5 +476,49 @@ class FakeUpdateNotice : dev.angel.sonora.core.domain.repository.UpdateNotice {
     override fun check() = Unit
     override fun install() {
         installs++
+    }
+}
+
+class FakeUserDataFolder(
+    override var hasAccess: Boolean = false,
+    var stored: dev.angel.sonora.core.domain.repository.SavedUserData? = null,
+) : dev.angel.sonora.core.domain.repository.UserDataFolder {
+    var saves = 0
+    var restored = 0
+    var setAside = 0
+    var downloads: java.io.File? = null
+
+    override suspend fun saved() = stored.takeIf { hasAccess }
+    override suspend fun save() {
+        saves++
+    }
+    override fun startAutoSave() = Unit
+    override fun saveSoon() {
+        saves++
+    }
+    override suspend fun restore(): dev.angel.sonora.core.domain.repository.BackupSummary {
+        restored++
+        return dev.angel.sonora.core.domain.repository.BackupSummary(likes = stored?.likes ?: 0, playlists = stored?.playlists ?: 0)
+    }
+    override suspend fun setAside() {
+        setAside++
+        stored = null
+    }
+    override suspend fun downloadsDirectory() = downloads
+    override fun isInDownloads(file: java.io.File) = downloads != null && file.parentFile == downloads
+}
+
+class FakeOnlineBrowser : dev.angel.sonora.core.domain.streaming.OnlineBrowser {
+    var albums = emptyList<dev.angel.sonora.core.domain.streaming.OnlineAlbum>()
+    var artists = emptyList<dev.angel.sonora.core.domain.streaming.OnlineArtist>()
+    var albumTracks = emptyList<RemoteTrack>()
+    var fails = false
+
+    override suspend fun albums(query: String) = if (fails) throw java.io.IOException("sin red") else albums
+    override suspend fun artists(query: String) = if (fails) throw java.io.IOException("sin red") else artists
+    override suspend fun album(url: String): dev.angel.sonora.core.domain.streaming.OnlineAlbumDetail {
+        if (fails) throw java.io.IOException("sin red")
+        val album = albums.firstOrNull { it.url == url } ?: dev.angel.sonora.core.domain.streaming.OnlineAlbum(url, "Álbum", "Artista")
+        return dev.angel.sonora.core.domain.streaming.OnlineAlbumDetail(album, albumTracks)
     }
 }

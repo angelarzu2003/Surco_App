@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.FolderNode
 import dev.angel.sonora.core.domain.model.FolderTree
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.folders.MusicFolderSetup
 import dev.angel.sonora.core.ui.folders.MusicFoldersSheet
 import dev.angel.sonora.core.ui.folders.ReadingProgress
@@ -49,6 +48,7 @@ import dev.angel.sonora.core.ui.folders.rememberPhoneAccessRequest
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.library.R
 
 /**
  * Carpetas: en vez de una lista de rutas, un árbol que se recorre como en el explorador del teléfono, con portadas y nombres

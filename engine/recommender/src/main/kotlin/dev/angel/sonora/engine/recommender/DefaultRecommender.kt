@@ -377,7 +377,7 @@ class DefaultRecommender @Inject internal constructor(
         /** Ni lo que ya tienes, ni lo que rechazaste, ni lo que no es una canción. */
         private suspend fun save(tracks: List<RemoteTrack>): List<Track> {
             val wanted = tracks.filter { track ->
-                Recommendable.allows(track.title, track.durationMs, config) &&
+                Recommendable.allows(track.title, track.durationMs, config, track.artist) &&
                     !model.phone.contains(track.title, track.artist) &&
                     !model.rejects(track.title, track.artist)
             }.take(config.remoteCandidatesPerQuery)

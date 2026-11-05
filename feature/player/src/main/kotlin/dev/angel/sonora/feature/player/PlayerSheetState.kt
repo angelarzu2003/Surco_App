@@ -208,3 +208,7 @@ private const val BEHIND_SCALE = 0.94f
 private const val MINI_FADE_LENGTH = 0.25f
 private const val SCRIM_ALPHA = 0.45f
 private const val DONE = 0.001f
+
+/** La sombra llega completa al primer cuarto de la apertura. */
+private const val SHADOW_RAMP = 4f
+private const val CENTER = 0.5f

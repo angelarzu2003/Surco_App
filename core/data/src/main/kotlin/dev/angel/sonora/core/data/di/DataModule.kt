@@ -7,10 +7,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.data.backup.AutoBackup
 import dev.angel.sonora.core.data.backup.FileLibraryBackup
+import dev.angel.sonora.core.data.backup.SonoraDataFolder
 import dev.angel.sonora.core.data.history.RoomPlaybackHistoryRepository
 import dev.angel.sonora.core.data.history.RoomRecapRepository
 import dev.angel.sonora.core.data.library.MediaStoreLibraryScanner
 import dev.angel.sonora.core.data.library.RoomLibraryRepository
+import dev.angel.sonora.core.data.library.RoomQuickAccessRepository
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomLyricsCache
 import dev.angel.sonora.core.data.online.RoomProviderHealthStore
@@ -43,10 +45,12 @@ import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import dev.angel.sonora.core.domain.repository.ProviderHealthStore
+import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.repository.RecapRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.domain.repository.VideoHistory
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -133,7 +137,7 @@ object DataProvidersModule {
     fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 
-/** Historial de búsquedas y archivos de listas (Fase 7). */
+/** Historial de búsquedas, archivos de listas, carpeta Sonora y Acceso rápido (Fase 7, ADR 0029 y 0031). */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class UserDataBindingsModule {
@@ -148,6 +152,12 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindAutoBackup(impl: AutoBackup): AutoBackupControl
+
+    @Binds
+    abstract fun bindUserDataFolder(impl: SonoraDataFolder): UserDataFolder
+
+    @Binds
+    abstract fun bindQuickAccessRepository(impl: RoomQuickAccessRepository): QuickAccessRepository
 
     @Binds
     abstract fun bindSearchHistoryRepository(impl: DataStoreSettingsRepository): SearchHistoryRepository

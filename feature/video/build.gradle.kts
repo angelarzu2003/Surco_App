@@ -8,16 +8,10 @@ android {
     namespace = "dev.angel.sonora.feature.video"
 }
 
+// El reproductor, el servicio y las descargas están en :engine:video; aquí solo las pantallas.
 dependencies {
+    implementation(project(":engine:video"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.media3.exoplayer)
-    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.ui)
-    // Solo audio con la pantalla apagada: servicio con su notificación de reproducción.
-    implementation(libs.androidx.media3.session)
-    // Descargas de videos: trabajo de Android con notificación de progreso.
-    implementation(libs.androidx.work.runtime)
-    implementation(libs.androidx.hilt.work)
-    ksp(libs.androidx.hilt.compiler)
-    implementation(libs.okhttp)
 }

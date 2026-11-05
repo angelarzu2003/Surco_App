@@ -73,6 +73,7 @@ import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.feature.settings.R as SettingsR
 import java.text.DecimalFormat
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -204,7 +205,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                 BackupResult.Failed -> resources.getString(R.string.backup_failed)
 
                 is BackupResult.Ok -> if (result.exported) {
-                    resources.getString(R.string.backup_exported, result.summary.likes, result.summary.playlists)
+                    resources.getString(SettingsR.string.backup_exported, result.summary.likes, result.summary.playlists)
                 } else {
                     resources.getString(R.string.backup_imported, result.summary.likes, result.summary.playlists, result.summary.missing)
                 }
@@ -217,7 +218,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { Text(stringResource(R.string.your_data_title)) },
+                title = { Text(stringResource(SettingsR.string.your_data_title)) },
                 navigationIcon = {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
@@ -231,7 +232,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
         ) {
             item {
                 Text(
-                    stringResource(R.string.your_data_private),
+                    stringResource(SettingsR.string.your_data_private),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -239,17 +240,19 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
             }
             if (summary != null) {
                 item(key = "counts") { GlassCard { Counts(summary) } }
-                item { SectionHeader(stringResource(R.string.your_data_clusters)) }
+                item { SectionHeader(stringResource(SettingsR.string.your_data_clusters)) }
                 item(key = "clusters") { GlassCard { Clusters(summary) } }
-                item { SectionHeader(stringResource(R.string.your_data_analysis)) }
+                item { SectionHeader(stringResource(SettingsR.string.your_data_analysis)) }
                 item(key = "analysis") { GlassCard { Analysis(summary.analysis, viewModel::analyzeNow) } }
             }
-            item { SectionHeader(stringResource(R.string.settings_your_data)) }
+            item { SectionHeader(stringResource(SettingsR.string.data_folder_title)) }
+            item(key = "data-folder") { DataFolderSection() }
+            item { SectionHeader(stringResource(SettingsR.string.settings_your_data)) }
             item(key = "controls") {
                 GlassCard {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.your_data_pause)) },
-                        supportingContent = { Text(stringResource(R.string.your_data_pause_hint)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.your_data_pause)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.your_data_pause_hint)) },
                         trailingContent = { Switch(checked = state.historyPaused, onCheckedChange = null) },
                         colors = Transparent,
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHistoryPaused(!state.historyPaused) },
@@ -257,26 +260,26 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                     // Copia de Me gusta y listas: para pasarlos a la versión experimental, de vuelta, o a otro teléfono.
                     if (viewModel.canSaveToDevice) {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.backup_save_device)) },
-                            supportingContent = { Text(stringResource(R.string.backup_save_device_desc)) },
+                            headlineContent = { Text(stringResource(SettingsR.string.backup_save_device)) },
+                            supportingContent = { Text(stringResource(SettingsR.string.backup_save_device_desc)) },
                             leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
                             colors = Transparent,
                             modifier = Modifier.clickable(onClick = viewModel::saveBackupToDevice),
                         )
                     }
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.backup_export)) },
-                        supportingContent = { Text(stringResource(R.string.backup_export_desc)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.backup_export)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.backup_export_desc)) },
                         leadingContent = { Icon(Icons.Rounded.Upload, contentDescription = null) },
                         colors = Transparent,
                         modifier = Modifier.clickable { exportFile.launch(BACKUP_FILE_NAME) },
                     )
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.backup_auto)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.backup_auto)) },
                         supportingContent = {
                             Text(
-                                autoFolder?.let { stringResource(R.string.backup_auto_on, folderName(it)) }
-                                    ?: stringResource(R.string.backup_auto_off),
+                                autoFolder?.let { stringResource(SettingsR.string.backup_auto_on, folderName(it)) }
+                                    ?: stringResource(SettingsR.string.backup_auto_off),
                             )
                         },
                         leadingContent = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
@@ -288,26 +291,28 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                     )
                     if (autoFolder != null) {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.backup_now)) },
+                            headlineContent = { Text(stringResource(SettingsR.string.backup_now)) },
                             leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
                             colors = Transparent,
                             modifier = Modifier.clickable(onClick = viewModel::backupNow),
                         )
                     }
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.backup_import)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.backup_import)) },
                         leadingContent = { Icon(Icons.Rounded.Download, contentDescription = null) },
                         colors = Transparent,
                         modifier = Modifier.clickable { importFile.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) },
                     )
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.your_data_change_taste)) },
+                        headlineContent = { Text(stringResource(SettingsR.string.your_data_change_taste)) },
                         leadingContent = { Icon(Icons.Rounded.Tune, contentDescription = null) },
                         colors = Transparent,
                         modifier = Modifier.clickable(onClick = onChangeTaste),
                     )
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.your_data_forget), color = MaterialTheme.colorScheme.error) },
+                        headlineContent = {
+                            Text(stringResource(SettingsR.string.your_data_forget), color = MaterialTheme.colorScheme.error)
+                        },
                         leadingContent = {
                             Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         },
@@ -321,8 +326,8 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
     if (confirmForget) {
         SonoraDialog(
             onDismissRequest = { confirmForget = false },
-            title = { Text(stringResource(R.string.your_data_forget_title)) },
-            text = { Text(stringResource(R.string.your_data_forget_message)) },
+            title = { Text(stringResource(SettingsR.string.your_data_forget_title)) },
+            text = { Text(stringResource(SettingsR.string.your_data_forget_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmForget = false
@@ -337,9 +342,9 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
 @Composable
 private fun Counts(summary: TasteSummary) {
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Count(summary.playEvents, stringResource(R.string.your_data_events))
-        Count(summary.likes, stringResource(R.string.your_data_likes))
-        Count(summary.dislikes, stringResource(R.string.your_data_dislikes))
+        Count(summary.playEvents, stringResource(SettingsR.string.your_data_events))
+        Count(summary.likes, stringResource(SettingsR.string.your_data_likes))
+        Count(summary.dislikes, stringResource(SettingsR.string.your_data_dislikes))
     }
 }
 
@@ -356,7 +361,7 @@ private fun Count(value: Int, label: String) {
 private fun Clusters(summary: TasteSummary) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (summary.clusters.isEmpty()) {
-            Text(stringResource(R.string.your_data_no_clusters), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(SettingsR.string.your_data_no_clusters), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         summary.clusters.forEachIndexed { index, cluster ->
             Column {
@@ -365,20 +370,20 @@ private fun Clusters(summary: TasteSummary) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    stringResource(R.string.your_data_cluster_weight, DecimalFormat("0.#").format(cluster.weight)),
+                    stringResource(SettingsR.string.your_data_cluster_weight, DecimalFormat("0.#").format(cluster.weight)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         if (summary.topArtists.isNotEmpty()) {
-            Text(stringResource(R.string.your_data_top_artists), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(SettingsR.string.your_data_top_artists), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 summary.topArtists.forEach { GlassChip(selected = false, onClick = {}, label = it) }
             }
         }
         if (summary.seeds.isNotEmpty()) {
-            Text(stringResource(R.string.your_data_seeds), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(SettingsR.string.your_data_seeds), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 summary.seeds.forEach { seed ->
                     val label = if (seed.kind == TasteSeed.Kind.GENRE) genreName(seed.value) else seed.value
@@ -392,25 +397,25 @@ private fun Clusters(summary: TasteSummary) {
 @Composable
 private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.your_data_analysis_progress, progress.analyzed, progress.total))
+        Text(stringResource(SettingsR.string.your_data_analysis_progress, progress.analyzed, progress.total))
         LinearProgressIndicator(
             progress = { if (progress.total == 0) 0f else (progress.analyzed + progress.failed).toFloat() / progress.total },
             modifier = Modifier.fillMaxWidth(),
         )
         if (progress.failed > 0) {
             Text(
-                stringResource(R.string.your_data_analysis_failed, progress.failed),
+                stringResource(SettingsR.string.your_data_analysis_failed, progress.failed),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
-            stringResource(R.string.your_data_analysis_hint),
+            stringResource(SettingsR.string.your_data_analysis_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Siempre visible: también analiza las canciones en línea que ya sonaron y reintenta las que fallaron.
-        LiquidButton(onClick = onAnalyzeNow) { Text(stringResource(R.string.your_data_analyze_now)) }
+        LiquidButton(onClick = onAnalyzeNow) { Text(stringResource(SettingsR.string.your_data_analyze_now)) }
     }
 }
 

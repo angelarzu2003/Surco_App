@@ -31,4 +31,5 @@ dependencies {
 // Herramienta de desarrollo: ./gradlew :engine:youtube:testDebugUnitTest -Psonora.liveSongs=<lista> (LiveSongRecognitionTest).
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("sonora.liveSongs").orNull?.let { systemProperty("sonora.liveSongs", it) }
+    providers.gradleProperty("sonora.liveStream").orNull?.let { systemProperty("sonora.liveStream", it) }
 }

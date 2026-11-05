@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Track
-import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.R as UiR
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.MediaCard
@@ -38,6 +38,7 @@ import dev.angel.sonora.core.ui.format.moodLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.home.R
 
 /** Chips de estado de ánimo arriba de Inicio, como en YouTube Music. */
 @Composable
@@ -99,7 +100,7 @@ internal fun MixActions(tracks: List<Track>) {
     val actions = LocalTrackActions.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { actions.downloadMix(tracks) }) {
-            Icon(Icons.Rounded.DownloadForOffline, stringResource(R.string.mix_download))
+            Icon(Icons.Rounded.DownloadForOffline, stringResource(UiR.string.mix_download))
         }
         PlayAllButton { actions.playRecommended(tracks) }
     }

@@ -10,7 +10,9 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.allowRgb565
 import dagger.hilt.android.HiltAndroidApp
+import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.crash.CrashReports
 import dev.angel.sonora.widget.PlayerWidgetUpdater
 import javax.inject.Inject
 
@@ -25,13 +27,18 @@ class SonoraApp :
 
     @Inject lateinit var widgetUpdater: PlayerWidgetUpdater
 
+    @Inject lateinit var userData: UserDataFolder
+
     override fun onCreate() {
         super.onCreate()
+        CrashReports.install(this)
         // Reprograma las descargas pendientes (Android borra los trabajos al actualizar la app o al forzar
         // su cierre). WorkManager hace ese trabajo en su propio hilo; aquí solo se crea.
         WorkManager.getInstance(this)
         // Si hay un widget en la pantalla de inicio, se mantiene al día con lo que suena.
         widgetUpdater.start()
+        // La carpeta Sonora/ se mantiene al día sola (sin permiso no hace nada).
+        userData.startAutoSave()
     }
 
     /** Portadas: menos memoria y menor profundidad de color en teléfonos modestos, donde cuesta más que la nitidez. */

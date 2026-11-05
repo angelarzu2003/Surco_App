@@ -79,6 +79,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -105,6 +107,7 @@ import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.crash.CrashReportDialog
 import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
 import dev.angel.sonora.feature.downloads.downloadsScreen
 import dev.angel.sonora.feature.explore.EXPLORE_ROUTE
@@ -114,6 +117,7 @@ import dev.angel.sonora.feature.home.HOME_ROUTE
 import dev.angel.sonora.feature.home.homeScreen
 import dev.angel.sonora.feature.home.navigateToRecap
 import dev.angel.sonora.feature.home.navigateToTasteOnboarding
+import dev.angel.sonora.feature.library.CollectionType
 import dev.angel.sonora.feature.library.LIBRARY_ROUTE
 import dev.angel.sonora.feature.library.libraryScreens
 import dev.angel.sonora.feature.library.navigateToAlbum
@@ -130,7 +134,10 @@ import dev.angel.sonora.feature.player.rememberPlayerSheetState
 import dev.angel.sonora.feature.playlists.SaveToPlaylistSheet
 import dev.angel.sonora.feature.playlists.navigateToPlaylist
 import dev.angel.sonora.feature.playlists.playlistScreen
+import dev.angel.sonora.feature.search.OnlineNavigation
 import dev.angel.sonora.feature.search.SEARCH_ROUTE
+import dev.angel.sonora.feature.search.navigateToOnlineAlbum
+import dev.angel.sonora.feature.search.navigateToOnlineArtist
 import dev.angel.sonora.feature.search.navigateToQualityOptions
 import dev.angel.sonora.feature.search.searchScreen
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
@@ -205,9 +212,11 @@ fun SonoraAppUi(
     val actionsViewModel: TrackActionsViewModel = hiltViewModel()
     val trackActions = remember(actionsViewModel) {
         object : TrackActions {
-            override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean) = actionsViewModel.play(tracks, startIndex, shuffle)
+            override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, from: String?) =
+                actionsViewModel.play(tracks, startIndex, shuffle, from = from)
 
-            override fun playRecommended(tracks: List<Track>, startIndex: Int) = actionsViewModel.playRecommended(tracks, startIndex)
+            override fun playRecommended(tracks: List<Track>, startIndex: Int, from: String?) =
+                actionsViewModel.play(tracks, startIndex, shuffle = false, PlayOrigin.RECOMMENDATION, from)
 
             override fun startRadio(track: Track) = actionsViewModel.startRadio(track)
 
@@ -223,7 +232,8 @@ fun SonoraAppUi(
                 menuRequest.value = MenuRequest(track, extraActions)
             }
 
-            override fun playRemote(tracks: List<RemoteTrack>, startIndex: Int) = actionsViewModel.playRemote(tracks, startIndex)
+            override fun playRemote(tracks: List<RemoteTrack>, startIndex: Int, from: String?) =
+                actionsViewModel.playRemote(tracks, startIndex, from)
 
             override fun openRemoteMenu(track: RemoteTrack) = actionsViewModel.withSavedTrack(track) { saved ->
                 menuRequest.value = MenuRequest(saved, emptyList())
@@ -233,8 +243,7 @@ fun SonoraAppUi(
             override fun removeDownload(track: Track) = actionsViewModel.removeDownload(track)
             override fun downloadOption(track: RemoteTrack, format: StreamCandidate) = actionsViewModel.downloadOption(track, format)
 
-            override fun downloadMix(tracks: List<Track>) = actionsViewModel.downloadMix(tracks)
-            override fun downloadUpNext() = actionsViewModel.downloadUpNext()
+            override fun downloadMix(tracks: List<Track>?) = actionsViewModel.downloadMix(tracks)
 
             override fun deleteFromDevice(tracks: List<Track>) {
                 deleteRequest.value = tracks.filter { !it.isRemote }.takeIf { it.isNotEmpty() }
@@ -442,6 +451,7 @@ fun SonoraAppUi(
         }
 
         FirstRun()
+        CrashReportDialog()
 
         // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; cerrarlo lo deja en Ajustes.
         var dismissedUpdate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -450,7 +460,8 @@ fun SonoraAppUi(
                 update = available,
                 progress = updateProgress,
                 onUpdate = onInstallUpdate,
-                onDismiss = { dismissedUpdate = available.version },
+                // Una versión obligatoria no se puede dejar para después.
+                onDismiss = { if (!available.required) dismissedUpdate = available.version },
             )
         }
 
@@ -504,6 +515,14 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenRecap = navController::navigateToRecap,
             onBack = back,
             onOpenVideos = { VideoActivity.open(context) },
+            onOpenQuickAccess = { target ->
+                when (target) {
+                    is QuickAccessTarget.PlaylistTarget -> navController.navigateToPlaylist(target.id)
+                    is QuickAccessTarget.AlbumTarget -> navController.navigateToAlbum(target.albumId)
+                    is QuickAccessTarget.ArtistTarget -> navController.navigateToArtist(target.name)
+                    QuickAccessTarget.LikedTarget -> navController.navigateToCollection(CollectionType.LIKED)
+                }
+            },
         )
         exploreScreens(
             onOpenSearch = openSearch,
@@ -525,6 +544,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenAlbum = navController::navigateToAlbum,
             onOpenArtist = navController::navigateToArtist,
             onOpenPlaylist = navController::navigateToPlaylist,
+            online = OnlineNavigation(navController::navigateToOnlineAlbum, navController::navigateToOnlineArtist),
         )
         playlistScreen(onBack = back)
         settingsScreens(

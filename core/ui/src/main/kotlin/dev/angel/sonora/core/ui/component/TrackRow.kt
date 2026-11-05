@@ -55,11 +55,12 @@ fun TrackRow(
     showArtwork: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    showSource: Boolean = true,
 ) {
-    // Las canciones en línea dicen de dónde vienen: "Artista · Audius · 3:21".
+    // Las canciones en línea dicen de dónde vienen: "Artista · Audius · 3:21" (en Selecciones rápidas, solo artista y duración).
     val subtitle = joinSubtitle(
         artistOrUnknown(track.artist),
-        if (track.isRemote) sourceLabel(track.source) else null,
+        if (track.isRemote && showSource) sourceLabel(track.source) else null,
         formatDuration(track.durationMs),
     )
     // Sin red, lo que no está en el teléfono se ve atenuado (el plan: "las pistas no disponibles aparecen atenuadas").
@@ -135,7 +136,8 @@ private fun TrackRowLayout(
                 if (selected) this.selected = true
                 onMoreClick?.let { more -> customActions = listOf(CustomAccessibilityAction(moreLabel) { more().let { true } }) }
             }
-            .alpha(if (dimmed) DIMMED_ALPHA else 1f)
+            // Solo atenuada lleva capa propia: con alpha 1 cada fila de la lista sumaba una capa de dibujo sin efecto.
+            .then(if (dimmed) Modifier.alpha(DIMMED_ALPHA) else Modifier)
             .padding(start = Dimens.ScreenPadding, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

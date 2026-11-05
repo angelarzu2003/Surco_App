@@ -24,8 +24,15 @@ import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.repository.VideoDownloads
 import dev.angel.sonora.core.domain.repository.VideoHistory
 import dev.angel.sonora.core.domain.repository.VideoSource
-import dev.angel.sonora.core.ui.R
-import dev.angel.sonora.feature.video.download.DownloadOption
+import dev.angel.sonora.engine.video.DeviceDecoders
+import dev.angel.sonora.engine.video.SponsorSkipper
+import dev.angel.sonora.engine.video.VideoPlaybackService
+import dev.angel.sonora.engine.video.VideoPlayerHolder
+import dev.angel.sonora.engine.video.VideoQualities
+import dev.angel.sonora.engine.video.VideoSources
+import dev.angel.sonora.engine.video.autoHeight
+import dev.angel.sonora.engine.video.download.DownloadOption
+import dev.angel.sonora.feature.video.R
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException

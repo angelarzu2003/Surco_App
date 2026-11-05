@@ -117,16 +117,40 @@ class FileLibraryBackup @Inject constructor(
     internal suspend fun snapshot(): BackupFile {
         val liked = library.observeTracks(TrackFilter.Liked).first()
         val lists = playlists.observePlaylists().first().map { playlist ->
-            BackupPlaylist(playlist.name, playlist.description, playlists.getEntries(playlist.id).map { it.track.toBackup() })
+            BackupPlaylist(
+                playlist.name,
+                playlist.description,
+                playlists.getEntries(playlist.id).map {
+                    it.track.toBackup()
+                },
+                playlist.sourceUrl,
+            )
         }
         return BackupFile(likes = liked.map { it.toBackup() }, playlists = lists)
     }
 
-    internal suspend fun restore(file: BackupFile): BackupSummary {
+    /**
+     * Cada referencia a su canción: las del teléfono por id o por título, artista y duración; las de un catálogo se
+     * vuelven a guardar (todas juntas). null si no se encontró.
+     */
+    internal suspend fun resolve(refs: List<BackupTrack>): List<Track?> {
         val resolver = Resolver(library.observeTracks(TrackFilter.All).first())
+        val remotes = refs.mapNotNull { it.remote() }.distinctBy { it.uri }
+        val saved = if (remotes.isEmpty()) {
+            emptyMap()
+        } else {
+            remotes.zip(catalog.save(remotes)).associate { (remote, track) ->
+                remote.uri to
+                    track
+            }
+        }
+        return refs.map { ref -> resolver.local(ref) ?: ref.remote()?.let { saved[it.uri] } }
+    }
+
+    internal suspend fun restore(file: BackupFile): BackupSummary {
         var missing = 0
-        suspend fun find(refs: List<BackupTrack>): List<Track> = refs.mapNotNull { ref ->
-            resolver.local(ref) ?: ref.remote()?.let { catalog.save(listOf(it)).single() } ?: run {
+        suspend fun find(refs: List<BackupTrack>): List<Track> = resolve(refs).mapNotNull { track ->
+            track ?: run {
                 missing++
                 null
             }
@@ -139,6 +163,7 @@ class FileLibraryBackup @Inject constructor(
             val tracks = find(backup.tracks)
             val id = playlists.create(backup.name, backup.description)
             if (tracks.isNotEmpty()) playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
+            backup.sourceUrl?.let { playlists.setSource(id, it) }
             created++
         }
         return BackupSummary(likes = likes.size, playlists = created, missing = missing)
@@ -191,7 +216,13 @@ internal data class BackupFile(
 )
 
 @Serializable
-internal data class BackupPlaylist(val name: String, val description: String = "", val tracks: List<BackupTrack> = emptyList())
+internal data class BackupPlaylist(
+    val name: String,
+    val description: String = "",
+    val tracks: List<BackupTrack> = emptyList(),
+    /** Enlace del álbum o lista de internet de la que se guardó ("☁ En línea"); null si es propia. */
+    val sourceUrl: String? = null,
+)
 
 /** Una canción: "local" con su id de MediaStore, o de un catálogo con su id y lo necesario para volver a guardarla. */
 @Serializable

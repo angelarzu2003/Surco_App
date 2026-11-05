@@ -59,6 +59,10 @@ data class AppSettings(
     val restoreOffered: Boolean = false,
     /** Ya se pidió acceso a la música al entrar: si dijo que no, se puede dar desde Biblioteca → Carpetas. */
     val phoneAccessAsked: Boolean = false,
+    /** Ya se pidió "Acceso a todos los archivos" para la carpeta Sonora/ (ADR 0029), dijera lo que dijera. */
+    val dataFolderAsked: Boolean = false,
+    /** Descargas en Sonora/Descargas (visibles, sin cifrar, sobreviven a desinstalar); null = todavía no se preguntó. */
+    val downloadsInSonoraFolder: Boolean? = null,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */
     val excludedFolders: Set<String> = emptySet(),
     /** Carpetas de música elegidas en el selector del sistema (URIs de árbol con permiso guardado). */

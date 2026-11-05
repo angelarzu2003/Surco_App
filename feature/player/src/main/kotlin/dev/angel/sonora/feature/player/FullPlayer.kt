@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -86,6 +88,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -114,6 +117,7 @@ import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.feature.player.R as PlayerR
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -127,6 +131,7 @@ fun FullPlayer(
     visualizer: VisualizerViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
     mixer: QueueMixViewModel = hiltViewModel(),
+    queueTracks: QueueViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
@@ -188,19 +193,20 @@ fun FullPlayer(
                     .padding(horizontal = PLAYER_PADDING),
             ) {
                 val collapse: @Composable () -> Unit = {
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    // Encima de la portada: sin recorte, al deslizarla puede pasar por aquí y no debe tapar los botones.
+                    Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 4.dp)) {
                         LiquidIconButton(
                             icon = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.player_collapse),
+                            contentDescription = stringResource(PlayerR.string.player_collapse),
                             onClick = onCollapse,
                         )
                         Spacer(Modifier.weight(1f))
-                        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(R.string.car_mode), onClick = { carOpen = true })
+                        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(PlayerR.string.car_mode), onClick = { carOpen = true })
                     }
                 }
                 // La portada usa el espacio que sobra: el cuadrado más grande que cabe. Así los controles
                 // nunca quedan fuera de la pantalla en teléfonos pequeños, en horizontal o en pantalla dividida.
-                val artwork: @Composable (Modifier) -> Unit = { modifier ->
+                val artwork: @Composable (Modifier, Modifier) -> Unit = { modifier, shared ->
                     // Sin recorte: al deslizar la portada para cambiar de canción sale completa por el borde de la
                     // pantalla en vez de verse cortada por los lados de su caja.
                     Box(modifier, contentAlignment = Alignment.Center) {
@@ -219,6 +225,7 @@ fun FullPlayer(
                             Box(
                                 Modifier
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                    .then(shared)
                                     .testTag(ARTWORK_TAG)
                                     .swipeToChangeTrack(
                                         canGoNext = state.hasNext,
@@ -229,7 +236,7 @@ fun FullPlayer(
                             ) {
                                 Artwork(
                                     model = current?.artworkUri,
-                                    contentDescription = stringResource(R.string.artwork_description),
+                                    contentDescription = stringResource(PlayerR.string.artwork_description),
                                     shape = shape,
                                     modifier = Modifier.matchParentSize(),
                                 )
@@ -239,7 +246,7 @@ fun FullPlayer(
                         }
                     }
                 }
-                val details: @Composable () -> Unit = {
+                val details: @Composable (Boolean) -> Unit = { queueInline ->
                     PlayerDetails(
                         state = state,
                         track = track,
@@ -251,6 +258,7 @@ fun FullPlayer(
                         onToggleLyrics = { lyricsOpen = !lyricsOpen },
                         onOpenTimer = { timerOpen = true },
                         onOpenSpeed = { speedOpen = true },
+                        queueInline = queueInline,
                     )
                 }
 
@@ -259,19 +267,27 @@ fun FullPlayer(
                     Column(Modifier.fillMaxSize()) {
                         collapse()
                         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp))
+                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp), Modifier)
                             Spacer(Modifier.width(PLAYER_PADDING))
                             Column(
                                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                            ) { details() }
+                            ) { details(false) }
                         }
                     }
                 } else {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         collapse()
-                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp))
-                        details()
+                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), Modifier)
+                        details(true)
+                        QueueGrip(onOpen = { queue.animateTo(true) }) {
+                            Text(
+                                // Como YouTube Music: abajo dice de dónde viene lo que suena ("Mix otukare").
+                                state.queueTitle ?: stringResource(PlayerR.string.player_up_next),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -284,6 +300,7 @@ fun FullPlayer(
                 onMove = viewModel::moveQueueItem,
                 onRemove = viewModel::removeQueueItem,
                 onOrderForMix = if (automix) mixer::orderForMix else null,
+                queue = queueTracks,
                 nestedScroll = nestedScroll,
             )
         }
@@ -359,6 +376,8 @@ private fun PlayerDetails(
     onToggleLyrics: () -> Unit,
     onOpenTimer: () -> Unit,
     onOpenSpeed: () -> Unit,
+    /** En vertical la lista se abre con la rayita de abajo: no hace falta el botón de la cola. */
+    queueInline: Boolean = false,
 ) {
     val current = state.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -366,13 +385,13 @@ private fun PlayerDetails(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = current?.title.orEmpty(),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = artistOrUnknown(current?.artist.orEmpty()),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -383,9 +402,9 @@ private fun PlayerDetails(
         // Indicador de calidad: "FLAC · 24-bit / 96 kHz · Hi-Res".
         val error = state.error
         val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
-        val conversion = stringResource(R.string.quality_possible_conversion).takeIf { authenticity?.result?.suspicious == true }
+        val conversion = stringResource(PlayerR.string.quality_possible_conversion).takeIf { authenticity?.result?.suspicious == true }
         val caption = if (error != null) errorMessage(error) else joinSubtitle(qualityDescription(track, state.format), conversion)
-        val qualityHint = stringResource(R.string.quality_tap_hint)
+        val qualityHint = stringResource(PlayerR.string.quality_tap_hint)
         Text(
             text = caption.orEmpty(),
             style = MaterialTheme.typography.labelMedium,
@@ -415,12 +434,25 @@ private fun PlayerDetails(
         Spacer(Modifier.height(12.dp))
         // Cola, letra, temporizador y velocidad: botones compactos para que quepan en cualquier ancho.
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            LiquidIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_up_next), onClick = onOpenQueue)
-            LiquidIconButton(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), onClick = onToggleLyrics)
+            if (!queueInline) {
+                LiquidIconButton(
+                    Icons.AutoMirrored.Rounded.QueueMusic,
+                    stringResource(PlayerR.string.player_up_next),
+                    onClick = onOpenQueue,
+                )
+            }
+            LiquidButton(onClick = onToggleLyrics) {
+                Icon(Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(PlayerR.string.player_lyrics),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
             if (!LocalEcoMode.current) VisualizerButton(visualizer)
             LiquidIconButton(
                 icon = if (state.sleepTimer != null) Icons.Rounded.Bedtime else Icons.Outlined.Bedtime,
-                contentDescription = state.sleepTimer?.let { sleepStatus(it) } ?: stringResource(R.string.player_sleep_timer),
+                contentDescription = state.sleepTimer?.let { sleepStatus(it) } ?: stringResource(PlayerR.string.player_sleep_timer),
                 onClick = onOpenTimer,
             )
             LiquidButton(onClick = onOpenSpeed) {
@@ -435,9 +467,9 @@ private fun PlayerDetails(
 private fun FeedbackButtons(feedback: Feedback?, onLike: () -> Unit, onDislike: () -> Unit) {
     IconToggleButton(checked = feedback == Feedback.DISLIKE, onCheckedChange = { onDislike() }) {
         if (feedback == Feedback.DISLIKE) {
-            Icon(Icons.Rounded.ThumbDown, stringResource(R.string.action_dislike))
+            Icon(Icons.Rounded.ThumbDown, stringResource(PlayerR.string.action_dislike))
         } else {
-            Icon(Icons.Outlined.ThumbDown, stringResource(R.string.action_dislike))
+            Icon(Icons.Outlined.ThumbDown, stringResource(PlayerR.string.action_dislike))
         }
     }
     IconToggleButton(checked = feedback == Feedback.LIKE, onCheckedChange = { onLike() }) {
@@ -455,16 +487,16 @@ private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit
     // Mientras se arrastra se muestra la posición del dedo, no la del reproductor.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: progress.fraction
-    val seekLabel = stringResource(R.string.player_seek)
-    MinimalSlider(
-        value = fraction,
-        onValueChange = { dragging = it },
-        onValueChangeFinished = {
+    val seekLabel = stringResource(PlayerR.string.player_seek)
+    SeekLine(
+        fraction = fraction,
+        enabled = progress.durationMs > 0,
+        onDrag = { dragging = it },
+        onDragEnd = {
             dragging?.let { onSeek((it * progress.durationMs).toLong()) }
             dragging = null
         },
-        enabled = progress.durationMs > 0,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel },
+        label = seekLabel,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         val style = MaterialTheme.typography.labelSmall
@@ -500,12 +532,12 @@ private fun Controls(
         IconButton(onClick = onShuffle) {
             Icon(
                 Icons.Rounded.Shuffle,
-                stringResource(if (shuffle) R.string.player_shuffle_on else R.string.player_shuffle_off),
+                stringResource(if (shuffle) PlayerR.string.player_shuffle_on else PlayerR.string.player_shuffle_off),
                 tint = if (shuffle) active else inactive,
             )
         }
         IconButton(onClick = onPrevious, modifier = Modifier.size(CONTROL_SIZE)) {
-            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), Modifier.size(ICON_SIZE))
+            Icon(Icons.Rounded.SkipPrevious, stringResource(PlayerR.string.player_previous), Modifier.size(ICON_SIZE))
         }
         FilledIconButton(
             onClick = onPlayPause,
@@ -517,20 +549,20 @@ private fun Controls(
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.surface) {
                 if (isPlaying) {
-                    Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause), Modifier.size(ICON_SIZE))
+                    Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause), Modifier.size(ICON_SIZE))
                 } else {
-                    Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play), Modifier.size(ICON_SIZE))
+                    Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play), Modifier.size(ICON_SIZE))
                 }
             }
         }
         IconButton(onClick = onNext, enabled = hasNext, modifier = Modifier.size(CONTROL_SIZE)) {
-            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(ICON_SIZE))
+            Icon(Icons.Rounded.SkipNext, stringResource(PlayerR.string.player_next), Modifier.size(ICON_SIZE))
         }
         IconButton(onClick = onRepeat) {
             when (repeat) {
-                RepeatMode.OFF -> Icon(Icons.Rounded.Repeat, stringResource(R.string.player_repeat_off), tint = inactive)
-                RepeatMode.ALL -> Icon(Icons.Rounded.Repeat, stringResource(R.string.player_repeat_all), tint = active)
-                RepeatMode.ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(R.string.player_repeat_one), tint = active)
+                RepeatMode.OFF -> Icon(Icons.Rounded.Repeat, stringResource(PlayerR.string.player_repeat_off), tint = inactive)
+                RepeatMode.ALL -> Icon(Icons.Rounded.Repeat, stringResource(PlayerR.string.player_repeat_all), tint = active)
+                RepeatMode.ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(PlayerR.string.player_repeat_one), tint = active)
             }
         }
     }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_undo">Undo</string>
+    <string name="action_delete_playlist">Delete playlist</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_remove_from_playlist">Remove from playlist</string>
+    <string name="action_add_anyway">Add anyway</string>
+    <string name="action_add_only_new">Add only new ones</string>
+    <string name="playlist_edit">Edit playlist</string>
+    <string name="playlist_deleted">Deleted “%s”</string>
+    <string name="playlist_entry_removed">Removed “%s”</string>
+    <string name="playlist_empty">Empty playlist. Add songs from their ⋮ menu.</string>
+    <string name="playlist_save_to">Save to playlist</string>
+    <string name="playlist_change_cover">Change cover</string>
+    <string name="playlist_remove_cover">Remove cover</string>
+    <string name="playlist_cover_failed">That image could not be used</string>
+    <string name="playlist_duplicates_title">Already in the playlist</string>
+    <plurals name="playlist_added">
+        <item quantity="one">Added %1$d song to “%2$s”</item>
+        <item quantity="other">Added %1$d songs to “%2$s”</item>
+    </plurals>
+    <plurals name="playlist_duplicates_message">
+        <item quantity="one">%1$d song is already in “%2$s”.</item>
+        <item quantity="other">%1$d songs are already in “%2$s”.</item>
+    </plurals>
+    <string name="playlist_export">Export as %1$s</string>
+    <string name="playlist_exported">Playlist exported (%1$d songs)</string>
+    <string name="playlist_export_failed">Couldn\'t save the file</string>
+    <string name="playlist_refresh">Update from the link</string>
+    <string name="playlist_refreshed">Playlist updated: %d new songs</string>
+    <string name="playlist_up_to_date">The playlist was already up to date</string>
+    <string name="playlist_remove_duplicates">Remove duplicates</string>
+    <string name="playlist_duplicates_removed">Removed %d duplicates</string>
+    <string name="playlist_no_duplicates">The playlist has no duplicates</string>
+</resources>

@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.LyricLine
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.LyricsSource
-import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.feature.player.R
 
 /**
  * Letra a pantalla completa (extra "Letras y karaoke" del plan): la línea actual resaltada y centrada,
