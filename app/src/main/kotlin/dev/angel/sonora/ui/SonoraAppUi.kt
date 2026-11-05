@@ -290,6 +290,7 @@ fun SonoraAppUi(
     val backdrop = rememberLayerBackdrop()
     val backgroundBackdrop = rememberLayerBackdrop()
     val playerViewModel: PlayerViewModel = hiltViewModel()
+    NotificationPermissionOnPlay(playerViewModel)
     // Sin vidrio (Modo Eco, Android 11 o menos) la pantalla no se graba: es lo más caro de cada cuadro de desplazamiento.
     val liveGlass = GlassDefaults.liveGlass()
     val density = LocalDensity.current

@@ -1,10 +1,12 @@
 package dev.angel.sonora.core.database
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +69,72 @@ class MigrationTest {
             // El índice de búsqueda sigue funcionando sin acentos.
             db.query("SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH 'neon'").use { assertEquals(1, it.count) }
         }
+    }
+
+    @Test
+    fun `v10 to latest keeps the library untouched`() {
+        helper.createDatabase(path, 10).use { db -> insertLibrary(db) }
+
+        helper.runMigrationsAndValidate(path, SonoraDatabase.VERSION, true, *sonoraMigrations(context)).use { db ->
+            assertEquals(1, db.count("tracks"))
+            assertEquals(1, db.count("playlist_tracks"))
+            assertEquals(1, db.count("feedback"))
+        }
+    }
+
+    /**
+     * La 1.9.1 de otra rama dejó la base en la versión 11 con otro esquema y la app se cerraba al abrir. Aquí la 11
+     * trae una columna que esta línea no tiene, le falta una que sí tiene y una tabla propia: la base se acomoda,
+     * conserva canciones, listas, "Me gusta" y la búsqueda, y la tabla de la otra rama sigue ahí.
+     */
+    @Test
+    fun `a version 11 from another branch opens keeping what both have in common`() {
+        helper.createDatabase(path, 10).use { db ->
+            insertLibrary(db)
+            db.execSQL("ALTER TABLE tracks ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE playlists DROP COLUMN sourceUrl")
+            db.execSQL("CREATE TABLE quick_access_pins (id TEXT NOT NULL PRIMARY KEY, position INTEGER NOT NULL)")
+            db.execSQL("INSERT INTO quick_access_pins VALUES ('UC123', 0)")
+            db.execSQL("UPDATE room_master_table SET identity_hash = 'otra-rama'")
+            db.execSQL("PRAGMA user_version = 11")
+        }
+
+        // Sin revisar tablas sobrantes: la de la otra rama se conserva a propósito.
+        helper.runMigrationsAndValidate(path, SonoraDatabase.VERSION, false, *sonoraMigrations(context)).use { db ->
+            assertEquals(1, db.count("tracks"))
+            assertEquals(1, db.count("playlist_tracks"))
+            assertEquals(1, db.count("feedback"))
+            assertEquals(1, db.count("quick_access_pins"))
+            db.query("SELECT name, sourceUrl FROM playlists").use {
+                it.moveToFirst()
+                assertEquals("Favoritas", it.getString(0))
+                assertTrue(it.isNull(1))
+            }
+            db.query("SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH 'neon'").use { assertEquals(1, it.count) }
+        }
+    }
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun insertLibrary(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            INSERT INTO tracks (id, source, sourceId, uri, title, artist, album, albumId, durationMs, trackNumber, year,
+                genre, folder, mimeType, bitrateKbps, sampleRateHz, bitDepth, sizeBytes, artworkUri, dateAdded)
+            VALUES (1, 'local', '42', 'content://media/external/audio/media/42', 'Luz de neón', 'Faros', 'Faros', 7,
+                200000, 1, 2024, 'Rock', 'Music/', 'audio/flac', 900, 96000, 24, 1000, NULL, 0)
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "INSERT INTO playlists (id, name, description, coverUri, createdAt, updatedAt) VALUES (1, 'Favoritas', '', NULL, 0, 0)",
+        )
+        db.execSQL("INSERT INTO playlist_tracks (entryId, playlistId, trackId, position, addedAt) VALUES (1, 1, 1, 1.0, 0)")
+        db.execSQL("INSERT INTO feedback (trackId, type, at) VALUES (1, 'LIKE', 0)")
+    }
+
+    private fun SupportSQLiteDatabase.count(table: String) = query("SELECT COUNT(*) FROM $table").use {
+        it.moveToFirst()
+        it.getInt(0)
     }
 
     private companion object {

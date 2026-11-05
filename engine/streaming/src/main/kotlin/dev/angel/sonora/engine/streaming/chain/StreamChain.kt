@@ -58,6 +58,7 @@ class StreamChain @Inject constructor(
     private val network: NetworkStatus,
     private val policy: SourcePolicySource,
     @StreamingScope private val scope: CoroutineScope,
+    private val probe: StreamProbe,
 ) : StreamResolver {
 
     private val providers: Map<ProviderId, SourceProvider> = providers.associateBy { it.id }
@@ -241,11 +242,15 @@ class StreamChain @Inject constructor(
         }
     }
 
-    /** Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. */
+    /**
+     * Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. En los planes B y
+     * C se comprueba además que la mejor responda ([StreamProbe]): si YouTube la rechaza, el plan falla aquí.
+     */
     private suspend fun safeResolve(provider: SourceProvider, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate> =
         provider.resolve(track)
             .filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
             .ifEmpty { throw DisallowedUrlException() }
+            .also { if (provider.id in StreamProbe.PROBED) probe.check(it.first()) }
 
     private fun providersFor(source: TrackSource, current: StreamingSettings): List<SourceProvider> =
         providers.values.filter { it.id.source == source && it.isEnabled(current) && policy.current.allowsProvider(it.id) }

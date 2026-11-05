@@ -48,11 +48,12 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         ArtworkOverrideEntity::class,
         VideoHistoryEntity::class,
     ],
-    version = 10,
+    version = SonoraDatabase.VERSION,
     exportSchema = true,
     // v2 (streaming), v3 (letras), v4 (recomendador), v5 (puntos de Automix), v6 (carátulas encontradas), v7 (orden
     // de "Me gusta"), v8 (nombre original de las canciones reconocidas), v9 (enlace de las listas importadas) y v10
-    // (historial de videos) solo agregan tablas o columnas opcionales, así que Room genera las migraciones.
+    // (historial de videos) solo agregan tablas o columnas opcionales, así que Room genera las migraciones. La 12 es
+    // igual a la 10 y salta la 11, que usó otra rama; esas y la 11 están en sonoraMigrations().
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -76,5 +77,6 @@ abstract class SonoraDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "sonora.db"
+        const val VERSION = 12
     }
 }

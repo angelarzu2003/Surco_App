@@ -17,6 +17,7 @@ import dev.angel.sonora.core.testing.FakeNetworkStatus
 import dev.angel.sonora.core.testing.FakeProviderHealthStore
 import dev.angel.sonora.core.testing.FakeRemoteTrackRepository
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.File
 import java.io.IOException
@@ -53,6 +54,14 @@ class StreamChainTest {
     private val piped = FakeProvider(ProviderId.INNERTUBE)
     private val audius = FakeProvider(ProviderId.AUDIUS)
 
+    /** Planes cuya dirección de audio "YouTube" rechaza al comprobarla. */
+    private val rejected = mutableSetOf<ProviderId>()
+    private val probed = mutableListOf<ProviderId>()
+    private val probe = StreamProbe { candidate ->
+        probed += candidate.provider
+        if (candidate.provider in rejected) throw HttpStatusException(403, "rechazada")
+    }
+
     private val song = RemoteTrack(TrackSource.YOUTUBE, "dQw4w9WgXcQ", "Luz de neón", "Faros", durationMs = 200_000)
 
     private fun TestScope.chain(policy: SourcePolicySource = OpenSourcePolicy) = StreamChain(
@@ -67,9 +76,23 @@ class StreamChainTest {
         network = network,
         policy = policy,
         scope = backgroundScope,
+        probe = probe,
     )
 
     private suspend fun saveSong() = remoteTracks.upsert(listOf(song)).single()
+
+    @Test
+    fun `an address of plan B that youtube rejects is a failure and plan C answers`() = runTest {
+        saveSong()
+        newPipe.fail = true
+        rejected += ProviderId.YTDLP
+        val resolved = chain().resolve(song.source, song.sourceId)
+
+        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
+        assertEquals("HTTP 403", healthStore.events.value.last { it.provider == ProviderId.YTDLP }.error)
+        // El A no se comprueba: sus direcciones se piden con POST y un GET normal las rechazaría.
+        assertEquals(listOf(ProviderId.YTDLP, ProviderId.INNERTUBE), probed)
+    }
 
     @Test
     fun `plan A failing falls through to plan B and records the failure`() = runTest {

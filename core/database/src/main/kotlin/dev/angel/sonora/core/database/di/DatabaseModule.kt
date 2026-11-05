@@ -18,6 +18,7 @@ import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.dao.VideoHistoryDao
+import dev.angel.sonora.core.database.sonoraMigrations
 import dev.angel.sonora.core.security.AeadProvider
 import dev.angel.sonora.core.security.PassphraseVault
 import java.io.File
@@ -51,6 +52,7 @@ object DatabaseModule {
         }
         return Room.databaseBuilder(context, SonoraDatabase::class.java, SonoraDatabase.NAME)
             .openHelperFactory(factory)
+            .addMigrations(*sonoraMigrations(context))
             .build()
     }
 

@@ -27,9 +27,11 @@ import dev.angel.sonora.engine.streaming.catalog.DefaultOnlineCatalog
 import dev.angel.sonora.engine.streaming.catalog.DefaultQualityOptionsFinder
 import dev.angel.sonora.engine.streaming.chain.Clock
 import dev.angel.sonora.engine.streaming.chain.DefaultProviderDiagnostics
+import dev.angel.sonora.engine.streaming.chain.HttpStreamProbe
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
+import dev.angel.sonora.engine.streaming.chain.StreamProbe
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
 import dev.angel.sonora.engine.streaming.lyrics.LrcLibLyricsRepository
@@ -94,6 +96,9 @@ abstract class StreamingBindings {
 
     @Binds
     abstract fun resolver(impl: StreamChain): StreamResolver
+
+    @Binds
+    abstract fun streamProbe(impl: HttpStreamProbe): StreamProbe
 
     @Binds
     abstract fun catalog(impl: DefaultOnlineCatalog): OnlineCatalog

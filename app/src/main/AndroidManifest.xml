@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <!-- Streaming y descargas (Audius, Jamendo, YouTube); solo HTTPS, ver network_security_config. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Controles de la música en la notificación (Android 13+; se pide al empezar a sonar). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- "Actualizar": instalar la versión nueva de Sonora que se descargó (Android pide permiso la primera vez). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
