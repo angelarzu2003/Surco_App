@@ -109,7 +109,7 @@ class DefaultArtworkFixer @Inject constructor(
                 search.identify(SongQuery(track.title, track.artist, track.album, track.durationMs))
                     ?: sound.identify(sourceId, track.durationMs)
                 )
-                ?.let { it to download(it.artworkUrl) }
+                ?.let { match -> bestArtwork(match)?.let { match to it } }
         } catch (e: CancellationException) {
             throw e
         } catch (
@@ -218,11 +218,12 @@ class DefaultArtworkFixer @Inject constructor(
         val album = track.album.takeIf { hasRealAlbum(track) }.orEmpty()
         val match = search.identify(SongQuery(track.title, track.artist, album, track.durationMs))
             ?: sound.identify(track.sourceId, track.durationMs)
-        if (match != null) {
-            val artwork = download(match.artworkUrl)
-            if (albumKey != null) byAlbum[albumKey] = artwork
+        // Reconocida pero solo con miniaturas: como si no se hubiera encontrado (queda su imagen o la de Sonora).
+        val cover = match?.let { bestArtwork(it) }
+        if (match != null && cover != null) {
+            if (albumKey != null) byAlbum[albumKey] = cover
             // Con etiquetas de verdad y un nombre limpio se respeta el que puso el usuario; si no, el del catálogo.
-            linkFound(track.sourceId, artwork, match.takeIf { track.artist.isBlank() || it.renameSuggested })
+            linkFound(track.sourceId, cover, match.takeIf { track.artist.isBlank() || it.renameSuggested })
             return Outcome.FOUND
         }
         val embedded = probe.embeddedArtwork(track.uri)
@@ -254,6 +255,9 @@ class DefaultArtworkFixer @Inject constructor(
     private fun ArtworkTarget.displayName(): String = if (artist.isBlank()) title else "$artist · $title"
 
     private suspend fun download(url: String): String = store.save(url, search.download(url))
+
+    /** La mejor portada que haya (HD si algún catálogo la tiene), ya guardada; null si solo hay miniaturas. */
+    private suspend fun bestArtwork(match: SongMatch): String? = search.bestArtwork(match)?.let { store.save(match.artworkUrl, it) }
 
     /** Liga la carátula encontrada y, con [rename], el nombre original. */
     private suspend fun linkFound(sourceId: String, artwork: String, rename: SongMatch?) {

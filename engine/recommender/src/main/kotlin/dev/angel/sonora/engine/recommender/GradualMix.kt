@@ -2,44 +2,40 @@ package dev.angel.sonora.engine.recommender
 
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Recommendation
-import kotlin.math.ceil
 
 /**
- * "Selecciones rápidas" cambia poco a poco. Antes cada 5 escuchas se rehacía de cero con lo último que sonó, así que
- * oír 3 canciones de otro estilo cambiaba todo el feed de género y de artistas. Ahora se conserva la mayor parte de lo
- * anterior (lo que ya demostró ser tu gusto) y solo una parte entra nueva; lo que ya escuchaste desde la última vez o
- * ya no se puede recomendar sale primero, para no repetir.
+ * "Selecciones rápidas" cambia poco a poco: en cada actualización entran como mucho [MAX_CHANGES] canciones nuevas y
+ * cada una ocupa el lugar de la que sale, así que el resto se queda donde estaba. Salen primero las que ya escuchaste
+ * desde la última vez y luego las que ya no están entre lo que se calculó ahora (el gusto se movió), empezando por las
+ * de abajo. Lo que ya no se puede recomendar (No me gusta, ya está en el teléfono, no es música) sale siempre, aunque
+ * pase de [MAX_CHANGES].
  */
 internal object GradualMix {
-    /** Lo que entra nuevo en cada actualización, como máximo (si sobra lugar, entra más para no dejar huecos). */
-    const val MAX_NEW_SHARE = 0.3f
+    /** Canciones que cambian, como máximo, en cada actualización. */
+    const val MAX_CHANGES = 2
 
     /**
-     * [previous] lo que se mostraba; [fresh] lo que se calculó ahora (mejor primero); [stillGood] dice si algo de antes
-     * se puede seguir mostrando (no se escuchó desde la última vez, no se rechazó, sigue siendo música).
+     * [previous] lo que se mostraba; [fresh] lo que se calculó ahora (mejor primero); [usable] dice si algo de antes se
+     * puede seguir mostrando; [heard] si ya se escuchó desde la última vez.
      */
-    fun blend(previous: Mix?, fresh: Mix?, stillGood: (Recommendation) -> Boolean): Mix? {
+    fun blend(previous: Mix?, fresh: Mix?, usable: (Recommendation) -> Boolean, heard: (Recommendation) -> Boolean = { false }): Mix? {
         if (previous == null || fresh == null || previous.items.isEmpty()) return fresh
-        val size = fresh.items.size.coerceAtLeast(previous.items.size)
-        val maxNew = ceil(size * MAX_NEW_SHARE).toInt()
-        val kept = previous.items.filter(stillGood).distinctBy { it.track.id }.take(size - minOf(maxNew, fresh.items.size))
-        val keptIds = kept.mapTo(HashSet()) { it.track.id }
-        val added = fresh.items.filterNot { it.track.id in keptIds }.take(size - kept.size)
-        // Lo nuevo se reparte entre lo que se queda en vez de ir todo junto al principio o al final.
-        return fresh.copy(items = interleave(kept, added))
-    }
+        val slots: MutableList<Recommendation?> = previous.items.distinctBy { it.track.id }.map { it.takeIf(usable) }.toMutableList()
+        val present = slots.filterNotNull().mapTo(HashSet()) { it.track.id }
+        val candidates = ArrayDeque(fresh.items.filterNot { it.track.id in present }.distinctBy { it.track.id })
+        val freshIds = fresh.items.mapTo(HashSet()) { it.track.id }
 
-    private fun interleave(kept: List<Recommendation>, added: List<Recommendation>): List<Recommendation> {
-        if (added.isEmpty()) return kept
-        if (kept.isEmpty()) return added
-        val every = (kept.size + added.size) / added.size
-        val result = ArrayList<Recommendation>(kept.size + added.size)
-        val newOnes = added.iterator()
-        kept.forEachIndexed { index, item ->
-            if (index % every == every - 1 && newOnes.hasNext()) result += newOnes.next()
-            result += item
-        }
-        newOnes.forEachRemaining { result += it }
-        return result
+        // Lo que ya no sirve deja su lugar (aunque no haya con qué llenarlo).
+        slots.indices.filter { slots[it] == null }.forEach { index -> slots[index] = candidates.removeFirstOrNull() }
+        // Hasta MAX_CHANGES más: lo escuchado primero, luego lo que ya no se calculó; de abajo hacia arriba.
+        slots.indices
+            .filter { index -> slots[index]?.let { heard(it) || it.track.id !in freshIds } == true }
+            .sortedWith(compareByDescending<Int> { heard(slots[it]!!) }.thenByDescending { it })
+            .take(minOf(MAX_CHANGES, candidates.size))
+            .sorted()
+            .forEach { index -> slots[index] = candidates.removeFirst() }
+        // Si ahora caben más que antes, se completan los huecos al final.
+        val kept = slots.filterNotNull()
+        return fresh.copy(items = kept + candidates.take((fresh.items.size - kept.size).coerceAtLeast(0)))
     }
 }

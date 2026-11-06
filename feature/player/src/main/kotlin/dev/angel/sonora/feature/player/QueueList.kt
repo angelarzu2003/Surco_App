@@ -94,7 +94,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * "A continuación" dentro de [QueuePanel] (sube desde abajo siguiendo al dedo): de dónde viene la cola, Guardar lo de
- * internet en una lista, el mix infinito, los filtros Todo / Música conocida / Por descubrir y la lista. Con
+ * internet en una lista, el mix infinito, los filtros Todo / Música popular / Por descubrir y la lista. Con
  * [nestedScroll] la lista le pasa al panel lo que no usa (bajar estando ya en la primera canción lo cierra).
  */
 @Composable
@@ -170,7 +170,7 @@ internal fun QueueList(
 }
 
 /**
- * "Música conocida" y "Música por descubrir": en línea y del mismo género que la cola. Al acercarse al final se pide la siguiente página;
+ * "Música popular" y "Música por descubrir": en línea y del mismo género que la cola. Al acercarse al final se pide la siguiente página;
  * tocar una la pone a sonar ya, sin quitar la lista que se estaba escuchando. "+" la agrega al final de la cola.
  */
 @Composable
@@ -277,7 +277,7 @@ internal fun QueueRows(
     onRemove: (Int) -> Unit,
     rowColor: Color,
     modifier: Modifier = Modifier,
-    /** Solo estas canciones (filtro "Música conocida" / "Por descubrir"); null muestra todas. */
+    /** Solo estas canciones (filtro "Música popular" / "Por descubrir"); null muestra todas. */
     visible: Set<TrackId>? = null,
     nestedScroll: NestedScrollConnection? = null,
 ) {

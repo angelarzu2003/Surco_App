@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.recommendation.GenreDiscovery
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.PopularTracksSource
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import java.util.concurrent.ConcurrentHashMap
@@ -17,23 +18,23 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Lo del mismo género que la cola, en línea:
- * - Lo principal: lo que YouTube relaciona con canciones de la cola ("a continuación"). Es lo que mejor sigue un
- *   estilo de nicho (anime, J-Pop, K-Pop, vocaloid…) que no tiene género en Explorar ni datos en ListenBrainz. Cada
- *   página parte de otras canciones de la cola, así que al bajar cambia sin salirse del estilo.
- * - Los artistas parecidos a los de la cola (ListenBrainz), solo con canciones de esos artistas.
- * - Una búsqueda del género solo si las etiquetas dicen claramente uno de Explorar (y no uno de nicho: "J-Pop" no es
- *   "pop hits"; antes eso traía pop cualquiera a una lista de anime).
+ * Lo del mismo estilo que la cola, en línea:
+ * - "Música popular": lo más escuchado (millones de reproducciones) del género o estilo de la cola, de sus artistas y
+ *   de artistas parecidos, de más a menos vistas, como "Lo más popular" de YouTube Music.
+ * - "Por descubrir": lo que YouTube relaciona con canciones de la cola ("a continuación") y canciones menos conocidas
+ *   de artistas parecidos, pero solo lo cercano ([closest]): lo que YouTube pone al principio, lo que sale de varias
+ *   canciones de la cola o es de un artista de la cola o parecido. Lo demás (lo que YouTube pone al final, que ya se
+ *   va a otro estilo) se descarta. Sin búsquedas genéricas del género ni tendencias, que traían cosas lejanas.
  */
 @Singleton
 class DefaultGenreDiscovery @Inject internal constructor(
     private val catalog: OnlineCatalog,
     private val similarArtists: SimilarArtistsSource,
     private val relatedTracks: Set<@JvmSuppressWildcards RelatedTracksSource>,
+    private val popularTracks: Set<@JvmSuppressWildcards PopularTracksSource>,
     private val config: RecommenderConfig,
 ) : GenreDiscovery {
 
@@ -41,52 +42,54 @@ class DefaultGenreDiscovery @Inject internal constructor(
 
     override suspend fun page(seeds: List<Track>, page: Int, popular: Boolean): List<Track> {
         if (seeds.isEmpty()) return emptyList()
-        val genre = dominantGenre(seeds)
-        val found = (if (popular) popularPage(seeds, genre, page) else randomPage(seeds, genre, page)) ?: return emptyList()
+        val found = (if (popular) popularPage(seeds, dominantGenre(seeds), page) else randomPage(seeds, page)) ?: return emptyList()
         val known = seeds.mapTo(HashSet()) { SongIdentity.key(it) }
+        // Cada página ya viene en su orden: las populares de más a menos vistas; las otras, de la más a la menos cercana.
         val wanted = found
             .filter { Recommendable.allows(it.title, it.durationMs, config, it.artist) }
             .filterNot { SongIdentity.key(it.title, it.artist) in known }
             .distinctBy { SongIdentity.key(it.title, it.artist) }
-            // Las populares van en el orden de la plataforma (lo más escuchado primero); las otras, mezcladas.
-            .let { if (popular) it else it.shuffled(Random(page)) }
         return if (wanted.isEmpty()) emptyList() else guarded { catalog.save(wanted) }.filter { it.isRemote }
     }
 
     /**
-     * "Música conocida": los primeros resultados (los más escuchados) de los artistas de la cola, de sus parecidos y,
-     * con un género claro, de sus éxitos. null = ya no hay más.
+     * "Música popular": lo más escuchado del género (o del estilo de nicho: anime, J-Pop…) intercalado con los éxitos de
+     * los artistas de la cola y de sus parecidos. Se queda con lo que pasa del millón de reproducciones; si casi nada
+     * llega (un estilo pequeño), con lo que pasa de [MIN_POPULAR_VIEWS]. null = ya no hay más.
      */
     private suspend fun popularPage(seeds: List<Track>, genre: ExploreGenre?, page: Int): List<RemoteTrack>? {
         val artists = topArtists(seeds)
         val related = relatedArtists(artists)
-        val genreQueries = genre?.let { g -> HIT_VARIANTS.map { Query.Genre("${Genres.searchQuery(g)} $it".trim()) } }.orEmpty()
-        val queries = interleave((artists + related).map { Query.Artist(it) }, genreQueries)
+        val style = genre?.let { Genres.searchQuery(it) } ?: nicheStyle(seeds)
+        val styleQueries = style?.let { s -> HIT_VARIANTS.map { Query.Genre("$s $it".trim()) } }.orEmpty()
+        val queries = interleave(styleQueries, (artists + related).map { Query.Artist(it) })
             .drop(page * POPULAR_QUERIES_PER_PAGE)
             .take(POPULAR_QUERIES_PER_PAGE)
         if (queries.isEmpty()) return null
-        return coroutineScope {
-            queries.map { query -> async { guarded { strict(query).take(if (query is Query.Artist) TOP_HITS else GENRE_HITS) } } }
-                .awaitAll()
-                .flatten()
-        }
+        val found = coroutineScope { queries.map { query -> async { mostPlayed(query) } }.awaitAll().flatten() }
+        return mostViewed(found)
     }
 
-    /**
-     * "Por descubrir": lo que la plataforma relaciona con otras canciones de la cola en cada página, más canciones
-     * menos conocidas de artistas parecidos (sin sus primeros éxitos, que van en "Música conocida"). null = ya no hay más.
-     */
-    private suspend fun randomPage(seeds: List<Track>, genre: ExploreGenre?, page: Int): List<RemoteTrack>? {
+    /** Lo más escuchado de una búsqueda con sus vistas; sin una fuente que las dé, los primeros resultados. */
+    private suspend fun mostPlayed(query: Query): List<RemoteTrack> {
+        val ranked = popularTracks.flatMap { source -> guarded { source.popular(query.text, POPULAR_PER_QUERY) } }
+            .filter { query !is Query.Artist || query.matches(it) }
+        return ranked.ifEmpty { guarded { strict(query) } }.take(if (query is Query.Artist) TOP_HITS else GENRE_HITS)
+    }
+
+    /** "Por descubrir": lo cercano a la cola ([closest]). null = ya no hay más. */
+    private suspend fun randomPage(seeds: List<Track>, page: Int): List<RemoteTrack>? {
         val starts = seedsForPage(seeds, page)
-        val queries = plan(seeds, genre).drop(page * QUERIES_PER_PAGE).take(QUERIES_PER_PAGE)
-        val trending = if (page == 0 && genre != null) trendingFor(genre) else emptyList()
-        if (starts.isEmpty() && queries.isEmpty() && trending.isEmpty()) return null
+        val artists = topArtists(seeds)
+        val similar = relatedArtists(artists)
+        val deepCutArtists = similar.ifEmpty { artists }.drop(page * QUERIES_PER_PAGE).take(QUERIES_PER_PAGE)
+        if (starts.isEmpty() && deepCutArtists.isEmpty()) return null
         return coroutineScope {
             val related = starts.map { seed -> async { relatedOf(seed) } }
-            val deepCuts = queries.map { query ->
-                async { guarded { strict(query).let { if (query is Query.Artist) it.drop(TOP_HITS) else it } } }
-            }
-            related.awaitAll().flatten() + deepCuts.awaitAll().flatten() + trending
+            // Sin sus primeros éxitos, que van en "Música popular".
+            val deepCuts = deepCutArtists.map { name -> async { guarded { strict(Query.Artist(name)).drop(TOP_HITS) } } }
+            val near = artists.toSet() + similar.map { SongIdentity.artist(it) }
+            closest(related.awaitAll(), deepCuts.awaitAll().flatten(), near, Random(page + seeds.size))
         }
     }
 
@@ -105,21 +108,13 @@ class DefaultGenreDiscovery @Inject internal constructor(
         val results = catalog.search(query.text).bySource
         return when (query) {
             is Query.Genre -> results[TrackSource.YOUTUBE].orEmpty()
-            is Query.Artist -> results.values.flatten().filter { SongIdentity.artist(query.name) in SongIdentity.artists(it.artist) }
+            is Query.Artist -> results.values.flatten().filter { query.matches(it) }
         }
     }
 
     /** Lo que la plataforma sugiere después de [seed] (todas las fuentes que haya; hoy, YouTube). */
     private suspend fun relatedOf(seed: Track): List<RemoteTrack> =
         relatedTracks.flatMap { source -> guarded { source.relatedTo(seed, RELATED_TRACKS) } }
-
-    /** Búsquedas en orden: el género (con variantes) intercalado con los artistas parecidos. */
-    private suspend fun plan(seeds: List<Track>, genre: ExploreGenre?): List<Query> {
-        val artists = topArtists(seeds)
-        val related = relatedArtists(artists)
-        val genreQueries = genre?.let { g -> VARIANTS.map { Query.Genre("${Genres.searchQuery(g)} $it".trim()) } }.orEmpty()
-        return interleave(genreQueries, related.ifEmpty { artists }.map { Query.Artist(it) })
-    }
 
     internal sealed interface Query {
         val text: String
@@ -128,19 +123,14 @@ class DefaultGenreDiscovery @Inject internal constructor(
 
         data class Artist(val name: String) : Query {
             override val text: String get() = name
+
+            fun matches(track: RemoteTrack): Boolean = SongIdentity.artist(name) in SongIdentity.artists(track.artist)
         }
     }
 
     private suspend fun relatedTo(artist: String): List<String> = relatedCache[artist] ?: guarded {
         similarArtists.similarTo(artist, RELATED_PER_ARTIST)
     }.also { if (it.isNotEmpty()) relatedCache[artist] = it }
-
-    private suspend fun trendingFor(genre: ExploreGenre): List<RemoteTrack> {
-        val available = guarded { catalog.availableSources.first().toList() }
-        // Solo Jamendo: sus tendencias por género sí son de ese género; las de Audius mezclan de todo (y hasta radio).
-        val sources = available.filter { it == TrackSource.JAMENDO }
-        return sources.flatMap { source -> guarded { catalog.trending(source, genre) } }
-    }
 
     private suspend fun <T> guarded(block: suspend () -> List<T>): List<T> = try {
         withTimeoutOrNull(QUERY_TIMEOUT_MS) { block() }.orEmpty()
@@ -154,24 +144,38 @@ class DefaultGenreDiscovery @Inject internal constructor(
     }
 
     internal companion object {
-        const val QUERIES_PER_PAGE = 1
+        const val QUERIES_PER_PAGE = 2
         const val POPULAR_QUERIES_PER_PAGE = 3
 
         /** Cuántas de cada artista cuentan como "sus éxitos" (los primeros resultados de la plataforma). */
-        const val TOP_HITS = 4
-        const val GENRE_HITS = 10
+        const val TOP_HITS = 5
+        const val GENRE_HITS = 12
+        const val POPULAR_PER_QUERY = 20
+
+        /** "Música popular": lo que pasa del millón; si casi nada llega, lo que pasa de cien mil. */
+        const val MILLION = 1_000_000L
+        const val MIN_POPULAR_VIEWS = 100_000L
+        const val MIN_HITS_PER_PAGE = 6
 
         private val HIT_VARIANTS = listOf("", "top", "greatest hits")
-        const val SEEDS_PER_PAGE = 2
-        const val RELATED_TRACKS = 15
+        const val SEEDS_PER_PAGE = 3
+        const val RELATED_TRACKS = 20
         const val SEED_ARTISTS = 4
         const val RELATED_PER_ARTIST = 8
         const val QUERY_TIMEOUT_MS = 12_000L
         private const val MAJORITY_NUM = 2
         private const val MAJORITY_DEN = 5
 
-        /** Para que cada página de un mismo género traiga canciones distintas. */
-        private val VARIANTS = listOf("", "mix", "best songs", "new", "classics", "deep cuts", "playlist", "favorites")
+        /** Qué tan cerca está una sugerencia de "Por descubrir"; por debajo de [MIN_CLOSENESS] no entra. */
+        private const val PER_SEED = 2
+        private const val AMONG_FIRST = 1
+        private const val NEAR_ARTIST = 2
+        private const val DEEP_CUT = 2
+        const val MIN_CLOSENESS = 3
+
+        /** Las primeras de "a continuación" son las que más se parecen; después YouTube se va a otros estilos. */
+        const val FIRST_RELATED = 6
+        const val MAX_PER_ARTIST = 3
 
         /** Los artistas que más se repiten en la cola (en minúsculas). */
         fun topArtists(seeds: List<Track>): List<String> = seeds
@@ -208,6 +212,66 @@ class DefaultGenreDiscovery @Inject internal constructor(
             if (classified.isEmpty()) return null
             val (genre, count) = classified.groupingBy { it }.eachCount().maxBy { it.value }
             return genre.takeIf { count * MAJORITY_DEN >= classified.size * MAJORITY_NUM }
+        }
+
+        /** El estilo de nicho de la cola ("anime", "k-pop"…) si es el 40 % de las etiquetas o más; si no, null. */
+        fun nicheStyle(seeds: List<Track>): String? {
+            val tagged = seeds.mapNotNull { it.genre?.takeIf(String::isNotBlank) }
+            val styles = tagged.mapNotNull { NICHE.find(it)?.value?.lowercase() }
+            if (styles.isEmpty() || styles.size * MAJORITY_DEN < tagged.size * MAJORITY_NUM) return null
+            return styles.groupingBy { it }.eachCount().maxBy { it.value }.key
+        }
+
+        /** De más a menos vistas, solo lo que pasa del millón (o, si casi nada llega, de [MIN_POPULAR_VIEWS]). */
+        fun mostViewed(found: List<RemoteTrack>): List<RemoteTrack> {
+            val hits = found.filter { (it.views ?: 0) >= MILLION }
+            // Sin vistas (otra fuente) o un estilo pequeño: lo que más se acerque, para que la página no quede vacía.
+            val chosen = if (hits.size >= MIN_HITS_PER_PAGE) {
+                hits
+            } else {
+                found.filter { (it.views ?: MIN_POPULAR_VIEWS) >= MIN_POPULAR_VIEWS }.ifEmpty { found }
+            }
+            return chosen.sortedByDescending { it.views ?: 0 }
+        }
+
+        /**
+         * "Por descubrir" solo con lo cercano. Puntos: por cada canción de la cola que la sugiere ([PER_SEED]), si está
+         * entre las primeras [FIRST_RELATED] de "a continuación" ([AMONG_FIRST]), si es de un artista de la cola o
+         * parecido ([NEAR_ARTIST]) y si es una canción menos conocida de un artista parecido ([DEEP_CUT]). Entra lo que
+         * llega a [MIN_CLOSENESS], de la más a la menos cercana y como mucho [MAX_PER_ARTIST] por artista.
+         */
+        fun closest(
+            related: List<List<RemoteTrack>>,
+            deepCuts: List<RemoteTrack>,
+            nearArtists: Set<String>,
+            random: Random,
+        ): List<RemoteTrack> {
+            val tracks = LinkedHashMap<String, RemoteTrack>()
+            val score = HashMap<String, Int>()
+            fun add(track: RemoteTrack, points: Int) {
+                val key = SongIdentity.key(track.title, track.artist)
+                tracks.putIfAbsent(key, track)
+                score[key] = (score[key] ?: 0) + points
+            }
+            related.forEach { list ->
+                list.distinctBy { SongIdentity.key(it.title, it.artist) }
+                    .forEachIndexed { position, track -> add(track, PER_SEED + if (position < FIRST_RELATED) AMONG_FIRST else 0) }
+            }
+            deepCuts.forEach { add(it, DEEP_CUT) }
+            tracks.forEach { (key, track) ->
+                if (SongIdentity.artists(track.artist).any { it in nearArtists }) score[key] = score.getValue(key) + NEAR_ARTIST
+            }
+            // Entre las igual de cercanas, un orden al azar (fijo por página) para que no salga siempre lo mismo.
+            val tieBreak = tracks.keys.shuffled(random).withIndex().associate { (index, key) -> key to index }
+            val perArtist = HashMap<String, Int>()
+            return tracks.keys
+                .filter { score.getValue(it) >= MIN_CLOSENESS }
+                .sortedWith(compareByDescending<String> { score.getValue(it) }.thenBy { tieBreak.getValue(it) })
+                .map { tracks.getValue(it) }
+                .filter { track ->
+                    val artist = SongIdentity.artist(track.artist)
+                    (perArtist.merge(artist, 1, Int::plus) ?: 0) <= MAX_PER_ARTIST
+                }
         }
 
         fun <T> interleave(a: List<T>, b: List<T>): List<T> = buildList {

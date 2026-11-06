@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.2-exp` (versionCode 202). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.6-exp` (versionCode 206). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -257,6 +257,39 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - **Saltos**: una canción saltada 2 veces al principio y nunca escuchada completa cuenta como "No me gusta"
   (`Signals.skippedOften`).
 - Pendiente de esta línea: "Estrenos" (New Release Mix) no se hizo: los catálogos no dan fecha de lanzamiento fiable.
+
+### 2.0.6 (experimental): cola más cercana, Música popular y Selecciones rápidas sin cambios bruscos
+
+- **"Por descubrir" más cercano** (`DefaultGenreDiscovery.closest`): seguían saliendo cosas lejanas. Venían de las
+  búsquedas genéricas del género ("pop new", "pop favorites"), de las tendencias de Jamendo y del final de "a
+  continuación" de YouTube, donde ya cambia de estilo. Ahora:
+  - se quitaron las búsquedas genéricas y las tendencias;
+  - cada página parte de 3 canciones de la cola (antes 2) y cada sugerencia suma puntos: +2 por cada canción de la
+    cola que la sugiere, +1 si está entre las 6 primeras de "a continuación", +2 si es de un artista de la cola o
+    parecido (ListenBrainz), +2 si es una canción menos conocida de un artista parecido;
+  - entra solo lo que llega a 3 puntos, de la más a la menos cercana, máximo 3 por artista en cada página.
+- **"Música conocida" ahora es "Música popular"** y trae lo más visto: la búsqueda de "canciones" de YouTube Music no
+  dice reproducciones, la de videos musicales sí. `NewPipePopularTracks` (`engine/youtube`, interfaz
+  `PopularTracksSource`) busca ahí y ordena por vistas (`RemoteTrack.views`, no se guarda en la base). Búsquedas: el
+  género (o el estilo de nicho de las etiquetas: "anime", "k-pop"…, `nicheStyle`) intercalado con tus artistas y los
+  parecidos. Se queda con lo que pasa del millón; si en una página casi nada llega (estilo pequeño), con lo que pasa
+  de 100 mil (`mostViewed`).
+- **Selecciones rápidas cambian 1 o 2 canciones** (`GradualMix`): antes entraba hasta un 30 % nuevo y todo lo que
+  habías escuchado salía de golpe. Ahora en cada actualización cambian como mucho 2, cada nueva en el lugar de la que
+  sale (el resto no se mueve). Salen primero las que ya escuchaste y luego las que el gusto dejó atrás, de abajo hacia
+  arriba; lo que diste "No me gusta" o ya no es música sale siempre. Elegir gustos u olvidar tus datos lo rehace de cero.
+- Pruebas en `GenreDiscoveryTest` y `GradualMixTest`.
+- **Carátulas de la música local tardaban muchísimo** (venía de la 2.0.4, "solo HD"): una portada de menos de 600 px
+  lanzaba un error que `DefaultArtworkFixer` tomaba como falla de red. La canción no quedaba resuelta (se volvía a
+  buscar en cada recorrido), diez seguidas pausaban la búsqueda y Android la reintentaba cada vez más tarde; en
+  "Buscar carátula" de una canción salía "sin conexión". Además no se probaba otra portada, y las miniaturas de
+  `i.ytimg.com` (480×360) casi siempre se rechazaban. Ahora (`OnlineArtworkSearch.bestArtwork`):
+  - se prefiere HD sin exigirlo: si la del catálogo que la reconoció es chica, se busca la misma canción (mismo título
+    y artista) en Deezer, iTunes y YouTube Music y se queda la primera HD; si ninguna, la más grande;
+  - solo se descarta una miniatura de menos de 300 px, y en ese caso la canción queda como "no encontrada" (su imagen
+    o la de Sonora), no como falla de red;
+  - se piden a 1000 px en vez de 1200 (iTunes y YouTube Music; Deezer `cover_xl` ya es 1000): ~30 % menos peso.
+  - Prueba en `DefaultArtworkFixerTest` (12 canciones solo con miniaturas: termina sin pausar y no se vuelven a buscar).
 
 ## Pendiente
 

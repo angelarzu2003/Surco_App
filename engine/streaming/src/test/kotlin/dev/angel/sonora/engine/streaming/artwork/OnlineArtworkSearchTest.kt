@@ -129,7 +129,7 @@ class OnlineArtworkSearchTest {
         itunes = """{"resultCount":1,"results":[{"trackName":"Persiana Americana","artistName":"Soda Stereo","collectionName":"Signos",
             "trackTimeMillis":291000,"artworkUrl100":"https://is1.mzstatic.com/image/thumb/a/100x100bb.jpg"}]}"""
         val match = identify("Soda Stereo - Persiana Americana (Official Video)", durationMs = 292_000)
-        assertEquals("https://is1.mzstatic.com/image/thumb/a/1200x1200bb.jpg", match?.artworkUrl)
+        assertEquals("https://is1.mzstatic.com/image/thumb/a/1000x1000bb.jpg", match?.artworkUrl)
         assertEquals(
             listOf(
                 "deezer Soda Stereo Persiana Americana",

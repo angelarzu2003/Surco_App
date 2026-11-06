@@ -33,8 +33,8 @@ import okhttp3.Request
  *    título (el original contra sus covers: "Death of a Bachelor").
  * Si el nombre trae el id del video de YouTube (y2mate), primero se pregunta a YouTube el título y el canal de ese
  * video: así se sabe el artista aunque el nombre del archivo no lo diga.
- * Ninguno pide clave; solo viaja el nombre de la canción. Las portadas se piden a ~500 px: de sobra para la pantalla
- * y unos 50 KB guardadas en el teléfono.
+ * Ninguno pide clave; solo viaja el nombre de la canción. Las portadas se piden a ~1000 px (nítidas en pantalla
+ * completa); si la que se encontró es más chica, [bestArtwork] busca la misma canción en otro catálogo.
  */
 @Singleton
 class OnlineArtworkSearch @Inject constructor(
@@ -213,7 +213,93 @@ class OnlineArtworkSearch @Inject constructor(
         return YOUTUBE_MUSIC.firstNotNullOfOrNull { id -> providers.firstOrNull { it.id == id && it.isEnabled(current) } }
     }
 
+    /** Elegida a mano o la única que hay: se acepta aunque no sea HD; solo se rechaza una miniatura. */
     override suspend fun download(url: String): ByteArray {
+        val bytes = fetch(url)
+        val side = smallestSide(bytes)
+        if (side in 1 until MIN_ACCEPTED_PX) throw IOException("Carátula demasiado pequeña (${side}px)")
+        return bytes
+    }
+
+    /**
+     * Antes una portada de menos de 600 px se rechazaba como si fallara la red: la canción no quedaba resuelta, se volvía
+     * a buscar en cada recorrido y diez seguidas pausaban la búsqueda. Ahora se prefiere HD sin exigirlo: si la del
+     * catálogo que la reconoció es pequeña, se prueba la misma canción en los otros (solo en ese caso) y, si ninguno
+     * la tiene en HD, se queda la más grande.
+     */
+    override suspend fun bestArtwork(match: SongMatch): ByteArray? {
+        val pick = Pick()
+        if (match.artworkUrl.isNotBlank() && pick.offer(match.artworkUrl)) return pick.best
+        for (catalog in otherCatalogs()) {
+            val url = sameSongIn(catalog, match) ?: continue
+            if (url != match.artworkUrl && pick.offer(url)) return pick.best
+        }
+        pick.lastError?.takeUnless { pick.downloaded }?.let { throw IOException("No se pudo bajar la carátula", it) }
+        return pick.best
+    }
+
+    /** Se queda con la portada más grande de las que se prueban. */
+    private inner class Pick {
+        var best: ByteArray? = null
+        var downloaded = false
+        var lastError: Exception? = null
+        private var bestSide = 0
+
+        /** true = ya es HD (o no se pudo medir): no hace falta seguir buscando. */
+        suspend fun offer(url: String): Boolean {
+            val bytes = try {
+                fetch(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                lastError = e
+                return false
+            }
+            downloaded = true
+            val side = smallestSide(bytes)
+            if (side == 0 || side >= MIN_HD_PX) {
+                best = bytes
+                return true
+            }
+            if (side >= MIN_ACCEPTED_PX && side > bestSide) {
+                best = bytes
+                bestSide = side
+            }
+            return false
+        }
+    }
+
+    private suspend fun otherCatalogs(): List<suspend (String) -> List<SongCandidate>> {
+        val youtube = youtubeMusic()
+        return listOfNotNull<suspend (String) -> List<SongCandidate>>(
+            { text -> deezer(text) },
+            { text -> itunes(text) },
+            youtube?.let { provider -> { text -> youtube(provider, text) } },
+        )
+    }
+
+    /** La portada de la misma canción (mismo título y artista) en otro catálogo; null si no está o no respondió. */
+    private suspend fun sameSongIn(catalog: suspend (String) -> List<SongCandidate>, match: SongMatch): String? {
+        val title = SongNameParser.words(match.title)
+        val artist = SongNameParser.words(match.artist)
+        val found = try {
+            catalog("${match.artist} ${match.title}".trim())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        ) {
+            return null
+        }
+        return found.firstOrNull { candidate ->
+            candidate.artworkUrl.isNotBlank() && SongNameParser.words(candidate.title) == title &&
+                SongNameParser.words(candidate.artist).containsAll(artist)
+        }?.artworkUrl
+    }
+
+    private suspend fun fetch(url: String): ByteArray {
         val request = Request.Builder().url(url).build()
         return client.newCall(request).await().use { response ->
             val body = response.body
@@ -226,9 +312,6 @@ class OnlineArtworkSearch @Inject constructor(
             // Sin Content-Length se lee y se vuelve a revisar el tamaño.
             val bytes = if (problem == null) body.bytes() else null
             if (bytes == null || bytes.size > MAX_IMAGE_BYTES) throw IOException("Carátula: ${problem ?: "demasiado grande"}")
-            // Solo en HD: una miniatura (lo que a veces devuelven los catálogos) no se guarda.
-            val side = smallestSide(bytes)
-            if (side in 1 until MIN_HD_PX) throw IOException("Carátula de baja resolución (${side}px)")
             bytes
         }
     }
@@ -244,11 +327,16 @@ class OnlineArtworkSearch @Inject constructor(
         const val MAX_RESULTS = 25
         const val ITUNES_QUERIES = 2
         const val ITUNES_SIZE = "100x100bb"
-        const val ITUNES_TARGET_PX = 1200
+
+        /** 1000 px como la "cover_xl" de Deezer: nítida en pantalla completa y ~30 % más ligera que 1200. */
+        const val ITUNES_TARGET_PX = 1000
         const val MAX_IMAGE_BYTES = 6L * 1024 * 1024
 
-        /** Menos que esto se ve borroso en el reproductor: se descarta y se prueba con otra. */
+        /** Menos que esto se ve borroso en el reproductor: se prueba la misma canción en otro catálogo. */
         const val MIN_HD_PX = 600
+
+        /** Menos que esto es una miniatura: no se guarda ni aunque sea lo único. */
+        const val MIN_ACCEPTED_PX = 300
         const val MS_PER_SECOND = 1000L
         const val RANK_PENALTY = 0.01
 

@@ -120,14 +120,19 @@ class DefaultRecommender @Inject internal constructor(
                 phoneHome(MixBuilder(model, weights, config), needsOnboarding)
             } else {
                 val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
-                // Poco a poco: se queda casi todo lo de antes que no hayas escuchado desde la última vez (GradualMix).
+                // Poco a poco: cambian 1 o 2 canciones y las demás se quedan en su lugar (GradualMix).
                 val since = lastRefreshMs
                 fresh.copy(
-                    forYou = GradualMix.blend(previous, fresh.forYou) { item ->
-                        val track = item.track
-                        track.isRemote && track.id !in model.disliked && (model.lastPlayed[track.id] ?: 0L) <= since &&
-                            !model.phone.contains(track) && Recommendable.isMusic(track, config)
-                    },
+                    forYou = GradualMix.blend(
+                        previous,
+                        fresh.forYou,
+                        usable = { item ->
+                            val track = item.track
+                            track.isRemote && track.id !in model.disliked && !model.phone.contains(track) &&
+                                Recommendable.isMusic(track, config)
+                        },
+                        heard = { item -> (model.lastPlayed[item.track.id] ?: 0L) > since },
+                    ),
                 )
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)

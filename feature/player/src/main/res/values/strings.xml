@@ -72,14 +72,14 @@
     <string name="car_shuffle">Aleatorio</string>
     <string name="player_queue_remove">Quitar de la cola</string>
     <string name="player_queue_all">Todo</string>
-    <string name="player_queue_known">Música conocida</string>
+    <string name="player_queue_known">Música popular</string>
     <string name="player_queue_discover">Música por descubrir</string>
     <string name="player_queue_save">Guardar</string>
     <string name="player_downloaded">Descargada</string>
     <string name="player_queue_close">Cerrar la lista</string>
     <string name="player_queue_filter_empty">No hay canciones con este filtro</string>
     <string name="player_playing_from">Reproduciendo de</string>
-    <string name="player_queue_discover_hint">Del mismo género que tu lista, pero más variado. Toca una para que suene ya; + la agrega al final.</string>
+    <string name="player_queue_discover_hint">Parecida a las canciones de tu lista, de la más a la menos cercana. Toca una para que suene ya; + la agrega al final.</string>
     <string name="player_queue_discover_empty">No se encontró música parecida en línea. Revisa tu conexión.</string>
-    <string name="player_queue_known_hint">Lo más popular del mismo género que tu lista. Toca una para que suene ya; + la agrega al final.</string>
+    <string name="player_queue_known_hint">Lo más escuchado del mismo género que tu lista, de más a menos vistas. Toca una para que suene ya; + la agrega al final.</string>
 </resources>

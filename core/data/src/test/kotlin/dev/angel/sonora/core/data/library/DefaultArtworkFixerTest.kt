@@ -53,11 +53,19 @@ class DefaultArtworkFixerTest : DatabaseTest() {
 
                 query.title == "Respuesta rara" -> throw IllegalArgumentException("JSON inesperado")
 
+                query.title.startsWith("Solo miniatura") -> SongMatch(query.title, "Alguien", "", "https://cdn/tiny.jpg")
+
                 else -> null
             }
         }
 
         override suspend fun download(url: String): ByteArray = url.toByteArray()
+
+        // Ningún catálogo la tiene más grande que una miniatura.
+        override suspend fun bestArtwork(match: SongMatch): ByteArray? {
+            if ("tiny" in match.artworkUrl) return null
+            return download(match.artworkUrl)
+        }
 
         override suspend fun candidates(text: String, limit: Int): List<SongMatch> = emptyList()
     }
@@ -131,6 +139,19 @@ class DefaultArtworkFixerTest : DatabaseTest() {
         assertEquals("Aftermath", song("2").title)
         assertTrue(savedFile("2").isFile)
         assertEquals(null, song("4").artworkUri)
+    }
+
+    @Test
+    fun `a song with only tiny covers is settled like one not found instead of pausing the search`() = runTest {
+        // Antes cada una contaba como falla de red: con diez seguidas la búsqueda se pausaba y se reintentaba después.
+        sync.replace((1..12).map { entity("$it", title = "Solo miniatura $it", album = "") })
+        val fixer = fixer()
+        assertTrue(fixer.run())
+        assertEquals(ArtworkFixState.Done(found = 0, defaulted = 12, pending = 0, own = 0), fixer.state.value)
+
+        asked.clear()
+        fixer.run(since = 0)
+        assertTrue("ya revisadas, no se vuelven a buscar: $asked", asked.isEmpty())
     }
 
     @Test

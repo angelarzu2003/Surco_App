@@ -39,7 +39,7 @@ data class QueueTracks(val tracks: List<Track> = emptyList(), val known: Set<Tra
 /**
  * La lista dentro del reproductor (ADR 0032). "Música conocida" es lo que ya escuchaste o tienes (del teléfono,
  * descargado o con Me gusta). Las pestañas ya no filtran la cola (con una lista del teléfono salía lo mismo): traen
- * música en línea del mismo género que la cola ([GenreDiscovery]) y cargan más al bajar. "Música conocida" son las
+ * música en línea del mismo género que la cola ([GenreDiscovery]) y cargan más al bajar. "Música popular" son las
  * populares del género; "Por descubrir", del mismo género pero más al azar.
  */
 @HiltViewModel
@@ -77,7 +77,7 @@ class QueueViewModel @Inject constructor(
         if (value != QueueFilter.ALL) startSuggestions(value)
     }
 
-    /** "Música conocida" (populares del género) y "Por descubrir" (mismo género, más al azar), cada una con su estado. */
+    /** "Música popular" (lo más visto del género) y "Por descubrir" (lo cercano a la cola), cada una con su estado. */
     private inner class Suggestions(val popular: Boolean) {
         val state = MutableStateFlow(DiscoverList())
         var key: List<TrackId>? = null

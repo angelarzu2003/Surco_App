@@ -35,6 +35,12 @@ interface ArtworkSearch {
     suspend fun download(url: String): ByteArray
 
     /**
+     * La mejor portada de [match]: la suya si está en HD; si no, la de la misma canción en otro catálogo; si ninguno la
+     * tiene en HD, la más grande que haya. null si solo hay miniaturas; [java.io.IOException] si no se pudo bajar ninguna.
+     */
+    suspend fun bestArtwork(match: SongMatch): ByteArray? = download(match.artworkUrl)
+
+    /**
      * Para elegir a mano: lo que los catálogos devuelven al buscar [text], sin exigir que coincida con un archivo (el
      * usuario decide cuál es). Vacío si nada; [java.io.IOException] si no se pudo preguntar.
      */

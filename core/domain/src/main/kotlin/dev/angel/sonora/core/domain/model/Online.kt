@@ -32,6 +32,8 @@ data class RemoteTrack(
     /** El artista o la licencia permiten descargar el archivo original. */
     val downloadable: Boolean = false,
     val licenseUrl: String? = null,
+    /** Reproducciones según la plataforma, si las dice (no se guardan: solo sirven para ordenar al buscar). */
+    val views: Long? = null,
 ) {
     /** URI estable con la que se guarda; la URL real del audio se resuelve al reproducir porque caduca. */
     val uri: String get() = remoteUri(source, sourceId)

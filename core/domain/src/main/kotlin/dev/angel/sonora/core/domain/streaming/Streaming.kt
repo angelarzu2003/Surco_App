@@ -73,6 +73,12 @@ interface RelatedTracksSource {
     suspend fun relatedTo(track: Track, limit: Int): List<RemoteTrack>
 }
 
+/** Lo más escuchado de una búsqueda (un artista, un género) con sus reproducciones, como "Lo más popular" de YouTube Music. */
+interface PopularTracksSource {
+    /** De más a menos reproducciones ([RemoteTrack.views]); vacío si esta fuente está apagada. Lanza excepción si falla. */
+    suspend fun popular(query: String, limit: Int): List<RemoteTrack>
+}
+
 /**
  * Cabeceras con las que YouTube acepta descargar una URL de audio o video: el agente del cliente que la firmó
  * (Android, iPhone, visionOS) o el de navegador con Origin/Referer. Con otras responde 403.

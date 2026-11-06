@@ -202,6 +202,8 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
             artist = YouTubeCommon.cleanArtist(uploaderName.orEmpty()),
             durationMs = duration.coerceAtLeast(0) * MS_PER_SECOND,
             artworkUrl = YouTubeCommon.largerThumbnail(thumbnails.maxByOrNull { it.height }?.url),
+            // La búsqueda de "canciones" de YouTube Music no las dice (-1); la de videos y los relacionados, sí.
+            views = viewCount.takeIf { it >= 0 },
         )
     }
 

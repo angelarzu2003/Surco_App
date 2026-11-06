@@ -8,6 +8,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 import dev.angel.sonora.core.domain.recommendation.GenreDiscovery
 import dev.angel.sonora.core.domain.recommendation.Recommender
+import dev.angel.sonora.core.domain.streaming.PopularTracksSource
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.engine.recommender.DefaultGenreDiscovery
 import dev.angel.sonora.engine.recommender.DefaultRecommender
@@ -31,6 +32,10 @@ abstract class RecommenderModule {
     /** Fuentes de "a continuación": puede no haber ninguna (sin el módulo de YouTube se recomienda con lo demás). */
     @Multibinds
     abstract fun relatedTracks(): Set<RelatedTracksSource>
+
+    /** Lo más escuchado con sus reproducciones ("Música popular" de la cola): también puede no haber ninguna. */
+    @Multibinds
+    abstract fun popularTracks(): Set<PopularTracksSource>
 
     companion object {
         @Provides
