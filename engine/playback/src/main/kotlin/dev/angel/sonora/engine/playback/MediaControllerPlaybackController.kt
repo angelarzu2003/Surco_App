@@ -333,7 +333,19 @@ class MediaControllerPlaybackController @Inject constructor(
         channelCount = channelCount.takeIf { it != Format.NO_VALUE },
     )
 
-    private fun PlaybackException.toAppError(): AppError = when (errorCode) {
+    private fun PlaybackException.toAppError(): AppError = when {
+        // Android quitó el permiso de música (pasa al actualizar desde la 1.8): ExoPlayer lo envuelve como error general.
+        isPermissionProblem() -> AppError.PermissionDenied
+
+        else -> fromCode()
+    }
+
+    private fun PlaybackException.isPermissionProblem(): Boolean = generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any {
+        it is SecurityException ||
+            "SecurityException" in it.message.orEmpty()
+    }
+
+    private fun PlaybackException.fromCode(): AppError = when (errorCode) {
         PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> AppError.FileNotFound
 
         PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> AppError.PermissionDenied
@@ -347,6 +359,7 @@ class MediaControllerPlaybackController @Inject constructor(
 
     private companion object {
         const val BITS_PER_KILOBIT = 1000
+        const val MAX_CAUSES = 8
         const val MIN_SPEED = 0.5f
         const val MAX_SPEED = 2f
         const val MAX_SHUFFLE_ATTEMPTS = 8

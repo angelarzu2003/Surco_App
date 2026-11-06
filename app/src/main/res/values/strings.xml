@@ -21,4 +21,8 @@
     <string name="crash_discard">Descartar</string>
     <string name="update_notification_title">Surco %s disponible</string>
     <string name="update_notification_text">Toca para actualizar</string>
+    <string name="music_access_lost_title">Vuelve a dar acceso a tu música</string>
+    <string name="music_access_lost_message">Android le quitó a Surco el permiso de \"Música y audio\" (puede pasar al actualizar). Sin él, tus canciones del teléfono no suenan. Tus listas y Me gusta siguen intactos.</string>
+    <string name="music_access_lost_allow">Dar acceso</string>
+    <string name="music_access_lost_later">Ahora no</string>
 </resources>

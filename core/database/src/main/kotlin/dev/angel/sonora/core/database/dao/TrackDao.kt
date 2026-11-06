@@ -54,6 +54,10 @@ interface TrackDao {
     @Query("SELECT COUNT(*) FROM tracks t WHERE $IN_LIBRARY")
     fun observeCount(): Flow<Int>
 
+    /** Canciones de la biblioteca que se leen con el permiso "Música y audio" (MediaStore), no con una carpeta elegida. */
+    @Query("SELECT COUNT(*) FROM tracks t WHERE t.uri LIKE 'content://media/%' AND $IN_LIBRARY")
+    suspend fun phoneTrackCount(): Int
+
     /** Canciones en línea descargadas: cuentan en la biblioteca y ya traen la portada de su catálogo. */
     @Query("SELECT COUNT(*) FROM tracks t WHERE t.source != 'local' AND $IN_LIBRARY")
     suspend fun downloadedOnlineCount(): Int

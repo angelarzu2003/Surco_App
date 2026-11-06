@@ -35,8 +35,19 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
 
     override suspend fun artists(query: String): List<OnlineArtist> {
         if (!enabled()) return emptyList()
-        return search<ChannelInfoItem>(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).map { item ->
-            OnlineArtist(url = item.url, name = YouTubeCommon.cleanArtist(item.name), artworkUrl = item.thumbnails.best())
+        val found = search<ChannelInfoItem>(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).mapIndexed { index, item ->
+            OfficialArtists.Candidate(
+                url = item.url,
+                name = item.name.orEmpty(),
+                artworkUrl = item.thumbnails.best(),
+                verified = item.isVerified,
+                subscribers = item.subscriberCount,
+                position = index,
+            )
+        }
+        // Un resultado por artista y el oficial primero (no el canal automático ni los de fans).
+        return OfficialArtists.rank(query, found).map {
+            OnlineArtist(url = it.url, name = YouTubeCommon.cleanArtist(it.name), artworkUrl = it.artworkUrl)
         }
     }
 

@@ -19,4 +19,8 @@
     <string name="crash_discard">Discard</string>
     <string name="update_notification_title">Surco %s available</string>
     <string name="update_notification_text">Tap to update</string>
+    <string name="music_access_lost_title">Give access to your music again</string>
+    <string name="music_access_lost_message">Android removed the \"Music and audio\" permission from Surco (it can happen when updating). Without it, the songs on your phone cannot play. Your playlists and likes are safe.</string>
+    <string name="music_access_lost_allow">Give access</string>
+    <string name="music_access_lost_later">Not now</string>
 </resources>

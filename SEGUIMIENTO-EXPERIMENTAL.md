@@ -209,6 +209,20 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
     claves ni direcciones). Sin app de correo se ofrece compartir con la dirección en el texto.
   - Probado en el emulador: los cuatro pasos y la pantalla de gracias con el código.
 
+### 2.0.3 (publicada como estable)
+
+- **Artistas oficiales en la búsqueda** (`engine/youtube/.../OfficialArtists.kt`): un resultado por artista; gana el
+  verificado o el de más suscriptores; se esconden los "- Topic", VEVO y canales de fans; primero el que se llama como
+  lo buscado. Pruebas en `OfficialArtistsTest`.
+- **Permiso de música perdido al actualizar**: al pasar de la 1.8.6 a la 2.0.x, Android quita "Música y audio" aunque
+  el usuario lo hubiera dado (comprobado 3 veces en el emulador, "PermissionPolicy: Revoking runtime permission").
+  Los datos no se pierden, pero las canciones del teléfono no sonaban. Ahora `MusicAccessViewModel.kt` (app/ui) lo
+  detecta (faltan permisos y hay canciones `content://media` en la biblioteca, `TrackDao.phoneTrackCount`) y pide
+  volver a darlo; también tras un error de reproducción. El error por permiso ya se muestra como "Sin permiso".
+- Arreglo de Lint en `ReportScreen.kt` (venía de la 2.0.2).
+- Prueba de instalación hecha con el APK oficial 1.8.6 de Releases → 2.0.3: datos intactos, sin cierres, aviso de
+  permiso, música local y en línea sonando.
+
 ## Pendiente
 
 ### Rama de respaldo

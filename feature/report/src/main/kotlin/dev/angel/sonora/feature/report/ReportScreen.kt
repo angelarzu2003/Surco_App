@@ -98,12 +98,13 @@ fun ReportRoute(onBack: () -> Unit, viewModel: ReportViewModel = hiltViewModel()
     BackHandler(onBack = goBack)
     val names = reportNames()
     val context = LocalContext.current
+    val sendWith = stringResource(ReportR.string.report_send_with)
     val scope = rememberCoroutineScope()
     val send: () -> Unit = {
         scope.launch {
             val mail = viewModel.mail(names)
             val email = ReportSender.intent(context, mail)
-            val title = context.getString(ReportR.string.report_send_with)
+            val title = sendWith
             // Sin app de correo (pasa en algunos teléfonos), el selector se quedaba vacío: se ofrece compartir.
             val target = if (ReportSender.hasEmailApp(context)) email else ReportSender.shareFallback(email)
             try {
