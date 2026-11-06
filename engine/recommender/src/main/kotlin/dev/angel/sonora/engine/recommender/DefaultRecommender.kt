@@ -139,6 +139,9 @@ class DefaultRecommender @Inject internal constructor(
             home.value = result
             lastRefreshMs = now
             playsSinceRefresh = 0
+            // En segundo plano: el género de tus artistas sin etiqueta, para la próxima actualización.
+            val untagged = model.artistsWithoutGenre(UNTAGGED_ARTISTS)
+            if (untagged.isNotEmpty()) scope.launch { learnGenresSafely(untagged) }
         }
     }
 
@@ -427,6 +430,19 @@ class DefaultRecommender @Inject internal constructor(
         }
     }
 
+    private suspend fun learnGenresSafely(artists: List<String>) {
+        try {
+            loader.learnGenres(artists)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            // Sin red o el archivo no se pudo escribir: se intenta en la próxima actualización.
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            Unit
+        }
+    }
+
     private suspend fun <T> guarded(block: suspend () -> List<T>): List<T> = try {
         withTimeoutOrNull(REMOTE_TIMEOUT) { block() }.orEmpty()
     } catch (e: CancellationException) {
@@ -443,6 +459,9 @@ class DefaultRecommender @Inject internal constructor(
         val REMOTE_TIMEOUT = 8.seconds
         const val TOP_ARTISTS = 10
         const val TOP_GENRES = 2
+
+        /** De cuántos de tus artistas sin género se toman los que todavía no se preguntaron. */
+        const val UNTAGGED_ARTISTS = 40
         const val EXPLORE_GENRES = 2
         const val SKIP_FRACTION = 0.5f
 

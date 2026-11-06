@@ -10,6 +10,7 @@ import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
 import dev.angel.sonora.core.database.entity.ArtworkTarget
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.repository.ArtistGenreStore
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
@@ -83,6 +84,7 @@ class DefaultArtworkFixer @Inject constructor(
     private val scheduler: ArtworkScheduler,
     private val sound: SoundRecognition,
     @IoDispatcher private val io: CoroutineDispatcher,
+    private val genres: ArtistGenreStore,
 ) : ArtworkFixer {
 
     private val _state = MutableStateFlow<ArtworkFixState>(ArtworkFixState.Idle)
@@ -120,6 +122,7 @@ class DefaultArtworkFixer @Inject constructor(
         val renamed = trackDao.artworkOverrides().any { it.sourceId == sourceId && it.title != null }
         val rename = track.artist.isBlank() || match.first.renameSuggested || renamed
         linkFound(sourceId, match.second, match.first.takeIf { rename })
+        learnGenre(track, null, match.first)
         ArtworkLookup.FOUND
     }
 
@@ -224,6 +227,7 @@ class DefaultArtworkFixer @Inject constructor(
             if (albumKey != null) byAlbum[albumKey] = cover
             // Con etiquetas de verdad y un nombre limpio se respeta el que puso el usuario; si no, el del catálogo.
             linkFound(track.sourceId, cover, match.takeIf { track.artist.isBlank() || it.renameSuggested })
+            learnGenre(null, track, match)
             return Outcome.FOUND
         }
         val embedded = probe.embeddedArtwork(track.uri)
@@ -258,6 +262,18 @@ class DefaultArtworkFixer @Inject constructor(
 
     /** La mejor portada que haya (HD si algún catálogo la tiene), ya guardada; null si solo hay miniaturas. */
     private suspend fun bestArtwork(match: SongMatch): String? = search.bestArtwork(match)?.let { store.save(match.artworkUrl, it) }
+
+    /**
+     * El género que dio el catálogo al reconocerla (iTunes) queda como el de su artista, para la música sin etiqueta:
+     * con el nombre del archivo y con el del catálogo (pueden escribirse distinto).
+     */
+    private suspend fun learnGenre(track: Track?, target: ArtworkTarget?, match: SongMatch) {
+        val genre = match.genre?.takeIf { it.isNotBlank() } ?: return
+        listOfNotNull(track?.artist, target?.artist, match.artist)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { genres.remember(it, genre) }
+    }
 
     /** Liga la carátula encontrada y, con [rename], el nombre original. */
     private suspend fun linkFound(sourceId: String, artwork: String, rename: SongMatch?) {

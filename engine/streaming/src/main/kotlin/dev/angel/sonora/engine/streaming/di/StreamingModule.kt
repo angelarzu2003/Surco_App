@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.LyricsRepository
 import dev.angel.sonora.core.domain.repository.SkipSegments
@@ -43,6 +44,7 @@ import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
 import dev.angel.sonora.engine.streaming.provider.JamendoProvider
 import dev.angel.sonora.engine.streaming.similar.AcoustIdTagLookup
 import dev.angel.sonora.engine.streaming.similar.CombinedSimilarArtists
+import dev.angel.sonora.engine.streaming.similar.OnlineArtistGenres
 import dev.angel.sonora.engine.streaming.video.SponsorBlockSegments
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -117,6 +119,10 @@ abstract class StreamingBindings {
 
     @Binds
     abstract fun similarArtists(impl: CombinedSimilarArtists): SimilarArtistsSource
+
+    /** El género de un artista (Last.fm o iTunes) para la música sin etiqueta. */
+    @Binds
+    abstract fun artistGenres(impl: OnlineArtistGenres): ArtistGenreSource
 
     @Binds
     abstract fun tagLookup(impl: AcoustIdTagLookup): TagLookup

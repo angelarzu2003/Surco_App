@@ -20,6 +20,8 @@ data class SongMatch(
     val album: String,
     val artworkUrl: String,
     val renameSuggested: Boolean = false,
+    /** El género que dio el catálogo (iTunes lo da; Deezer y YouTube Music no): se guarda como el de su artista. */
+    val genre: String? = null,
 )
 
 /** Reconoce canciones en catálogos públicos para ponerles su carátula y su nombre original. */

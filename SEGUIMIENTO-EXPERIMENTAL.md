@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.7-exp` (versionCode 207). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.8-exp` (versionCode 208). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -304,6 +304,26 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
   - Con un solo género etiquetado (o nada etiquetado) se arma como antes, por grupos de gusto.
 - `remotePool` busca también al favorito de cada género para que ningún mix se quede sin canciones.
 - Prueba en `DefaultRecommenderTest` (rock y lo-fi: un mix de cada uno, sin mezclarse).
+- **Publicada como estable** el 6 de noviembre de 2026: `Sonora-2.0.7.apk` (`dev.angel.sonora`, versionCode 207) en
+  `sonora-releases` (`v2.0.7` sin APK, el archivo en `v2.0.7-instalar`), con `tools/publicar_release.py`.
+
+### 2.0.8 (experimental): género para la música sin etiqueta
+
+- Mucha música del teléfono (sobre todo la bajada de YouTube) no trae la etiqueta de género, así que no entraba en
+  "Tus mixes" por género ni en "Música popular". Ahora cada artista sin género lo obtiene así:
+  1. **Al reconocer canciones** ("Buscar carátulas"): iTunes da `primaryGenreName` junto con la portada
+     (`SongMatch.genre`); `DefaultArtworkFixer` lo guarda para el artista del archivo y el del catálogo. Sin consultas
+     extra (Deezer y YouTube Music no dan género).
+  2. **Una consulta por artista** (`OnlineArtistGenres`): Last.fm `artist.getTopTags` (las 3 etiquetas más usadas
+     que son géneros; fuera "seen live", "female vocalists", nacionalidades, décadas) y, si no hay clave o no lo
+     conoce, iTunes `entity=musicArtist`. El recomendador pregunta por hasta 15 de tus artistas sin género en cada
+     actualización de Inicio, en segundo plano; un artista que nadie conoce se vuelve a preguntar al mes.
+- Se guarda en `artist-genres.json` de la app (`FileArtistGenreStore`): no toca los archivos ni la base, sobrevive a
+  "Volver a escanear". `ArtistGenreFill` da a cada canción sin género el de su artista (en "A, B feat. C", el del
+  primero que se conozca) al cargar el gusto y la cola; de "reggaeton, latin, trap latino" se queda "reggaeton".
+- `Genres` reconoce los nombres en español de iTunes y Last.fm ("Música Mexicana", "Urbano latino", corridos, norteño…).
+- Pruebas: `ArtistGenreFillTest`, `OnlineArtistGenresTest`, `DefaultArtworkFixerTest` (iTunes da el género) y
+  `DefaultRecommenderTest` (lo-fi sin etiqueta sale en su propio mix).
 
 ## Pendiente
 

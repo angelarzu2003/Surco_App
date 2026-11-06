@@ -13,6 +13,8 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.testing.FakeArtistGenreSource
+import dev.angel.sonora.core.testing.FakeArtistGenreStore
 import dev.angel.sonora.core.testing.FakeAudioAnalyzer
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeNetworkStatus
@@ -56,6 +58,9 @@ class DefaultRecommenderTest {
     private val vectors = FakeVectorEngine()
     private val similar = FakeSimilarArtists()
     private val related = FakeRelatedTracks()
+    private val genreStore = FakeArtistGenreStore()
+    private val genreSource = FakeArtistGenreSource()
+    private val genres = ArtistGenreFill(genreStore, genreSource)
 
     private val rock = (1L..6L).map {
         testTrack(
@@ -116,6 +121,7 @@ class DefaultRecommenderTest {
             RecommenderConfig(minClusters = 2, maxClusters = 2),
             FakeNetworkStatus(online),
             RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
         ),
         catalog = catalog,
         similarArtists = similar,
@@ -349,6 +355,25 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `songs without a genre tag take the genre of their artist for your mixes`() = runTest {
+        // Lo de Nube no trae etiqueta, pero ya se sabe que Nube es lo-fi (Last.fm, iTunes o la búsqueda de carátulas).
+        library.tracks.value = rock + lofi.map { it.copy(genre = null) }
+        genreStore.genres["nube"] = "lo-fi, chillhop"
+        listenToRock()
+        signals.events.value = signals.events.value + listOf(8L, 10L, 12L).flatMap { id ->
+            listOf(event(id, 2 * day + id, 200_000, PlayEndReason.COMPLETED), event(id, 5 * day + id, 200_000, PlayEndReason.COMPLETED))
+        }
+        onlineCatalog("Faros", "Ruta", "Nube")
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val mixes = recommender.observeHome().first().clusterMixes.filter { it.kind == MixKind.CLUSTER }
+
+        val genresOfMixes = mixes.map { mix -> mix.tracks.map { if (it.artist == "Nube") "lofi" else "rock" }.toSet() }
+        assertTrue("mixes: ${mixes.map { m -> m.tracks.map { it.artist } }}", setOf("lofi") in genresOfMixes)
+        assertTrue("mixes: ${mixes.map { m -> m.tracks.map { it.artist } }}", setOf("rock") in genresOfMixes)
+    }
+
+    @Test
     fun `your mixes and similar to are made of online music from your taste`() = runTest {
         listenToRock()
         onlineCatalog("Faros", "Ruta")
@@ -480,6 +505,7 @@ class DefaultRecommenderTest {
         val loader = TasteModelLoader(
             library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
             FakeNetworkStatus(true), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
         )
         val config = RecommenderConfig(mixSize = 6)
         loader.load(now, rebuildClusters = false).use { model ->
@@ -498,6 +524,7 @@ class DefaultRecommenderTest {
                 loader = TasteModelLoader(
                     library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
                     network, RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+                    genres,
                 ),
                 catalog = source,
                 similarArtists = similar,
@@ -526,6 +553,7 @@ class DefaultRecommenderTest {
         val loader = TasteModelLoader(
             library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
             FakeNetworkStatus(false), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
         )
         val hour = 3_600_000L
         loader.load(now - 2 * hour, rebuildClusters = false).use { model ->

@@ -11,6 +11,8 @@ internal data class SongCandidate(
     val durationMs: Long,
     val artworkUrl: String,
     val popularity: Long = 0,
+    /** El género que da el catálogo (iTunes: "Latin", "Música Mexicana"); null si no lo da. */
+    val genre: String? = null,
 )
 
 /**

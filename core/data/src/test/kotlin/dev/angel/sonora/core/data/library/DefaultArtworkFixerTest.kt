@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.repository.ArtworkLookup
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.SongMatch
 import dev.angel.sonora.core.domain.repository.SongQuery
+import dev.angel.sonora.core.testing.FakeArtistGenreStore
 import dev.angel.sonora.core.testing.FakeNetworkStatus
 import java.io.File
 import java.io.IOException
@@ -55,6 +56,15 @@ class DefaultArtworkFixerTest : DatabaseTest() {
 
                 query.title.startsWith("Solo miniatura") -> SongMatch(query.title, "Alguien", "", "https://cdn/tiny.jpg")
 
+                // Reconocida en iTunes, que también da el género.
+                query.title == "Ella baila sola" -> SongMatch(
+                    title = "Ella Baila Sola",
+                    artist = "Eslabon Armado, Peso Pluma",
+                    album = "Desvelado",
+                    artworkUrl = "https://cdn/desvelado.jpg",
+                    genre = "Música Mexicana",
+                )
+
                 else -> null
             }
         }
@@ -86,7 +96,18 @@ class DefaultArtworkFixerTest : DatabaseTest() {
         scheduler = { scheduled += it },
         sound = { sourceId, _ -> heard[sourceId] },
         io = Dispatchers.IO,
+        genres = genres,
     )
+
+    private val genres = FakeArtistGenreStore()
+
+    @Test
+    fun `the genre the catalog gives is learned for the artist of the file and of the catalog`() = runTest {
+        sync.replace(listOf(entity("1", title = "Ella baila sola", artist = "Eslabon Armado", album = "")))
+        fixer().run()
+        assertEquals("Música Mexicana", genres.genres["eslabon armado"])
+        assertEquals("Música Mexicana", genres.genres["eslabon armado, peso pluma"])
+    }
 
     private suspend fun tracks(): List<Track> = library.observeTracks(TrackFilter.All).first()
 

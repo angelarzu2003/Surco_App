@@ -36,12 +36,16 @@ class DefaultGenreDiscovery @Inject internal constructor(
     private val relatedTracks: Set<@JvmSuppressWildcards RelatedTracksSource>,
     private val popularTracks: Set<@JvmSuppressWildcards PopularTracksSource>,
     private val config: RecommenderConfig,
+    private val genreFill: ArtistGenreFill,
 ) : GenreDiscovery {
 
     private val relatedCache = ConcurrentHashMap<String, List<String>>()
 
     override suspend fun page(seeds: List<Track>, page: Int, popular: Boolean): List<Track> {
         if (seeds.isEmpty()) return emptyList()
+        // Las canciones de la cola sin etiqueta toman el género de su artista (para saber el género de la cola).
+        @Suppress("NAME_SHADOWING")
+        val seeds = genreFill.fill(seeds)
         val found = (if (popular) popularPage(seeds, dominantGenre(seeds), page) else randomPage(seeds, page)) ?: return emptyList()
         val known = seeds.mapTo(HashSet()) { SongIdentity.key(it) }
         // Cada página ya viene en su orden: las populares de más a menos vistas; las otras, de la más a la menos cercana.

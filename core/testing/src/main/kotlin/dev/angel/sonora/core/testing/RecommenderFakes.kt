@@ -29,6 +29,9 @@ import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.recommendation.VectorEngine
 import dev.angel.sonora.core.domain.recommendation.VectorSpace
+import dev.angel.sonora.core.domain.repository.ArtistGenreSource
+import dev.angel.sonora.core.domain.repository.ArtistGenreStore
+import dev.angel.sonora.core.domain.repository.artistGenreKey
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import kotlin.math.sqrt
@@ -271,6 +274,29 @@ class FakeRecommender : Recommender {
 
 class FakeSimilarArtists(val similar: MutableMap<String, List<String>> = mutableMapOf()) : SimilarArtistsSource {
     override suspend fun similarTo(artist: String, limit: Int): List<String> = similar[artist].orEmpty().take(limit)
+}
+
+/** Géneros por artista en memoria; null = se preguntó y nadie lo sabía. */
+class FakeArtistGenreStore(val genres: MutableMap<String, String?> = mutableMapOf()) : ArtistGenreStore {
+    override suspend fun all(): Map<String, String> = genres.mapNotNull { (artist, genre) -> genre?.let { artist to it } }.toMap()
+
+    override suspend fun asked(artist: String): Boolean = artistGenreKey(artist) in genres
+
+    override suspend fun remember(artist: String, genre: String?) {
+        val key = artistGenreKey(artist)
+        if (genre == null && genres[key] != null) return
+        genres[key] = genre
+    }
+}
+
+/** Lo que "sabe" Last.fm/iTunes de cada artista (por nombre tal cual); anota a quién se preguntó. */
+class FakeArtistGenreSource(val known: Map<String, String> = emptyMap()) : ArtistGenreSource {
+    val asked = mutableListOf<String>()
+
+    override suspend fun genreOf(artist: String): String? {
+        asked += artist
+        return known[artist]
+    }
 }
 
 /** "A continuación" por título de la canción semilla. */

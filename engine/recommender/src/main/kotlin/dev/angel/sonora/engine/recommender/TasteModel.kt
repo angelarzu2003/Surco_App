@@ -155,6 +155,15 @@ internal class TasteModel(
             }
     }
 
+    /** Tus artistas (del que más te gusta al que menos) que no tienen ninguna canción con género. */
+    fun artistsWithoutGenre(count: Int): List<String> {
+        val tagged = tracks.values.filterNot { it.genre.isNullOrBlank() }.flatMapTo(HashSet()) { it.artist.artistKeys() }
+        return artistWeights.entries.filter { it.value > 0f && it.key !in tagged }
+            .sortedByDescending { it.value }
+            .mapNotNull { displayArtist[it.key] }
+            .take(count)
+    }
+
     private val displayArtist: Map<String, String> =
         tracks.values.filter { it.artist.isNotBlank() }.associate { it.artist.key() to it.artist } +
             seeds.filter { it.kind == TasteSeed.Kind.ARTIST }.associate { it.value.key() to it.value }
@@ -197,17 +206,24 @@ internal class TasteModelLoader @Inject constructor(
     private val config: RecommenderConfig,
     private val network: NetworkStatus,
     private val environment: RecommenderEnvironment,
+    private val genreFill: ArtistGenreFill,
 ) {
 
+    /** Pregunta en línea el género de los artistas que más escuchas y no tienen ninguno (de a pocos). */
+    suspend fun learnGenres(artists: List<String>) {
+        if (network.canStream.value) genreFill.learn(artists, GENRES_PER_REFRESH)
+    }
+
     suspend fun load(nowMs: Long, rebuildClusters: Boolean): TasteModel {
-        val library = libraryRepository.observeTracks(TrackFilter.All).first()
+        // Lo que no trae etiqueta de género toma el de su artista.
+        val library = genreFill.fill(libraryRepository.observeTracks(TrackFilter.All).first())
         val events = signals.playEvents(nowMs - HISTORY_WINDOW_HALF_LIVES * config.signalHalfLife.inWholeMilliseconds)
         val feedback = signals.feedback()
         val weights = Signals.weights(events, feedback, signals.playlistAdds(), signals.downloads(), nowMs, config.signalHalfLife)
         val libraryIds = library.associateBy { it.id }
         val served = taste.servedSince(nowMs - config.servedMemory.inWholeMilliseconds)
         val missing = (weights.keys + events.map { it.trackId } + served.map { it.trackId }).filterNot(libraryIds::containsKey).distinct()
-        val tracks = libraryIds + libraryRepository.getTracks(missing).associateBy { it.id }
+        val tracks = libraryIds + genreFill.fill(libraryRepository.getTracks(missing)).associateBy { it.id }
 
         // También las canciones en línea que ya sonaron y se analizaron: forman parte del gusto.
         val features = featureStore.all().filter { it.version == analyzer.version && it.trackId in tracks }
@@ -364,6 +380,9 @@ internal class TasteModelLoader @Inject constructor(
     private companion object {
         /** Más allá de unas cuantas vidas medias el peso es despreciable: no hace falta leerlo. */
         const val HISTORY_WINDOW_HALF_LIVES = 6
+
+        /** Artistas sin género por los que se pregunta en cada actualización de Inicio (una consulta cada uno). */
+        const val GENRES_PER_REFRESH = 15
         const val COUNTED_FRACTION = 0.5f
         const val CLUSTER_SEED = 20_261_024L
         const val LABEL_ARTISTS = 2

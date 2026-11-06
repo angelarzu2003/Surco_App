@@ -94,6 +94,7 @@ class OnlineArtworkSearch @Inject constructor(
         album = album,
         artworkUrl = artworkUrl,
         renameSuggested = query != null && SongNameParser.looksMessy(query.title, query.artist),
+        genre = genre,
     )
 
     /** Para elegir a mano: los primeros resultados de cada catálogo, sin filtrar por coincidencia; sin repetidos. */
@@ -190,7 +191,7 @@ class OnlineArtworkSearch @Inject constructor(
         return client.getJson(url, ItunesSearch.serializer()).results.map {
             // iTunes da 100×100, pero el mismo archivo existe al tamaño que se pida en la URL.
             val artwork = it.artworkUrl100.orEmpty().replace(ITUNES_SIZE, "${ITUNES_TARGET_PX}x${ITUNES_TARGET_PX}bb")
-            SongCandidate(it.trackName, it.artistName, it.collectionName, it.trackTimeMillis, artwork)
+            SongCandidate(it.trackName, it.artistName, it.collectionName, it.trackTimeMillis, artwork, genre = it.primaryGenreName)
         }
     }
 
@@ -396,4 +397,5 @@ internal data class ItunesTrack(
     val collectionName: String = "",
     val trackTimeMillis: Long = 0,
     val artworkUrl100: String? = null,
+    val primaryGenreName: String? = null,
 )
