@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +67,7 @@ import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
+import dev.angel.sonora.core.ui.glass.fadeUnderTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
 import dev.angel.sonora.feature.home.recap.RecapCard
@@ -149,7 +151,7 @@ fun HomeScreen(
                 onOpenOnboarding,
                 onOpenRecap,
                 onOpenQuickAccess,
-                Modifier.padding(padding),
+                topPadding = padding.calculateTopPadding(),
             )
         }
     }
@@ -163,13 +165,18 @@ private fun HomeContent(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenQuickAccess: (QuickAccessTarget) -> Unit,
+    topPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     val actions = LocalTrackActions.current
     // Con red, "Selección rápida" (lo del teléfono) no ocupa el lugar de las recomendaciones mientras llegan.
     val canStream = LocalCanStream.current
     val recs = state.recommendations
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
+    // La lista pasa por debajo del encabezado y se desvanece al acercarse (sin el corte rectangular de antes).
+    LazyColumn(
+        modifier.fillMaxSize().fadeUnderTopBar(topPadding),
+        contentPadding = PaddingValues(top = topPadding, bottom = LocalFloatingBarsPadding.current + 24.dp),
+    ) {
         item(key = "moods") { MoodChips(state.mood?.mood, onSelectMood) }
         state.mood?.let { mood -> item(key = "mood_mix") { MoodSection(mood) } }
         if (recs.needsOnboarding) {

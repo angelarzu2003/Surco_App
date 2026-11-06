@@ -190,6 +190,7 @@ fun SonoraAppUi(
     update: AppUpdate? = null,
     updateProgress: UpdateProgress = UpdateProgress.Idle,
     onInstallUpdate: () -> Unit = {},
+    onPostponeUpdate: (String) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -471,15 +472,14 @@ fun SonoraAppUi(
         FirstRun()
         CrashReportDialog()
 
-        // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; cerrarlo lo deja en Ajustes.
-        var dismissedUpdate by rememberSaveable { mutableStateOf<String?>(null) }
-        update?.takeIf { it.version != dismissedUpdate }?.let { available ->
+        // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en Ajustes y
+        // no la vuelve a ofrecer en 12 horas (ver PostponedUpdate). Una obligatoria no se puede dejar para después.
+        update?.let { available ->
             UpdateDialog(
                 update = available,
                 progress = updateProgress,
                 onUpdate = onInstallUpdate,
-                // Una versión obligatoria no se puede dejar para después.
-                onDismiss = { if (!available.required) dismissedUpdate = available.version },
+                onDismiss = { if (!available.required) onPostponeUpdate(available.version) },
             )
         }
 

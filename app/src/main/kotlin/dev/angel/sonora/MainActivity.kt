@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
                     LocalEcoMode provides settings.performanceMode.ecoActive(lowEndDevice),
                 ) {
                     val shared by viewModel.sharedText.collectAsStateWithLifecycle()
-                    val update by viewModel.update.collectAsStateWithLifecycle()
+                    val update by viewModel.updatePrompt.collectAsStateWithLifecycle()
                     val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
                     SonoraAppUi(
                         sharedText = shared,
@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                         update = update,
                         updateProgress = updateProgress,
                         onInstallUpdate = viewModel::installUpdate,
+                        onPostponeUpdate = viewModel::postponeUpdate,
                     )
                 }
             }

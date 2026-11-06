@@ -107,6 +107,7 @@ class PlaybackService : MediaLibraryService() {
     private var effects: AudioEffectsController? = null
     private var bitPerfect: Any? = null // BitPerfectController (Android 14+)
     private var sleepTimer: SleepTimerController? = null
+    private var lastSession: LastSession? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -158,6 +159,13 @@ class PlaybackService : MediaLibraryService() {
         sleepTimer = SleepTimerController(player, scope, System::currentTimeMillis) { timer ->
             built.setSessionExtras(SleepTimerCommands.toBundle(timer))
         }.also { it.start() }
+        // Donde te quedaste: la cola vuelve en pausa al abrir la app (ver LastSession).
+        val last = LastSession(this, libraryRepository)
+        lastSession = last
+        scope.launch {
+            last.restoreInto(player)
+            last.watch(player, scope)
+        }
     }
 
     /**
@@ -240,6 +248,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
+        player?.let { lastSession?.save(it) }
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
         }
@@ -257,6 +266,7 @@ class PlaybackService : MediaLibraryService() {
         recorder?.release()
         recorder = null
         session?.run {
+            lastSession?.save(player)
             player.release()
             release()
         }

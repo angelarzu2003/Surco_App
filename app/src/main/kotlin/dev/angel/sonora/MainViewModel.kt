@@ -18,6 +18,7 @@ import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.ui.InfiniteMix
+import dev.angel.sonora.update.PostponedUpdate
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -48,8 +50,24 @@ class MainViewModel @Inject constructor(
     infiniteMix: InfiniteMix,
 ) : ViewModel() {
 
-    /** Versión nueva publicada (se revisa al arrancar y una vez al día). */
+    /** Versión nueva publicada (se revisa al arrancar, al volver a la app y una vez al día). */
     val update: StateFlow<AppUpdate?> = updates.available
+
+    private val postponed = PostponedUpdate(context)
+    private val foregroundTick = MutableStateFlow(0L)
+
+    /**
+     * Lo que se muestra en el cuadro: la versión nueva salvo que se haya dejado "para más tarde" hace menos de
+     * [PostponedUpdate.SNOOZE_MS] (una obligatoria sale siempre). Se vuelve a evaluar cada vez que se entra a la app.
+     */
+    val updatePrompt: StateFlow<AppUpdate?> = combine(updates.available, foregroundTick) { available, _ ->
+        available?.takeIf { it.required || !postponed.isPostponed(it.version) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun postponeUpdate(version: String) {
+        postponed.postpone(version)
+        foregroundTick.value = System.currentTimeMillis()
+    }
     val updateProgress: StateFlow<UpdateProgress> = updates.progress
 
     fun installUpdate() = updates.install()
@@ -93,6 +111,9 @@ class MainViewModel @Inject constructor(
     /** Al volver a la app: lo nuevo en las carpetas elegidas; un escaneo sin cambios casi no cuesta. */
     fun onForeground() {
         val now = System.currentTimeMillis()
+        foregroundTick.value = now
+        // Aunque la app estuviera en segundo plano: ¿hay versión nueva? (con su propio límite de frecuencia).
+        if (libraryStarted) updates.check()
         if (!libraryStarted || now - lastScanMs < FOREGROUND_RESCAN_MS) return
         lastScanMs = now
         viewModelScope.launch { scanner.scan() }

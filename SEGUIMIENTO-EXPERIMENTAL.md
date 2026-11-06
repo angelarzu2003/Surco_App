@@ -223,6 +223,24 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - Prueba de instalación hecha con el APK oficial 1.8.6 de Releases → 2.0.3: datos intactos, sin cierres, aviso de
   permiso, música local y en línea sonando.
 
+### 2.0.4 (experimental, pre-release)
+
+- **Aviso de actualización al volver a la app**: antes se consultaba GitHub una sola vez por proceso; ahora también al
+  volver del segundo plano (`MainViewModel.onForeground`), como mucho cada 20 min (`GitHubUpdateNotice.RECHECK_MS`).
+  "Más tarde" se guarda 12 h (`PostponedUpdate`); una versión más nueva o una obligatoria sale de inmediato.
+- **Retomar donde te quedaste** (`engine/playback/.../LastSession.kt`): cola, canción, segundo, aleatorio, repetir y
+  nombre de la lista se guardan en cada cambio, cada 15 s sonando y al cerrar el servicio; al abrir vuelven en pausa
+  (▶ sigue desde ahí; nada se carga antes). Probado: cerrar a la fuerza en el segundo 20 y reabrir.
+- **Encabezado de Inicio sin corte rectangular**: la lista pasa por debajo y se desvanece (`fadeUnderTopBar`).
+- **"Música por descubrir" en la cola** (`DefaultGenreDiscovery`, `QueueViewModel.discover`): ya no filtra la cola;
+  trae música en línea del mismo género (etiquetas; YouTube Music para el género, tendencias de Jamendo) y de artistas
+  parecidos (ListenBrainz, solo canciones de ese artista). Carga más al bajar; tocar = suena ya sin perder la lista.
+- **Carátulas en HD**: Deezer `cover_xl` (1000 px), iTunes 1200 px, YouTube Music 1200 px; se descarta lo < 600 px.
+
+### Propuesto, sin hacer
+
+- Panel de la cola que no repita la lista: la actual arriba, "Sigue" debajo y "Ya escuchadas (N)" plegadas.
+
 ## Pendiente
 
 ### Rama de respaldo

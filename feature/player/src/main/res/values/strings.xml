@@ -79,4 +79,6 @@
     <string name="player_queue_close">Cerrar la lista</string>
     <string name="player_queue_filter_empty">No hay canciones con este filtro</string>
     <string name="player_playing_from">Reproduciendo de</string>
+    <string name="player_queue_discover_hint">Música en línea del mismo género que lo que escuchas. Toca una para que suene ya; + la agrega al final.</string>
+    <string name="player_queue_discover_empty">No se encontró música parecida en línea. Revisa tu conexión.</string>
 </resources>

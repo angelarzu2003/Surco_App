@@ -6,8 +6,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
+import dev.angel.sonora.core.domain.recommendation.GenreDiscovery
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
+import dev.angel.sonora.engine.recommender.DefaultGenreDiscovery
 import dev.angel.sonora.engine.recommender.DefaultRecommender
 import dev.angel.sonora.engine.recommender.RecommenderEnvironment
 import dev.angel.sonora.engine.recommender.RecommenderScope
@@ -22,6 +24,9 @@ import kotlinx.coroutines.SupervisorJob
 abstract class RecommenderModule {
     @Binds
     abstract fun recommender(impl: DefaultRecommender): Recommender
+
+    @Binds
+    abstract fun genreDiscovery(impl: DefaultGenreDiscovery): GenreDiscovery
 
     /** Fuentes de "a continuación": puede no haber ninguna (sin el módulo de YouTube se recomienda con lo demás). */
     @Multibinds

@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Delete
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +74,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.QueueItem
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
@@ -77,6 +82,7 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -133,17 +139,82 @@ internal fun QueueList(
                 }, label = { Text(stringResource(option.label)) })
             }
         }
-        QueueRows(
-            state = state,
-            onPlay = onPlay,
-            onMove = onMove,
-            onRemove = onRemove,
-            rowColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            visible = visible,
-            nestedScroll = nestedScroll,
-        )
+        if (filter == QueueFilter.DISCOVER) {
+            val discover by queue.discover.collectAsStateWithLifecycle()
+            DiscoverRows(discover, onPlay = queue::playDiscovered, onLoadMore = queue::loadMoreDiscover, nestedScroll = nestedScroll)
+        } else {
+            QueueRows(
+                state = state,
+                onPlay = onPlay,
+                onMove = onMove,
+                onRemove = onRemove,
+                rowColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                visible = visible,
+                nestedScroll = nestedScroll,
+            )
+        }
     }
 }
+
+/**
+ * "Música por descubrir": en línea y del mismo género que la cola. Al acercarse al final se pide la siguiente página;
+ * tocar una la pone a sonar ya, sin quitar la lista que se estaba escuchando. "+" la agrega al final de la cola.
+ */
+@Composable
+private fun DiscoverRows(list: DiscoverList, onPlay: (Track) -> Unit, onLoadMore: () -> Unit, nestedScroll: NestedScrollConnection?) {
+    val actions = LocalTrackActions.current
+    val listState = rememberLazyListState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= listState.layoutInfo.totalItemsCount - LOAD_MORE_AHEAD
+        }
+    }
+    LaunchedEffect(nearEnd, list.tracks.size) { if (nearEnd) onLoadMore() }
+    if (list.tracks.isEmpty() && !list.loading) {
+        Text(
+            text = stringResource(PlayerR.string.player_queue_discover_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(24.dp),
+        )
+        return
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().let { if (nestedScroll != null) it.nestedScroll(nestedScroll) else it },
+    ) {
+        item(key = "hint") {
+            Text(
+                text = stringResource(PlayerR.string.player_queue_discover_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+            )
+        }
+        items(list.tracks, key = { it.id.value }) { track ->
+            TrackRow(
+                track = track,
+                onClick = { onPlay(track) },
+                trailing = {
+                    IconButton(onClick = { actions.addToQueue(listOf(track)) }) {
+                        Icon(Icons.Rounded.Add, stringResource(R.string.action_add_to_queue))
+                    }
+                },
+            )
+        }
+        if (list.loading) {
+            item(key = "loading") {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
+        }
+    }
+}
+
+/** Cuántas filas antes del final se pide la siguiente página. */
+private const val LOAD_MORE_AHEAD = 4
 
 private val QueueFilter.label: Int
     get() = when (this) {

@@ -44,7 +44,7 @@ class QueueViewModelTest {
         val controller = FakePlaybackController().apply {
             mutableState.value = PlaybackState(queue = listOf(item(1), item(2), item(3), item(4)), currentIndex = 0)
         }
-        val model = QueueViewModel(controller, library)
+        val model = QueueViewModel(controller, library, NoDiscovery)
         model.visible.test {
             assertNull("Todo", expectMostRecentItem())
             model.setFilter(QueueFilter.DISCOVER)
@@ -57,4 +57,9 @@ class QueueViewModelTest {
         }
         assertEquals(listOf(fresh, liked).map { it.id }.toSet(), model.tracks.value.notDownloaded.map { it.id }.toSet())
     }
+}
+
+internal object NoDiscovery : dev.angel.sonora.core.domain.recommendation.GenreDiscovery {
+    override suspend fun page(seeds: List<dev.angel.sonora.core.domain.model.Track>, page: Int) =
+        emptyList<dev.angel.sonora.core.domain.model.Track>()
 }

@@ -7,7 +7,7 @@ object YouTubeCommon {
     private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
     private val WATCH_ID = Regex("[?&]v=([A-Za-z0-9_-]{11})")
     private val GOOGLE_THUMB_SIZE = Regex("=w\\d+-h\\d+")
-    private const val THUMB_SIZE = "=w544-h544"
+    private const val THUMB_SIZE = "=w1200-h1200"
 
     fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
 

@@ -53,7 +53,7 @@ class FullPlayerTest {
     private val library = FakeLibraryRepository().apply { this.tracks.value = this@FullPlayerTest.tracks }
 
     /** Fuera de la composición, como el resto de los ViewModels de la prueba. */
-    private val queueTracks by lazy { QueueViewModel(controller, library) }
+    private val queueTracks by lazy { QueueViewModel(controller, library, NoDiscovery) }
     private val mixer by lazy { QueueMixViewModel(controller, features, FakeSettingsRepository()) }
 
     @Test

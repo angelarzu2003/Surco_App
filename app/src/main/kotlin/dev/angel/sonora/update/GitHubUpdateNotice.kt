@@ -49,14 +49,20 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     override val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var checked = false
+
+    @Volatile private var lastCheckMs = 0L
     private var installJob: Job? = null
 
+    /**
+     * Al abrir la app y cada vez que vuelve al frente (aunque estuviera en segundo plano horas), como mucho una vez cada
+     * [RECHECK_MS]: GitHub permite ~60 consultas por hora sin cuenta. Sin red no se borra un aviso que ya estaba.
+     */
     override fun check() {
         UpdateCheckWorker.schedule(context)
-        if (checked) return
-        checked = true
-        scope.launch { _available.value = newer() }
+        val now = System.currentTimeMillis()
+        if (lastCheckMs != 0L && now - lastCheckMs < RECHECK_MS) return
+        lastCheckMs = now
+        scope.launch { newer() }
     }
 
     /** La versión publicada si es más nueva que la instalada; null si no, o si no se pudo preguntar. */
@@ -175,6 +181,9 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     }
 
     internal companion object {
+        /** Entre una consulta y otra al volver a la app. */
+        const val RECHECK_MS = 20 * 60 * 1000L
+
         const val REPOSITORY = "angelarzu2003/sonora-releases"
         private const val UPDATES_DIR = "updates"
         private const val BUFFER_BYTES = 64 * 1024

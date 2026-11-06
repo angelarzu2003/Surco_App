@@ -1,5 +1,6 @@
 package dev.angel.sonora.engine.streaming.artwork
 
+import android.graphics.BitmapFactory
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
@@ -172,7 +173,7 @@ class OnlineArtworkSearch @Inject constructor(
                 artist = it.artist?.name.orEmpty(),
                 album = it.album?.title.orEmpty(),
                 durationMs = it.duration * MS_PER_SECOND,
-                artworkUrl = it.album?.coverBig.orEmpty(),
+                artworkUrl = (it.album?.coverXl ?: it.album?.coverBig).orEmpty(),
                 popularity = it.rank,
             )
         }
@@ -225,16 +226,29 @@ class OnlineArtworkSearch @Inject constructor(
             // Sin Content-Length se lee y se vuelve a revisar el tamaño.
             val bytes = if (problem == null) body.bytes() else null
             if (bytes == null || bytes.size > MAX_IMAGE_BYTES) throw IOException("Carátula: ${problem ?: "demasiado grande"}")
+            // Solo en HD: una miniatura (lo que a veces devuelven los catálogos) no se guarda.
+            val side = smallestSide(bytes)
+            if (side in 1 until MIN_HD_PX) throw IOException("Carátula de baja resolución (${side}px)")
             bytes
         }
+    }
+
+    /** El lado más corto de la imagen sin decodificarla entera; 0 si no se pudo leer. */
+    private fun smallestSide(bytes: ByteArray): Int {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        return minOf(options.outWidth, options.outHeight).coerceAtLeast(0)
     }
 
     private companion object {
         const val MAX_RESULTS = 25
         const val ITUNES_QUERIES = 2
         const val ITUNES_SIZE = "100x100bb"
-        const val ITUNES_TARGET_PX = 500
-        const val MAX_IMAGE_BYTES = 2L * 1024 * 1024
+        const val ITUNES_TARGET_PX = 1200
+        const val MAX_IMAGE_BYTES = 6L * 1024 * 1024
+
+        /** Menos que esto se ve borroso en el reproductor: se descarta y se prueba con otra. */
+        const val MIN_HD_PX = 600
         const val MS_PER_SECOND = 1000L
         const val RANK_PENALTY = 0.01
 
@@ -273,8 +287,13 @@ internal data class DeezerTrack(
 @Serializable
 internal data class DeezerArtist(val name: String = "")
 
+/** Deezer da la portada en varios tamaños: "cover_xl" es 1000 × 1000 (la de 500 se veía borrosa en pantalla completa). */
 @Serializable
-internal data class DeezerAlbum(val title: String = "", @SerialName("cover_big") val coverBig: String? = null)
+internal data class DeezerAlbum(
+    val title: String = "",
+    @SerialName("cover_big") val coverBig: String? = null,
+    @SerialName("cover_xl") val coverXl: String? = null,
+)
 
 @Serializable
 internal data class DeezerError(val message: String = "")
