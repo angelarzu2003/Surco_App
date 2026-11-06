@@ -27,6 +27,20 @@ class GenreDiscoveryTest {
     }
 
     @Test
+    fun `anime and other niche styles are not searched as plain pop or rock`() {
+        val anime = listOf("J-Pop", "Anime", "J-Rock", "Pop").mapIndexed { i, g -> testTrack(i.toLong()).copy(genre = g) }
+        assertNull(DefaultGenreDiscovery.dominantGenre(anime))
+    }
+
+    @Test
+    fun `each page starts from other songs of the queue until all were used`() {
+        val seeds = (1L..5L).map { testTrack(it) }
+        val pages = (0..3).map { DefaultGenreDiscovery.seedsForPage(seeds, it).map { t -> t.id } }
+        assertEquals(5, pages.flatten().distinct().size)
+        assertEquals(emptyList<Any>(), pages[3])
+    }
+
+    @Test
     fun `the most repeated artists of the queue come first`() {
         val seeds = listOf(
             testTrack(1, artist = "Café Tacvba"),

@@ -38,8 +38,9 @@ data class QueueTracks(val tracks: List<Track> = emptyList(), val known: Set<Tra
 
 /**
  * La lista dentro del reproductor (ADR 0032). "Música conocida" es lo que ya escuchaste o tienes (del teléfono,
- * descargado o con Me gusta). "Por descubrir" ya no filtra la cola (con una lista del teléfono salía lo mismo): trae
- * música en línea del mismo género que la cola ([GenreDiscovery]) y carga más al bajar.
+ * descargado o con Me gusta). Las pestañas ya no filtran la cola (con una lista del teléfono salía lo mismo): traen
+ * música en línea del mismo género que la cola ([GenreDiscovery]) y cargan más al bajar. "Música conocida" son las
+ * populares del género; "Por descubrir", del mismo género pero más al azar.
  */
 @HiltViewModel
 class QueueViewModel @Inject constructor(
@@ -73,39 +74,50 @@ class QueueViewModel @Inject constructor(
 
     fun setFilter(value: QueueFilter) {
         _filter.value = value
-        if (value == QueueFilter.DISCOVER) startDiscover()
+        if (value != QueueFilter.ALL) startSuggestions(value)
     }
 
-    private val _discover = MutableStateFlow(DiscoverList())
-    val discover: StateFlow<DiscoverList> = _discover.asStateFlow()
-    private var discoverKey: List<TrackId>? = null
-    private var discoverPage = 0
-    private var discoverJob: Job? = null
+    /** "Música conocida" (populares del género) y "Por descubrir" (mismo género, más al azar), cada una con su estado. */
+    private inner class Suggestions(val popular: Boolean) {
+        val state = MutableStateFlow(DiscoverList())
+        var key: List<TrackId>? = null
+        var page = 0
+        var job: Job? = null
+    }
+
+    private val suggestions = mapOf(
+        QueueFilter.KNOWN to Suggestions(popular = true),
+        QueueFilter.DISCOVER to Suggestions(popular = false),
+    )
+
+    fun suggestions(filter: QueueFilter): StateFlow<DiscoverList> = suggestions.getValue(filter).state.asStateFlow()
 
     /** Al abrir la pestaña: si la cola cambió desde la última vez, se empieza de nuevo con su género. */
-    private fun startDiscover() {
+    private fun startSuggestions(filter: QueueFilter) {
+        val list = suggestions.getValue(filter)
         val key = tracks.value.tracks.map { it.id }
-        if (key == discoverKey && (_discover.value.tracks.isNotEmpty() || _discover.value.loading)) return
-        discoverJob?.cancel()
-        discoverKey = key
-        discoverPage = 0
-        _discover.value = DiscoverList()
-        loadMoreDiscover()
+        if (key == list.key && (list.state.value.tracks.isNotEmpty() || list.state.value.loading)) return
+        list.job?.cancel()
+        list.key = key
+        list.page = 0
+        list.state.value = DiscoverList()
+        loadMore(filter)
     }
 
     /** La siguiente página (al llegar al final de la lista). Salta páginas que solo traen repetidas. */
-    fun loadMoreDiscover() {
-        val current = _discover.value
+    fun loadMore(filter: QueueFilter) {
+        val list = suggestions[filter] ?: return
+        val current = list.state.value
         if (current.loading || current.end) return
-        _discover.update { it.copy(loading = true) }
-        discoverJob = viewModelScope.launch {
+        list.state.update { it.copy(loading = true) }
+        list.job = viewModelScope.launch {
             val seeds = tracks.value.tracks
             val shown = current.tracks.mapTo(HashSet()) { identity(it) } + seeds.map { identity(it) }
             var fresh = emptyList<Track>()
             var attempts = 0
             var exhausted = false
             while (fresh.isEmpty() && attempts < MAX_EMPTY_PAGES) {
-                val page = discovery.page(seeds, discoverPage++)
+                val page = discovery.page(seeds, list.page++, list.popular)
                 if (page.isEmpty()) {
                     exhausted = true
                     break
@@ -113,13 +125,13 @@ class QueueViewModel @Inject constructor(
                 fresh = page.filter { it.isRemote && identity(it) !in shown }.distinctBy(::identity)
                 attempts++
             }
-            _discover.update { it.copy(tracks = it.tracks + fresh, loading = false, end = exhausted || fresh.isEmpty()) }
+            list.state.update { it.copy(tracks = it.tracks + fresh, loading = false, end = exhausted || fresh.isEmpty()) }
         }
     }
 
     /** Suena ya, justo después de la actual: la cola (la lista) sigue igual después. */
     fun playDiscovered(track: Track) {
-        _discover.update { list -> list.copy(tracks = list.tracks.filterNot { it.id == track.id }) }
+        suggestions.values.forEach { list -> list.state.update { it.copy(tracks = it.tracks.filterNot { t -> t.id == track.id }) } }
         viewModelScope.launch {
             controller.playNext(listOf(track))
             val next = withTimeoutOrNull(PLAY_WAIT_MS) {

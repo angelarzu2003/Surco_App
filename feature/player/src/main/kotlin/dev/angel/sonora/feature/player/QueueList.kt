@@ -1,5 +1,6 @@
 package dev.angel.sonora.feature.player
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,9 +140,21 @@ internal fun QueueList(
                 }, label = { Text(stringResource(option.label)) })
             }
         }
-        if (filter == QueueFilter.DISCOVER) {
-            val discover by queue.discover.collectAsStateWithLifecycle()
-            DiscoverRows(discover, onPlay = queue::playDiscovered, onLoadMore = queue::loadMoreDiscover, nestedScroll = nestedScroll)
+        if (filter != QueueFilter.ALL) {
+            val list by remember(filter) { queue.suggestions(filter) }.collectAsStateWithLifecycle()
+            DiscoverRows(
+                list = list,
+                hint = if (filter ==
+                    QueueFilter.KNOWN
+                ) {
+                    PlayerR.string.player_queue_known_hint
+                } else {
+                    PlayerR.string.player_queue_discover_hint
+                },
+                onPlay = queue::playDiscovered,
+                onLoadMore = { queue.loadMore(filter) },
+                nestedScroll = nestedScroll,
+            )
         } else {
             QueueRows(
                 state = state,
@@ -157,11 +170,17 @@ internal fun QueueList(
 }
 
 /**
- * "Música por descubrir": en línea y del mismo género que la cola. Al acercarse al final se pide la siguiente página;
+ * "Música conocida" y "Música por descubrir": en línea y del mismo género que la cola. Al acercarse al final se pide la siguiente página;
  * tocar una la pone a sonar ya, sin quitar la lista que se estaba escuchando. "+" la agrega al final de la cola.
  */
 @Composable
-private fun DiscoverRows(list: DiscoverList, onPlay: (Track) -> Unit, onLoadMore: () -> Unit, nestedScroll: NestedScrollConnection?) {
+private fun DiscoverRows(
+    list: DiscoverList,
+    @StringRes hint: Int,
+    onPlay: (Track) -> Unit,
+    onLoadMore: () -> Unit,
+    nestedScroll: NestedScrollConnection?,
+) {
     val actions = LocalTrackActions.current
     val listState = rememberLazyListState()
     val nearEnd by remember {
@@ -186,7 +205,7 @@ private fun DiscoverRows(list: DiscoverList, onPlay: (Track) -> Unit, onLoadMore
     ) {
         item(key = "hint") {
             Text(
-                text = stringResource(PlayerR.string.player_queue_discover_hint),
+                text = stringResource(hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),

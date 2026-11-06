@@ -79,6 +79,7 @@
     <string name="player_queue_close">Close the list</string>
     <string name="player_queue_filter_empty">No songs with this filter</string>
     <string name="player_playing_from">Playing from</string>
-    <string name="player_queue_discover_hint">Online music in the same genre as what you are playing. Tap one to play it now; + adds it to the end.</string>
+    <string name="player_queue_discover_hint">Same genre as your list, but more varied. Tap one to play it now; + adds it to the end.</string>
     <string name="player_queue_discover_empty">No similar music found online. Check your connection.</string>
+    <string name="player_queue_known_hint">The most popular songs in the same genre as your list. Tap one to play it now; + adds it to the end.</string>
 </resources>

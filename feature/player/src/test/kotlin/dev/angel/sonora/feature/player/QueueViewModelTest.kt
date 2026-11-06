@@ -60,6 +60,6 @@ class QueueViewModelTest {
 }
 
 internal object NoDiscovery : dev.angel.sonora.core.domain.recommendation.GenreDiscovery {
-    override suspend fun page(seeds: List<dev.angel.sonora.core.domain.model.Track>, page: Int) =
+    override suspend fun page(seeds: List<dev.angel.sonora.core.domain.model.Track>, page: Int, popular: Boolean) =
         emptyList<dev.angel.sonora.core.domain.model.Track>()
 }
