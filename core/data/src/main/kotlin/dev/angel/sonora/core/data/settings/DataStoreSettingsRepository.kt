@@ -265,6 +265,9 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
         streamQuality = QualityProfile.entries.firstOrNull { it.name == streamQuality } ?: defaults.streamQuality,
         downloadQuality = QualityProfile.entries.firstOrNull { it.name == downloadQuality } ?: defaults.downloadQuality,
         encryptDownloads = encryptDownloads,
+        keepTopPlayed = keepTopPlayed,
+        keepLiked = keepLiked,
+        keepPlaylists = keepPlaylists,
     )
 }
 
@@ -289,4 +292,7 @@ internal fun StreamingSettings.toStored() = StoredStreaming(
     streamQuality = streamQuality.name,
     downloadQuality = downloadQuality.name,
     encryptDownloads = encryptDownloads,
+    keepTopPlayed = keepTopPlayed,
+    keepLiked = keepLiked,
+    keepPlaylists = keepPlaylists,
 )

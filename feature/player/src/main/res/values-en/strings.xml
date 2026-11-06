@@ -75,7 +75,7 @@
     <string name="player_queue_known">Familiar</string>
     <string name="player_queue_discover">Discover</string>
     <string name="player_queue_save">Save</string>
-    <string name="player_queue_download">Download the rest</string>
+    <string name="player_downloaded">Downloaded</string>
     <string name="player_queue_close">Close the list</string>
     <string name="player_queue_filter_empty">No songs with this filter</string>
     <string name="player_playing_from">Playing from</string>

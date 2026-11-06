@@ -45,9 +45,29 @@ enum class QualityLevel {
 object QualityClassifier {
     private const val CD_SAMPLE_RATE_MAX_HZ = 48_000
     private const val HI_RES_MIN_BIT_DEPTH = 24
-    private const val HIGH_MIN_KBPS = 256
-    private const val STANDARD_MIN_KBPS = 160
     private const val BITS_PER_BYTE = 8
+
+    /** Desde cuántos kbps un audio con pérdida es Alta y Estándar; cada códec rinde distinto por kbps. */
+    private class Thresholds(val highKbps: Int, val standardKbps: Int)
+
+    /** MP3 (y lo que no se reconoce): la tabla del plan. */
+    private val MP3_LIKE = Thresholds(highKbps = 256, standardKbps = 160)
+
+    /** AAC y Vorbis rinden más por kbps: un AAC de 192 suena como un MP3 de 256. */
+    private val AAC_LIKE = Thresholds(highKbps = 192, standardKbps = 128)
+
+    /**
+     * Opus rinde casi el doble que MP3. YouTube sin Premium da como lo mejor un Opus de bitrate variable con tope de
+     * 160 (itag 251) que promedia 110–150 kbps: con la tabla de MP3 casi todo salía "Baja" aunque fuera lo mejor que hay.
+     * El intermedio (itag 250, ~70) es Estándar y el de ~50 (itag 249) o menos sí es Baja.
+     */
+    private val OPUS = Thresholds(highKbps = 100, standardKbps = 64)
+
+    private fun thresholdsFor(codec: AudioCodec): Thresholds = when (codec) {
+        AudioCodec.OPUS -> OPUS
+        AudioCodec.AAC, AudioCodec.VORBIS -> AAC_LIKE
+        else -> MP3_LIKE
+    }
 
     /** Bitrates con que se suele codificar; la tabla del plan se refiere a estos valores. */
     private val NOMINAL_KBPS = listOf(96, 128, 160, 192, 256, 320)
@@ -66,9 +86,10 @@ object QualityClassifier {
             return if (hiResDepth || hiResRate) QualityLevel.HI_RES else QualityLevel.LOSSLESS
         }
         val kbps = bitrateKbps?.let(::nominalKbps) ?: return QualityLevel.UNKNOWN
+        val thresholds = thresholdsFor(codec)
         return when {
-            kbps >= HIGH_MIN_KBPS -> QualityLevel.HIGH
-            kbps >= STANDARD_MIN_KBPS -> QualityLevel.STANDARD
+            kbps >= thresholds.highKbps -> QualityLevel.HIGH
+            kbps >= thresholds.standardKbps -> QualityLevel.STANDARD
             else -> QualityLevel.LOW
         }
     }

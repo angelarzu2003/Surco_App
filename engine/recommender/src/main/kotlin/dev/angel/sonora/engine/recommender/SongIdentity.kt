@@ -81,11 +81,31 @@ internal object Recommendable {
             "leccion|clase de|curso de|analisis|shorts)\\b",
     )
 
-    /** Sin importar la duración: el título y el canal no delatan un pódcast, entrevista, programa o audio hablado. */
+    /**
+     * Comerciales y anuncios de negocios que YouTube cuela entre lo "relacionado" (salió "cindys Florida LLC"): el canal
+     * o el título traen la forma legal de una empresa o una palabra de publicidad.
+     */
+    private val ADVERTISING = Regex(
+        "\\b(llc|l\\.l\\.c|pllc|inc|corp|corporation|gmbh|s\\.? ?a\\.? de c\\.? ?v|sa de cv|s\\.? de r\\.? ?l|" +
+            "commercials?|comerciales?|infomercial|anuncios?|publicidad|publicitario|advert|advertisement|tv spot|" +
+            "promocional|promotional|grand opening|now hiring|real estate|bienes raices|insurance|attorneys?|law firm|" +
+            "abogados?)\\b",
+    )
+
+    /** Los sellos y productoras sí son música aunque sean empresas ("… Records LLC", "Sony Music Entertainment Inc"). */
+    private val MUSIC_BUSINESS = Regex("\\b(records|recordings|music|musica|entertainment|studios?|productions|producciones)\\b")
+
+    private fun advertises(text: String) = ADVERTISING.containsMatchIn(text) && !MUSIC_BUSINESS.containsMatchIn(text)
+
+    /**
+     * Sin importar la duración: el título y el canal no delatan un pódcast, entrevista, programa, audio hablado ni un
+     * anuncio.
+     */
     fun soundsLikeMusic(title: String, artist: String = ""): Boolean {
         val plainTitle = SongIdentity.plain(title)
+        val plainArtist = SongIdentity.plain(artist)
         return !NOISE.containsMatchIn(plainTitle) && !NOT_MUSIC.containsMatchIn(plainTitle) &&
-            !NOT_MUSIC.containsMatchIn(SongIdentity.plain(artist))
+            !NOT_MUSIC.containsMatchIn(plainArtist) && !advertises(plainTitle) && !advertises(plainArtist)
     }
 
     /**

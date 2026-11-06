@@ -6,4 +6,28 @@
     <string name="downloads_storage">Descargas: %1$s · libres en el teléfono: %2$s</string>
     <string name="downloads_storage_limit">Descargas: %1$s de %2$s · libres en el teléfono: %3$s</string>
     <string name="downloads_low_space">Queda poco espacio: las descargas se detienen antes de dejar menos de %1$s libres</string>
+    <plurals name="downloads_delete_title">
+        <item quantity="one">¿Borrar %d descarga?</item>
+        <item quantity="many">¿Borrar %d descargas?</item>
+        <item quantity="other">¿Borrar %d descargas?</item>
+    </plurals>
+    <string name="downloads_delete_message">Se borran los archivos del teléfono. Las canciones siguen en tu biblioteca y se pueden escuchar en línea.</string>
+    <string name="downloads_select_all">Seleccionar todo</string>
+    <string name="offline_downloaded">Descargadas</string>
+    <string name="offline_keep_title">Mantener descargado</string>
+    <string name="offline_keep_hint_wifi">Lo que enciendas se baja solo con Wi‑Fi y se mantiene al día. Apagarlo no borra lo ya descargado.</string>
+    <string name="offline_keep_hint_any">Lo que enciendas se baja solo, también con datos móviles, y se mantiene al día. Apagarlo no borra lo ya descargado.</string>
+    <string name="offline_keep_top">Tus %1$d más escuchadas</string>
+    <string name="offline_keep_top_desc">Cambian solas según lo que escuchas</string>
+    <string name="offline_keep_liked">Tus Me gusta</string>
+    <plurals name="offline_ready">
+        <item quantity="one">%d canción lista para escuchar sin internet</item>
+        <item quantity="many">%d canciones listas para escuchar sin internet</item>
+        <item quantity="other">%d canciones listas para escuchar sin internet</item>
+    </plurals>
+    <plurals name="offline_pending">
+        <item quantity="one">Bajando %d canción…</item>
+        <item quantity="many">Bajando %d canciones…</item>
+        <item quantity="other">Bajando %d canciones…</item>
+    </plurals>
 </resources>

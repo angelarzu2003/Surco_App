@@ -1,5 +1,6 @@
 package dev.angel.sonora.feature.search
 
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,7 +35,10 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -216,7 +221,23 @@ private fun Results(
     val localAlbums = if (local && show(SearchFilter.ALBUMS)) results.albums.take(limit) else emptyList()
     val localArtists = if (local && show(SearchFilter.ARTISTS)) results.artists.take(limit) else emptyList()
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
+    // Los resultados llegan por partes (teléfono, álbumes, artistas y cada catálogo en línea). LazyColumn deja a la vista
+    // el elemento que estaba arriba, así que lo que llegaba antes lo empujaba hacia abajo y la lista se veía empezar a la
+    // mitad. Mientras no se desplace a mano se queda arriba; otra búsqueda u otra pestaña vuelve a empezar arriba.
+    val listState = rememberLazyListState()
+    val searchKey = results.query to filter
+    val currentKey by rememberUpdatedState(searchKey)
+    var scrolledFor by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) scrolledFor = currentKey }
+    }
+    LaunchedEffect(results, online, filter) { if (scrolledFor != searchKey) listState.scrollToItem(0) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
+    ) {
         if (local && show(SearchFilter.SONGS) && results.tracks.isNotEmpty()) {
             item(key = "h_songs") { SectionHeader(stringResource(R.string.library_songs)) }
             itemsIndexed(results.tracks.take(limit), key = { _, t -> "t${t.id.value}" }) { index, track ->

@@ -3,15 +3,6 @@
     <string name="action_sort">Sort</string>
     <string name="action_grid_view">Grid view</string>
     <string name="action_list_view">List view</string>
-    <plurals name="count_selected">
-        <item quantity="one">%d selected</item>
-        <item quantity="other">%d selected</item>
-    </plurals>
-    <!-- Solo la palabra: el número va aparte, en la pastilla de la barra de selección. -->
-    <plurals name="selected_word">
-        <item quantity="one">selected</item>
-        <item quantity="other">selected</item>
-    </plurals>
     <string name="library_genres">Genres</string>
     <string name="library_folders">Folders</string>
     <string name="library_liked_songs">Liked songs</string>

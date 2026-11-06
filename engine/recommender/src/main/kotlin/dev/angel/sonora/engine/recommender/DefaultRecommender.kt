@@ -90,6 +90,9 @@ class DefaultRecommender @Inject internal constructor(
     private var lastRefreshMs = 0L
     private var playsSinceRefresh = 0
 
+    /** Elegiste gustos nuevos u olvidaste tus datos: Inicio se rehace de cero en vez de cambiar poco a poco. */
+    @Volatile private var startOver = false
+
     override fun observeHome(): Flow<HomeRecommendations> = home
         .onStart {
             val stale = environment.nowMs() - lastRefreshMs > STALE_AFTER.inWholeMilliseconds
@@ -111,10 +114,21 @@ class DefaultRecommender @Inject internal constructor(
                 }
             }
             val pool = remotePool(model)
+            val previous = home.value?.takeUnless { it.needsOnboarding || startOver }?.forYou
+            startOver = false
             val result = if (pool.isEmpty) {
                 phoneHome(MixBuilder(model, weights, config), needsOnboarding)
             } else {
-                externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
+                val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
+                // Poco a poco: se queda casi todo lo de antes que no hayas escuchado desde la última vez (GradualMix).
+                val since = lastRefreshMs
+                fresh.copy(
+                    forYou = GradualMix.blend(previous, fresh.forYou) { item ->
+                        val track = item.track
+                        track.isRemote && track.id !in model.disliked && (model.lastPlayed[track.id] ?: 0L) <= since &&
+                            !model.phone.contains(track) && Recommendable.isMusic(track, config)
+                    },
+                )
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
             home.value = result
@@ -169,6 +183,7 @@ class DefaultRecommender @Inject internal constructor(
     override suspend fun saveSeeds(seeds: List<TasteSeed>) {
         taste.setSeeds(seeds)
         settings.updateRecommendations { it.copy(onboardingDone = true) }
+        startOver = true
         // Rehacer Inicio consulta varios catálogos en línea (segundos): va en segundo plano para que "Listo"
         // cierre la pantalla al instante en vez de quedarse cargando.
         scope.launch { refreshSafely() }
@@ -192,6 +207,7 @@ class DefaultRecommender @Inject internal constructor(
         taste.clearAll()
         settings.updateRecommendations { it.copy(onboardingDone = false) }
         topArtists.value = emptyList()
+        startOver = true
         refreshSafely()
     }
 
@@ -417,7 +433,9 @@ class DefaultRecommender @Inject internal constructor(
         /** De tus artistas top, para cuántos se piden similares, y cuántos similares por artista. */
         const val RELATED_SOURCES = 2
         const val RELATED_PER_ARTIST = 3
-        const val REFRESH_EVERY_PLAYS = 5
+
+        /** Antes 5: con tan pocas escuchas Inicio seguía cada cambio de humor en vez de tu gusto. */
+        const val REFRESH_EVERY_PLAYS = 10
 
         /** Cuánto se confía en cada tipo de consulta al fusionarlas. */
         const val FOLLOWING_WEIGHT = 1.2f

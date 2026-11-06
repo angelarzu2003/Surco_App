@@ -18,7 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -64,8 +65,6 @@ import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SectionHeader
-import dev.angel.sonora.core.ui.folders.MusicFoldersSheet
-import dev.angel.sonora.core.ui.folders.foldersSummary
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
@@ -88,6 +87,7 @@ fun SettingsRoute(
     onOpenLicenses: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenReport: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -321,6 +321,15 @@ fun SettingsRoute(
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenPrivacy),
                     )
+                    // Discreto, al final: para cuando algo no funciona (ver feature:report).
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_report)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_report_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.Feedback, contentDescription = null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenReport),
+                    )
                 }
             }
         }
@@ -411,39 +420,24 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         colors = TransparentItem,
         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setReorderLocked(!state.settings.reorderLocked) },
     )
-    var managingFolders by rememberSaveable { mutableStateOf(false) }
-    val musicFolders by viewModel.musicFolders.collectAsStateWithLifecycle()
+    // Una sola entrada: antes había "Carpetas de música" (el selector de Android) y "Carpetas escaneadas" (el
+    // explorador) y no se entendía cuál usar. El explorador ya trae el permiso, la tarjeta SD y el selector de Android.
     val phoneAccess by viewModel.phoneAccess.collectAsStateWithLifecycle()
-    val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
+    val included = state.folders.filter { FolderSelection.isIncluded(it.path, state.settings.excludedFolders) }
     ListItem(
         headlineContent = { Text(stringResource(R.string.folders_manage_title)) },
-        supportingContent = { Text(foldersSummary(musicFolders.size, phoneAccess)) },
-        trailingContent = { Icon(Icons.Rounded.Folder, contentDescription = null) },
-        colors = TransparentItem,
-        modifier = Modifier.clickable { managingFolders = true },
-    )
-    if (managingFolders) {
-        MusicFoldersSheet(
-            folders = musicFolders,
-            phoneAccess = phoneAccess,
-            progress = scanProgress,
-            onAdd = viewModel::addFolder,
-            onReplace = viewModel::replaceFolder,
-            onRemove = viewModel::removeFolder,
-            onRescan = viewModel::rescan,
-            onDismiss = { managingFolders = false },
-        )
-    }
-    // Cientos de carpetas no caben aquí: tienen su propia pantalla con buscador y acciones en bloque.
-    val included = state.folders.count { FolderSelection.isIncluded(it.path, state.settings.excludedFolders) }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.folders_scan_title)) },
         supportingContent = {
             Text(
-                if (state.folders.isEmpty()) {
-                    stringResource(SettingsR.string.settings_folders_empty)
-                } else {
-                    stringResource(R.string.folders_scan_summary, included, state.folders.size)
+                when {
+                    !phoneAccess && state.folders.isEmpty() -> stringResource(R.string.folders_summary_none)
+
+                    state.folders.isEmpty() -> stringResource(SettingsR.string.settings_folders_empty)
+
+                    else -> stringResource(
+                        SettingsR.string.folders_in_library,
+                        songCount(included.sumOf { it.trackCount }),
+                        pluralStringResource(R.plurals.count_music_folders, included.size, included.size),
+                    )
                 },
             )
         },

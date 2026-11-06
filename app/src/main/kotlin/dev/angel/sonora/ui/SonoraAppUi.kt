@@ -45,6 +45,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -108,6 +110,7 @@ import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.crash.CrashReportDialog
+import dev.angel.sonora.feature.downloads.DOWNLOADED_LIST_ROUTE
 import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
 import dev.angel.sonora.feature.downloads.downloadsScreen
 import dev.angel.sonora.feature.explore.EXPLORE_ROUTE
@@ -134,6 +137,10 @@ import dev.angel.sonora.feature.player.rememberPlayerSheetState
 import dev.angel.sonora.feature.playlists.SaveToPlaylistSheet
 import dev.angel.sonora.feature.playlists.navigateToPlaylist
 import dev.angel.sonora.feature.playlists.playlistScreen
+import dev.angel.sonora.feature.report.ReportTrail
+import dev.angel.sonora.feature.report.Screen
+import dev.angel.sonora.feature.report.navigateToReport
+import dev.angel.sonora.feature.report.reportScreen
 import dev.angel.sonora.feature.search.OnlineNavigation
 import dev.angel.sonora.feature.search.SEARCH_ROUTE
 import dev.angel.sonora.feature.search.navigateToOnlineAlbum
@@ -311,6 +318,15 @@ fun SonoraAppUi(
     val playerSheet = rememberPlayerSheetState(playerExpanded)
     LaunchedEffect(playerExpanded) { playerSheet.animateTo(playerExpanded) }
     LaunchedEffect(playerSheet.expanded) { playerExpanded = playerSheet.expanded }
+    // "Reportar un problema" sabe por dónde anduviste (solo en memoria): cada pantalla y el reproductor abierto.
+    DisposableEffect(navController) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ -> ReportTrail.visit(destination.route) }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
+    LaunchedEffect(playerExpanded) {
+        ReportTrail.visit(if (playerExpanded) Screen.PLAYER.prefix else navController.currentDestination?.route)
+    }
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalTrackActions provides trackActions,
@@ -519,9 +535,15 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenQuickAccess = { target ->
                 when (target) {
                     is QuickAccessTarget.PlaylistTarget -> navController.navigateToPlaylist(target.id)
+
                     is QuickAccessTarget.AlbumTarget -> navController.navigateToAlbum(target.albumId)
+
                     is QuickAccessTarget.ArtistTarget -> navController.navigateToArtist(target.name)
+
                     QuickAccessTarget.LikedTarget -> navController.navigateToCollection(CollectionType.LIKED)
+
+                    // Los mixes no tienen pantalla: los reproduce el mismo Acceso rápido.
+                    is QuickAccessTarget.MixTarget -> Unit
                 }
             },
         )
@@ -531,7 +553,12 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenGenre = navController::navigateToGenre,
             onBack = back,
         )
-        downloadsScreen(onOpenSearch = openSearch, onOpenSettings = openSettings)
+        downloadsScreen(
+            onOpenSearch = openSearch,
+            onOpenSettings = openSettings,
+            onOpenDownloaded = { navController.navigate(DOWNLOADED_LIST_ROUTE) },
+            onBack = back,
+        )
         libraryScreens(
             onOpenSearch = openSearch,
             onOpenSettings = openSettings,
@@ -558,7 +585,9 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onChangeTaste = navController::navigateToTasteOnboarding,
             onOpenFolders = navController::navigateToFoldersSettings,
             onOpenPrivacy = navController::navigateToPrivacy,
+            onOpenReport = navController::navigateToReport,
         )
+        reportScreen(onBack = back)
     }
 }
 

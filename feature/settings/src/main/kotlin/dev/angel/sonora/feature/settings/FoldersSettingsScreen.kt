@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.Search
@@ -43,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -247,25 +249,44 @@ private fun FolderRow(node: FolderNode, state: ToggleableState, showPath: Boolea
     } else {
         joinSubtitle(songCount(node.totalCount), pluralStringResource(R.plurals.count_subfolders, node.children.size, node.children.size))
     }
+    // Lo que queda fuera se ve apagado y lo dice con palabras: antes solo lo decía la casilla.
+    val out = state == ToggleableState.Off
+    val stateColor = when (state) {
+        ToggleableState.On -> MaterialTheme.colorScheme.primary
+        ToggleableState.Off -> MaterialTheme.colorScheme.onSurfaceVariant
+        ToggleableState.Indeterminate -> MaterialTheme.colorScheme.tertiary
+    }
     ListItem(
         headlineContent = { Text(name, maxLines = if (showPath) 2 else 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Column {
+                Text(stateText, style = MaterialTheme.typography.labelMedium, color = stateColor)
+                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
         leadingContent = {
-            TriStateCheckbox(
-                state = state,
-                onClick = { onToggle(state != ToggleableState.On) },
-                modifier = Modifier.semantics {
-                    contentDescription = name
-                    stateDescription = stateText
-                },
+            Icon(
+                if (out) Icons.Rounded.FolderOff else Icons.Rounded.Folder,
+                contentDescription = null,
+                tint = if (out) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             )
         },
-        trailingContent = onOpen?.let {
-            { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) }
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TriStateCheckbox(
+                    state = state,
+                    onClick = { onToggle(state != ToggleableState.On) },
+                    modifier = Modifier.semantics {
+                        contentDescription = name
+                        stateDescription = stateText
+                    },
+                )
+                if (onOpen != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+            }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         // Tocar la fila entra en la carpeta; si no tiene subcarpetas, la marca o la quita.
-        modifier = Modifier.clickable(
+        modifier = Modifier.alpha(if (out) OUT_ALPHA else 1f).clickable(
             role = if (onOpen != null) Role.Button else Role.Checkbox,
             onClickLabel = if (onOpen != null) stringResource(SettingsR.string.folders_open, name) else null,
             onClick = onOpen ?: { onToggle(state != ToggleableState.On) },
@@ -293,15 +314,21 @@ private fun Tools(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            stringResource(
-                SettingsR.string.folders_choose_summary,
-                included.size,
-                folders.size,
-                songCount(included.sumOf { it.trackCount }),
-            ),
-            style = MaterialTheme.typography.titleSmall,
+        val left = folders.size - included.size
+        val inLibrary = stringResource(
+            SettingsR.string.folders_in_library,
+            songCount(included.sumOf { it.trackCount }),
+            pluralStringResource(R.plurals.count_music_folders, included.size, included.size),
         )
+        val outside = if (left > 0) {
+            stringResource(SettingsR.string.folders_out_of_library, pluralStringResource(R.plurals.count_music_folders, left, left))
+        } else {
+            null
+        }
+        Text(joinSubtitle(inLibrary, outside).orEmpty(), style = MaterialTheme.typography.titleSmall)
+        // En vez de un atajo con nombre técnico ("Solo música…"), se dice qué carpetas parecen no ser música.
+        val notMusic = included.filter { FolderSelection.looksLikeNonMusic(it.path) }
+        if (notMusic.isNotEmpty()) NotMusicSuggestion(notMusic) { onSet(notMusic.map { it.path }, false) }
         SonoraTextField(
             value = query,
             onValueChange = onQuery,
@@ -324,17 +351,32 @@ private fun Tools(
                 GlassChip(false, { onSet(targets, false) }, stringResource(R.string.folders_exclude_all))
                 GlassChip(
                     false,
-                    { onSet(folders.filter { FolderSelection.looksLikeNonMusic(it.path) }.map { it.path }, false) },
-                    stringResource(R.string.folders_only_music),
-                )
-                GlassChip(
-                    false,
                     { onSet(folders.filter { it.trackCount < FEW_TRACKS }.map { it.path }, false) },
                     stringResource(R.string.folders_exclude_small, FEW_TRACKS),
                 )
             } else {
                 GlassChip(false, { onSet(targets, true) }, stringResource(R.string.folders_include_results, targets.size))
                 GlassChip(false, { onSet(targets, false) }, stringResource(R.string.folders_exclude_results, targets.size))
+            }
+        }
+    }
+}
+
+/** Carpetas incluidas que parecen no ser música (WhatsApp, grabaciones, llamadas), por nombre, con un botón para quitarlas. */
+@Composable
+private fun NotMusicSuggestion(folders: List<FolderSummary>, onRemove: () -> Unit) {
+    val names = folders.take(SUGGESTED_NAMES).map { friendlyFolderName(it.path.trimEnd('/').substringAfterLast('/')) }
+        .joinToString() + if (folders.size > SUGGESTED_NAMES) "…" else ""
+    GlassCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(SettingsR.string.folders_suggest_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(SettingsR.string.folders_suggest_body, names),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onRemove, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(SettingsR.string.folders_suggest_action))
             }
         }
     }
@@ -438,3 +480,9 @@ private fun OtherPlaces(pickedCount: Int, showPicker: Boolean, onManage: () -> U
 
 /** "Quitar carpetas con pocas canciones": menos que esto suele ser un audio suelto, no un álbum. */
 private const val FEW_TRACKS = 3
+
+/** Cuántos nombres de carpetas se dicen en la sugerencia; las demás quedan en "…". */
+private const val SUGGESTED_NAMES = 3
+
+/** Las carpetas fuera de la biblioteca se ven apagadas. */
+private const val OUT_ALPHA = 0.6f

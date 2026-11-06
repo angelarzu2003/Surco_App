@@ -13,7 +13,7 @@ import dagger.hilt.android.HiltAndroidApp
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.crash.CrashReports
-import dev.angel.sonora.widget.PlayerWidgetUpdater
+import dev.angel.sonora.engine.streaming.download.OfflineKeeper
 import javax.inject.Inject
 
 /** Sin trabajo pesado al arrancar: el escaneo empieza cuando hay permiso y la UI ya está visible. */
@@ -25,9 +25,9 @@ class SonoraApp :
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var widgetUpdater: PlayerWidgetUpdater
-
     @Inject lateinit var userData: UserDataFolder
+
+    @Inject lateinit var offlineKeeper: OfflineKeeper
 
     override fun onCreate() {
         super.onCreate()
@@ -35,10 +35,10 @@ class SonoraApp :
         // Reprograma las descargas pendientes (Android borra los trabajos al actualizar la app o al forzar
         // su cierre). WorkManager hace ese trabajo en su propio hilo; aquí solo se crea.
         WorkManager.getInstance(this)
-        // Si hay un widget en la pantalla de inicio, se mantiene al día con lo que suena.
-        widgetUpdater.start()
         // La carpeta Sonora/ se mantiene al día sola (sin permiso no hace nada).
         userData.startAutoSave()
+        // "Sin conexión": lo elegido se mantiene descargado (no toca al reproductor).
+        offlineKeeper.start()
     }
 
     /** Portadas: menos memoria y menor profundidad de color en teléfonos modestos, donde cuesta más que la nitidez. */

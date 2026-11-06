@@ -73,7 +73,7 @@
 
     <!-- Streaming -->
     <string name="nav_explore">Explorar</string>
-    <string name="nav_downloads">Descargas</string>
+    <string name="nav_downloads">Sin conexión</string>
     <string name="source_local">Este teléfono</string>
     <string name="source_audius">Audius</string>
     <string name="source_jamendo">Jamendo</string>
@@ -280,7 +280,6 @@
     <string name="folders_search">Buscar carpeta (p. ej. WhatsApp)</string>
     <string name="folders_include_all">Incluir todas</string>
     <string name="folders_exclude_all">Quitar todas</string>
-    <string name="folders_only_music">Solo música (quitar voz, llamadas, tonos y chats)</string>
     <string name="folders_exclude_small">Quitar las de menos de %1$d canciones</string>
     <string name="folders_include_results">Incluir %1$d resultados</string>
     <string name="folders_exclude_results">Quitar %1$d resultados</string>
@@ -311,4 +310,16 @@
     <string name="folder_name_recordings">Grabaciones</string>
     <string name="folder_name_podcasts">Podcasts</string>
     <string name="folder_name_audiobooks">Audiolibros</string>
+    <!-- Barra de selección (Biblioteca, Descargas). -->
+    <plurals name="count_selected">
+        <item quantity="one">%d seleccionada</item>
+        <item quantity="many">%d seleccionadas</item>
+        <item quantity="other">%d seleccionadas</item>
+    </plurals>
+    <!-- Solo la palabra: el número va aparte, en la pastilla de la barra de selección. -->
+    <plurals name="selected_word">
+        <item quantity="one">seleccionada</item>
+        <item quantity="many">seleccionadas</item>
+        <item quantity="other">seleccionadas</item>
+    </plurals>
 </resources>

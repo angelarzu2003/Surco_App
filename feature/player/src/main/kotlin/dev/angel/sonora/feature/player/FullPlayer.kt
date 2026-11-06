@@ -38,6 +38,9 @@ import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
@@ -102,6 +105,7 @@ import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.errorMessage
@@ -397,6 +401,7 @@ private fun PlayerDetails(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
             FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)
         }
         // Indicador de calidad: "FLAC · 24-bit / 96 kHz · Hi-Res".
@@ -458,6 +463,32 @@ private fun PlayerDetails(
             LiquidButton(onClick = onOpenSpeed) {
                 Text(speedLabel(state.speed), style = MaterialTheme.typography.labelLarge)
             }
+        }
+    }
+}
+
+/**
+ * Descargar solo la canción en línea que suena (antes el único botón era el de la cola, que bajaba toda la lista, p. ej.
+ * todos los resultados de una búsqueda). Al tocarlo queda en "Descargando…" hasta que la biblioteca la marca descargada.
+ */
+@Composable
+private fun DownloadButton(track: Track) {
+    val actions = LocalTrackActions.current
+    var requested by remember(track.id) { mutableStateOf(false) }
+    when {
+        track.downloaded -> IconButton(onClick = {}, enabled = false) {
+            Icon(Icons.Rounded.DownloadDone, stringResource(PlayerR.string.player_downloaded), tint = MaterialTheme.colorScheme.primary)
+        }
+
+        requested -> IconButton(onClick = {}, enabled = false) {
+            Icon(Icons.Rounded.Downloading, stringResource(R.string.download_running))
+        }
+
+        else -> IconButton(onClick = {
+            requested = true
+            actions.download(listOf(track))
+        }) {
+            Icon(Icons.Rounded.Download, stringResource(R.string.action_download))
         }
     }
 }

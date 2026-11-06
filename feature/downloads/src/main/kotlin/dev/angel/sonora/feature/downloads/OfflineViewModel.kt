@@ -1,0 +1,84 @@
+package dev.angel.sonora.feature.downloads
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.model.DownloadState
+import dev.angel.sonora.core.domain.model.DownloadStorage
+import dev.angel.sonora.core.domain.model.Playlist
+import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.TrackFilter
+import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.streaming.DownloadSpace
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * La pestaña "Sin conexión": qué está listo para escuchar sin internet y qué se mantiene descargado solo. [ready] y
+ * [pending] son canciones; [loading] mientras se lee todo por primera vez.
+ */
+data class OfflineUiState(
+    val loading: Boolean = true,
+    val ready: Int = 0,
+    val readyBytes: Long = 0,
+    val pending: Int = 0,
+    val storage: DownloadStorage? = null,
+    val streaming: StreamingSettings = StreamingSettings(),
+    val likedCount: Int = 0,
+    val playlists: List<Playlist> = emptyList(),
+)
+
+@HiltViewModel
+class OfflineViewModel @Inject constructor(
+    private val settings: SettingsRepository,
+    downloads: DownloadStore,
+    space: DownloadSpace,
+    library: LibraryRepository,
+    playlists: PlaylistRepository,
+) : ViewModel() {
+
+    val state: StateFlow<OfflineUiState> = combine(
+        downloads.observeAll(),
+        space.observe(),
+        settings.settings.map { it.streaming },
+        library.observeTracks(TrackFilter.Liked).map { it.size },
+        // Una lista vacía no tiene nada que bajar.
+        playlists.observePlaylists().map { lists -> lists.filter { it.trackCount > 0 } },
+    ) { items, storage, streaming, liked, lists ->
+        val done = items.filter { it.state == DownloadState.DONE }
+        OfflineUiState(
+            loading = false,
+            ready = done.size,
+            readyBytes = done.sumOf { it.downloadedBytes },
+            pending = items.count { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING },
+            storage = storage,
+            streaming = streaming,
+            likedCount = liked,
+            playlists = lists,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineUiState())
+
+    fun keepTopPlayed(keep: Boolean) = update { it.copy(keepTopPlayed = keep) }
+
+    fun keepLiked(keep: Boolean) = update { it.copy(keepLiked = keep) }
+
+    fun keepPlaylist(id: Long, keep: Boolean) = update { current ->
+        current.copy(keepPlaylists = if (keep) current.keepPlaylists + id else current.keepPlaylists - id)
+    }
+
+    private fun update(transform: (StreamingSettings) -> StreamingSettings) {
+        viewModelScope.launch { settings.updateStreaming(transform) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

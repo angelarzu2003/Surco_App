@@ -3,17 +3,6 @@
     <string name="action_sort">Ordenar</string>
     <string name="action_grid_view">Vista de cuadrícula</string>
     <string name="action_list_view">Vista de lista</string>
-    <plurals name="count_selected">
-        <item quantity="one">%d seleccionada</item>
-        <item quantity="many">%d seleccionadas</item>
-        <item quantity="other">%d seleccionadas</item>
-    </plurals>
-    <!-- Solo la palabra: el número va aparte, en la pastilla de la barra de selección. -->
-    <plurals name="selected_word">
-        <item quantity="one">seleccionada</item>
-        <item quantity="many">seleccionadas</item>
-        <item quantity="other">seleccionadas</item>
-    </plurals>
     <string name="library_genres">Géneros</string>
     <string name="library_folders">Carpetas</string>
     <string name="library_liked_songs">Canciones que te gustan</string>

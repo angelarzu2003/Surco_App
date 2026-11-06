@@ -50,4 +50,10 @@
     <string name="home_quick_access_pin">Pin to Speed dial</string>
     <string name="home_quick_access_unpin">Unpin from Speed dial</string>
     <string name="home_quick_access_pinned">Pinned</string>
+    <string name="home_mix_favorites">Your favorites this month</string>
+    <string name="home_mix_artist">%1$s mix</string>
+    <string name="home_mix_morning">Your mornings</string>
+    <string name="home_mix_afternoon">Your afternoons</string>
+    <string name="home_mix_night">Your nights</string>
+    <string name="home_mix_rediscover">Rediscover</string>
 </resources>

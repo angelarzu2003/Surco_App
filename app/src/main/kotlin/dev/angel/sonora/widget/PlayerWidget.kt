@@ -12,6 +12,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.MainActivity
@@ -31,23 +32,26 @@ import kotlinx.coroutines.launch
 /**
  * Widget de la pantalla de inicio: portada, título, artista y anterior / reproducir / siguiente. Los botones llegan a
  * este mismo receptor y se pasan al reproductor; tocar el resto abre la app. Lo dibuja [PlayerWidgetUpdater].
+ *
+ * El reproductor se pide solo al tocar un botón ([Lazy]): crearlo conecta y arranca el servicio de reproducción. Antes
+ * cada aviso del sistema al widget (y cada arranque de la app con un widget puesto) despertaba al servicio aunque no
+ * sonara nada, y aparecía una tarjeta de música de más (con la Sonora vieja instalada, la suya debajo de la de Surco).
  */
 @AndroidEntryPoint
 class PlayerWidget : AppWidgetProvider() {
 
-    @Inject lateinit var controller: PlaybackController
+    @Inject lateinit var player: Lazy<PlaybackController>
 
     @Inject lateinit var updater: PlayerWidgetUpdater
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        updater.start()
-        updater.render()
-    }
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = updater.render()
 
     override fun onDisabled(context: Context) = updater.stop()
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        if (intent.action !in BUTTONS) return
+        val controller = player.get()
         when (intent.action) {
             ACTION_PLAY -> if (controller.state.value.queue.isEmpty()) openApp(context) else controller.togglePlayPause()
             ACTION_NEXT -> controller.skipNext()
@@ -65,18 +69,22 @@ class PlayerWidget : AppWidgetProvider() {
         const val ACTION_PLAY = "dev.angel.sonora.widget.PLAY"
         const val ACTION_NEXT = "dev.angel.sonora.widget.NEXT"
         const val ACTION_PREVIOUS = "dev.angel.sonora.widget.PREVIOUS"
+        private val BUTTONS = setOf(ACTION_PLAY, ACTION_NEXT, ACTION_PREVIOUS)
     }
 }
 
 /**
  * Mantiene los widgets al día: escucha al reproductor (canción, portada, pausa) y los vuelve a dibujar cuando algo
- * cambia. Solo corre si hay algún widget en la pantalla de inicio.
+ * cambia. Solo corre si hay algún widget en la pantalla de inicio y la app ya usa el reproductor (se abrió o se tocó un
+ * botón del widget): mientras tanto dibuja lo último que mostró, sin conectarse.
  */
 @Singleton
 class PlayerWidgetUpdater @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val controller: PlaybackController,
+    private val player: Lazy<PlaybackController>,
 ) {
+    private var last = Shown(null, null, null, playing = false)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var artwork: Pair<String, Bitmap?>? = null
@@ -84,7 +92,7 @@ class PlayerWidgetUpdater @Inject constructor(
     fun start() {
         if (job?.isActive == true || widgetIds().isEmpty()) return
         job = scope.launch {
-            controller.state
+            player.get().state
                 .map { Shown.of(it) }
                 .distinctUntilChanged()
                 .collect { shown ->
@@ -99,7 +107,9 @@ class PlayerWidgetUpdater @Inject constructor(
         job = null
     }
 
-    fun render(shown: Shown = Shown.of(controller.state.value)) {
+    /** Sin [shown], lo último que se mostró (no se conecta al reproductor solo para dibujar). */
+    fun render(shown: Shown = last) {
+        last = shown
         val ids = widgetIds()
         if (ids.isEmpty()) return
         val views = RemoteViews(context.packageName, R.layout.widget_player).apply {

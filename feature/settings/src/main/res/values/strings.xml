@@ -207,17 +207,23 @@
         <item quantity="other">Faltan %d toques para el modo técnico</item>
     </plurals>
     <string name="folders_choose_title">Elegir carpetas</string>
-    <string name="folders_choose_hint">Marca las carpetas que quieres en tu biblioteca. Toca una carpeta para ver lo que tiene dentro.</string>
-    <string name="folders_choose_summary">%1$d de %2$d carpetas · %3$s</string>
+    <string name="folders_choose_hint">Lo marcado forma tu biblioteca. Toca una carpeta para ver lo que tiene dentro; la casilla la agrega o la quita con todo lo de dentro.</string>
     <string name="folders_root">Almacenamiento</string>
     <string name="folders_open">Abrir %1$s</string>
-    <string name="folders_state_in">Incluida</string>
-    <string name="folders_state_out">No incluida</string>
-    <string name="folders_state_some">Algunas subcarpetas incluidas</string>
+    <string name="folders_state_in">En tu biblioteca</string>
+    <string name="folders_state_out">Fuera de tu biblioteca</string>
+    <string name="folders_state_some">Solo algunas subcarpetas</string>
     <string name="folders_access_title">Tus carpetas, aquí mismo</string>
     <string name="folders_access_body">Para mostrarte las carpetas con música sin salir de Surco, Android pide el permiso de Música y audio. Surco solo ve archivos de audio: no fotos, videos ni documentos.</string>
     <string name="folders_access_allow">Permitir acceso a la música</string>
     <string name="folders_use_system_picker">Elegir con el selector de Android</string>
     <string name="folders_use_system_picker_desc">Para una tarjeta SD, una memoria USB u otra ubicación</string>
     <string name="folders_other_places">Carpetas de otras ubicaciones</string>
+    <string name="folders_in_library">%1$s de %2$s en tu biblioteca</string>
+    <string name="folders_out_of_library">%1$s fuera</string>
+    <string name="folders_suggest_title">Esto no parece música</string>
+    <string name="folders_suggest_body">%1$s: notas de voz, llamadas, tonos o audios de chats. Si las quitas, no salen en tu biblioteca; los archivos siguen en el teléfono.</string>
+    <string name="folders_suggest_action">Quitarlas</string>
+    <string name="settings_report">Reportar un problema</string>
+    <string name="settings_report_desc">Cuéntanos qué falló; te toma un minuto</string>
 </resources>

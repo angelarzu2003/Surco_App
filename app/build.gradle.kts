@@ -13,8 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 200
-        versionName = "2.0.0"
+        versionCode = 202
+        versionName = "2.0.2"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
@@ -116,6 +116,7 @@ dependencies {
     implementation(project(":feature:explore"))
     implementation(project(":feature:downloads"))
     implementation(project(":feature:video"))
+    implementation(project(":feature:report"))
     implementation(project(":engine:video"))
 
     implementation(libs.androidx.core.ktx)

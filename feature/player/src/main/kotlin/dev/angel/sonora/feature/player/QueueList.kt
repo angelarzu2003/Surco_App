@@ -86,8 +86,8 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * "A continuación" dentro de [QueuePanel] (sube desde abajo siguiendo al dedo): de dónde viene la cola, Guardar y
- * Descargar lo de internet, el mix infinito, los filtros Todo / Música conocida / Por descubrir y la lista. Con
+ * "A continuación" dentro de [QueuePanel] (sube desde abajo siguiendo al dedo): de dónde viene la cola, Guardar lo de
+ * internet en una lista, el mix infinito, los filtros Todo / Música conocida / Por descubrir y la lista. Con
  * [nestedScroll] la lista le pasa al panel lo que no usa (bajar estando ya en la primera canción lo cierra).
  */
 @Composable
@@ -108,15 +108,12 @@ internal fun QueueList(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             QueueHeading(state.queueTitle, Modifier.weight(1f).padding(vertical = 4.dp))
-            // Lo de internet: "Guardar" lo pone en una lista sin descargar; "Descargar" lo baja.
+            // "Guardar" pone la cola en una lista sin descargar. Ya no hay "Descargar todo": tocado junto a una canción
+            // parecía bajar esa y bajaba la cola entera (todos los resultados de una búsqueda). Cada canción se baja
+            // con su botón en el reproductor o desde su menú.
             OutlinedButton(onClick = { actions.saveToPlaylist(tracks.tracks) }, enabled = tracks.tracks.isNotEmpty()) {
                 Icon(Icons.Rounded.PlaylistAdd, null, Modifier.size(18.dp))
                 Text(stringResource(PlayerR.string.player_queue_save), Modifier.padding(start = 6.dp))
-            }
-            if (tracks.notDownloaded.isNotEmpty()) {
-                IconButton(onClick = { actions.download(tracks.notDownloaded) }) {
-                    Icon(Icons.Rounded.Download, stringResource(PlayerR.string.player_queue_download))
-                }
             }
         }
         if (onOrderForMix != null && state.queue.size > 2) {

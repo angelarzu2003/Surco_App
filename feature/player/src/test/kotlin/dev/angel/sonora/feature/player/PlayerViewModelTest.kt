@@ -96,7 +96,8 @@ class PlayerViewModelTest {
 
         val shown = viewModel.displayTrack.value
         assertEquals(160, shown?.bitrateKbps)
-        assertEquals(QualityLevel.STANDARD, shown?.quality)
+        // Opus 160 es lo mejor que da YouTube: Alta (con la tabla de MP3 salía Estándar o Baja).
+        assertEquals(QualityLevel.HIGH, shown?.quality)
         assertEquals(ProviderId.NEWPIPE, viewModel.stream.value?.candidate?.provider)
     }
 

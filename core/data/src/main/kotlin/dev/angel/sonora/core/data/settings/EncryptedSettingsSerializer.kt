@@ -82,6 +82,9 @@ data class StoredStreaming(
     val streamQuality: String = "AUTO",
     val downloadQuality: String = "MAX",
     val encryptDownloads: Boolean = false,
+    val keepTopPlayed: Boolean = false,
+    val keepLiked: Boolean = false,
+    val keepPlaylists: Set<Long> = emptySet(),
 ) {
     /** Como [dev.angel.sonora.core.domain.model.StreamingSettings]: nunca imprime claves, tokens ni direcciones. */
     override fun toString(): String = "StoredStreaming(credenciales=ocultas)"

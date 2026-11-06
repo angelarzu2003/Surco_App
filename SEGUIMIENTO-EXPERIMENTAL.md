@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.0-exp` (versionCode 200). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.2-exp` (versionCode 202). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -39,6 +39,8 @@ Revisión completa: `gradlew ktlintCheck detekt testDebugUnitTest lintDebug`.
 | Calidad | ktlint, Detekt, la prueba del recomendador y Lint (ver abajo). | ver abajo |
 | 1.9.9 | Se trajo todo lo de `respaldo-experimental-local` (ver abajo) y el logo nuevo "01 Surco". | ver abajo |
 | 2.0.0 | **Surco**: nombre nuevo, selección legible, solo música en recomendaciones, Ajustes simplificado, explorador de carpetas, aviso de privacidad y seguridad (ver abajo). | ver abajo |
+| 2.0.1 | Etiqueta de calidad por códec (el Opus de YouTube ya no sale "Baja") y filtro de comerciales en recomendaciones. | ver abajo |
+| 2.0.2 | Búsqueda desde arriba, descargar solo la canción que suena, borrar varias descargas, pestaña **Sin conexión**, carpetas más claras, Acceso rápido sin listas vacías y con mixes, Selecciones rápidas que cambian poco a poco, el widget ya no despierta al reproductor y **Reportar un problema**. | ver abajo |
 
 ### 1.9.8: arreglos urgentes
 
@@ -145,6 +147,68 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
   red solo HTTPS, sin WebView, SQL sin datos de fuera, nombres de descargas, verificación de firma de actualizaciones,
   secretos fuera de git, respaldo de Android apagado.
 
+### 2.0.1: calidad y comerciales
+
+- **"Opus · Baja" era solo la etiqueta.** En el emulador 5 canciones salieron "Opus · 128–141 kbps · Baja": es el itag 251,
+  lo mejor de YouTube sin Premium. `QualityClassifier` (`AudioQuality.kt`) ahora usa umbrales por códec:
+  - Opus: Alta desde 100 kbps (el 251), Estándar 64–99 (el 250), Baja abajo (el 249).
+  - AAC y Vorbis: Alta desde 192, Estándar desde 128.
+  - MP3: sin cambio (256 y 160).
+  - El audio que se elige es el mismo; dentro de un nivel sigue ganando el de más bitrate.
+- **Comerciales fuera** (salió "cindys Florida LLC"). `Recommendable` (`SongIdentity.kt`) descarta título o canal con
+  forma de empresa (LLC, Inc, Corp, S.A. de C.V., S. de R.L., GmbH) o palabras de anuncio (comercial, anuncio,
+  publicidad, infomercial, "now hiring", bienes raíces, abogados…). Los sellos ("… Records LLC", "… Music
+  Entertainment Inc") sí pasan. `NewPipeRelatedTracks` deja fuera lo de menos de 1,000 vistas. Pruebas en
+  `OnlineCandidatesTest`.
+
+### 2.0.2
+
+- **Búsqueda a la mitad.** Los resultados llegan por partes y LazyColumn mantenía a la vista el elemento de arriba, así
+  que lo que llegaba antes lo empujaba. Ahora se queda arriba hasta que se desplaza a mano (`SearchScreen.kt`).
+- **Descargar una canción, no la lista.** El ícono de descarga de la cola bajaba toda la cola (todos los resultados
+  de una búsqueda): se quitó. En el reproductor, junto a 👍👎, hay un botón para la canción en línea que suena:
+  Descargar → Descargando… → Descargada (`FullPlayer.kt`, `DownloadButton`). En ⋮ de cada canción sigue estando.
+- **Borrar varias descargas.** En "Descargadas": mantener presionada una, tocar las demás, "Seleccionar todo" y
+  Borrar con confirmación (`DownloadsScreen.kt`, `DownloadsViewModel.remove`). El contador de selección pasó a
+  `core/ui/.../component/SelectedCount.kt` (lo usan Biblioteca y Descargadas).
+- **Pestaña "Sin conexión"** (antes "Descargas"; `OfflineScreen.kt`, `OfflineViewModel.kt`):
+  - arriba, cuántas canciones están listas sin internet, cuántas se están bajando y el espacio;
+  - "Descargadas" abre la lista de siempre (ruta `downloads/list`);
+  - "Mantener descargado": tus 50 más escuchadas, tus Me gusta y cada lista. Lo hace `OfflineKeeper`
+    (`engine/streaming/.../download/`), que arranca con la app y pone en cola lo que falte (respeta "solo Wi-Fi"; no
+    reintenta las fallidas ni borra nada al apagar). Ajustes nuevos: `keepTopPlayed`, `keepLiked`, `keepPlaylists`.
+  - Probado en el emulador: al encender "Tus 50 más escuchadas" quedaron 50 en cola.
+- **Carpetas más claras** (`FoldersSettingsScreen.kt`):
+  - en Ajustes una sola entrada, "Carpetas de música" (antes había dos que parecían lo mismo);
+  - arriba "840 canciones de 12 carpetas en tu biblioteca · 3 carpetas fuera";
+  - cada carpeta dice "En tu biblioteca", "Fuera de tu biblioteca" o "Solo algunas subcarpetas", las de fuera se ven
+    apagadas y la casilla quedó a la derecha junto a la flecha;
+  - si hay carpetas que no parecen música (WhatsApp, grabaciones) se nombran con un botón "Quitarlas".
+- **Acceso rápido sin listas vacías** (`QuickAccess.kt`): nunca entra una lista sin canciones. Si lo tuyo no llena la
+  primera página, los huecos se llenan con mixes de lo que más escuchas (`QuickMixes`): "Tus favoritas del mes", "Tus
+  mañanas / tardes / noches" (según la hora), "Mix de <artista>" y "Redescubre". Un mix se reproduce al tocarlo y sigue
+  solo con música parecida; se puede fijar.
+- **Selecciones rápidas poco a poco** (`GradualMix.kt`): Inicio se rehace cada 10 escuchas (antes 5) y en cada vez se
+  queda al menos el 70 % de lo anterior que no hayas escuchado; entra como mucho un 30 % nuevo, repartido. Elegir
+  gustos en "Dinos qué te gusta" u olvidar tus datos sí lo rehace de cero. Pruebas en `GradualMixTest`.
+- **Widget y la Sonora vieja.** Al crearse, el controlador del reproductor se conecta y arranca el servicio; el widget
+  lo creaba al arrancar la app (por cualquier motivo, p. ej. una descarga) y aparecía una tarjeta de música sin estar
+  usándola. Con la Sonora estable instalada, su tarjeta salía debajo de la de Surco (en el emulador se vio la sesión
+  de la Sonora vieja activa sin abrirla). Ahora el widget pide el reproductor solo al tocar un botón y sigue lo que
+  suena desde que se abre la app (`PlayerWidget.kt`, `MainActivity`). La Sonora vieja (1.9.2) sigue con el problema
+  hasta que Surco la reemplace; mientras se prueba, conviene desinstalarla o no tener sus dos widgets.
+- **Reportar un problema** (módulo nuevo `feature:report`; Ajustes → al final, discreto):
+  1. Qué pasó: seis botones (no suena, se cerró, se ve mal, recomendación, descargas, otra cosa).
+  2. Dónde: ya viene elegida la última pantalla por la que se pasó (`ReportTrail` guarda en memoria las últimas 15 y si
+     el reproductor estaba abierto) y si fue con la canción que suena.
+  3. Captura opcional: se elige del teléfono y se toca para marcar el problema (círculos rojos).
+  4. Contarlo (opcional), "Incluir datos técnicos" y Enviar.
+  - Se abre la app de correo dirigida a **thomasbaker93846@gmail.com** (`ReportSender.ADDRESS`). Asunto "Surco
+    versión · problema · pantalla · SR-XXXXXX", texto legible, la captura marcada y `diagnostico-SR-….json` (pantallas
+    recorridas, canción y plan que la dio, estado del reproductor, estado de los planes A–D, ajustes de calidad; nunca
+    claves ni direcciones). Sin app de correo se ofrece compartir con la dirección en el texto.
+  - Probado en el emulador: los cuatro pasos y la pantalla de gracias con el código.
+
 ## Pendiente
 
 ### Rama de respaldo
@@ -173,7 +237,7 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 - La 2.0 en el teléfono: el nombre al instalar, el explorador de carpetas con la música real y que no salgan
   pódcasts en Selecciones rápidas durante unos días.
 
-### Pedidos nuevos (pendientes, sin tocar código todavía)
+### Pedidos ya resueltos (2.0.1)
 
 - **Etiqueta "Opus · Baja" injusta.** `QualityClassifier` (`core/domain/.../model/AudioQuality.kt`) usa los mismos
   umbrales para todo (<160 kbps Baja, 160–255 Estándar, ≥256 Alta), pensados para MP3. YouTube gratis da Opus de
@@ -186,6 +250,12 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
   YouTube (canal "- Topic", VEVO, que también aparezca en la búsqueda de música), o descartar los de muy pocas
   vistas. Va en `Recommendable` (`engine/recommender/.../SongIdentity.kt`) y `NewPipeRelatedTracks.kt`; agregar el
   caso a `OnlineCandidatesTest`.
+
+### Por probar de la 2.0.2 en el teléfono
+
+- Que "Reportar un problema" abra Gmail con los adjuntos y llegue a thomasbaker93846@gmail.com.
+- "Sin conexión": que se bajen solas las 50 más escuchadas con Wi-Fi.
+- Con la Sonora vieja desinstalada, que no aparezca una segunda tarjeta de música.
 
 ## Notas del entorno
 

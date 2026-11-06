@@ -46,8 +46,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.QuickAccessItem
 import dev.angel.sonora.core.domain.model.QuickAccessTarget
+import dev.angel.sonora.core.domain.model.QuickMixKind
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.SectionHeader
@@ -61,13 +65,22 @@ import kotlinx.coroutines.launch
 
 /** "Acceso rápido" de Inicio (ADR 0031). */
 @HiltViewModel
-class QuickAccessViewModel @Inject constructor(private val repository: QuickAccessRepository) : ViewModel() {
+class QuickAccessViewModel @Inject constructor(private val repository: QuickAccessRepository, private val library: LibraryRepository) :
+    ViewModel() {
 
     val items: StateFlow<List<QuickAccessItem>?> = repository.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun setPinned(target: QuickAccessTarget, pinned: Boolean) {
         viewModelScope.launch { repository.setPinned(target, pinned) }
+    }
+
+    /** Las canciones de un mix, en su orden (las que ya no están en la biblioteca se saltan). */
+    fun mixTracks(item: QuickAccessItem, onReady: (List<Track>) -> Unit) {
+        viewModelScope.launch {
+            val byId = library.getTracks(item.tracks).associateBy { it.id }
+            item.tracks.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let(onReady)
+        }
     }
 
     private companion object {
@@ -83,6 +96,15 @@ class QuickAccessViewModel @Inject constructor(private val repository: QuickAcce
 internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: QuickAccessViewModel = hiltViewModel()) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val list = items.orEmpty()
+    val actions = LocalTrackActions.current
+    // Un mix se reproduce (y sigue solo con música parecida); lo demás abre su pantalla.
+    val open: (QuickAccessItem, String) -> Unit = { item, title ->
+        if (item.target is QuickAccessTarget.MixTarget) {
+            viewModel.mixTracks(item) { tracks -> actions.playRecommended(tracks, 0, title) }
+        } else {
+            onOpen(item.target)
+        }
+    }
     if (list.isEmpty()) return
     val pages = list.chunked(PER_PAGE)
     val pager = rememberPagerState { pages.size }
@@ -97,7 +119,7 @@ internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: 
                 pages[page].chunked(COLUMNS).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
                         row.forEach { item ->
-                            QuickAccessCell(item, onOpen, viewModel::setPinned, Modifier.weight(1f))
+                            QuickAccessCell(item, open, viewModel::setPinned, Modifier.weight(1f))
                         }
                         // La última fila incompleta conserva el tamaño de las celdas.
                         repeat(COLUMNS - row.size) { Box(Modifier.weight(1f)) }
@@ -113,16 +135,21 @@ internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: 
 @Composable
 private fun QuickAccessCell(
     item: QuickAccessItem,
-    onOpen: (QuickAccessTarget) -> Unit,
+    onOpen: (QuickAccessItem, String) -> Unit,
     onPin: (QuickAccessTarget, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val title = if (item.target == QuickAccessTarget.LikedTarget) stringResource(R.string.action_like) else item.title
+    val target = item.target
+    val title = when {
+        target == QuickAccessTarget.LikedTarget -> stringResource(R.string.action_like)
+        target is QuickAccessTarget.MixTarget -> mixTitle(target)
+        else -> item.title
+    }
     Column(
         modifier
             .clip(MaterialTheme.shapes.small)
-            .combinedClickable(onClick = { onOpen(item.target) }, onLongClick = { menu = true }),
+            .combinedClickable(onClick = { onOpen(item, title) }, onLongClick = { menu = true }),
     ) {
         Box {
             val shape = if (item.target is QuickAccessTarget.ArtistTarget) CircleShape else RoundedCornerShape(CORNER)
@@ -172,6 +199,16 @@ private fun QuickAccessCell(
             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
         )
     }
+}
+
+@Composable
+private fun mixTitle(target: QuickAccessTarget.MixTarget): String = when (target.kind) {
+    QuickMixKind.FAVORITES -> stringResource(HomeR.string.home_mix_favorites)
+    QuickMixKind.ARTIST -> stringResource(HomeR.string.home_mix_artist, target.artist)
+    QuickMixKind.MORNING -> stringResource(HomeR.string.home_mix_morning)
+    QuickMixKind.AFTERNOON -> stringResource(HomeR.string.home_mix_afternoon)
+    QuickMixKind.NIGHT -> stringResource(HomeR.string.home_mix_night)
+    QuickMixKind.REDISCOVER -> stringResource(HomeR.string.home_mix_rediscover)
 }
 
 private fun placeholderFor(target: QuickAccessTarget) = when (target) {

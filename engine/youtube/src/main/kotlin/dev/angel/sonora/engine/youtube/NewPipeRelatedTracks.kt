@@ -32,9 +32,11 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
         return newPipe.blocking {
             val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId")
             // Sin transmisiones en vivo ni Shorts: entre los relacionados vienen programas y clips que no son canciones.
+            // Tampoco lo casi sin vistas: ahí se cuelan los comerciales de negocios pequeños (-1 = YouTube no lo dijo).
             val items = info.relatedItems.filterIsInstance<StreamInfoItem>()
                 .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.AUDIO_STREAM }
                 .filterNot { it.isShortFormContent }
+                .filter { it.viewCount < 0 || it.viewCount >= MIN_VIEWS }
             with(newPipe) { items.mapNotNull { it.toRemote() } }.take(limit)
         }
     }
@@ -47,6 +49,9 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
 
     private companion object {
         const val WATCH_URL = "https://www.youtube.com/watch?v="
+
+        /** Una canción que YouTube sugiere después de otra casi siempre pasa de esto; un anuncio local, no. */
+        const val MIN_VIEWS = 1_000L
     }
 }
 

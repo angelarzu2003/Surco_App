@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,11 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +76,7 @@ import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.CollectionRow
 import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.PlaylistDialog
+import dev.angel.sonora.core.ui.component.SelectedCount
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.TrackRow
@@ -336,32 +331,6 @@ private fun SelectionTopBar(selected: List<Track>, onClear: () -> Unit) {
             }
         },
     )
-}
-
-/** "(3) seleccionadas" en una sola línea: el número en una pastilla del color de acento y la palabra al lado. */
-@Composable
-private fun SelectedCount(count: Int) {
-    val spoken = pluralStringResource(LibraryR.plurals.count_selected, count, count)
-    Row(
-        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimary,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-        )
-        ProvideTextStyle(MaterialTheme.typography.titleMedium) {
-            TopBarTitle(pluralStringResource(LibraryR.plurals.selected_word, count))
-        }
-    }
 }
 
 @Composable

@@ -22,7 +22,6 @@ class QualityClassifierTest {
     fun `lossy is ranked by bitrate`() {
         assertEquals(QualityLevel.HIGH, QualityClassifier.classify(AudioCodec.MP3, null, 44_100, 320))
         assertEquals(QualityLevel.HIGH, QualityClassifier.classify(AudioCodec.AAC, null, null, 256))
-        assertEquals(QualityLevel.STANDARD, QualityClassifier.classify(AudioCodec.OPUS, null, null, 160))
         assertEquals(QualityLevel.STANDARD, QualityClassifier.classify(AudioCodec.MP3, null, null, 230))
         assertEquals(QualityLevel.LOW, QualityClassifier.classify(AudioCodec.MP3, null, null, 140))
         assertEquals(QualityLevel.LOW, QualityClassifier.classify(AudioCodec.MP3, null, null, 128))
@@ -30,10 +29,24 @@ class QualityClassifierTest {
     }
 
     @Test
+    fun `each codec is ranked by what it sounds like per kbps`() {
+        // Lo que dio YouTube en el emulador (itag 251, lo mejor sin Premium): salía "Opus · 131 kbps · Baja".
+        listOf(128, 131, 141, 151, 160).forEach {
+            assertEquals("Opus $it", QualityLevel.HIGH, QualityClassifier.classify(AudioCodec.OPUS, null, 48_000, it))
+        }
+        assertEquals(QualityLevel.STANDARD, QualityClassifier.classify(AudioCodec.OPUS, null, 48_000, 70))
+        assertEquals(QualityLevel.LOW, QualityClassifier.classify(AudioCodec.OPUS, null, 48_000, 50))
+        assertEquals(QualityLevel.HIGH, QualityClassifier.classify(AudioCodec.AAC, null, 44_100, 192))
+        assertEquals(QualityLevel.STANDARD, QualityClassifier.classify(AudioCodec.AAC, null, 44_100, 128))
+        assertEquals(QualityLevel.LOW, QualityClassifier.classify(AudioCodec.AAC, null, 44_100, 96))
+        // MP3 sigue con la tabla del plan.
+        assertEquals(QualityLevel.LOW, QualityClassifier.classify(AudioCodec.MP3, null, 44_100, 128))
+    }
+
+    @Test
     fun `variable bitrate slightly under the nominal value keeps its level`() {
-        // Encontrado en el emulador: un Opus de 160 kbps mide 151 kbps de promedio.
-        assertEquals(QualityLevel.STANDARD, QualityClassifier.classify(AudioCodec.OPUS, null, 48_000, 151))
         assertEquals(QualityLevel.HIGH, QualityClassifier.classify(AudioCodec.AAC, null, 44_100, 240))
+        assertEquals(QualityLevel.STANDARD, QualityClassifier.classify(AudioCodec.MP3, null, 44_100, 150))
         assertEquals(160, QualityClassifier.nominalKbps(151))
         assertEquals(200, QualityClassifier.nominalKbps(200))
         assertEquals(320, QualityClassifier.nominalKbps(320))

@@ -53,4 +53,10 @@
     <string name="home_quick_access_pin">Fijar en Acceso rápido</string>
     <string name="home_quick_access_unpin">Quitar de Acceso rápido</string>
     <string name="home_quick_access_pinned">Fijado</string>
+    <string name="home_mix_favorites">Tus favoritas del mes</string>
+    <string name="home_mix_artist">Mix de %1$s</string>
+    <string name="home_mix_morning">Tus mañanas</string>
+    <string name="home_mix_afternoon">Tus tardes</string>
+    <string name="home_mix_night">Tus noches</string>
+    <string name="home_mix_rediscover">Redescubre</string>
 </resources>

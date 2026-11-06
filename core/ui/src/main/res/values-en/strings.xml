@@ -72,7 +72,7 @@
 
     <!-- Streaming -->
     <string name="nav_explore">Explore</string>
-    <string name="nav_downloads">Downloads</string>
+    <string name="nav_downloads">Offline</string>
     <string name="source_local">This phone</string>
     <string name="source_audius">Audius</string>
     <string name="source_jamendo">Jamendo</string>
@@ -275,7 +275,6 @@
     <string name="folders_search">Search folder (e.g. WhatsApp)</string>
     <string name="folders_include_all">Include all</string>
     <string name="folders_exclude_all">Remove all</string>
-    <string name="folders_only_music">Music only (remove voice, calls, ringtones and chats)</string>
     <string name="folders_exclude_small">Remove those with fewer than %1$d songs</string>
     <string name="folders_include_results">Include %1$d results</string>
     <string name="folders_exclude_results">Remove %1$d results</string>
@@ -306,4 +305,14 @@
     <string name="folder_name_recordings">Recordings</string>
     <string name="folder_name_podcasts">Podcasts</string>
     <string name="folder_name_audiobooks">Audiobooks</string>
+    <!-- Barra de selección (Biblioteca, Descargas). -->
+    <plurals name="count_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <!-- Solo la palabra: el número va aparte, en la pastilla de la barra de selección. -->
+    <plurals name="selected_word">
+        <item quantity="one">selected</item>
+        <item quantity="other">selected</item>
+    </plurals>
 </resources>

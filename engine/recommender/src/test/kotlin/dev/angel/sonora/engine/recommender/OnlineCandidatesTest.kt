@@ -85,6 +85,20 @@ class OnlineCandidatesTest {
     }
 
     @Test
+    fun `commercials and business ads are not recommended but record labels are`() {
+        val config = RecommenderConfig()
+        assertFalse(Recommendable.allows("Grand opening this weekend", 200_000, config, "cindys Florida LLC"))
+        assertFalse(Recommendable.allows("cindys Florida LLC", 200_000, config, "Cindy"))
+        assertFalse(Recommendable.allows("Comercial de TV 2026", 200_000, config, "Tienda Pérez S.A. de C.V."))
+        assertFalse(Recommendable.allows("Anuncio Navidad", 200_000, config))
+        assertFalse(Recommendable.allows("We are hiring", 200_000, config, "Smith & Sons Roofing, Inc."))
+        // Un sello sigue siendo música aunque sea empresa.
+        assertTrue(Recommendable.allows("Midnight Drive", 200_000, config, "Nightshift Records LLC"))
+        assertTrue(Recommendable.allows("Tití Me Preguntó", 243_000, config, "Bad Bunny"))
+        assertTrue(Recommendable.allows("Commercial (Official Music Video)", 200_000, config, "Kelsea Ballerini"))
+    }
+
+    @Test
     fun `fusion rewards what several lists agree on and merges sources`() {
         val shared = testTrack(1, title = "Compartida", artist = "A")
         val sameInOtherSource = testTrack(2, title = "A - Compartida (Audio)", artist = "A")

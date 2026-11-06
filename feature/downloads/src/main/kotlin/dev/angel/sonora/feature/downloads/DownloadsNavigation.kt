@@ -3,8 +3,17 @@ package dev.angel.sonora.feature.downloads
 import androidx.navigation.NavGraphBuilder
 import dev.angel.sonora.core.ui.navigation.screen
 
-fun NavGraphBuilder.downloadsScreen(onOpenSearch: () -> Unit, onOpenSettings: () -> Unit) {
+/** "Sin conexión" (la pestaña) y "Descargadas" (su lista). */
+fun NavGraphBuilder.downloadsScreen(
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenDownloaded: () -> Unit,
+    onBack: () -> Unit,
+) {
     screen(DOWNLOADS_ROUTE) {
-        DownloadsRoute(onOpenSearch, onOpenSettings)
+        OfflineRoute(onOpenSearch, onOpenSettings, onOpenDownloads = onOpenDownloaded)
+    }
+    screen(DOWNLOADED_LIST_ROUTE) {
+        DownloadsRoute(onBack)
     }
 }

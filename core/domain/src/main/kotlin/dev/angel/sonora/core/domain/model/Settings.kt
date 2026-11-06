@@ -129,6 +129,10 @@ data class StreamingSettings(
     val downloadQuality: QualityProfile = QualityProfile.MAX,
     /** Cifrar las nuevas descargas (Tink); apagado por defecto: gasta algo de batería en archivos Hi-Res. */
     val encryptDownloads: Boolean = false,
+    /** "Sin conexión": mantener descargadas tus más escuchadas, tus Me gusta y estas listas (se bajan solas). */
+    val keepTopPlayed: Boolean = false,
+    val keepLiked: Boolean = false,
+    val keepPlaylists: Set<Long> = emptySet(),
 ) {
     val jamendoReady: Boolean get() = jamendoEnabled && jamendoClientId.isNotBlank()
 

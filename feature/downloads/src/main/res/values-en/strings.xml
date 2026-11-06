@@ -6,4 +6,25 @@
     <string name="downloads_storage">Downloads: %1$s · free on the phone: %2$s</string>
     <string name="downloads_storage_limit">Downloads: %1$s of %2$s · free on the phone: %3$s</string>
     <string name="downloads_low_space">Running low on space: downloads stop before leaving less than %1$s free</string>
+    <plurals name="downloads_delete_title">
+        <item quantity="one">Delete %d download?</item>
+        <item quantity="other">Delete %d downloads?</item>
+    </plurals>
+    <string name="downloads_delete_message">The files are deleted from the phone. The songs stay in your library and can still be played online.</string>
+    <string name="downloads_select_all">Select all</string>
+    <string name="offline_downloaded">Downloaded</string>
+    <string name="offline_keep_title">Keep downloaded</string>
+    <string name="offline_keep_hint_wifi">What you turn on downloads by itself on Wi‑Fi and stays up to date. Turning it off does not delete what is already downloaded.</string>
+    <string name="offline_keep_hint_any">What you turn on downloads by itself, also on mobile data, and stays up to date. Turning it off does not delete what is already downloaded.</string>
+    <string name="offline_keep_top">Your %1$d most played</string>
+    <string name="offline_keep_top_desc">They change with what you listen to</string>
+    <string name="offline_keep_liked">Your likes</string>
+    <plurals name="offline_ready">
+        <item quantity="one">%d song ready to play without internet</item>
+        <item quantity="other">%d songs ready to play without internet</item>
+    </plurals>
+    <plurals name="offline_pending">
+        <item quantity="one">Downloading %d song…</item>
+        <item quantity="other">Downloading %d songs…</item>
+    </plurals>
 </resources>

@@ -12,12 +12,12 @@ class QuickAccessRankingTest {
     private fun play(track: Long, daysAgo: Long, albumId: Long? = track, artist: String = "Artista $track") =
         PlayContext(TrackId(track), now - daysAgo * day, albumId, "Álbum $albumId", artist, "art://$track")
 
-    private fun playlist(id: Long, name: String, updated: Long = 0) = Playlist(
+    private fun playlist(id: Long, name: String, updated: Long = 0, songs: Int = 5) = Playlist(
         id = PlaylistId(id),
         name = name,
         description = "",
         coverUri = null,
-        trackCount = 0,
+        trackCount = songs,
         createdAtMs = 0,
         updatedAtMs = updated,
         previewArtwork = emptyList(),
@@ -72,6 +72,24 @@ class QuickAccessRankingTest {
     fun `without history the newest playlists fill the section`() {
         val lists = listOf(playlist(1, "vieja", updated = 1), playlist(2, "nueva", updated = 5))
         assertEquals(listOf("nueva", "vieja"), rank(emptyList(), lists).map { it.title })
+    }
+
+    @Test
+    fun `a playlist without songs is never shown`() {
+        val keys = rank(emptyList(), playlists = listOf(playlist(1, "Vacía", updated = 2, songs = 0), playlist(2, "Rock"))).map {
+            it.target.key
+        }
+        assertEquals(listOf("playlist:2"), keys)
+    }
+
+    @Test
+    fun `with little history the gaps are filled with mixes of what you play most`() {
+        // Seis canciones distintas, sin álbum ni dos del mismo artista: casi nada que mostrar de "lo tuyo".
+        val plays = (1L..6L).map { play(it, daysAgo = it, albumId = null) }
+        val items = rank(plays)
+        val favorites = items.single { it.target == QuickAccessTarget.MixTarget(QuickMixKind.FAVORITES) }
+        assertEquals((1L..6L).map(::TrackId), favorites.tracks)
+        assertTrue(items.none { it.target is QuickAccessTarget.PlaylistTarget })
     }
 
     @Test

@@ -21,9 +21,19 @@ fun NavGraphBuilder.settingsScreens(
     onChangeTaste: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenReport: () -> Unit,
 ) {
     screen(SETTINGS_ROUTE) {
-        SettingsRoute(onBack, onOpenDiagnostics, onOpenEqualizer, onOpenYourData, onOpenLicenses, onOpenFolders, onOpenPrivacy)
+        SettingsRoute(
+            onBack,
+            onOpenDiagnostics,
+            onOpenEqualizer,
+            onOpenYourData,
+            onOpenLicenses,
+            onOpenFolders,
+            onOpenPrivacy,
+            onOpenReport,
+        )
     }
     screen(FOLDERS_ROUTE) { FoldersSettingsRoute(onBack) }
     screen(LICENSES_ROUTE) { LicensesRoute(onBack) }

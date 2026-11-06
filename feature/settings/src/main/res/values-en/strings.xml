@@ -206,17 +206,23 @@
         <item quantity="other">%d more taps for technical mode</item>
     </plurals>
     <string name="folders_choose_title">Choose folders</string>
-    <string name="folders_choose_hint">Check the folders you want in your library. Tap a folder to see what is inside.</string>
-    <string name="folders_choose_summary">%1$d of %2$d folders · %3$s</string>
+    <string name="folders_choose_hint">What is checked makes up your library. Tap a folder to see what is inside; the checkbox adds or removes it with everything inside.</string>
     <string name="folders_root">Storage</string>
     <string name="folders_open">Open %1$s</string>
-    <string name="folders_state_in">Included</string>
-    <string name="folders_state_out">Not included</string>
-    <string name="folders_state_some">Some subfolders included</string>
+    <string name="folders_state_in">In your library</string>
+    <string name="folders_state_out">Not in your library</string>
+    <string name="folders_state_some">Only some subfolders</string>
     <string name="folders_access_title">Your folders, right here</string>
     <string name="folders_access_body">To show your music folders without leaving Surco, Android asks for the Music and audio permission. Surco only sees audio files: no photos, videos or documents.</string>
     <string name="folders_access_allow">Allow access to music</string>
     <string name="folders_use_system_picker">Choose with the Android picker</string>
     <string name="folders_use_system_picker_desc">For an SD card, a USB drive or another location</string>
     <string name="folders_other_places">Folders from other locations</string>
+    <string name="folders_in_library">%1$s from %2$s in your library</string>
+    <string name="folders_out_of_library">%1$s left out</string>
+    <string name="folders_suggest_title">This does not look like music</string>
+    <string name="folders_suggest_body">%1$s: voice notes, calls, ringtones or chat audio. If you remove them they stay out of your library; the files stay on the phone.</string>
+    <string name="folders_suggest_action">Remove them</string>
+    <string name="settings_report">Report a problem</string>
+    <string name="settings_report_desc">Tell us what went wrong; it takes a minute</string>
 </resources>

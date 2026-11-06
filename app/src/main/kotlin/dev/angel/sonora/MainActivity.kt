@@ -28,6 +28,7 @@ import dev.angel.sonora.ui.SonoraAppUi
 import dev.angel.sonora.ui.applyRefreshRate
 import dev.angel.sonora.update.UpdateCheckWorker
 import dev.angel.sonora.update.UpdateIntentToken
+import dev.angel.sonora.widget.PlayerWidgetUpdater
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -36,10 +37,14 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var userData: UserDataFolder
+
+    @Inject lateinit var widgetUpdater: PlayerWidgetUpdater
     private val lowEndDevice by lazy { isLowEndDevice(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La app ya usa el reproductor: desde aquí el widget (si hay) sigue lo que suena.
+        widgetUpdater.start()
         keepSplashUntilThemeIsKnown()
         enableEdgeToEdge()
         readShared(intent)
