@@ -300,7 +300,9 @@ class DefaultRecommender @Inject internal constructor(
         val artistBudget = if (metered) (config.seedArtists / 2).coerceAtLeast(1) else config.seedArtists
         val artists = (
             model.seeds.filter { it.kind == TasteSeed.Kind.ARTIST }.map { it.value } +
-                // El favorito de cada grupo de gusto, para que cada mix tenga de dónde sacar canciones.
+                // El favorito de cada género que escuchas y de cada grupo de gusto, para que cada mix tenga de dónde
+                // sacar canciones (los de género primero: así también se buscan sus artistas parecidos).
+                model.genreGroups().take(config.maxClusterMixes).mapNotNull { it.artists.firstOrNull() } +
                 model.clusterArtists.values.mapNotNull { it.firstOrNull() } +
                 model.sampleArtists(artistBudget, environment.random)
             ).distinctBy { it.key() }.take(artistBudget)

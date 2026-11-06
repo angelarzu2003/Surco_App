@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.6-exp` (versionCode 206). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.7-exp` (versionCode 207). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -290,6 +290,20 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
     o la de Sonora), no como falla de red;
   - se piden a 1000 px en vez de 1200 (iTunes y YouTube Music; Deezer `cover_xl` ya es 1000): ~30 % menos peso.
   - Prueba en `DefaultArtworkFixerTest` (12 canciones solo con miniaturas: termina sin pausar y no se vuelven a buscar).
+
+### 2.0.7 (experimental): "Tus mixes" de géneros distintos
+
+- Antes cada "Mi mix" era un grupo de gusto (por cómo suenan las canciones o por artista favorito); si casi todo lo que
+  se escucha suena parecido, todos los mixes salían del mismo género. Ahora (`MixBuilder.genreMixGroups`,
+  `TasteModel.genreGroups`):
+  - el género de cada artista es el que más se repite en las etiquetas de sus canciones (pesado por escuchas);
+  - Mi mix 1 = el género que más escuchas con tus artistas de ese género, Mi mix 2 = el siguiente género, etc.;
+  - si sobran lugares (máximo 4), segunda vuelta con los siguientes artistas de los géneros con más artistas, así
+    quedan intercalados (rock, pop, rock, pop);
+  - cada mix toma canciones de esos artistas, de sus parecidos y lo etiquetado con ese género; Mi Supermix los revuelve.
+  - Con un solo género etiquetado (o nada etiquetado) se arma como antes, por grupos de gusto.
+- `remotePool` busca también al favorito de cada género para que ningún mix se quede sin canciones.
+- Prueba en `DefaultRecommenderTest` (rock y lo-fi: un mix de cada uno, sin mezclarse).
 
 ## Pendiente
 

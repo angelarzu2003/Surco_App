@@ -332,6 +332,23 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `each of your mixes is a different genre you listen to, not all of the same one`() = runTest {
+        listenToRock()
+        // También lo-fi: Nube (8, 10 y 12) completas varias veces.
+        signals.events.value = signals.events.value + listOf(8L, 10L, 12L).flatMap { id ->
+            listOf(event(id, 2 * day + id, 200_000, PlayEndReason.COMPLETED), event(id, 5 * day + id, 200_000, PlayEndReason.COMPLETED))
+        }
+        onlineCatalog("Faros", "Ruta", "Nube")
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val mixes = recommender.observeHome().first().clusterMixes.filter { it.kind == MixKind.CLUSTER }
+
+        val genresOfMixes = mixes.map { mix -> mix.tracks.map { if (it.artist == "Nube") "lofi" else "rock" }.toSet() }
+        assertTrue("mixes: ${mixes.map { m -> m.tracks.map { it.artist } }}", setOf("rock") in genresOfMixes)
+        assertTrue("mixes: ${mixes.map { m -> m.tracks.map { it.artist } }}", setOf("lofi") in genresOfMixes)
+    }
+
+    @Test
     fun `your mixes and similar to are made of online music from your taste`() = runTest {
         listenToRock()
         onlineCatalog("Faros", "Ruta")

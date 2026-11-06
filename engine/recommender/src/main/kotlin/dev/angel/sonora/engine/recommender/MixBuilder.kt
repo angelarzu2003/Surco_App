@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.recommender
 
 import dev.angel.sonora.core.domain.config.RankWeights
 import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
@@ -200,6 +201,7 @@ internal class MixBuilder(
 
     /** Un mix por grupo de gusto, con lo que más se le parece. */
     fun clusterMixes(): List<Mix> {
+        genreMixes().takeIf { it.size >= MIN_GENRE_MIXES }?.let { return it }
         if (space == null) return emptyList()
         val playable = candidates.filterNot { it.id in model.disliked }.filter { model.position(it.id) != null }
         return model.clusters.take(config.maxClusterMixes).mapIndexedNotNull { c, cluster ->
@@ -218,31 +220,84 @@ internal class MixBuilder(
     }
 
     /**
-     * "Tus mixes" con música en línea: un mix por grupo de gusto con canciones de sus artistas y de sus parientes. Sin
-     * grupos (poca música analizada), uno por cada uno de tus artistas favoritos. Una canción solo sale en un mix.
+     * "Tus mixes" con música en línea: uno por género que escuchas ([genreMixGroups]); con menos de dos géneros, uno por
+     * grupo de gusto con canciones de sus artistas y de sus parientes, y sin grupos (poca música analizada), uno por
+     * cada uno de tus artistas favoritos. Una canción solo sale en un mix.
      */
     fun externalMixes(remote: List<RemoteCandidate>): List<Mix> {
-        val groups = model.clusters.take(config.maxClusterMixes).mapIndexedNotNull { c, cluster ->
-            model.clusterArtists[c]?.let { artists -> Triple("cluster-$c", cluster.label, artists) }
+        val byTaste = model.clusters.take(config.maxClusterMixes).mapIndexedNotNull { c, cluster ->
+            model.clusterArtists[c]?.let { artists -> MixGroup("cluster-$c", cluster.label, artists) }
         }.ifEmpty {
-            model.topArtists(config.maxClusterMixes).map { Triple("artist-${it.key()}", it, listOf(it)) }
+            model.topArtists(config.maxClusterMixes).map { MixGroup("artist-${it.key()}", it, listOf(it)) }
         }
+        val byGenre = mixesFrom(genreMixGroups(), remote)
+        if (byGenre.size >= MIN_GENRE_MIXES) return byGenre
+        return mixesFrom(byTaste, remote)
+    }
+
+    private fun mixesFrom(groups: List<MixGroup>, remote: List<RemoteCandidate>): List<Mix> {
         val used = HashSet<TrackId>()
-        return groups.mapNotNull { (id, label, artists) ->
-            val names = artists.flatMapTo(HashSet()) { it.artistKeys() }
-            val pool = remote.filter { it.track.id !in used && belongs(it, names) }
-                .map { scoreRemote(it).copy(reason = RecommendationReason.TasteCluster(label)) }
+        return groups.mapNotNull { group ->
+            val names = group.artists.flatMapTo(HashSet()) { it.artistKeys() }
+            val pool = remote.filter { it.track.id !in used && belongs(it, names, group.genre) }
+                .map { scoreRemote(it).copy(reason = RecommendationReason.TasteCluster(group.label)) }
             val items = diversify(pool, config.mixSize)
             items.takeIf { it.size >= MIN_MIX }?.let { chosen ->
                 chosen.mapTo(used) { it.track.id }
-                Mix(id, MixKind.CLUSTER, label, finish(chosen))
+                Mix(group.id, MixKind.CLUSTER, group.label, finish(chosen))
             }
         }
     }
 
-    private fun belongs(candidate: RemoteCandidate, artists: Set<String>): Boolean {
+    /** Sin red: los mixes por género con lo del teléfono (tus artistas de ese género y lo etiquetado así). */
+    private fun genreMixes(): List<Mix> {
+        val groups = genreMixGroups()
+        if (groups.isEmpty()) return emptyList()
+        val playable = candidates.filterNot { it.id in model.disliked }
+        val used = HashSet<TrackId>()
+        return groups.mapNotNull { group ->
+            val names = group.artists.flatMapTo(HashSet()) { it.artistKeys() }
+            val pool = playable
+                .filter { it.id !in used && (it.artist.artistKeys().any { a -> a in names } || Genres.classify(it.genre) == group.genre) }
+                .map { track ->
+                    val score = GENRE_TASTE * popularity(track.id) + GENRE_ARTIST * model.artistAffinity(track.artist) +
+                        CLUSTER_NOVELTY * novelty(track.id) - penalty(track.id)
+                    Recommendation(track, RecommendationReason.TasteCluster(group.label), score)
+                }
+            diversify(pool, config.mixSize).takeIf { it.size >= MIN_MIX }?.let { chosen ->
+                chosen.mapTo(used) { it.track.id }
+                Mix(group.id, MixKind.CLUSTER, group.label, finish(chosen))
+            }
+        }
+    }
+
+    /**
+     * Un mix por cada género que escuchas (Mi mix 1 rock, Mi mix 2 pop…), con tus artistas de ese género; si quedan
+     * lugares, una segunda vuelta con los siguientes artistas de los géneros que tienen de sobra, así salen intercalados
+     * (rock, pop, rock, pop) en vez de todos de un mismo género. Vacío si escuchas un solo género (o nada etiquetado).
+     */
+    private fun genreMixGroups(): List<MixGroup> {
+        val genres = model.genreGroups()
+        if (genres.size < MIN_GENRE_MIXES) return emptyList()
+        return (0 until GENRE_ROUNDS).flatMap { round ->
+            genres.mapNotNull { group ->
+                group.artists.drop(round * ARTISTS_PER_MIX).take(ARTISTS_PER_MIX)
+                    .takeIf { it.isNotEmpty() && (round == 0 || it.size >= MIN_SECOND_ROUND) }
+                    ?.let { artists ->
+                        val label = artists.take(LABEL_ARTISTS).joinToString(", ")
+                        MixGroup("genre-${group.genre.name}-$round", label, artists, group.genre)
+                    }
+            }
+        }.take(config.maxClusterMixes)
+    }
+
+    /** De dónde sale un mix: [artists] (nombres como se muestran) y, si es por género, también lo etiquetado [genre]. */
+    private data class MixGroup(val id: String, val label: String, val artists: List<String>, val genre: ExploreGenre? = null)
+
+    private fun belongs(candidate: RemoteCandidate, artists: Set<String>, genre: ExploreGenre? = null): Boolean {
         val reason = candidate.reason
         return candidate.track.artist.artistKeys().any { it in artists } ||
+            (genre != null && Genres.classify(candidate.track.genre) == genre) ||
             (reason is RecommendationReason.RelatedArtist && reason.relatedTo.artistKeys().any { it in artists }) ||
             (reason is RecommendationReason.SimilarTo && reason.artist.artistKeys().any { it in artists })
     }
@@ -363,6 +418,15 @@ internal class MixBuilder(
         private const val SESSION_RELATED = 0.6f
         private const val REMOTE_SHARE = 0.2f
         private const val MIN_MIX = 5
+
+        /** Con menos géneros (o mixes por género) que esto, "Tus mixes" se arman por grupos de gusto como antes. */
+        private const val MIN_GENRE_MIXES = 2
+        private const val GENRE_ROUNDS = 2
+        private const val ARTISTS_PER_MIX = 4
+        private const val MIN_SECOND_ROUND = 2
+        private const val LABEL_ARTISTS = 2
+        private const val GENRE_TASTE = 0.45f
+        private const val GENRE_ARTIST = 0.4f
         private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
         private const val WEEK_SALT = 31L
         private const val CLUSTER_SIM = 0.85f

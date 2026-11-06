@@ -318,7 +318,8 @@ class FakeOnlineCatalog : OnlineCatalog {
     override suspend fun save(tracks: List<RemoteTrack>): List<Track> = tracks.map { remote ->
         saved.getOrPut(remote.uri) {
             testTrack(id = (saved.size + REMOTE_ID_BASE).toLong(), title = remote.title, artist = remote.artist)
-                .copy(source = remote.source, uri = remote.uri)
+                // El género del catálogo (o ninguno), no el "Rock" de testTrack: así se guarda en la app.
+                .copy(source = remote.source, uri = remote.uri, genre = remote.genre)
         }
     }
 

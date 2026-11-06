@@ -131,6 +131,30 @@ internal class TasteModel(
     fun topGenres(count: Int): List<ExploreGenre> =
         genreWeights.entries.filter { it.value > 0f }.sortedByDescending { it.value }.take(count).map { it.key }
 
+    /**
+     * Tus artistas por género, del género que más escuchas al que menos: el de cada artista es el que más se repite en
+     * las etiquetas de sus canciones (pesado por escuchas). Los artistas sin canciones etiquetadas no entran; dentro de
+     * cada género, del que más te gusta al que menos.
+     */
+    fun genreGroups(): List<GenreGroup> {
+        val votes = HashMap<String, HashMap<ExploreGenre, Int>>()
+        tracks.values.forEach { track ->
+            val genre = Genres.classify(track.genre) ?: return@forEach
+            val weight = (playCounts[track.id] ?: 0) + 1
+            track.artist.artistKeys().forEach { artist -> votes.getOrPut(artist) { HashMap() }.merge(genre, weight, Int::plus) }
+        }
+        val byGenre = votes.entries
+            .filter { (artistWeights[it.key] ?: 0f) > 0f && it.key in displayArtist }
+            .groupBy({ it.value.maxBy { vote -> vote.value }.key }, { it.key })
+        return byGenre.entries
+            .sortedByDescending { (genre, artists) ->
+                genreWeights[genre] ?: artists.sumOf { artistWeights[it]?.toDouble() ?: 0.0 }.toFloat()
+            }
+            .map { (genre, artists) ->
+                GenreGroup(genre, artists.sortedByDescending { artistWeights[it] ?: 0f }.mapNotNull(displayArtist::get))
+            }
+    }
+
     private val displayArtist: Map<String, String> =
         tracks.values.filter { it.artist.isNotBlank() }.associate { it.artist.key() to it.artist } +
             seeds.filter { it.kind == TasteSeed.Kind.ARTIST }.associate { it.value.key() to it.value }
@@ -158,6 +182,9 @@ internal class TasteModel(
         fun String.artistKeys(): Set<String> = setOf(key()) + SongIdentity.artists(this)
     }
 }
+
+/** Un género que escuchas y tus artistas de ese género (nombres como se muestran), del favorito al último. */
+internal data class GenreGroup(val genre: ExploreGenre, val artists: List<String>)
 
 /** Arma el [TasteModel] desde Room y, si se pide, recalcula y guarda los grupos de gusto. */
 internal class TasteModelLoader @Inject constructor(
