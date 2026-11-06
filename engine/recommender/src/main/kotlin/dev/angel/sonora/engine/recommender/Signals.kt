@@ -39,6 +39,13 @@ internal object Signals {
         else -> 0f
     }
 
+    /** Canciones saltadas en los primeros segundos [SKIPPED_TIMES] veces o más, y nunca escuchadas completas. */
+    fun skippedOften(events: List<PlayEvent>): Set<TrackId> = events.groupBy { it.trackId }
+        .filterValues { list -> list.count { eventWeight(it) == SKIP_EARLY } >= SKIPPED_TIMES && list.none { eventWeight(it) == COMPLETE } }
+        .keys
+
+    private const val SKIPPED_TIMES = 2
+
     fun decay(ageMs: Long, halfLife: Duration): Float = 2.0.pow(-ageMs.coerceAtLeast(0).toDouble() / halfLife.inWholeMilliseconds).toFloat()
 
     fun weights(

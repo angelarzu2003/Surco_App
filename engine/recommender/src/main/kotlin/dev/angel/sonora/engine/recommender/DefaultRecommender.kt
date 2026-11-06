@@ -241,12 +241,21 @@ class DefaultRecommender @Inject internal constructor(
     /** Sin red o sin respuesta de los catálogos: mejor lo del teléfono que un Inicio vacío, y se avisa en pantalla. */
     private fun phoneHome(builder: MixBuilder, needsOnboarding: Boolean) = HomeRecommendations(
         forYou = builder.forYou(emptyList(), emptyList()),
-        clusterMixes = builder.clusterMixes(),
+        clusterMixes = personalMixes(builder.clusterMixes(), builder),
         similarTo = builder.similarTo(),
         discoveries = builder.discoveries(emptyList()),
         needsOnboarding = needsOnboarding,
         fromPhone = true,
     )
+
+    /**
+     * Como "Mixes para ti" de YouTube Music: Mi Supermix primero, luego un Mi mix por grupo de gusto (tus favoritas de
+     * ese estilo intercaladas con nuevas) y Replay (lo que más repites).
+     */
+    private fun personalMixes(mixes: List<Mix>, builder: MixBuilder): List<Mix> {
+        val mine = mixes.map { PersonalMixes.withFavorites(it, builder.model, config) }
+        return listOfNotNull(PersonalMixes.supermix(mine, config)) + mine + listOfNotNull(PersonalMixes.replay(builder.model, config))
+    }
 
     private fun externalHome(builder: MixBuilder, pool: RemotePool, needsOnboarding: Boolean): HomeRecommendations {
         val forYou = builder.forYou(pool.affinity, pool.exploration)
@@ -255,7 +264,7 @@ class DefaultRecommender @Inject internal constructor(
         val toDiscover = pool.exploration + pool.affinity.filter { it.reason is RecommendationReason.RelatedArtist }
         return HomeRecommendations(
             forYou = forYou,
-            clusterMixes = builder.externalMixes(pool.affinity),
+            clusterMixes = personalMixes(builder.externalMixes(pool.affinity), builder),
             similarTo = pool.similarSeed?.let { builder.similarToExternal(it, pool.similar) },
             discoveries = builder.discoveries(toDiscover.filterNot { it.track.id in shown }.ifEmpty { toDiscover }),
             needsOnboarding = needsOnboarding,

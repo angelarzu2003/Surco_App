@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R as UiR
@@ -122,7 +123,16 @@ internal fun MixCarousel(mixes: List<Mix>, onPlay: (Mix) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
     ) {
         itemsIndexed(mixes, key = { _, mix -> mix.id }) { index, mix ->
-            MediaCard(title = mixTitle(mix, index), subtitle = mix.label, onClick = { onPlay(mix) }) { artworkModifier ->
+            MediaCard(
+                title = mixTitle(
+                    mix,
+                    mixes.take(index).count {
+                        it.kind == MixKind.CLUSTER
+                    },
+                ),
+                subtitle = mix.label,
+                onClick = { onPlay(mix) },
+            ) { artworkModifier ->
                 CollageArtwork(
                     mix.tracks.mapNotNull {
                         it.artworkUri

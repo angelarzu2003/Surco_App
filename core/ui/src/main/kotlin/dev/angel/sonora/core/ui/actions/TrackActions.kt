@@ -26,6 +26,12 @@ interface TrackActions {
 
     /** Radio a partir de una canción (parecidas, con transiciones suaves). */
     fun startRadio(track: Track)
+
+    /**
+     * Como Selecciones rápidas de YouTube Music: [track] suena ya y su radio (parecidas) se va sumando detrás, sin esperar
+     * a que el recomendador responda.
+     */
+    fun playAsRadio(track: Track, from: String? = null) = startRadio(track)
     fun playNext(tracks: List<Track>)
     fun addToQueue(tracks: List<Track>)
     fun saveToPlaylist(tracks: List<Track>)

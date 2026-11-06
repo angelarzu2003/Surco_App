@@ -241,6 +241,23 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 
 - Panel de la cola que no repita la lista: la actual arriba, "Sigue" debajo y "Ya escuchadas (N)" plegadas.
 
+### 2.0.5 (experimental, pre-release): recomendaciones al estilo YouTube Music
+
+- **Cola**: "Música conocida" = éxitos del género (los primeros resultados de tus artistas, de los parecidos y del
+  género); "Por descubrir" = mismo estilo pero más al azar: lo que YouTube relaciona con tus canciones (sirve para
+  anime/J-Pop/K-Pop, que no tienen género de Explorar) y canciones menos conocidas de artistas parecidos. Las
+  etiquetas de nicho (anime, J-Pop, vocaloid, OST…) ya no se buscan como "pop hits".
+- **Acceso rápido**: listas, Me gusta y mixes con al menos 8 canciones; álbumes solo si escuchaste 3 o más de sus
+  canciones (lo fijado a mano siempre sale). Los mixes se rellenan hasta 30 alternando tus favoritas con nuevas.
+- **Selecciones rápidas** como en YouTube Music: la que tocas suena ya y detrás llega su radio
+  (`TrackActions.playAsRadio`).
+- **Mixes para ti** (`PersonalMixes`): Mi Supermix (todos revueltos), Mi mix 1…N por grupo de gusto con mitad tus
+  favoritas y mitad nuevas, Replay (lo que más repites, si hay 5 con 2+ escuchas).
+- **Descubrimientos** como el Discover Mix: artistas que no escuchas y la misma selección toda la semana.
+- **Saltos**: una canción saltada 2 veces al principio y nunca escuchada completa cuenta como "No me gusta"
+  (`Signals.skippedOften`).
+- Pendiente de esta línea: "Estrenos" (New Release Mix) no se hizo: los catálogos no dan fecha de lanzamiento fiable.
+
 ## Pendiente
 
 ### Rama de respaldo

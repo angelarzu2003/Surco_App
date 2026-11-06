@@ -100,6 +100,28 @@ class TrackActionsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Suena ya y la radio llega detrás: en cuanto el recomendador responde, sus canciones se suman a la cola (si
+     * mientras tanto se puso otra cosa, no se toca).
+     */
+    fun playAsRadio(track: Track, from: String?) {
+        play(listOf(track), 0, shuffle = false, PlayOrigin.RECOMMENDATION, from)
+        viewModelScope.launch {
+            val mix = try {
+                recommender.radio(track)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+                null
+            }
+            val rest = mix?.tracks?.filterNot { it.id == track.id }.orEmpty()
+            val queue = playback.state.value.queue
+            if (rest.isNotEmpty() && queue.size == 1 && queue.first().trackId == track.id) playback.appendRecommended(rest)
+        }
+    }
+
     /** Por qué se recomendó (para el menú ⋮); null si no vino del recomendador. */
     suspend fun reason(track: Track): RecommendationReason? = recommender.explain(track.id)
 

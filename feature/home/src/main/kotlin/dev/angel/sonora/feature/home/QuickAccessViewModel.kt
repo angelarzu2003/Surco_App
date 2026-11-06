@@ -48,6 +48,7 @@ import dev.angel.sonora.core.domain.model.QuickAccessItem
 import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.QuickMixKind
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.recommendation.GenreDiscovery
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.ui.R
@@ -65,8 +66,11 @@ import kotlinx.coroutines.launch
 
 /** "Acceso rápido" de Inicio (ADR 0031). */
 @HiltViewModel
-class QuickAccessViewModel @Inject constructor(private val repository: QuickAccessRepository, private val library: LibraryRepository) :
-    ViewModel() {
+class QuickAccessViewModel @Inject constructor(
+    private val repository: QuickAccessRepository,
+    private val library: LibraryRepository,
+    private val discovery: GenreDiscovery,
+) : ViewModel() {
 
     val items: StateFlow<List<QuickAccessItem>?> = repository.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -75,16 +79,34 @@ class QuickAccessViewModel @Inject constructor(private val repository: QuickAcce
         viewModelScope.launch { repository.setPinned(target, pinned) }
     }
 
-    /** Las canciones de un mix, en su orden (las que ya no están en la biblioteca se saltan). */
+    /**
+     * Las canciones de un mix, en su orden (las que ya no están en la biblioteca se saltan). Como en YouTube Music,
+     * un mix no son solo tus favoritas: si quedan menos de [MIX_SIZE], se intercalan canciones nuevas del mismo estilo
+     * (una nueva cada [NEW_EVERY] tuyas). Sin red se queda con las tuyas.
+     */
     fun mixTracks(item: QuickAccessItem, onReady: (List<Track>) -> Unit) {
         viewModelScope.launch {
             val byId = library.getTracks(item.tracks).associateBy { it.id }
-            item.tracks.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let(onReady)
+            val mine = item.tracks.mapNotNull(byId::get).takeIf { it.isNotEmpty() } ?: return@launch
+            val fresh = if (mine.size >= MIX_SIZE) emptyList() else discovery.page(mine, 0).take(MIX_SIZE - mine.size)
+            onReady(blend(mine, fresh))
         }
     }
 
-    private companion object {
+    internal companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val MIX_SIZE = 30
+        const val NEW_EVERY = 2
+
+        /** Tus canciones con una nueva cada [NEW_EVERY]; las nuevas que sobran van al final. */
+        fun <T> blend(mine: List<T>, fresh: List<T>): List<T> = buildList {
+            val news = fresh.iterator()
+            mine.forEachIndexed { i, track ->
+                add(track)
+                if ((i + 1) % NEW_EVERY == 0 && news.hasNext()) add(news.next())
+            }
+            news.forEachRemaining(::add)
+        }
     }
 }
 

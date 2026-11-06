@@ -26,7 +26,7 @@ internal data class RemoteCandidate(val track: Track, val evidence: Float, val r
  * usa cuando no hay de otra (sin conexión o sin respuesta de los catálogos).
  */
 internal class MixBuilder(
-    private val model: TasteModel,
+    val model: TasteModel,
     private val weights: RankWeights,
     private val config: RecommenderConfig,
     private val externalOnly: Boolean = false,
@@ -311,9 +311,17 @@ internal class MixBuilder(
         return Mix("mood-${mood.name}", MixKind.MOOD, mood.name, items)
     }
 
-    /** "Descubrimientos": en línea lo que no has oído; sin red, lo de tu biblioteca que nunca sonó. */
+    /**
+     * "Descubrimientos", como el Discover Mix de YouTube Music: en línea, **artistas que todavía no escuchas** (si hay
+     * suficientes) y la misma selección toda la semana; sin red, lo de tu biblioteca que nunca sonó.
+     */
     fun discoveries(remote: List<RemoteCandidate>): Mix? {
-        val pool = remote.filter { model.lastPlayed[it.track.id] == null }.map(::scoreRemote).ifEmpty {
+        val unheard = remote.filter { model.lastPlayed[it.track.id] == null }
+        val newArtists = unheard.filter { candidate -> candidate.track.artist.artistKeys().none { it in model.artistWeights } }
+        val week = model.nowMs / WEEK_MS
+        val weekly = (newArtists.takeIf { it.size >= MIN_MIX * 2 } ?: unheard)
+            .sortedBy { (it.track.id.value * WEEK_SALT + week).hashCode() }
+        val pool = weekly.map(::scoreRemote).ifEmpty {
             scoreLibrary().filter { model.lastPlayed[it.track.id] == null }
                 .map { it.copy(reason = RecommendationReason.Discovery(it.track.genre)) }
         }
@@ -355,6 +363,8 @@ internal class MixBuilder(
         private const val SESSION_RELATED = 0.6f
         private const val REMOTE_SHARE = 0.2f
         private const val MIN_MIX = 5
+        private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
+        private const val WEEK_SALT = 31L
         private const val CLUSTER_SIM = 0.85f
         private const val CLUSTER_NOVELTY = 0.15f
         private const val SEED_SIM = 0.85f

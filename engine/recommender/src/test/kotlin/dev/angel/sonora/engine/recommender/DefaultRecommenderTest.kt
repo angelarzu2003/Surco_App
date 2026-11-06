@@ -305,12 +305,14 @@ class DefaultRecommenderTest {
         recommender.refresh()
         val home = recommender.observeHome().first()
 
-        val mixes = listOfNotNull(home.forYou, home.similarTo, home.discoveries) + home.clusterMixes
+        // Como en YouTube Music, "Mi mix" y "Replay" llevan también tus favoritas; lo demás es solo en línea.
+        val mixes = listOfNotNull(home.forYou, home.similarTo, home.discoveries)
         assertTrue(mixes.isNotEmpty())
         assertTrue(home.forYou!!.tracks.isNotEmpty())
         mixes.flatMap { it.tracks }.forEach { track ->
             assertTrue("${track.title} viene del teléfono", track.source == TrackSource.AUDIUS)
         }
+        assertTrue(home.clusterMixes.filter { it.kind == MixKind.CLUSTER }.all { mix -> mix.tracks.any { it.isRemote } })
         assertFalse(home.fromPhone)
     }
 
@@ -339,7 +341,13 @@ class DefaultRecommenderTest {
         val home = recommender.observeHome().first()
 
         assertTrue(home.clusterMixes.isNotEmpty())
-        assertTrue(home.clusterMixes.flatMap { it.tracks }.all { it.isRemote })
+        // Cada Mi mix: canciones nuevas en línea de tu gusto, intercaladas con tus favoritas.
+        assertTrue(
+            home.clusterMixes.filter { it.kind == MixKind.CLUSTER }.all { mix ->
+                mix.tracks.count { it.isRemote } >=
+                    mix.tracks.size / 2
+            },
+        )
         val similarTo = home.similarTo!!
         assertEquals("Rock 1", similarTo.label)
         assertTrue(similarTo.tracks.all { it.isRemote })

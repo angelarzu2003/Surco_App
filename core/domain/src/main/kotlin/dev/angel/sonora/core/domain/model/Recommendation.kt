@@ -116,7 +116,7 @@ data class Mix(val id: String, val kind: MixKind, val label: String, val items: 
     val tracks: List<Track> get() = items.map { it.track }
 }
 
-enum class MixKind { FOR_YOU, CLUSTER, SIMILAR_TO, DISCOVERIES, RADIO, MOOD }
+enum class MixKind { FOR_YOU, CLUSTER, SIMILAR_TO, DISCOVERIES, RADIO, MOOD, SUPERMIX, REPLAY }
 
 /** Estados de ánimo de Inicio: rangos de energía y tempo (la tabla misma es la configuración). */
 @Suppress("MagicNumber")

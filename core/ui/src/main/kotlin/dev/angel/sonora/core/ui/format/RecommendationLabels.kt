@@ -61,4 +61,8 @@ fun mixTitle(mix: Mix, index: Int = 0): String = when (mix.kind) {
 
     MixKind.MOOD -> Mood.entries.firstOrNull { it.name == mix.label }?.let { stringResource(R.string.mood_title, moodLabel(it)) }
         ?: mix.label
+
+    MixKind.SUPERMIX -> stringResource(R.string.home_supermix)
+
+    MixKind.REPLAY -> stringResource(R.string.home_replay)
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -198,8 +199,12 @@ private fun HomeContent(
                 // "Selecciones rápidas" de YouTube Music: lo recomendado en columnas de 4 que se deslizan.
                 val picks = forYou.tracks.take(MAX_QUICK_PICKS)
                 SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { MixActions(picks) })
-                val picksTitle = stringResource(HomeR.string.home_quick_picks)
-                QuickPicks(picks) { index -> actions.playRecommended(picks, index, picksTitle) }
+                // Como en YouTube Music: la que tocas suena ya y sigue una radio de canciones parecidas a esa.
+                val resources = LocalResources.current
+                QuickPicks(picks) { index ->
+                    val track = picks[index]
+                    actions.playAsRadio(track, resources.getString(R.string.radio_started, track.title))
+                }
             }
         } else if (state.quickPicks.isNotEmpty() && !canStream) {
             item(key = "quick_picks") {

@@ -213,7 +213,9 @@ internal class TasteModelLoader @Inject constructor(
             weights = weights,
             artistWeights = artistWeights,
             genreWeights = genreWeights,
-            disliked = feedback.filterValues { it.first == Feedback.DISLIKE }.keys,
+            // Como "No me gusta": lo que saltaste al principio varias veces y nunca escuchaste completo.
+            disliked = feedback.filterValues { it.first == Feedback.DISLIKE }.keys +
+                Signals.skippedOften(events).filterNot { feedback[it]?.first == Feedback.LIKE },
             lastPlayed = events.groupBy { it.trackId }.mapValues { (_, list) -> list.maxOf { it.startedAtMs } },
             playCounts = events.filter { it.fraction >= COUNTED_FRACTION }.groupingBy { it.trackId }.eachCount(),
             clusters = clusters,

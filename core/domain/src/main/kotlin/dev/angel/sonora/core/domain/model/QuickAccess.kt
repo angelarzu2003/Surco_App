@@ -83,6 +83,12 @@ object QuickAccessRanking {
     private const val MIN_ITEMS = 9
     private const val MIN_ARTIST_SONGS = 2
 
+    /** Menos que esto no vale una casilla (salía una "lista" de 2 o 3 canciones); lo fijado a mano sí se muestra. */
+    const val MIN_LIST_TRACKS = 8
+
+    /** Un álbum cuenta cuando escuchaste varias de sus canciones (no un sencillo suelto). */
+    private const val MIN_ALBUM_SONGS = 3
+
     fun rank(sources: QuickAccessSources): List<QuickAccessItem> {
         val playlists = sources.playlists
         val pins = sources.pins
@@ -94,6 +100,7 @@ object QuickAccessRanking {
         }
         weights.filter { (play, _) -> play.albumId != null && play.album.isNotBlank() }
             .groupBy { (play, _) -> play.albumId!! }
+            .filter { (albumId, group) -> bigEnoughAlbum(albumId, group.map { it.first.trackId }, pins) }
             .forEach { (albumId, group) ->
                 val newest = group.first().first
                 val item =
@@ -109,7 +116,7 @@ object QuickAccessRanking {
                     QuickAccessItem(QuickAccessTarget.ArtistTarget(artist), artist, null, listOfNotNull(group.first().first.artworkUri))
                 add(item, group.sumOf { it.second })
             }
-        playlists.filter { it.trackCount > 0 }.forEach { playlist ->
+        playlists.filter { bigEnoughList(it, pins) }.forEach { playlist ->
             val ids = sources.playlistTracks[playlist.id].orEmpty()
             val artwork = listOfNotNull(playlist.coverUri).ifEmpty { playlist.previewArtwork }
             add(
@@ -121,7 +128,11 @@ object QuickAccessRanking {
             )
         }
         val likedScore = weights.filter { it.first.trackId in sources.liked }.sumOf { it.second }
-        if (sources.liked.isNotEmpty()) add(QuickAccessItem(QuickAccessTarget.LikedTarget, ""), likedScore)
+        if (sources.liked.size >= MIN_LIST_TRACKS ||
+            QuickAccessTarget.LikedTarget.key in pins
+        ) {
+            add(QuickAccessItem(QuickAccessTarget.LikedTarget, ""), likedScore)
+        }
 
         val pinned = pins.mapNotNull { key -> candidates[key]?.first?.copy(pinned = true) }
         val pinnedKeys = pins.toSet()
@@ -138,11 +149,7 @@ object QuickAccessRanking {
         val filler = if (pinned.size + used.size + mixes.size >= MIN_ITEMS) {
             emptyList()
         } else {
-            playlists.filter { it.trackCount > 0 }
-                .sortedByDescending { it.updatedAtMs }
-                .map { QuickAccessTarget.PlaylistTarget(it.id).key }
-                .filter { key -> key !in pinnedKeys && used.none { it.target.key == key } }
-                .mapNotNull { candidates[it]?.first }
+            newestLists(playlists, pinnedKeys, used).mapNotNull { candidates[it]?.first }
         }
         val pinnedMixes = pins.filter { it.startsWith(MIX_PREFIX) }
             .mapNotNull { key -> allMixes.firstOrNull { it.target.key == key }?.copy(pinned = true) }
@@ -150,11 +157,24 @@ object QuickAccessRanking {
     }
 
     private const val MIX_PREFIX = "mix:"
+
+    /** Claves de las listas más recientes con canciones suficientes que todavía no salen. */
+    private fun newestLists(playlists: List<Playlist>, pinned: Set<String>, used: List<QuickAccessItem>): List<String> = playlists
+        .filter { it.trackCount >= MIN_LIST_TRACKS }
+        .sortedByDescending { it.updatedAtMs }
+        .map { QuickAccessTarget.PlaylistTarget(it.id).key }
+        .filter { key -> key !in pinned && used.none { it.target.key == key } }
+
+    private fun bigEnoughAlbum(albumId: Long, played: List<TrackId>, pins: List<String>): Boolean =
+        played.distinct().size >= MIN_ALBUM_SONGS || QuickAccessTarget.AlbumTarget(albumId).key in pins
+
+    private fun bigEnoughList(playlist: Playlist, pins: List<String>): Boolean =
+        playlist.trackCount >= MIN_LIST_TRACKS || QuickAccessTarget.PlaylistTarget(playlist.id).key in pins
 }
 
 /** Los mixes que llenan "Acceso rápido": solo los que tienen suficientes canciones para sonar un rato. */
 internal object QuickMixes {
-    private const val MIN_TRACKS = 5
+    private const val MIN_TRACKS = 8
     private const val MAX_TRACKS = 25
     private const val ARTIST_MIXES = 3
     private const val MIN_ARTIST_TRACKS = 3

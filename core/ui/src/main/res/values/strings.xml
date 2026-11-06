@@ -122,7 +122,7 @@
     <string name="reason_seed">Elegiste %s</string>
     <string name="reason_popular">Popular ahora</string>
     <string name="home_for_you">Para ti</string>
-    <string name="home_mix_number">Mix %d</string>
+    <string name="home_mix_number">Mi mix %d</string>
     <string name="home_similar_to">Similar a %s</string>
     <string name="home_discoveries">Descubrimientos</string>
     <string name="mood_energy">Energía</string>
@@ -322,4 +322,6 @@
         <item quantity="many">seleccionadas</item>
         <item quantity="other">seleccionadas</item>
     </plurals>
+    <string name="home_supermix">Mi Supermix</string>
+    <string name="home_replay">Replay</string>
 </resources>

@@ -12,7 +12,7 @@ class QuickAccessRankingTest {
     private fun play(track: Long, daysAgo: Long, albumId: Long? = track, artist: String = "Artista $track") =
         PlayContext(TrackId(track), now - daysAgo * day, albumId, "Álbum $albumId", artist, "art://$track")
 
-    private fun playlist(id: Long, name: String, updated: Long = 0, songs: Int = 5) = Playlist(
+    private fun playlist(id: Long, name: String, updated: Long = 0, songs: Int = 10) = Playlist(
         id = PlaylistId(id),
         name = name,
         description = "",
@@ -33,8 +33,9 @@ class QuickAccessRankingTest {
 
     @Test
     fun `what is played more lately comes first`() {
-        val plays = listOf(play(1, 0), play(2, 0), play(2, 1), play(2, 2))
-        val keys = rank(plays).map { it.target.key }
+        val album1 = (11L..13L).map { play(it, 0, albumId = 1) }
+        val album2 = (21L..23L).flatMap { listOf(play(it, 0, albumId = 2), play(it, 1, albumId = 2)) }
+        val keys = rank(album1 + album2).map { it.target.key }
         assertEquals("album:2", keys.first())
         assertTrue(keys.indexOf("album:2") < keys.indexOf("album:1"))
     }
@@ -42,7 +43,7 @@ class QuickAccessRankingTest {
     @Test
     fun `an old habit weighs less than a recent one`() {
         // Tres escuchas hace 4 semanas (1/16 cada una) contra una de hoy.
-        val plays = listOf(play(1, 0), play(2, 28), play(2, 28), play(2, 28))
+        val plays = (11L..13L).map { play(it, 0, albumId = 1) } + (21L..23L).flatMap { t -> List(3) { play(t, 28, albumId = 2) } }
         assertEquals("album:1", rank(plays).first().target.key)
     }
 
@@ -64,7 +65,7 @@ class QuickAccessRankingTest {
 
     @Test
     fun `liked songs appear when they are played`() {
-        val items = rank(listOf(play(1, 0)), liked = setOf(TrackId(1)))
+        val items = rank(listOf(play(1, 0)), liked = (1L..8L).mapTo(HashSet(), ::TrackId))
         assertTrue(items.any { it.target == QuickAccessTarget.LikedTarget })
     }
 
@@ -85,17 +86,27 @@ class QuickAccessRankingTest {
     @Test
     fun `with little history the gaps are filled with mixes of what you play most`() {
         // Seis canciones distintas, sin álbum ni dos del mismo artista: casi nada que mostrar de "lo tuyo".
-        val plays = (1L..6L).map { play(it, daysAgo = it, albumId = null) }
+        val plays = (1L..9L).map { play(it, daysAgo = it, albumId = null) }
         val items = rank(plays)
         val favorites = items.single { it.target == QuickAccessTarget.MixTarget(QuickMixKind.FAVORITES) }
-        assertEquals((1L..6L).map(::TrackId), favorites.tracks)
+        assertEquals((1L..9L).map(::TrackId), favorites.tracks)
         assertTrue(items.none { it.target is QuickAccessTarget.PlaylistTarget })
     }
 
     @Test
     fun `at most 27 items`() {
-        val plays = (1L..40L).map { play(it, 0) }
+        val plays = (1L..40L).flatMap { album -> (1L..3L).map { play(album * 10 + it, 0, albumId = album) } }
         assertEquals(QuickAccessRanking.MAX_ITEMS, rank(plays).size)
+    }
+
+    @Test
+    fun `small playlists, single songs of an album and few likes do not take a cell unless pinned`() {
+        val lists = listOf(playlist(1, "Dos", updated = 2, songs = 2), playlist(2, "Grande", updated = 1))
+        val plays = listOf(play(1, 0, albumId = 9), play(2, 0, albumId = 9))
+        val keys = rank(plays, lists, liked = setOf(TrackId(1))).map { it.target.key }
+        assertTrue("playlist:2" in keys)
+        assertTrue("playlist:1" !in keys && "album:9" !in keys && QuickAccessTarget.LikedTarget.key !in keys)
+        assertTrue("playlist:1" in rank(plays, lists, pins = listOf("playlist:1")).map { it.target.key })
     }
 
     @Test
