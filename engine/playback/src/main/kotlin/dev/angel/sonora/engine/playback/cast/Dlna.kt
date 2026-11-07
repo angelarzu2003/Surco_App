@@ -3,8 +3,8 @@ package dev.angel.sonora.engine.playback.cast
 import dev.angel.sonora.core.domain.playback.CastDevice
 import java.io.IOException
 import java.net.DatagramPacket
-import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.MulticastSocket
 import java.net.SocketTimeoutException
 import java.net.URI
 
@@ -14,8 +14,10 @@ internal object Ssdp {
     /** Direcciones de descripción (LOCATION) de los reproductores que respondieron, sin repetir. */
     fun discover(timeoutMs: Int = SEARCH_MS): Set<String> {
         val found = LinkedHashSet<String>()
-        DatagramSocket().use { socket ->
+        MulticastSocket().use { socket ->
             socket.soTimeout = RECEIVE_MS
+            // UPnP pide TTL 2 o más: con 1 la búsqueda no pasa de un repetidor o una red en malla a la Xbox.
+            socket.timeToLive = TTL
             val group = InetAddress.getByName(GROUP)
             repeat(SENDS) {
                 TARGETS.forEach { target ->
@@ -51,6 +53,7 @@ internal object Ssdp {
     private const val SEARCH_MS = 3_500
     private const val RECEIVE_MS = 400
     private const val BUFFER = 4096
+    private const val TTL = 4
     private val TARGETS = listOf("urn:schemas-upnp-org:device:MediaRenderer:1", "urn:schemas-upnp-org:service:AVTransport:1")
 }
 

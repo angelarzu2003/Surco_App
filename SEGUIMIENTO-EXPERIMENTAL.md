@@ -371,8 +371,17 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - Control UPnP por socket propio (`LanHttp`): la app solo permite HTTPS hacia internet y no se abrió esa regla.
 - Permisos nuevos (normales, sin diálogo): `ACCESS_WIFI_STATE` y `CHANGE_WIFI_MULTICAST_STATE`. Mientras se transmite
   se mantiene la Wi-Fi y la CPU despiertas.
-- Probado: pruebas con un reproductor DLNA falso y el servidor con rangos (`DlnaTest`). En el emulador el botón y la
-  hoja funcionan, pero su red no ve aparatos (NAT sin multidifusión): **falta probarlo con la Xbox real**.
+- **Búsqueda con TTL 4** (UPnP pide 2 o más): con TTL 1 la búsqueda no pasaba ni un router (repetidor, red en malla).
+- Probado de punta a punta en el emulador contra un reproductor DLNA simulado en la PC (`scratchpad/dlna-sim/xbox_sim.py`:
+  responde a SSDP, acepta los comandos, baja el audio del teléfono y lo decodifica entero con ffmpeg). Para que la
+  búsqueda saliera del emulador se redirigió con iptables (solo en el emulador) a la PC:
+  - Encontró la "Xbox", se conectó y mandó YouTube en M4A (AAC 128k): llegó completo, 177 s decodificados sin error,
+    a 2× la velocidad de reproducción.
+  - Pausa, reanudar y adelantar desde el teléfono; el adelantar pidió el audio con Range (206 correcto).
+  - Al terminar una canción pasó sola a la siguiente; "Siguiente" a mano; una descarga (MP3 320k) llegó en 2,3 s.
+  - Música local (WAV): retomó desde donde iba en el teléfono y avanzó sola por varias canciones.
+  - Al dejar de transmitir, el teléfono quedó en pausa en el punto de la Xbox y reproduce al darle Play.
+- **Falta probarlo con la Xbox real** (sobre todo que tenga "Permitir Play To" y acepte M4A).
 - Pendiente si se usa mucho: volumen de la Xbox con los botones del teléfono; mientras se transmite no se cuentan las
   escuchas para el recomendador.
 
