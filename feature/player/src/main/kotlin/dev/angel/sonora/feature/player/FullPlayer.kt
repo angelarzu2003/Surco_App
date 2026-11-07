@@ -150,6 +150,8 @@ fun FullPlayer(
     var timerOpen by rememberSaveable { mutableStateOf(false) }
     var speedOpen by rememberSaveable { mutableStateOf(false) }
     var carOpen by rememberSaveable { mutableStateOf(false) }
+    var castOpen by rememberSaveable { mutableStateOf(false) }
+    val castStatus by viewModel.castStatus.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     // La letra solo se busca mientras se ve; al cerrar el reproductor deja de buscarse.
     DisposableEffect(lyricsOpen) {
@@ -205,6 +207,13 @@ fun FullPlayer(
                             onClick = onCollapse,
                         )
                         Spacer(Modifier.weight(1f))
+                        LiquidIconButton(
+                            icon = castIcon(castStatus),
+                            contentDescription = stringResource(PlayerR.string.cast_action),
+                            onClick = { castOpen = true },
+                            tint = MaterialTheme.colorScheme.primary.takeIf { castStatus.connected != null },
+                        )
+                        Spacer(Modifier.width(8.dp))
                         LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(PlayerR.string.car_mode), onClick = { carOpen = true })
                     }
                 }
@@ -311,6 +320,16 @@ fun FullPlayer(
     }
 
     if (carOpen) CarModeScreen(onExit = { carOpen = false })
+
+    if (castOpen) {
+        CastSheet(
+            status = castStatus,
+            onSearch = viewModel::searchCastDevices,
+            onConnect = viewModel::castTo,
+            onStop = viewModel::stopCasting,
+            onDismiss = { castOpen = false },
+        )
+    }
 
     if (timerOpen) {
         SleepTimerSheet(

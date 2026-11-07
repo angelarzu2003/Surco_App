@@ -82,4 +82,17 @@
     <string name="player_queue_discover_hint">Parecida a las canciones de tu lista, de la más a la menos cercana. Toca una para que suene ya; + la agrega al final.</string>
     <string name="player_queue_discover_empty">No se encontró música parecida en línea. Revisa tu conexión.</string>
     <string name="player_queue_known_hint">Lo más escuchado del mismo género que tu lista, de más a menos vistas. Toca una para que suene ya; + la agrega al final.</string>
+    <string name="cast_title">Transmitir a otro aparato</string>
+    <string name="cast_action">Transmitir</string>
+    <string name="cast_hint">Xbox, Smart TV o bocina con DLNA en tu misma red Wi-Fi. El teléfono sirve la música: déjalo con Surco abierto o en segundo plano.</string>
+    <string name="cast_xbox_hint">En la Xbox, busca en Configuración la opción "Permitir Play To" (en Xbox One está en Dispositivos y conexiones) y actívala.</string>
+    <string name="cast_searching">Buscando aparatos…</string>
+    <string name="cast_search_again">Buscar de nuevo</string>
+    <string name="cast_connecting">Conectando con %1$s…</string>
+    <string name="cast_connected">Sonando en %1$s</string>
+    <string name="cast_stop">Dejar de transmitir</string>
+    <string name="cast_error_wifi">Conéctate a la misma red Wi-Fi que la Xbox.</string>
+    <string name="cast_error_none">No se encontró ningún aparato. Revisa que la Xbox esté encendida, en la misma red y con "Permitir Play To" activado.</string>
+    <string name="cast_error_not_playing">Pon una canción primero.</string>
+    <string name="cast_error_device">El aparato no respondió o no pudo reproducir las canciones.</string>
 </resources>

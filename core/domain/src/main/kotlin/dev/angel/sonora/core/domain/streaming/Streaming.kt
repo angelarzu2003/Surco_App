@@ -92,6 +92,13 @@ interface YouTubeStreamHeaders {
 interface StreamResolver {
     suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream
 
+    /**
+     * Como [resolve], pero para otro aparato (DLNA) que solo entiende algunos formatos: entre lo que ofrece el plan se
+     * elige uno que [accept] admita. Si ninguno sirve, lo mismo que [resolve].
+     */
+    suspend fun resolveFor(source: TrackSource, sourceId: String, accept: (StreamCandidate) -> Boolean): ResolvedStream =
+        resolve(source, sourceId)
+
     /** La URL dejó de servir a mitad de canción: se descarta y el proveedor suma un fallo. */
     fun reportPlaybackFailure(source: TrackSource, sourceId: String, error: String?)
 

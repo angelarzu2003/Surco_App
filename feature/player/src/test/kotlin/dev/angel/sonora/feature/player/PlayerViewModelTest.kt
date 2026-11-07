@@ -12,6 +12,7 @@ import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.FakeAudioRouteMonitor
+import dev.angel.sonora.core.testing.FakeCastController
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLyricsRepository
 import dev.angel.sonora.core.testing.FakePlaybackController
@@ -41,7 +42,15 @@ class PlayerViewModelTest {
     private val features = FakeTrackFeaturesStore()
     private val controller = FakePlaybackController().apply { setQueue(tracks, currentIndex = 0) }
     private val viewModel by lazy {
-        PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        PlayerViewModel(
+            controller,
+            library,
+            FakeStreamResolver(),
+            FakeAudioRouteMonitor(),
+            FakeLyricsRepository(),
+            features,
+            FakeCastController(),
+        )
     }
 
     @Test
@@ -91,7 +100,15 @@ class PlayerViewModelTest {
                 StreamCandidate(ProviderId.NEWPIPE, "https://rr1.googlevideo.com/x", "audio/webm; codecs=\"opus\"", 160, 48_000),
             )
         }
-        val viewModel = PlayerViewModel(controller, library, resolver, FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+        val viewModel = PlayerViewModel(
+            controller,
+            library,
+            resolver,
+            FakeAudioRouteMonitor(),
+            FakeLyricsRepository(),
+            features,
+            FakeCastController(),
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.displayTrack.collect {} }
 
         val shown = viewModel.displayTrack.value
@@ -104,7 +121,15 @@ class PlayerViewModelTest {
     @Test
     fun `lyrics are only looked up while the lyrics view is open`() = runTest {
         val repository = FakeLyricsRepository(Lyrics(LrcParser.parse("[00:01.00]Hola"), plain = null))
-        val viewModel = PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), repository, features)
+        val viewModel = PlayerViewModel(
+            controller,
+            library,
+            FakeStreamResolver(),
+            FakeAudioRouteMonitor(),
+            repository,
+            features,
+            FakeCastController(),
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.lyrics.collect {} }
 
         assertEquals(LyricsUiState.Hidden, viewModel.lyrics.value)

@@ -98,6 +98,28 @@ class StreamChain @Inject constructor(
         }
     }
 
+    override suspend fun resolveFor(source: TrackSource, sourceId: String, accept: (StreamCandidate) -> Boolean): ResolvedStream {
+        val key = key(source, sourceId)
+        return locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)].withLock {
+            val track = remoteTracks.get(source, sourceId)
+            val downloaded = offline(track)
+            if (downloaded != null && accept(downloaded.candidate)) return@withLock downloaded
+            val candidates = try {
+                resolveCandidates(
+                    track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0),
+                    skip = recentPlaybackFailures(key),
+                )
+            } catch (e: IOException) {
+                // Sin red, lo descargado aunque el aparato quizá no lo entienda.
+                return@withLock downloaded ?: throw e
+            }
+            val quality = settings.get().streamQuality
+            val metered = network.isMetered.value
+            CandidateSelector.pick(candidates.filter(accept), quality, metered)?.let { return@withLock ResolvedStream(it) }
+            downloaded ?: ResolvedStream(CandidateSelector.pick(candidates, quality, metered) ?: candidates.first())
+        }
+    }
+
     /**
      * Todas las opciones de audio, mejor primero (para descargar se elige la de más calidad).
      * [background] da más tiempo a cada plan: lo usan las descargas, donde nadie está esperando.

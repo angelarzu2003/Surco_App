@@ -15,6 +15,9 @@ import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
+import dev.angel.sonora.core.domain.playback.CastController
+import dev.angel.sonora.core.domain.playback.CastDevice
+import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
@@ -48,6 +51,7 @@ class PlayerViewModel @Inject constructor(
     private val routeMonitor: AudioRouteMonitor,
     private val lyricsRepository: LyricsRepository,
     private val features: TrackFeaturesStore,
+    private val cast: CastController,
 ) : ViewModel() {
 
     val state: StateFlow<PlaybackState> = controller.state
@@ -91,6 +95,13 @@ class PlayerViewModel @Inject constructor(
     val route: StateFlow<AudioRoute> = routeMonitor.route
 
     fun refreshRoute() = routeMonitor.refresh()
+
+    /** Transmitir a la Xbox o la TV (DLNA). */
+    val castStatus: StateFlow<CastStatus> = cast.status
+
+    fun searchCastDevices() = cast.search()
+    fun castTo(device: CastDevice) = cast.connect(device)
+    fun stopCasting() = cast.disconnect()
 
     private val lyricsOpen = MutableStateFlow(false)
 

@@ -21,6 +21,7 @@ import dev.angel.sonora.core.domain.model.QueueItem
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.testing.FakeAudioRouteMonitor
 import dev.angel.sonora.core.testing.FakeAudioSpectrum
+import dev.angel.sonora.core.testing.FakeCastController
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLyricsRepository
 import dev.angel.sonora.core.testing.FakePlaybackController
@@ -60,7 +61,15 @@ class FullPlayerTest {
     fun `shows the song, the real quality and reacts to the controls`() {
         var collapsed = false
         val viewModel =
-            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+            PlayerViewModel(
+                controller,
+                library,
+                FakeStreamResolver(),
+                FakeAudioRouteMonitor(),
+                FakeLyricsRepository(),
+                features,
+                FakeCastController(),
+            )
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
@@ -98,7 +107,15 @@ class FullPlayerTest {
         // En la segunda de tres: hay anterior y siguiente.
         controller.setQueue(tracks + testTrack(3, title = "Faro"), currentIndex = 1)
         val viewModel =
-            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+            PlayerViewModel(
+                controller,
+                library,
+                FakeStreamResolver(),
+                FakeAudioRouteMonitor(),
+                FakeLyricsRepository(),
+                features,
+                FakeCastController(),
+            )
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
@@ -122,7 +139,15 @@ class FullPlayerTest {
     @Config(qualifiers = "es-w411dp-h891dp")
     fun `swiping up brings the queue up with the finger and swiping it down hides it`() {
         val viewModel =
-            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+            PlayerViewModel(
+                controller,
+                library,
+                FakeStreamResolver(),
+                FakeAudioRouteMonitor(),
+                FakeLyricsRepository(),
+                features,
+                FakeCastController(),
+            )
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
@@ -148,7 +173,15 @@ class FullPlayerTest {
     fun `mini player opens the full player`() {
         var expanded = false
         val viewModel =
-            PlayerViewModel(controller, library, FakeStreamResolver(), FakeAudioRouteMonitor(), FakeLyricsRepository(), features)
+            PlayerViewModel(
+                controller,
+                library,
+                FakeStreamResolver(),
+                FakeAudioRouteMonitor(),
+                FakeLyricsRepository(),
+                features,
+                FakeCastController(),
+            )
         compose.setContent {
             SonoraTheme {
                 MiniPlayer(onExpand = { expanded = true }, viewModel = viewModel)

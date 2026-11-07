@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.10-exp` (versionCode 210). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.11-exp` (versionCode 211). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -354,6 +354,27 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
     guardado en Ajustes lo conserva (Ajustes → Fuentes en línea → Caché de streaming para cambiarlo).
   - **Muestras de análisis a medias** (`StreamSampler`): si falla la descarga de los 45 s para analizar, el archivo
     se borra (antes quedaba en `cache/analysis`).
+
+### 2.0.11 (experimental): transmitir a la Xbox (DLNA)
+
+- Botón **Transmitir** en el reproductor (junto al modo coche). Busca reproductores DLNA/UPnP en la Wi-Fi (SSDP) y se
+  conecta a uno: la Xbox con "Permitir Play To", Smart TVs, bocinas de red. Código en `engine/playback/.../cast/`.
+- **El teléfono sirve el audio** (`CastServer`): un servidor HTTP en la Wi-Fi con ruta secreta por sesión, que lee con
+  el mismo lector del reproductor (caché, descargas cifradas, cabeceras y POST de YouTube) y admite saltos (Range).
+  YouTube no se toca: las URLs se piden desde el teléfono como siempre.
+- **Formato que entiende la Xbox**: `StreamResolver.resolveFor` elige entre lo que da el plan un formato AAC/MP3/FLAC/WAV
+  (en YouTube, el M4A en vez del Opus); si no hay, lo de siempre.
+- **`CastPlayer`** (`ForwardingSimpleBasePlayer`) toma el lugar del reproductor en la sesión mientras se transmite: la
+  cola sigue siendo la del teléfono (que se detiene para no bajar audio de más); play/pausa/adelantar van al aparato;
+  sondea cada segundo y al terminar una canción pasa a la siguiente (repetir y aleatorio incluidos). Al dejar de
+  transmitir, sigue en el teléfono donde iba, en pausa.
+- Control UPnP por socket propio (`LanHttp`): la app solo permite HTTPS hacia internet y no se abrió esa regla.
+- Permisos nuevos (normales, sin diálogo): `ACCESS_WIFI_STATE` y `CHANGE_WIFI_MULTICAST_STATE`. Mientras se transmite
+  se mantiene la Wi-Fi y la CPU despiertas.
+- Probado: pruebas con un reproductor DLNA falso y el servidor con rangos (`DlnaTest`). En el emulador el botón y la
+  hoja funcionan, pero su red no ve aparatos (NAT sin multidifusión): **falta probarlo con la Xbox real**.
+- Pendiente si se usa mucho: volumen de la Xbox con los botones del teléfono; mientras se transmite no se cuentan las
+  escuchas para el recomendador.
 
 ## Pendiente
 

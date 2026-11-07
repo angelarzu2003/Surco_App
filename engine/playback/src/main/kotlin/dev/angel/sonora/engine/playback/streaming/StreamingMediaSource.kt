@@ -21,6 +21,7 @@ import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -127,6 +128,20 @@ class StreamingMediaSource @Inject constructor(
             // Sin red: si la canción quedó completa en la caché, se reproduce desde ahí.
             return cachedFallback(dataSpec, uri) ?: throw e
         }
+        return specFor(dataSpec, uri, resolved)
+    }
+
+    /**
+     * Para transmitir a otro aparato (DLNA): un lector con la misma caché, descifrado y cabeceras que el reproductor.
+     * Se usa con [castSpec]; las URI locales (`content://`) se leen tal cual.
+     */
+    fun castDataSource(): DataSource = dataSourceFactory().createDataSource()
+
+    /** Lo que se lee de [trackUri] desde [position] cuando la cadena ya eligió [resolved] (un formato que el aparato entiende). */
+    fun castSpec(trackUri: String, resolved: ResolvedStream, position: Long): DataSpec =
+        specFor(DataSpec.Builder().setUri(trackUri).setPosition(position).build(), trackUri, resolved)
+
+    private fun specFor(dataSpec: DataSpec, uri: String, resolved: ResolvedStream): DataSpec {
         val candidate = resolved.candidate
         if (resolved.isOffline) return dataSpec.buildUpon().setUri(candidate.url.toUri()).setKey(null).build()
         val url = candidate.url.toUri()

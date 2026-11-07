@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Permiso normal (sin diálogo): lo exige el mezclador bit-perfect por USB de Android 14+. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Transmitir a la Xbox o la TV (DLNA): buscar aparatos en tu Wi-Fi y mantenerla activa mientras suena allá. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application>
         <!-- Único componente exportado además del launcher: lo exige MediaSession (notificación, audífonos, Android Auto). -->

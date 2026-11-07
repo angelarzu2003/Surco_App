@@ -82,4 +82,17 @@
     <string name="player_queue_discover_hint">Close to the songs in your list, the closest first. Tap one to play it now; + adds it to the end.</string>
     <string name="player_queue_discover_empty">No similar music found online. Check your connection.</string>
     <string name="player_queue_known_hint">The most played songs in the same genre as your list, most viewed first. Tap one to play it now; + adds it to the end.</string>
+    <string name="cast_title">Cast to another device</string>
+    <string name="cast_action">Cast</string>
+    <string name="cast_hint">Xbox, smart TV or DLNA speaker on the same Wi-Fi. Your phone serves the music: keep Surco open or in the background.</string>
+    <string name="cast_xbox_hint">On your Xbox, look in Settings for "Allow Play To" (on Xbox One it is under Devices &amp; connections) and turn it on.</string>
+    <string name="cast_searching">Looking for devices…</string>
+    <string name="cast_search_again">Search again</string>
+    <string name="cast_connecting">Connecting to %1$s…</string>
+    <string name="cast_connected">Playing on %1$s</string>
+    <string name="cast_stop">Stop casting</string>
+    <string name="cast_error_wifi">Connect to the same Wi-Fi as your Xbox.</string>
+    <string name="cast_error_none">No devices found. Check that the Xbox is on, on the same network and has "Allow Play To" turned on.</string>
+    <string name="cast_error_not_playing">Play a song first.</string>
+    <string name="cast_error_device">The device did not respond or could not play the songs.</string>
 </resources>

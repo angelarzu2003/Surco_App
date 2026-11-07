@@ -42,6 +42,7 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.playback.auto.AutoBrowseTree
+import dev.angel.sonora.engine.playback.cast.DlnaCastController
 import dev.angel.sonora.engine.playback.crossfade.AutomixPolicy
 import dev.angel.sonora.engine.playback.crossfade.Crossfader
 import dev.angel.sonora.engine.playback.effects.AudioEffectsController
@@ -96,6 +97,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var audioSession: AudioSessionHolder
 
     @Inject lateinit var autoTree: AutoBrowseTree
+
+    @Inject lateinit var castController: DlnaCastController
 
     /** Resultados de la última búsqueda de cada texto (Android Auto pide la búsqueda y luego sus páginas). */
     private val searchResults = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
@@ -156,6 +159,8 @@ class PlaybackService : MediaLibraryService() {
         sessionActivity()?.let(builder::setSessionActivity)
         val built = builder.build()
         session = built
+        // Transmitir a la Xbox o la TV (DLNA): toma el lugar del reproductor en la sesión mientras dura.
+        castController.attach(built, player)
         sleepTimer = SleepTimerController(player, scope, System::currentTimeMillis) { timer ->
             built.setSessionExtras(SleepTimerCommands.toBundle(timer))
         }.also { it.start() }
@@ -255,6 +260,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        castController.detach()
         sleepTimer?.release()
         sleepTimer = null
         effects?.release()

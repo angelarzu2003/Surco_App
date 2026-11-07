@@ -1,0 +1,113 @@
+package dev.angel.sonora.feature.player
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.angel.sonora.core.domain.playback.CastDevice
+import dev.angel.sonora.core.domain.playback.CastError
+import dev.angel.sonora.core.domain.playback.CastStatus
+import dev.angel.sonora.core.ui.component.SonoraSheet
+import dev.angel.sonora.core.ui.theme.Dimens
+
+/** Elegir la Xbox, la TV o la bocina (DLNA) a la que se transmite; al abrirse busca aparatos en la red. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CastSheet(
+    status: CastStatus,
+    onSearch: () -> Unit,
+    onConnect: (CastDevice) -> Unit,
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    LaunchedEffect(Unit) { if (status.connected == null) onSearch() }
+    SonoraSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.ScreenPadding).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.cast_title), style = MaterialTheme.typography.titleLarge)
+            val connected = status.connected
+            if (connected != null) {
+                Text(
+                    stringResource(R.string.cast_connected, connected.name),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = onStop) { Text(stringResource(R.string.cast_stop)) }
+                return@Column
+            }
+            Text(
+                stringResource(R.string.cast_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            status.connecting?.let { Text(stringResource(R.string.cast_connecting, it.name), style = MaterialTheme.typography.bodyMedium) }
+            status.devices.forEach { device -> DeviceRow(device, enabled = status.connecting == null) { onConnect(device) } }
+            if (status.searching) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.cast_searching), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            status.error?.let { error ->
+                Text(errorText(error), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+            Text(
+                stringResource(R.string.cast_xbox_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!status.searching) TextButton(onClick = onSearch) { Text(stringResource(R.string.cast_search_again)) }
+        }
+    }
+}
+
+@Composable
+private fun DeviceRow(device: CastDevice, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Rounded.Cast, contentDescription = null)
+        Column {
+            Text(device.name, style = MaterialTheme.typography.bodyLarge)
+            device.model?.takeIf { it != device.name }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun errorText(error: CastError): String = stringResource(
+    when (error) {
+        CastError.NO_WIFI -> R.string.cast_error_wifi
+        CastError.NOTHING_FOUND -> R.string.cast_error_none
+        CastError.NOT_PLAYING -> R.string.cast_error_not_playing
+        CastError.DEVICE_FAILED -> R.string.cast_error_device
+    },
+)
+
+/** Ícono del botón: lleno mientras se transmite. */
+internal fun castIcon(status: CastStatus) = if (status.connected != null) Icons.Rounded.CastConnected else Icons.Rounded.Cast

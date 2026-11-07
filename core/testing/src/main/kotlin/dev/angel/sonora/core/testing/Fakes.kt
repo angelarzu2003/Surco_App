@@ -523,3 +523,21 @@ class FakeOnlineBrowser : dev.angel.sonora.core.domain.streaming.OnlineBrowser {
         return dev.angel.sonora.core.domain.streaming.OnlineAlbumDetail(album, albumTracks)
     }
 }
+
+/** Transmitir (DLNA) sin red: registra lo que se pidió. */
+class FakeCastController : dev.angel.sonora.core.domain.playback.CastController {
+    override val status = kotlinx.coroutines.flow.MutableStateFlow(dev.angel.sonora.core.domain.playback.CastStatus())
+    var searches = 0
+
+    override fun search() {
+        searches++
+    }
+
+    override fun connect(device: dev.angel.sonora.core.domain.playback.CastDevice) {
+        status.value = status.value.copy(connected = device)
+    }
+
+    override fun disconnect() {
+        status.value = status.value.copy(connected = null)
+    }
+}
