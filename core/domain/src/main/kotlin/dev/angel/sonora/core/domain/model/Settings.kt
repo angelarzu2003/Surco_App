@@ -86,6 +86,11 @@ data class RecommendationSettings(
     val historyPaused: Boolean = false,
     /** El usuario ya eligió sus gustos o saltó la pantalla de bienvenida. */
     val onboardingDone: Boolean = false,
+    /**
+     * Con qué fuentes se armaron los mixes guardados. Si las fuentes mejoran (2.0.13: la radio de YouTube Music en vez de
+     * los "relacionados", que traían noticias), los mixes se rehacen de cero una vez en vez de cambiar poco a poco.
+     */
+    val mixSources: Int = 0,
 )
 
 /**

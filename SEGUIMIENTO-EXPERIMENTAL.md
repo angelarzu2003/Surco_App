@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.12-exp` (versionCode 212). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.13-exp` (versionCode 213). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -354,6 +354,22 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
     guardado en Ajustes lo conserva (Ajustes → Fuentes en línea → Caché de streaming para cambiarlo).
   - **Muestras de análisis a medias** (`StreamSampler`): si falla la descarga de los 45 s para analizar, el archivo
     se borra (antes quedaba en `cache/analysis`).
+
+### 2.0.13 (experimental): la radio ya no trae noticias
+
+- Probado en el teléfono real (Vivo, Android 17 / OriginOS 7, por USB). La radio, "Para ti" y "Selecciones rápidas"
+  traían noticias y videos hablados ("IS CASH DISAPPEARING IN MEXICO?", "The Danny Sapko Situation…"). La causa: los
+  "relacionados" de YouTube que usaba `NewPipeRelatedTracks`. Para "Unholy Dreams" solo 1 de 15 era música.
+- **Ahora usa la radio de YouTube Music** (`PlaylistInfo` de "RDAMVM" + id, que NewPipe 0.26.5 ya lee): 15 de 15 eran
+  canciones del mismo estilo. Los relacionados quedan de respaldo, sin videos de más de 12 min.
+- **Los mixes se rehacen de cero una vez** (`RecommendationSettings.mixSources`, `MIX_SOURCES = 1`): lo guardado se armó
+  con la fuente vieja y, como cambian de a 1 o 2 canciones, las noticias habrían tardado mucho en salir. Mientras no se
+  rehacen, no se muestra lo último servido.
+- **Modo coche**: el título va centrado como el artista y con interlineado propio (las dos líneas casi se tocaban).
+- Comprobado en el Vivo: radio desde "Happy Ending" (The Strokes) con 26 de 26 canciones (The Strokes, The Killers, The
+  Voidz); "Selecciones rápidas" ya rehecha con música.
+- También en el Vivo: los controles de la notificación (pausar, reproducir, siguiente), 5 min con la pantalla apagada sin
+  que el sistema cerrara Surco, y la cola (93 % de cuadros a tiempo a 90 Hz).
 
 ### 2.0.12 (experimental): transmitir a la Xbox, más cómodo
 

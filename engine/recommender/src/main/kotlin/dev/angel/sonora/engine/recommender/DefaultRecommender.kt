@@ -107,42 +107,47 @@ class DefaultRecommender @Inject internal constructor(
             val arm = bandit.choose(taste.banditArms())
             val weights = bandit.arms.getValue(arm)
             val needsOnboarding = !settings.settings.first().recommendations.onboardingDone && !model.hasProfile
+            // Fuentes nuevas (mejores): lo guardado se armó con las viejas y se rehace de cero esta vez.
+            val newSources = settings.settings.first().recommendations.mixSources < MIX_SOURCES
             // Al abrir la app, Inicio no espera a internet (cada fuente puede tardar segundos): lo último recomendado.
-            if (home.value == null && network.canStream.value) {
+            if (home.value == null && network.canStream.value && !newSources) {
                 MixBuilder(model, weights, config, externalOnly = true).lastServed()?.musicOnly()?.let { last ->
                     home.value = HomeRecommendations(forYou = last, needsOnboarding = needsOnboarding, provisional = true)
                 }
             }
             val pool = remotePool(model)
+            if (newSources) startOver = true
             val previous = home.value?.takeUnless { it.needsOnboarding || startOver }?.forYou
             startOver = false
             val result = if (pool.isEmpty) {
                 phoneHome(MixBuilder(model, weights, config), needsOnboarding)
             } else {
                 val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
-                // Poco a poco: cambian 1 o 2 canciones y las demás se quedan en su lugar (GradualMix).
-                val since = lastRefreshMs
-                fresh.copy(
-                    forYou = GradualMix.blend(
-                        previous,
-                        fresh.forYou,
-                        usable = { item ->
-                            val track = item.track
-                            track.isRemote && track.id !in model.disliked && !model.phone.contains(track) &&
-                                Recommendable.isMusic(track, config)
-                        },
-                        heard = { item -> (model.lastPlayed[item.track.id] ?: 0L) > since },
-                    ),
-                )
+                fresh.copy(forYou = gradual(model, previous, fresh.forYou))
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
             home.value = result
+            if (newSources && !pool.isEmpty) settings.updateRecommendations { it.copy(mixSources = MIX_SOURCES) }
             lastRefreshMs = now
             playsSinceRefresh = 0
             // En segundo plano: el género de tus artistas sin etiqueta, para la próxima actualización.
             val untagged = model.artistsWithoutGenre(UNTAGGED_ARTISTS)
             if (untagged.isNotEmpty()) scope.launch { learnGenresSafely(untagged) }
         }
+    }
+
+    /** Poco a poco: cambian 1 o 2 canciones y las demás se quedan en su lugar (GradualMix). */
+    private fun gradual(model: TasteModel, previous: Mix?, fresh: Mix?): Mix? {
+        val since = lastRefreshMs
+        return GradualMix.blend(
+            previous,
+            fresh,
+            usable = { item ->
+                val track = item.track
+                track.isRemote && track.id !in model.disliked && !model.phone.contains(track) && Recommendable.isMusic(track, config)
+            },
+            heard = { item -> (model.lastPlayed[item.track.id] ?: 0L) > since },
+        )
     }
 
     override suspend fun radio(seed: Track): Mix = withModel { model, arm, weights ->
@@ -456,6 +461,9 @@ class DefaultRecommender @Inject internal constructor(
 
     private companion object {
         val STALE_AFTER = 30.minutes
+
+        /** Sube cuando cambian las fuentes de los mixes (1: radio de YouTube Music en vez de los "relacionados"). */
+        const val MIX_SOURCES = 1
         val REMOTE_TIMEOUT = 8.seconds
         const val TOP_ARTISTS = 10
         const val TOP_GENRES = 2

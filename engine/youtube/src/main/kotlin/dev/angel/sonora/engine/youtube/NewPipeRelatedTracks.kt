@@ -10,17 +10,21 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ExtractionException
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
- * Lo que YouTube sugiere después de una canción: es lo que más se parece a "qué sigue" y conoce música que ni
- * sus artistas ni sus géneros dirían. Una canción de otra fuente o del teléfono se busca primero por su nombre.
- * Solo lee del proveedor; quitar este archivo deja al recomendador con sus otras fuentes.
+ * Lo que sigue después de una canción: la radio de YouTube Music ("RDAMVM" + id), que solo trae canciones del mismo
+ * estilo. Los "relacionados" de YouTube quedan de respaldo: ahí vienen noticias, podcasts y videos largos (para "Unholy
+ * Dreams", 1 de 15 era música). Una canción de otra fuente o del teléfono se busca primero por su nombre. Solo lee del
+ * proveedor; quitar este archivo deja al recomendador con sus otras fuentes.
  */
 @Singleton
 class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvider, private val settings: CurrentSettings) :
@@ -30,16 +34,40 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
         if (!newPipe.isEnabled(settings.get())) return emptyList()
         val videoId = videoIdOf(track) ?: return emptyList()
         return newPipe.blocking {
-            val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId")
-            // Sin transmisiones en vivo ni Shorts: entre los relacionados vienen programas y clips que no son canciones.
-            // Tampoco lo casi sin vistas: ahí se cuelan los comerciales de negocios pequeños (-1 = YouTube no lo dijo).
-            val items = info.relatedItems.filterIsInstance<StreamInfoItem>()
-                .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.AUDIO_STREAM }
-                .filterNot { it.isShortFormContent }
-                .filter { it.viewCount < 0 || it.viewCount >= MIN_VIEWS }
+            val radio = try {
+                musicRadio(videoId)
+            } catch (_: ExtractionException) {
+                emptyList()
+            } catch (_: IOException) {
+                emptyList()
+            }
+            val items = radio.ifEmpty { watchNext(videoId) }
             with(newPipe) { items.mapNotNull { it.toRemote() } }.take(limit)
         }
     }
+
+    /** La radio de YouTube Music de esa canción, sin la canción misma. */
+    private fun musicRadio(videoId: String): List<StreamInfoItem> =
+        PlaylistInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId&list=$MUSIC_RADIO$videoId")
+            .relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .filterNot { it.url.contains(videoId) }
+            .filter(::looksLikeSong)
+
+    /**
+     * "A continuación" de YouTube, solo si la radio falla. Sin transmisiones en vivo, Shorts, videos largos ni lo casi
+     * sin vistas (ahí se cuelan comerciales de negocios pequeños; -1 = YouTube no lo dijo).
+     */
+    private fun watchNext(videoId: String): List<StreamInfoItem> =
+        StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId").relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .filter(::looksLikeSong)
+            .filter { it.viewCount < 0 || it.viewCount >= MIN_VIEWS }
+
+    private fun looksLikeSong(item: StreamInfoItem): Boolean =
+        (item.streamType == StreamType.VIDEO_STREAM || item.streamType == StreamType.AUDIO_STREAM) &&
+            !item.isShortFormContent &&
+            item.duration in 1..MAX_SONG_SECONDS
 
     private suspend fun videoIdOf(track: Track): String? {
         RemoteTrack.parseUri(track.uri)?.let { (source, id) -> if (source == TrackSource.YOUTUBE) return id }
@@ -50,15 +78,21 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
     private companion object {
         const val WATCH_URL = "https://www.youtube.com/watch?v="
 
+        /** Prefijo de las radios de YouTube Music ("Radio de esta canción"). */
+        const val MUSIC_RADIO = "RDAMVM"
+
         /** Una canción que YouTube sugiere después de otra casi siempre pasa de esto; un anuncio local, no. */
         const val MIN_VIEWS = 1_000L
+
+        /** 12 min: más que casi cualquier canción; los programas, podcasts y recopilaciones duran más. */
+        const val MAX_SONG_SECONDS = 12L * 60
     }
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RelatedTracksModule {
-    /** "A continuación" de YouTube para el recomendador. */
+    /** La radio de YouTube Music para el recomendador. */
     @Binds
     @IntoSet
     abstract fun relatedTracks(impl: NewPipeRelatedTracks): RelatedTracksSource

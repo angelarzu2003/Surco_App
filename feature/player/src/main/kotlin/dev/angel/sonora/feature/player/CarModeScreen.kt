@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,7 +109,11 @@ fun CarModeScreen(onExit: () -> Unit, viewModel: CarModeViewModel = hiltViewMode
                     current?.title ?: stringResource(R.string.car_nothing_playing),
                     color = Color.White,
                     fontSize = 30.sp,
+                    // Interlineado propio: con el del sistema las dos líneas de un título largo casi se tocaban.
+                    lineHeight = 36.sp,
                     fontWeight = FontWeight.Bold,
+                    // Centrado como el artista (antes el título quedaba a la izquierda cuando ocupaba dos líneas).
+                    textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
