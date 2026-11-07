@@ -434,6 +434,20 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 - Hay 5 textos sin usar. No se borraron porque probablemente regresan con la rama de respaldo.
 - El aviso `ExportedService` del video es un falso positivo: los servicios de sesión multimedia deben ser exportados.
 
+### Siguiente sesión (dejado el 7 de noviembre de 2026)
+
+- **Probado ya en el Vivo (2.0.13)**: notificación y pantalla de bloqueo, 5 min con pantalla apagada, cola, modo coche,
+  videos (1080p) y la radio sin noticias. El Vivo se conecta por USB con depuración activada (Android 17, OriginOS 7).
+- **Falta probar**: el widget (el usuario lo agrega a mano: mantener presionada la pantalla de inicio → Widgets → Surco
+  Exp) y Android Auto con el simulador de pantalla de auto de Google (DHU) en la PC.
+- **Arreglar**: en Ajustes, al tocar 5 veces "Versión" el modo técnico sí se guarda, pero la sección "Avanzado" no
+  aparece hasta salir y volver a entrar (y vuelve a decir "activado"). En Videos, la fecha sale en inglés
+  ("17 years ago").
+- **Transmitir**: con el teléfono real en el Wi-Fi, la Xbox simulada de la PC no recibió la búsqueda; seguramente el
+  firewall de Windows (no se confirmó). Falta probar con la Xbox One S real con "Permitir Play To".
+- Roku: no se hizo; la documentación de Roku no permite mandar una canción por URL. Opciones en la conversación (app de
+  Surco para Roku en modo desarrollador, recomendada).
+
 ### Por probar en el teléfono (Vivo)
 
 - Que salgan los controles en la notificación al salir de la app, ya con el permiso. Si no salen, hay que guiar al
