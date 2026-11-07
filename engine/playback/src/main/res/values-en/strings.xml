@@ -9,4 +9,6 @@
     <string name="browse_liked">Liked</string>
     <string name="browse_downloads">Downloads</string>
     <string name="browse_mix_number">Mix %1$d</string>
+    <!-- Junto al artista en la notificación mientras se transmite: "Drake · en Xbox de la sala". -->
+    <string name="cast_on_device">on %1$s</string>
 </resources>

@@ -58,7 +58,16 @@ internal object Ssdp {
 }
 
 /** Un reproductor DLNA ya descrito: su nombre y la dirección de control de AVTransport. */
-internal class DlnaRenderer(val device: CastDevice, private val avTransport: String, private val serviceType: String) {
+internal class DlnaRenderer(
+    val device: CastDevice,
+    /** Dirección de su descripción: se recuerda para encontrarlo al instante la próxima vez. */
+    val location: String,
+    private val avTransport: String,
+    private val serviceType: String,
+    private val rendering: Pair<String, String>? = null,
+) {
+    /** Deja cambiar el volumen desde el teléfono (RenderingControl). */
+    val hasVolume: Boolean get() = rendering != null
 
     data class Position(val positionMs: Long, val durationMs: Long)
 
@@ -83,14 +92,27 @@ internal class DlnaRenderer(val device: CastDevice, private val avTransport: Str
         return Position(parseTime(tag(reply, "RelTime")), parseTime(tag(reply, "TrackDuration")))
     }
 
-    private fun action(name: String, args: String = ""): String {
+    /** Volumen 0-100 del aparato. */
+    fun volume(): Int? {
+        val (url, type) = rendering ?: return null
+        return tag(soap(url, type, "GetVolume", "<Channel>Master</Channel>"), "CurrentVolume")?.toIntOrNull()
+    }
+
+    fun setVolume(value: Int) {
+        val (url, type) = rendering ?: return
+        soap(url, type, "SetVolume", "<Channel>Master</Channel><DesiredVolume>$value</DesiredVolume>")
+    }
+
+    private fun action(name: String, args: String = ""): String = soap(avTransport, serviceType, name, args)
+
+    private fun soap(url: String, serviceType: String, name: String, args: String = ""): String {
         val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
             "<u:$name xmlns:u=\"$serviceType\"><InstanceID>0</InstanceID>$args</u:$name>" +
             "</s:Body></s:Envelope>"
         val response = LanHttp.request(
-            avTransport,
+            url,
             method = "POST",
             headers = mapOf("Content-Type" to "text/xml; charset=\"utf-8\"", "SOAPACTION" to "\"$serviceType#$name\""),
             body = body.toByteArray(Charsets.UTF_8),
@@ -114,15 +136,21 @@ internal class DlnaRenderer(val device: CastDevice, private val avTransport: Str
             val response = LanHttp.request(location)
             if (response.code != HTTP_OK) return null
             val xml = response.body
-            val service = blocks(xml, "service").firstOrNull { tag(it, "serviceType")?.contains(":AVTransport:") == true } ?: return null
-            val serviceType = tag(service, "serviceType") ?: return null
-            val control = tag(service, "controlURL") ?: return null
             val base = tag(xml, "URLBase")?.takeIf { it.startsWith("http") } ?: location
+            val (control, serviceType) = service(xml, base, ":AVTransport:") ?: return null
             val name = tag(xml, "friendlyName")?.let(::xmlUnescape)?.ifBlank { null } ?: URI(location).host
             val id = tag(xml, "UDN") ?: location
             val device = CastDevice(id = id, name = name, model = tag(xml, "modelName")?.let(::xmlUnescape))
-            val controlUrl = URI(base).resolve(control.trim()).toString()
-            return DlnaRenderer(device, controlUrl, serviceType) to response.localAddress.hostAddress.orEmpty()
+            val renderer = DlnaRenderer(device, location, control, serviceType, service(xml, base, ":RenderingControl:"))
+            return renderer to response.localAddress.hostAddress.orEmpty()
+        }
+
+        /** Dirección de control y tipo del servicio cuyo tipo contiene [kind]. */
+        private fun service(xml: String, base: String, kind: String): Pair<String, String>? {
+            val service = blocks(xml, "service").firstOrNull { tag(it, "serviceType")?.contains(kind) == true } ?: return null
+            val type = tag(service, "serviceType") ?: return null
+            val control = tag(service, "controlURL") ?: return null
+            return URI(base).resolve(control.trim()).toString() to type
         }
 
         fun tag(xml: String, name: String): String? =

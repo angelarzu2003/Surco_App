@@ -35,6 +35,13 @@ class DlnaTest {
             assertEquals(DlnaRenderer.Position(positionMs = 83_000, durationMs = 215_500), dlna.position())
 
             assertEquals(listOf("SetAVTransportURI", "Play", "GetTransportInfo", "GetPositionInfo"), actions)
+
+            // Volumen por RenderingControl y la dirección para recordarlo.
+            assertTrue(dlna.hasVolume)
+            assertEquals(37, dlna.volume())
+            dlna.setVolume(41)
+            assertTrue(renderer.bodies.last().contains("<DesiredVolume>41</DesiredVolume>"))
+            assertEquals("http://127.0.0.1:${renderer.port}/desc.xml", dlna.location)
             // El título va escapado dos veces: dentro del DIDL y del sobre SOAP.
             assertTrue(renderer.bodies.first().contains("Canción &amp;amp; más"))
         }
@@ -123,6 +130,7 @@ class DlnaTest {
                 when (action) {
                     "GetTransportInfo" -> soap(action, "<CurrentTransportState>PLAYING</CurrentTransportState>")
                     "GetPositionInfo" -> soap(action, "<TrackDuration>0:03:35.500</TrackDuration><RelTime>0:01:23</RelTime>")
+                    "GetVolume" -> soap(action, "<CurrentVolume>37</CurrentVolume>")
                     else -> soap(action, "")
                 }
             }

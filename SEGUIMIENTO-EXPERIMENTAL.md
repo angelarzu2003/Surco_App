@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.11-exp` (versionCode 211). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.12-exp` (versionCode 212). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -354,6 +354,26 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
     guardado en Ajustes lo conserva (Ajustes → Fuentes en línea → Caché de streaming para cambiarlo).
   - **Muestras de análisis a medias** (`StreamSampler`): si falla la descarga de los 45 s para analizar, el archivo
     se borra (antes quedaba en `cache/analysis`).
+
+### 2.0.12 (experimental): transmitir a la Xbox, más cómodo
+
+- **Volumen con los botones del teléfono**: se lee y cambia por RenderingControl; `CastPlayer` declara volumen remoto
+  (`DeviceInfo.PLAYBACK_TYPE_REMOTE`, 0-100, pasos de 4) y Media3 se lo pasa al sistema. Se relee cada 5 s por si se
+  cambia con el control de la Xbox.
+- **Las escuchas cuentan**: `PlayEventRecorder.follow` pasa a escuchar el reproductor de la Xbox sin cortar la escucha
+  en curso; al terminar allá y pasar sola a la siguiente se marca como completa (`DlnaCastController.Hooks`).
+- **Notificación y pantalla de bloqueo**: "Artista · en Xbox de la sala" (`cast_on_device`).
+- **Reconexión**: sin respuesta se muestra cargando y se espera ~20 s antes de volver al teléfono; cada comando que
+  falla se reintenta una vez. **Recuerda la última Xbox** (SharedPreferences `cast`): se le pregunta directo al buscar,
+  aparece aunque la red bloquee la búsqueda y sale primero en la lista.
+- **Cambio de canción rápido**: al empezar a sonar una, la siguiente se resuelve y se publica, y su primer MB se baja
+  a la caché en paralelo. Lo preparado se suelta solo cuando ya se usó, y si la radio reacomoda la cola sin cambiar la
+  canción actual no se vuelve a mandar.
+- Margen para "terminó" de 8 s (con 4 s, una red lenta podía dejarla en pausa en vez de pasar a la siguiente).
+- Probado en el emulador contra la Xbox simulada: volumen 30 → 34 → 38 → 34 con los botones; corte de red de 8 s
+  (cargando y siguió sola) y de 25 s (volvió al teléfono en pausa); con la búsqueda bloqueada apareció por la dirección
+  guardada; cambio de canción en 2 s y la siguiente (9 min) completa en 5,7 s. `PlayEventRecorderTest`: 20 s en el
+  teléfono + 100 s en la Xbox = una escucha completa de 120 s.
 
 ### 2.0.11 (experimental): transmitir a la Xbox (DLNA)
 

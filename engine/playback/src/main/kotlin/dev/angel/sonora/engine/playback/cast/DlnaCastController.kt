@@ -20,6 +20,7 @@ import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
+import dev.angel.sonora.engine.playback.R
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -61,21 +62,34 @@ class DlnaCastController @Inject constructor(
 
     private var session: MediaSession? = null
     private var local: Player? = null
+    private var hooks: Hooks? = null
     private var active: CastPlayer? = null
     private var server: CastServer? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
+    /** Lo que el servicio necesita saber al transmitir (para que las escuchas cuenten igual que en el teléfono). */
+    class Hooks(
+        /** El reproductor que ve la app cambió (el de la Xbox o de vuelta el del teléfono). */
+        val onPlayerChanged: (Player) -> Unit,
+        /** La canción terminó en el aparato y se pasa sola a la siguiente: fue una escucha completa. */
+        val onCompleted: () -> Unit,
+    )
+
+    private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+
     /** El servicio de reproducción presta su sesión y su reproductor. */
-    fun attach(session: MediaSession, player: Player) {
+    fun attach(session: MediaSession, player: Player, hooks: Hooks) {
         this.session = session
         local = player
+        this.hooks = hooks
     }
 
     fun detach() {
         disconnect()
         session = null
         local = null
+        hooks = null
     }
 
     override fun search() {
@@ -88,7 +102,10 @@ class DlnaCastController @Inject constructor(
         searchJob = scope.launch {
             val found = withContext(Dispatchers.IO) { discover() }
             found.forEach { (renderer, host) -> renderers[renderer.device.id] = renderer to host }
-            val devices = found.map { it.first.device }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
+            // La última que se usó, primero.
+            val last = prefs.getString(LAST_ID, null)
+            val devices = found.map { it.first.device }.distinctBy { it.id }
+                .sortedWith(compareBy<CastDevice> { it.id != last }.thenBy { it.name.lowercase() })
             state.update {
                 it.copy(searching = false, devices = devices, error = if (devices.isEmpty()) CastError.NOTHING_FOUND else null)
             }
@@ -108,7 +125,8 @@ class DlnaCastController @Inject constructor(
             } catch (_: IOException) {
                 emptySet()
             }
-            describeAll(locations)
+            // La última Xbox se pregunta directo: aparece aunque la red no deje pasar la búsqueda.
+            describeAll(locations + listOfNotNull(prefs.getString(LAST_LOCATION, null)))
         } finally {
             multicast?.release()
         }
@@ -154,12 +172,20 @@ class DlnaCastController @Inject constructor(
                 return@launch
             }
             server = castServer
-            val player = CastPlayer(local, renderer, { item -> publish(castServer, host, item) }, scope) {
-                disconnect(CastError.DEVICE_FAILED)
-            }
+            val player = CastPlayer(
+                local = local,
+                renderer = renderer,
+                publish = { item, ahead -> publish(castServer, host, item, ahead) },
+                scope = scope,
+                deviceLabel = context.getString(R.string.cast_on_device, device.name),
+                onCompleted = { hooks?.onCompleted?.invoke() },
+                onLost = { disconnect(CastError.DEVICE_FAILED) },
+            )
             active = player
             holdLocks()
+            prefs.edit().putString(LAST_ID, device.id).putString(LAST_LOCATION, renderer.location).apply()
             session.player = player
+            hooks?.onPlayerChanged?.invoke(player)
             player.start()
             state.update { it.copy(connecting = null, connected = device) }
         }
@@ -177,6 +203,7 @@ class DlnaCastController @Inject constructor(
         val local = local
         if (local != null) {
             session?.player = local
+            hooks?.onPlayerChanged?.invoke(local)
             // Sigue en el teléfono donde iba, en pausa: que no suene de golpe por la bocina.
             local.seekTo(local.currentMediaItemIndex, positionMs)
             local.playWhenReady = false
@@ -189,12 +216,14 @@ class DlnaCastController @Inject constructor(
     }
 
     /** Publica la canción y arma lo que se le manda al aparato (dirección y datos para su pantalla). */
-    private suspend fun publish(server: CastServer, host: String, item: MediaItem): Pair<String, String> {
+    private suspend fun publish(server: CastServer, host: String, item: MediaItem, ahead: Boolean): Pair<String, String> {
         val uri = (item.localConfiguration?.uri ?: item.requestMetadata.mediaUri)?.toString() ?: throw IOException("Sin dirección")
         val remote = RemoteTrack.parseUri(uri)
         val entry = if (remote != null) {
             val resolved = resolver.resolveFor(remote.first, remote.second, ::playableOnDevice)
             CastServer.Entry(cleanMime(resolved.candidate.mimeType)) { position -> media.castSpec(uri, resolved, position) }
+                // En paralelo: si la red va lenta, el cambio de canción no espera a que termine de bajar.
+                .also { entry -> if (ahead && !resolved.isOffline) scope.launch(Dispatchers.IO) { warmUp(entry) } }
         } else {
             val mime = context.contentResolver.getType(uri.toUri()) ?: mimeFromName(uri)
             CastServer.Entry(cleanMime(mime)) { position -> DataSpec.Builder().setUri(uri).setPosition(position).build() }
@@ -210,6 +239,32 @@ class DlnaCastController @Inject constructor(
             artworkUrl = meta.artworkUri?.toString(),
         )
         return url to didl
+    }
+
+    /**
+     * El comienzo de la siguiente canción en línea se baja a la caché mientras suena la actual: cuando el aparato la
+     * pida, el teléfono ya la tiene y empieza al instante.
+     */
+    private fun warmUp(entry: CastServer.Entry) {
+        val source = media.castDataSource()
+        try {
+            source.open(entry.spec(0))
+            val buffer = ByteArray(WARM_BUFFER)
+            var read = 0L
+            var n = 0
+            while (read < WARM_BYTES && n >= 0) {
+                n = source.read(buffer, 0, buffer.size)
+                if (n > 0) read += n
+            }
+        } catch (_: IOException) {
+            // Si falla ahora, se baja cuando el aparato la pida.
+        } finally {
+            try {
+                source.close()
+            } catch (_: IOException) {
+                // Nada más que cerrar.
+            }
+        }
     }
 
     private fun onWifi(): Boolean {
@@ -244,6 +299,13 @@ class DlnaCastController @Inject constructor(
     internal companion object {
         /** Tope por si algo falla y nadie suelta el bloqueo: 6 horas. */
         private const val MAX_WAKE_MS = 6L * 60 * 60 * 1000
+        private const val PREFS = "cast"
+        private const val LAST_ID = "last_id"
+        private const val LAST_LOCATION = "last_location"
+
+        /** ~30 s de audio a 256 kbps: suficiente para que arranque sin esperar. */
+        private const val WARM_BYTES = 1024L * 1024
+        private const val WARM_BUFFER = 64 * 1024
 
         /** Lo que reproducen la Xbox y casi todos los aparatos DLNA; Opus/WebM casi ninguno. */
         fun playableOnDevice(candidate: StreamCandidate): Boolean {

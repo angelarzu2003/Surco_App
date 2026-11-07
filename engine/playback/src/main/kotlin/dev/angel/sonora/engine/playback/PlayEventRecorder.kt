@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  * Son las señales implícitas que usará el recomendador.
  */
 internal class PlayEventRecorder(
-    private val player: Player,
+    private var player: Player,
     context: Context,
     private val history: PlaybackHistoryRepository,
     private val config: PlaybackConfig,
@@ -67,6 +67,18 @@ internal class PlayEventRecorder(
     fun attach() {
         player.addListener(this)
         start(player.currentMediaItem)
+    }
+
+    /**
+     * Escuchar otro reproductor sin cortar la escucha en curso: al transmitir a la Xbox lo que suena allá cuenta igual
+     * (y al volver, de nuevo el del teléfono).
+     */
+    fun follow(next: Player) {
+        if (next === player) return
+        player.removeListener(this)
+        player = next
+        next.addListener(this)
+        if (next.isPlaying) current?.resume() else current?.pause()
     }
 
     fun release() {

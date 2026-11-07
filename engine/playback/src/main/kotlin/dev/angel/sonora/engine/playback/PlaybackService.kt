@@ -160,7 +160,14 @@ class PlaybackService : MediaLibraryService() {
         val built = builder.build()
         session = built
         // Transmitir a la Xbox o la TV (DLNA): toma el lugar del reproductor en la sesión mientras dura.
-        castController.attach(built, player)
+        castController.attach(
+            built,
+            player,
+            DlnaCastController.Hooks(
+                onPlayerChanged = eventRecorder::follow,
+                onCompleted = eventRecorder::markNextTransitionAsCompleted,
+            ),
+        )
         sleepTimer = SleepTimerController(player, scope, System::currentTimeMillis) { timer ->
             built.setSessionExtras(SleepTimerCommands.toBundle(timer))
         }.also { it.start() }
