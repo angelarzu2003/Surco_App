@@ -145,8 +145,12 @@ data class StreamingSettings(
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"
 
     companion object {
-        const val DEFAULT_CACHE_MB = 1024
-        val CACHE_SIZES_MB = listOf(512, 1024, 2048)
+        /**
+         * Caché de lo escuchado en línea (repetir una canción no gasta datos). 512 MB son ~120 canciones recientes;
+         * antes 1 GB, que en teléfonos con poco espacio se notaba. Quien eligió otro tamaño lo conserva.
+         */
+        const val DEFAULT_CACHE_MB = 512
+        val CACHE_SIZES_MB = listOf(256, 512, 1024, 2048)
         val DOWNLOAD_LIMITS_MB = listOf(0, 1024, 2048, 5120, 10240, 20480)
     }
 }

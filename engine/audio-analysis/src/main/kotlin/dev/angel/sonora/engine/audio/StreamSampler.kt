@@ -41,11 +41,17 @@ class StreamSampler @Inject constructor(
             .header("Range", "bytes=0-${bytesFor(candidate) - 1}")
             .apply { candidate.headers.forEach { (k, v) -> header(k, v) } }
             .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body.byteStream().use { input ->
-                file.outputStream().use { output -> copyLimited(input, output, bytesFor(candidate)) }
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                response.body.byteStream().use { input ->
+                    file.outputStream().use { output -> copyLimited(input, output, bytesFor(candidate)) }
+                }
             }
+        } catch (e: IOException) {
+            // Una muestra a medias (sin red, 403) no se queda ocupando lugar en la caché.
+            file.delete()
+            throw e
         }
         Sample(file, candidate, temporary = true)
     }

@@ -17,9 +17,12 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.security.DownloadCipher
@@ -28,7 +31,13 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -42,15 +51,46 @@ class StreamingMediaSource @Inject constructor(
     private val resolver: StreamResolver,
     private val settings: SettingsRepository,
     private val cipher: DownloadCipher,
+    private val downloads: DownloadStore,
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /** Se crea al abrir la primera canción en línea (en el hilo del reproductor, nunca en el principal). */
-    private val cache: SimpleCache by lazy {
+    private val cacheHolder = lazy {
         val megabytes = runBlocking { settings.settings.first().streaming.cacheSizeMb }
         SimpleCache(
             File(context.cacheDir, CACHE_DIR),
             LeastRecentlyUsedCacheEvictor(megabytes * BYTES_PER_MB),
             StandaloneDatabaseProvider(context),
-        )
+        ).also { scope.launch { dropDownloaded(downloadedUris(downloads.observeAll().first())) } }
+    }
+    private val cache: SimpleCache by cacheHolder
+
+    init {
+        // Lo descargado se lee de su archivo (Plan 0): su copia en la caché solo ocupaba lugar dos veces.
+        scope.launch {
+            downloads.observeAll()
+                .map(::downloadedUris)
+                .distinctUntilChanged()
+                .collect { uris -> if (cacheHolder.isInitialized()) dropDownloaded(uris) }
+        }
+    }
+
+    private fun downloadedUris(list: List<Download>): Set<String> =
+        list.filter { it.state == DownloadState.DONE }.mapTo(HashSet()) { it.track.uri }
+
+    private fun dropDownloaded(uris: Set<String>) {
+        if (uris.isEmpty()) return
+        cache.keys.filter { it.substringBefore(KEY_SEPARATOR) in uris }.forEach { key ->
+            try {
+                cache.removeResource(key)
+            } catch (
+                // Una parte que se está leyendo justo ahora se queda; el límite de la caché la sacará después.
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: RuntimeException,
+            ) {
+                Unit
+            }
+        }
     }
 
     fun factory(): MediaSource.Factory = DefaultMediaSourceFactory(dataSourceFactory())

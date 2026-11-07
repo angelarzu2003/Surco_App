@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.9-exp` (versionCode 209). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.10-exp` (versionCode 210). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -335,9 +335,25 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
   actualización; `put` actualiza la copia. La biblioteca (canciones) no se guarda aparte: la cambian muchas partes y
   leerla es una sola consulta barata.
 - **Grupos por género** se calculan una vez por carga (antes 3).
+- Medido en el emulador (465 canciones analizadas, variantes con registro de tiempos): leer lo analizado 31 → 0.1 ms,
+  índice 8.4 → 0.3 ms, grupos 29 → 19 ms (~49 ms menos por actualización), pero la carga total (~300 ms) no cambia
+  de forma medible: lo lento es leer biblioteca e historial (~160 ms) y armar el modelo y los mixes. Arranque, memoria
+  y fluidez sin diferencia (más ruido entre rondas que entre versiones). El emulador activa Modo Eco por poca memoria
+  y entonces no analiza la música: para medir hay que elegir "Todos los efectos" en Ajustes → Rendimiento.
 - **No se hizo**: buscar carátulas en Deezer y YouTube Music a la vez. Solo acelera si se pregunta a YouTube aunque
   Deezer ya la haya encontrado (el doble de consultas a YouTube, riesgo de bloqueo) y iTunes tiene límite de ~20 por
   minuto.
+
+### 2.0.10 (experimental): menos caché, todo igual
+
+- En el emulador la caché de música en línea (`cache/media`) ocupaba 306 MB con límite de 1 GB. La caché sí sirve
+  (clave fija por canción: repetir no gasta datos y sin red suena lo que quedó completo), así que no se quitó:
+  - **Sin copias dobles** (`StreamingMediaSource.dropDownloaded`): lo descargado se lee de su archivo (Plan 0); su
+    copia en la caché se borra al crearse la caché y cada vez que termina una descarga.
+  - **Tope por defecto 512 MB** (antes 1 GB; ~120 canciones recientes) y opción de 256 MB. Quien ya tenía un tamaño
+    guardado en Ajustes lo conserva (Ajustes → Fuentes en línea → Caché de streaming para cambiarlo).
+  - **Muestras de análisis a medias** (`StreamSampler`): si falla la descarga de los 45 s para analizar, el archivo
+    se borra (antes quedaba en `cache/analysis`).
 
 ## Pendiente
 
