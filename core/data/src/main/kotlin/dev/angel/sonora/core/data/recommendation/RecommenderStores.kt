@@ -32,17 +32,32 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Singleton
 class RoomTrackFeaturesStore @Inject constructor(private val dao: RecommenderDao, @IoDispatcher private val io: CoroutineDispatcher) :
     TrackFeaturesStore {
 
-    override suspend fun all(): List<TrackFeatures> = withContext(io) { dao.allFeatures().map { it.toDomain() } }
+    /**
+     * Lo analizado, en memoria: el recomendador lo lee completo en cada actualización de Inicio (cientos o miles de
+     * vectores) y solo cambia con [put]. Las filas que se borran en cascada al quitar canciones quedan aquí, pero quien
+     * lo usa ya se queda solo con las canciones que existen.
+     */
+    private var cached: List<TrackFeatures>? = null
+    private val cacheLock = Mutex()
+
+    override suspend fun all(): List<TrackFeatures> = cacheLock.withLock {
+        cached ?: withContext(io) { dao.allFeatures().map { it.toDomain() } }.also { cached = it }
+    }
 
     override suspend fun get(id: TrackId): TrackFeatures? = withContext(io) { dao.features(id.value)?.toDomain() }
 
-    override suspend fun put(features: TrackFeatures) = withContext(io) { dao.saveFeatures(features.toEntity()) }
+    override suspend fun put(features: TrackFeatures) = cacheLock.withLock {
+        withContext(io) { dao.saveFeatures(features.toEntity()) }
+        cached = cached?.let { list -> list.filterNot { it.trackId == features.trackId } + features }
+    }
 
     override suspend fun pending(version: Int, maxAttempts: Int, limit: Int): List<Track> = withContext(io) {
         dao.pending(version, maxAttempts, limit).map { it.toDomain() }

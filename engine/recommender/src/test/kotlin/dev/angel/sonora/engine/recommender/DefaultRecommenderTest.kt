@@ -153,7 +153,8 @@ class DefaultRecommenderTest {
         assertTrue(ids.indexOf(5L) in 0 until firstLofi)
         assertTrue(ids.indexOf(6L) in 0 until firstLofi)
         assertFalse(home.needsOnboarding)
-        assertTrue(vectors.closed > 0)
+        // El índice se guarda para la próxima actualización (se libera cuando se rehace; ver SharedVectorSpaceTest).
+        assertEquals(1, vectors.built)
     }
 
     @Test

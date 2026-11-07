@@ -23,6 +23,7 @@ import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 
@@ -134,9 +135,14 @@ internal class TasteModel(
     /**
      * Tus artistas por género, del género que más escuchas al que menos: el de cada artista es el que más se repite en
      * las etiquetas de sus canciones (pesado por escuchas). Los artistas sin canciones etiquetadas no entran; dentro de
-     * cada género, del que más te gusta al que menos.
+     * cada género, del que más te gusta al que menos. Se calcula una sola vez por carga (lo piden la búsqueda en línea y
+     * los mixes).
      */
-    fun genreGroups(): List<GenreGroup> {
+    fun genreGroups(): List<GenreGroup> = cachedGenreGroups
+
+    private val cachedGenreGroups: List<GenreGroup> by lazy { computeGenreGroups() }
+
+    private fun computeGenreGroups(): List<GenreGroup> {
         val votes = HashMap<String, HashMap<ExploreGenre, Int>>()
         tracks.values.forEach { track ->
             val genre = Genres.classify(track.genre) ?: return@forEach
@@ -196,6 +202,7 @@ internal class TasteModel(
 internal data class GenreGroup(val genre: ExploreGenre, val artists: List<String>)
 
 /** Arma el [TasteModel] desde Room y, si se pide, recalcula y guarda los grupos de gusto. */
+@Singleton
 internal class TasteModelLoader @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val featureStore: TrackFeaturesStore,
@@ -208,6 +215,7 @@ internal class TasteModelLoader @Inject constructor(
     private val environment: RecommenderEnvironment,
     private val genreFill: ArtistGenreFill,
 ) {
+    private val sharedSpace = SharedVectorSpace(vectors)
 
     /** Pregunta en línea el género de los artistas que más escuchas y no tienen ninguno (de a pocos). */
     suspend fun learnGenres(artists: List<String>) {
@@ -229,7 +237,10 @@ internal class TasteModelLoader @Inject constructor(
         val features = featureStore.all().filter { it.version == analyzer.version && it.trackId in tracks }
         val featureList = features.sortedBy { it.trackId.value }
         val positions = featureList.withIndex().associate { (i, f) -> f.trackId to i }
-        val space = featureList.takeIf { it.isNotEmpty() }?.let { list -> vectors.index(list.map { it.embedding }) }
+        // El mismo índice mientras lo analizado no cambie (antes se rehacía en cada actualización).
+        val space = featureList.takeIf { it.isNotEmpty() }?.let { list ->
+            sharedSpace.lease(list.map { it.trackId }) { list.map { it.embedding } }
+        }
 
         val seeds = taste.seeds()
         val (artistWeights, genreWeights) = affinities(weights, tracks, seeds)

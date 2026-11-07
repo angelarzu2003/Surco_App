@@ -71,7 +71,13 @@ fun testFeatures(
 class FakeVectorEngine : VectorEngine {
     var closed = 0
 
-    override fun index(vectors: List<FloatArray>): VectorSpace = Space(vectors.map(::unit))
+    /** Índices construidos (rehacerlo es lo caro). */
+    var built = 0
+
+    override fun index(vectors: List<FloatArray>): VectorSpace {
+        built++
+        return Space(vectors.map(::unit))
+    }
 
     private inner class Space(private val vectors: List<FloatArray>) : VectorSpace {
         override val size: Int = vectors.size

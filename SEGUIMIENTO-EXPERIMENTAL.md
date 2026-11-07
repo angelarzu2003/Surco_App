@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.8-exp` (versionCode 208). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.9-exp` (versionCode 209). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -324,6 +324,20 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - `Genres` reconoce los nombres en español de iTunes y Last.fm ("Música Mexicana", "Urbano latino", corridos, norteño…).
 - Pruebas: `ArtistGenreFillTest`, `OnlineArtistGenresTest`, `DefaultArtworkFixerTest` (iTunes da el género) y
   `DefaultRecommenderTest` (lo-fi sin etiqueta sale en su propio mix).
+
+### 2.0.9 (experimental): recomendador más ligero
+
+- **Índice de vectores reusado** (`SharedVectorSpace`): antes cada actualización de Inicio (cada 10 canciones) rehacía
+  en Rust el índice de toda la música analizada. Ahora se reusa mientras lo analizado sea lo mismo. Inicio, la radio y
+  los mixes de ánimo pueden usarlo a la vez: cada uno recibe un préstamo y el índice viejo se libera cuando hay uno
+  nuevo y nadie lo usa (`SharedVectorSpaceTest`).
+- **Lo analizado en memoria** (`RoomTrackFeaturesStore`): `all()` ya no lee todos los vectores de la base en cada
+  actualización; `put` actualiza la copia. La biblioteca (canciones) no se guarda aparte: la cambian muchas partes y
+  leerla es una sola consulta barata.
+- **Grupos por género** se calculan una vez por carga (antes 3).
+- **No se hizo**: buscar carátulas en Deezer y YouTube Music a la vez. Solo acelera si se pregunta a YouTube aunque
+  Deezer ya la haya encontrado (el doble de consultas a YouTube, riesgo de bloqueo) y iTunes tiene límite de ~20 por
+  minuto.
 
 ## Pendiente
 
