@@ -428,7 +428,19 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - Huellas: solo 6 entradas nuevas (NewPipe y protobuf 4.36.2), ninguna cambiada.
 - Probado con R8 en el emulador: visionOS da audio y video (206), radio, Música popular, Por descubrir, adelantar,
   búsqueda, álbum, descarga sin red, importar lista (182 de 182) y video. Transmitir: solo las pruebas automáticas.
-- **Falta probar en el Vivo** antes de subir a `experimental/ui` (rama `newpipe-0.27`).
+- **Falta probar en el Vivo.** Ya está en `experimental/ui`; si falla, se vuelve a la v0.26.5 revirtiendo ese commit.
+
+#### Probar la 2.0.14 desde la laptop
+
+1. Bajar el código: `git fetch origin`, `git switch experimental/ui`, `git pull --ff-only`.
+2. Copiar a mano a la raíz del proyecto `keystore.properties` y `secrets.properties` (de `CLAVE-SONORA`; nunca a git).
+   En `keystore.properties` solo se ajusta `storeFile` a la ruta del `.jks` en la laptop.
+3. Compilar: `gradlew :app:assembleExperimental`. El APK queda en `app/build/outputs/apk/experimental/app-experimental.apk`.
+4. En el Vivo: Opciones de desarrollador → Depuración USB, conectar y aceptar. `adb devices` debe decir `device`.
+5. Instalar sin borrar datos: `adb install -r app/build/outputs/apk/experimental/app-experimental.apk`.
+   No desinstalar antes. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, se compiló sin la llave: revisar el paso 2.
+6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
+   descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
 
 ## Pendiente
 
