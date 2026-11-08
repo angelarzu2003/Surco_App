@@ -85,7 +85,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             title = info.name,
             channel = info.uploaderName.orEmpty(),
             durationMs = info.duration.coerceAtLeast(0) * MS_PER_SECOND,
-            description = info.description?.let { if (it.type == Description.HTML) plainText(it.content) else it.content }.orEmpty(),
+            description = info.description?.let { if (it.type == Description.Type.HTML) plainText(it.content) else it.content }.orEmpty(),
             thumbnailUrl = info.thumbnails.maxByOrNull { it.height }?.url,
             views = info.viewCount.takeIf { it >= 0 },
             streams = streams,
@@ -110,7 +110,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             val description = extractor.description
             VideoText(
                 title = extractor.name,
-                description = if (description.type == Description.HTML) plainText(description.content) else description.content,
+                description = if (description.type == Description.Type.HTML) plainText(description.content) else description.content,
             )
         }
     }.getOrNull()

@@ -14,9 +14,7 @@ class NewPipeStreamHeadersTest {
         provider.streamHeaders("https://rr1---sn-x.googlevideo.com/videoplayback?expire=1&c=$client&itag=251").getValue("User-Agent")
 
     @Test
-    fun `mobile clients get their own app agent`() {
-        assertTrue(agentFor("ANDROID").startsWith("com.google.android.youtube/"))
-        assertTrue(agentFor("IOS").startsWith("com.google.ios.youtube/"))
+    fun `the visionOS client gets its own app agent`() {
         assertTrue(agentFor("VISIONOS").startsWith("com.google.visionos.youtube/"))
     }
 

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.13-exp` (versionCode 213). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.14-exp` (versionCode 214). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -420,6 +420,15 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - **Falta probarlo con la Xbox real** (sobre todo que tenga "Permitir Play To" y acepte M4A).
 - Pendiente si se usa mucho: volumen de la Xbox con los botones del teléfono; mientras se transmite no se cuentan las
   escuchas para el recomendador.
+
+### 2.0.14 (experimental): NewPipe Extractor v0.27.0
+
+- Sube de v0.26.5 a v0.27.0 (lectura de "n-sig" actualizada, clientes rotos quitados). Se quitaron los encabezados de
+  los clientes Android e iOS, que ya no existen en el extractor; `Description.HTML` pasó a `Description.Type.HTML`.
+- Huellas: solo 6 entradas nuevas (NewPipe y protobuf 4.36.2), ninguna cambiada.
+- Probado con R8 en el emulador: visionOS da audio y video (206), radio, Música popular, Por descubrir, adelantar,
+  búsqueda, álbum, descarga sin red, importar lista (182 de 182) y video. Transmitir: solo las pruebas automáticas.
+- **Falta probar en el Vivo** antes de subir a `experimental/ui` (rama `newpipe-0.27`).
 
 ## Pendiente
 

@@ -57,10 +57,8 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
     }
 
     /**
-     * Primero el cliente visionOS: sin "poToken" es el que YouTube sigue sirviendo. NewPipe Extractor pone antes las
-     * URLs del cliente Android y descarta las de visionOS por "parecidas"; sin poToken (esta app no lo genera) la
-     * mayoría de esas URLs de Android responden 403: por eso casi ninguna canción en línea arrancaba y se saltaba a la
-     * siguiente. Si visionOS no entrega audio, se usa lo de siempre (StreamInfo).
+     * Primero el cliente visionOS: sin "poToken" (esta app no lo genera) es el que YouTube sigue sirviendo. Si no entrega
+     * audio, se usa lo de siempre (StreamInfo).
      */
     override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = blocking {
         val visionOs = try {

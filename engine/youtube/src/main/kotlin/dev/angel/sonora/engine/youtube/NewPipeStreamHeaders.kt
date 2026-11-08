@@ -7,17 +7,13 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 
 /**
  * YouTube solo entrega el audio o video si se pide como lo pediría el cliente que firmó la URL (el parámetro `c=`):
- * con el agente de la app de Android, iPhone o Vision Pro, o, para el reproductor web, con agente de navegador y
+ * con el agente de la app de Vision Pro o, para el reproductor web, con agente de navegador y
  * Origin/Referer de youtube.com. Pedirla con otro agente (antes iba "Sonora/0.1") responde 403: la canción o el video
  * se queda cargando y termina saltando. Igual que la app de NewPipe; los agentes salen de NewPipe Extractor, así se
  * actualizan con él.
  */
 internal fun youTubeStreamHeaders(url: String): Map<String, String> = when {
     !isYouTubeMedia(url) -> emptyMap()
-
-    YoutubeParsingHelper.isAndroidStreamingUrl(url) -> mapOf(USER_AGENT to YoutubeParsingHelper.getAndroidUserAgent(null))
-
-    YoutubeParsingHelper.isIosStreamingUrl(url) -> mapOf(USER_AGENT to YoutubeParsingHelper.getIosUserAgent(null))
 
     YoutubeParsingHelper.isVisionOsStreamingUrl(url) -> mapOf(USER_AGENT to YoutubeParsingHelper.getVisionOsUserAgent(null))
 
