@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.StreamResolver
@@ -54,6 +55,7 @@ class ReportViewModel @Inject constructor(
     private val resolver: StreamResolver,
     private val providers: ProviderDiagnostics,
     private val settings: SettingsRepository,
+    private val problems: ProblemLog,
 ) : ViewModel() {
 
     private val trail = ReportTrail.recent()
@@ -181,7 +183,11 @@ class ReportViewModel @Inject constructor(
                 .put("fallos24h", status.failures24h)
                 .put("ultimoError", status.lastError)
         }
-        return json.put("planes", JSONArray(plans)).toString(2)
+        // Lo que la app resolvió sola sin avisar (una copia que no se guardó, un respaldo dañado).
+        val failures = problems.recent().map { entry ->
+            JSONObject().put("donde", entry.where).put("error", entry.error).put("haceSeg", (now - entry.atMs) / MS_PER_S)
+        }
+        return json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures)).toString(2)
     }
 
     private fun appVersion(): String =

@@ -21,6 +21,7 @@ import dev.angel.sonora.core.data.playlist.ContentPlaylistTransfer
 import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
 import dev.angel.sonora.core.data.playlist.FilePlaylistCoverStore
 import dev.angel.sonora.core.data.playlist.RoomPlaylistRepository
+import dev.angel.sonora.core.data.problems.FileProblemLog
 import dev.angel.sonora.core.data.recommendation.RoomSignalStore
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.data.recommendation.RoomTrackFeaturesStore
@@ -44,6 +45,7 @@ import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
+import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.ProviderHealthStore
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.repository.RecapRepository
@@ -152,6 +154,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindAutoBackup(impl: AutoBackup): AutoBackupControl
+
+    @Binds
+    abstract fun bindProblemLog(impl: FileProblemLog): ProblemLog
 
     @Binds
     abstract fun bindUserDataFolder(impl: SonoraDataFolder): UserDataFolder

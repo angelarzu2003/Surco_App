@@ -18,6 +18,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.testing.FakeProblemLog
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,7 @@ import org.junit.runner.RunWith
 class SonoraDataFolderTest : DatabaseTest() {
 
     private var settings = FakeSettingsRepository()
+    private val problems = FakeProblemLog()
 
     @Suppress("DEPRECATION")
     private val root: File get() = File(Environment.getExternalStorageDirectory(), "Surco")
@@ -84,6 +86,7 @@ class SonoraDataFolderTest : DatabaseTest() {
             signals = db.signalDao(),
             taste = RoomTasteStore(db.recommenderDao(), Dispatchers.IO),
             downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO),
+            problems = problems,
             scope = CoroutineScope(backgroundScope.coroutineContext),
             io = Dispatchers.IO,
         ).also { it.accessCheck = { access } }

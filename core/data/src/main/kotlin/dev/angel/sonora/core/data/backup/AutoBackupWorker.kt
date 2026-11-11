@@ -9,6 +9,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
@@ -16,12 +17,15 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.repository.AutoBackupControl
 import dev.angel.sonora.core.domain.repository.LibraryBackup
+import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /**
  * Copia automática de Me gusta y listas en la carpeta que eligió el usuario (Ajustes → Tus datos): un archivo
@@ -33,6 +37,7 @@ class AutoBackupWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val settings: SettingsRepository,
     private val backup: LibraryBackup,
+    private val problems: ProblemLog,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -48,8 +53,9 @@ class AutoBackupWorker @AssistedInject constructor(
             Result.success()
         } catch (
             // Carpeta borrada o permiso retirado: se reintenta la próxima semana (el usuario puede elegir otra).
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            problems.record(PROBLEM, e)
             Result.failure()
         }
     }
@@ -80,6 +86,7 @@ class AutoBackupWorker @AssistedInject constructor(
         const val PREFIX = "sonora-respaldo-"
         const val MIME = "application/json"
         const val KEEP = 4
+        const val PROBLEM = "copia-automatica"
     }
 }
 
@@ -99,6 +106,10 @@ class AutoBackup @Inject constructor(@ApplicationContext private val context: Co
         val request = OneTimeWorkRequestBuilder<AutoBackupWorker>().build()
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
     }
+
+    override val lastRunFailed: Flow<Boolean>
+        get() = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(NOW)
+            .map { runs -> runs.lastOrNull()?.state == WorkInfo.State.FAILED }
 
     private companion object {
         const val WEEKLY = "auto-backup"

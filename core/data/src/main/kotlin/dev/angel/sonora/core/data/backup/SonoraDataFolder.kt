@@ -27,6 +27,7 @@ import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SavedUserData
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UserDataFolder
@@ -70,6 +71,7 @@ class SonoraDataFolder @Inject constructor(
     private val signals: SignalDao,
     private val downloads: DownloadStore,
     private val taste: TasteStore,
+    private val problems: ProblemLog,
     @ApplicationScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : UserDataFolder {
@@ -172,9 +174,9 @@ class SonoraDataFolder @Inject constructor(
             save()
         } catch (
             // Sin espacio o la carpeta se borró a mano: se intenta en el próximo cambio.
-            @Suppress("SwallowedException") e: IOException,
+            e: IOException,
         ) {
-            return
+            problems.record("guardar-datos", e)
         }
     }
 
@@ -266,12 +268,12 @@ class SonoraDataFolder @Inject constructor(
         }?.readText()?.let { JSON.decodeFromString(UserDataFile.serializer(), it) }
     } catch (
         // Una copia dañada (p. ej. editada a mano) no rompe nada: se trata como si no hubiera datos.
-        @Suppress("SwallowedException") e: SerializationException,
+        e: SerializationException,
     ) {
+        problems.record(READ_PROBLEM, e)
         null
-    } catch (
-        @Suppress("SwallowedException") e: IOException,
-    ) {
+    } catch (e: IOException) {
+        problems.record(READ_PROBLEM, e)
         null
     }
 
@@ -333,6 +335,7 @@ class SonoraDataFolder @Inject constructor(
         const val DATA_FILE = "surco-datos.json"
         const val OLD_DATA_FILE = "sonora-datos.json"
         const val DOWNLOADS_DIR = "Descargas"
+        private const val READ_PROBLEM = "leer-datos"
         private const val PREVIOUS_DIR = "anteriores"
         private const val PREVIOUS_PREFIX = "surco-datos-"
 

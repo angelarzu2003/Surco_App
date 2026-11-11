@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.repository.SavedUserData
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaylistRepository
+import dev.angel.sonora.core.testing.FakeProblemLog
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeUserDataFolder
 import dev.angel.sonora.core.testing.MainDispatcherRule
@@ -31,6 +32,7 @@ class FirstRunViewModelTest {
     private val scanner = FakeLibraryScanner()
     private val backup = FakeBackup()
     private val folder = FakeUserDataFolder()
+    private val problems = FakeProblemLog()
     private val saved = SavedUserData(likes = 234, playlists = 12, plays = 900, savedAtMs = 1_000L)
 
     /** Las pruebas del respaldo manual empiezan con lo de la carpeta Sonora ya contestado (sin permiso). */
@@ -55,7 +57,7 @@ class FirstRunViewModelTest {
         }
     }
 
-    private fun viewModel() = FirstRunViewModel(settings, library, playlists, scanner, backup, folder)
+    private fun viewModel() = FirstRunViewModel(settings, library, playlists, scanner, backup, folder, problems)
 
     /** Ya se contestó lo del permiso: la pantalla queda en la oferta del respaldo. */
     private suspend fun atOffer(): FirstRunViewModel {
@@ -155,6 +157,7 @@ class FirstRunViewModelTest {
         assertEquals(RestoreResult.Failed, model.result.value)
         assertEquals(FirstRunStep.Offer, model.step.value)
         assertFalse(settings.current.value.restoreOffered)
+        assertEquals("queda anotado por qué no se pudo leer", listOf("leer-respaldo"), problems.recorded.map { it.first })
     }
 
     @Test

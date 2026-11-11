@@ -27,6 +27,7 @@ import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SavedUserData
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UserDataFolder
@@ -89,6 +90,7 @@ class FirstRunViewModel @Inject constructor(
     private val scanner: LibraryScanner,
     private val backup: LibraryBackup,
     private val folder: UserDataFolder,
+    private val problems: ProblemLog,
 ) : ViewModel() {
 
     private val _step = MutableStateFlow<FirstRunStep>(FirstRunStep.Hidden)
@@ -131,9 +133,9 @@ class FirstRunViewModel @Inject constructor(
             folder.save()
         } catch (
             // Sin espacio o sin permiso al final: el guardado automático lo intenta en el próximo cambio.
-            @Suppress("SwallowedException") e: IOException,
+            e: IOException,
         ) {
-            return
+            problems.record("guardar-datos", e)
         }
     }
 
@@ -168,8 +170,9 @@ class FirstRunViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                problems.record("restaurar-carpeta", e)
                 _result.value = RestoreResult.Failed
                 _step.value = FirstRunStep.Offer
             }
@@ -184,9 +187,9 @@ class FirstRunViewModel @Inject constructor(
                 folder.setAside()
             } catch (
                 // Si no se pudo apartar se escribe encima; la copia del día queda en anteriores/.
-                @Suppress("SwallowedException") e: IOException,
+                e: IOException,
             ) {
-                Unit
+                problems.record("apartar-datos", e)
             }
             decided()
             next()
@@ -207,9 +210,8 @@ class FirstRunViewModel @Inject constructor(
         viewModelScope.launch {
             val preview = try {
                 backup.inspect(source)
-            } catch (
-                @Suppress("SwallowedException") e: IOException,
-            ) {
+            } catch (e: IOException) {
+                problems.record("leer-respaldo", e)
                 _result.value = RestoreResult.Failed
                 return@launch
             }
@@ -252,8 +254,9 @@ class FirstRunViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            problems.record("restaurar-respaldo", e)
             _result.value = RestoreResult.Failed
             _step.value = FirstRunStep.Offer
         }

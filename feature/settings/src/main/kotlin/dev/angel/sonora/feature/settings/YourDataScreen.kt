@@ -120,6 +120,10 @@ class YourDataViewModel @Inject constructor(
 
     fun backupNow() = autoBackup.runNow()
 
+    /** La última "copia ahora" falló: se avisa junto al botón en vez de quedarse callada. */
+    val autoBackupFailed: StateFlow<Boolean> = autoBackup.lastRunFailed
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
     /** Resultado de exportar o importar la copia de Me gusta y listas (null: nada que avisar). */
     private val _backupResult = MutableStateFlow<BackupResult?>(null)
     val backupResult: StateFlow<BackupResult?> = _backupResult.asStateFlow()
@@ -196,6 +200,7 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
         viewModel.setAutoBackupFolder(uri.toString())
     }
     val autoFolder by viewModel.autoBackupFolder.collectAsStateWithLifecycle()
+    val autoBackupFailed by viewModel.autoBackupFailed.collectAsStateWithLifecycle()
     val backupResult by viewModel.backupResult.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val resources = LocalResources.current
@@ -293,6 +298,11 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                     if (autoFolder != null) {
                         ListItem(
                             headlineContent = { Text(stringResource(SettingsR.string.backup_now)) },
+                            supportingContent = if (autoBackupFailed) {
+                                { Text(stringResource(SettingsR.string.backup_auto_failed), color = MaterialTheme.colorScheme.error) }
+                            } else {
+                                null
+                            },
                             leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
                             colors = Transparent,
                             modifier = Modifier.clickable(onClick = viewModel::backupNow),

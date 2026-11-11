@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.14-exp` (versionCode 214). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.15-exp` (versionCode 215). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -420,6 +420,19 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 - **Falta probarlo con la Xbox real** (sobre todo que tenga "Permitir Play To" y acepte M4A).
 - Pendiente si se usa mucho: volumen de la Xbox con los botones del teléfono; mientras se transmite no se cuentan las
   escuchas para el recomendador.
+
+### 2.0.15 (experimental): los fallos de las copias ya no se pierden
+
+- **Registro de fallos** (`ProblemLog` en `core/domain`, `FileProblemLog` en `core/data`): lo que la app resuelve sola sin
+  avisar (copia automática que no se guardó, datos de la carpeta Surco que no se pudieron leer o escribir, respaldo que
+  no se pudo restaurar) queda anotado en `files/diagnostico/problemas.txt`: los 30 más recientes, una línea cada uno, con
+  la clase del error y el mensaje recortado; nunca canciones ni listas. Hacía falta porque R8 quita los logs en producción.
+- Va en el archivo técnico de "Reportar un problema" (`problemas`), y solo si la persona lo manda.
+- **Tus datos**: si "Hacer una copia ahora" falla, se dice junto al botón (antes no pasaba nada).
+- TalkBack: el ícono de carpeta de la ruta en Biblioteca → Carpetas ya tiene descripción.
+- Pruebas nuevas: `TrackActionsViewModelTest` (11), `VideoSearchViewModelTest` (8) y `FileProblemLogTest` (4).
+  `VideoViewModel` sigue sin pruebas: usa el ExoPlayer real y habría que ponerlo detrás de una interfaz.
+- Compilada y firmada en la laptop (pruebas, ktlint, Detekt y Lint). **Falta probarla en el teléfono.**
 
 ### 2.0.14 (experimental): NewPipe Extractor v0.27.0
 

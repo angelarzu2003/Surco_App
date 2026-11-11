@@ -187,6 +187,7 @@
     <string name="backup_auto_on">En %s · se guardan las 4 más recientes</string>
     <string name="backup_auto_off">Apagada · elige una carpeta para activarla</string>
     <string name="backup_now">Hacer una copia ahora</string>
+    <string name="backup_auto_failed">La última copia no se pudo guardar. Revisa que la carpeta siga existiendo o elige otra.</string>
     <string name="settings_hidden_videos">Videos de YouTube</string>
     <string name="settings_hidden_videos_desc">Función oculta: ver videos por nombre o enlace, en pantalla completa y eligiendo la calidad. Agrega un botón en Inicio.</string>
     <string name="settings_skip_sponsors">Saltar patrocinios (SponsorBlock)</string>

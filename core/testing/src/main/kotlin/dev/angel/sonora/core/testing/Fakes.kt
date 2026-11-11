@@ -509,6 +509,19 @@ class FakeUserDataFolder(
     override fun isInDownloads(file: java.io.File) = downloads != null && file.parentFile == downloads
 }
 
+/** Guarda en memoria lo que se anota, en el orden en que pasó. */
+class FakeProblemLog : dev.angel.sonora.core.domain.repository.ProblemLog {
+    val recorded = mutableListOf<Pair<String, Throwable>>()
+
+    override fun record(where: String, error: Throwable) {
+        recorded += where to error
+    }
+
+    override suspend fun recent() = recorded.reversed().map { (where, error) ->
+        dev.angel.sonora.core.domain.repository.ProblemEntry(atMs = 0L, where = where, error = error.toString())
+    }
+}
+
 class FakeOnlineBrowser : dev.angel.sonora.core.domain.streaming.OnlineBrowser {
     var albums = emptyList<dev.angel.sonora.core.domain.streaming.OnlineAlbum>()
     var artists = emptyList<dev.angel.sonora.core.domain.streaming.OnlineArtist>()

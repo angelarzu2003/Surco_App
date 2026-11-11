@@ -135,7 +135,7 @@ private fun Breadcrumbs(trail: List<FolderNode>, onOpen: (String?) -> Unit, onUp
         ) {
             Icon(
                 Icons.Rounded.Folder,
-                contentDescription = null,
+                contentDescription = stringResource(CoreR.string.folders_all),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clickable { onOpen(null) },
             )

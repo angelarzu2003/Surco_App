@@ -187,6 +187,7 @@
     <string name="backup_auto_on">In %s · the 4 most recent are kept</string>
     <string name="backup_auto_off">Off · choose a folder to turn it on</string>
     <string name="backup_now">Back up now</string>
+    <string name="backup_auto_failed">The last backup could not be saved. Check that the folder still exists or choose another one.</string>
     <string name="settings_hidden_videos">YouTube videos</string>
     <string name="settings_hidden_videos_desc">Hidden feature: watch videos by name or link, full screen, choosing the quality. Adds a button to Home.</string>
     <string name="settings_skip_sponsors">Skip sponsors (SponsorBlock)</string>
