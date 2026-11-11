@@ -20,8 +20,8 @@ import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
-import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.domain.streaming.TagLookup
 import dev.angel.sonora.engine.streaming.artwork.OnlineArtworkSearch

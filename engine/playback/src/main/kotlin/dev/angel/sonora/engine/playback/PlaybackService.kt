@@ -116,13 +116,18 @@ class PlaybackService : MediaLibraryService() {
     private var sleepTimer: SleepTimerController? = null
     private var lastSession: LastSession? = null
 
+    /** Lo de las canciones en línea: reintentos y precarga (StreamRecovery) y cuánto tardan en sonar (StartupMeter). */
+    private fun addStreamingListeners(player: Player) {
+        player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig))
+        player.addListener(StartupMeter(player, startupLog))
+    }
+
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val mediaSourceFactory = streamingMediaSource.factory()
         val player = buildPlayer(mediaSourceFactory)
-        player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig))
-        player.addListener(StartupMeter(player, startupLog))
+        addStreamingListeners(player)
         val eventRecorder = PlayEventRecorder(player, this, historyRepository, playbackConfig) {
             recommender.onPlayed(it)
         }.also { it.attach() }

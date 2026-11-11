@@ -40,11 +40,9 @@ internal class StartupTimer(private val now: () -> Long = { System.nanoTime() / 
  * hasta el primer `isPlaying`. No cuenta las que entran solas al terminar la anterior (ya venían cargadas) ni las que
  * quedan listas en pausa (ahí el tiempo sería el de la persona). Todo es en memoria y no bloquea el hilo principal.
  */
-internal class StartupMeter(
-    private val player: Player,
-    private val log: StartupLog,
-    private val timer: StartupTimer = StartupTimer(),
-) : Player.Listener {
+internal class StartupMeter(private val player: Player, private val log: StartupLog) : Player.Listener {
+
+    private val timer = StartupTimer()
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         val key = mediaItem?.remoteKey()
