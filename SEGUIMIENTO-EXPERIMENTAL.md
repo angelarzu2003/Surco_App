@@ -455,6 +455,114 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
    descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
 
+### Rama `arranque-rapido` (sin versión todavía)
+
+Sale de `experimental/ui` (`9e8bbee`). **Falta compilarla, firmarla y probarla en el teléfono**; no se tocaron
+`versionCode` ni `versionName`, ni se hizo PR. Objetivo: que una canción en línea (YouTube vía NewPipe) suene casi al
+instante, y poder medirlo. Tres cambios, un commit cada uno (más dos de ajustes, ver abajo).
+
+#### 1. Medición del arranque (`a952af0`, `20ccafe`)
+
+- Por cada canción en línea que suena se anota: fuente, plan que dio la dirección, ms en resolverla, si salió de la
+  caché de direcciones/precarga, si fue el arranque en frío del plan y ms desde que se pidió hasta que sonó. Sin título,
+  artista ni URL. Solo en memoria, las últimas 20, nada a disco.
+- `StartupLog` (+ `StartupEntry`, `StartupResolution`) en `core/domain/.../streaming/StartupLog.kt`. Implementación
+  `MemoryStartupLog` (`engine/streaming/.../chain/`), enlazada en `StreamingBindings`. Doble `FakeStartupLog` en `core/testing`.
+- `StreamChain.resolve` anota la resolución (caché o plan; "en frío" = el plan que respondió aún no estaba en `warm`).
+  Las descargas (Plan 0) no se anotan. `StartupMeter` (`engine/playback/.../streaming/`, oyente del reproductor) cuenta
+  desde que la canción pasa a ser la actual hasta el primer `isPlaying`; `StartupTimer` es la parte pura y probada.
+  `StreamRecovery.remoteKey()` pasó a función interna compartida.
+- Decisiones: no cuentan las canciones que entran solas al terminar la anterior (ya venían cargadas, medirían ~0) ni las
+  que quedan listas en pausa (sería el tiempo de la persona); `playing` sin `resolved` previo se descarta. Anotar es un
+  `synchronized` de microsegundos en memoria: no bloquea el hilo principal ni la carga.
+- `ReportViewModel.diagnostics` agrega `"arranques": [{fuente, plan, resolverMs, deCache, enFrio, sonarMs}]` (la más
+  reciente primero). Es lo que hay que mirar en el correo de "Reportar un problema" para comparar antes y después.
+- El segundo commit (`20ccafe`) solo cambió seis parámetros por un objeto (límite de Detekt).
+
+#### 2. Preparar el motor de YouTube al abrir la app (`288ffa7`, `7bcc0da`)
+
+- `SourceProvider.prepare(): Boolean` (por defecto `false`, no hace nada) y `StreamResolver.prepare()` (por defecto
+  nada). `StreamChain.prepare()` prepara una sola vez por plan cada plan activo (ajustes y política firmada), solo con
+  red, con tope de 30 s, **sin pasar por `attempt`**: un fallo no suma ni resta en `ProviderHealth` ni abre el circuito.
+  Si el plan devuelve `true`, queda en `warm` y usa `resolveTimeout` (3 s) en vez de `coldStartTimeout` (10 s).
+- `StreamWarmup` (`engine/streaming/.../chain/`) se inicia desde `SonoraApp.onCreate`: espera a `NetworkStatus.canStream`
+  y llama a `prepare()`; corre en el ámbito de streaming (IO), nunca en el principal.
+- **Cómo se prepara NewPipe (decisión mía):** `YoutubeJavaScriptPlayerManager.getSignatureTimestamp("")`, llamada pública
+  de v0.27.0. Leí el código de v0.27.0: con el id vacío (que su documentación admite) saca el reproductor del recurso
+  `iframe_api` de YouTube, baja `base.js` y lo deja en la caché estática de NewPipe junto con la marca de firma; no pide
+  ninguna canción. La otra opción era resolver una canción cualquiera (más datos y una petición a un video de más).
+  **Límite:** no deja lista la función que descifra el parámetro "n" (`getUrlWithThrottlingParameterDeobfuscated` la saca
+  del mismo `base.js` ya descargado la primera vez que se usa, y necesita una URL real). Esa parte, más el compilado de
+  Rhino, sigue en la primera canción; por eso hay que medir cuánto se ganó de verdad (`enFrio` y `resolverMs`).
+- Si YouTube cambió el `iframe_api`, NewPipe prueba el camino del video embebido con el id vacío y falla: se ignora.
+- No hay aún una prueba contra YouTube real: **no se pudo** (sin SDK ni la dependencia de NewPipe, ver abajo).
+
+#### 3. Precargar antes y más en la búsqueda (`f6ded93`)
+
+- `SearchViewModel`: la precarga sale con el primer parcial de `searchProgressive` que traiga canciones (no al final),
+  una vez por texto, con **3** canciones (antes 2) de la primera fuente con resultados. Vive dentro del `transformLatest`
+  de la búsqueda: escribir otra cosa la cancela junto con la búsqueda (antes era `viewModelScope.launch` y seguía).
+  "Reintentar" cuenta como búsqueda nueva. `StreamChain.prefetch` ya omitía las direcciones frescas.
+- `SearchViewModelTest` **ya existía** (8 pruebas); no lo creé de nuevo: le añadí 4 (primer parcial sin esperar a la
+  lenta, parcial vacío no gasta la precarga, cancelar al escribir otra cosa, sin resultados no precarga).
+  `FakeStreamResolver` ahora anota `prefetched` y acepta `onPrefetch` para simular una resolución lenta.
+
+#### Qué se verificó y qué no
+
+**No se pudo con Gradle.** `./gradlew :core:domain:compileKotlin` falla en este entorno al configurar:
+
+```
+Unable to download toolchain matching the requirements ({languageVersion=25, ...}) from
+'https://api.foojay.io/disco/v3.0/ids/.../redirect', due to: Could not HEAD '...'. Received status code 403 from server: Forbidden
+```
+
+Además `dl.google.com` (SDK de Android, NDK, repositorio de AGP/AndroidX) y `jitpack.io` (NewPipe) responden 403/sin
+conexión. Por eso **no corrieron** `./gradlew ktlintFormat`, `ktlintCheck detekt testDebugUnitTest` ni `:app:lintDebug`,
+ni se compiló nada de Android (módulos, Hilt/KSP, R8). Tampoco Rust, cargo-ndk ni el NDK.
+
+Lo que sí se hizo, con herramientas fuera de Gradle del proyecto:
+
+- **Pruebas en un proyecto JVM aparte** (Kotlin 2.4.21, coroutines 1.11.0, okhttp 5.5.1, tink 1.24.0, JUnit 4.13.2,
+  turbine 1.2.1, con Gradle 9.6.0 y JDK 21) que compila los fuentes reales de `core/domain`, `core/testing`, el paquete
+  `chain` de `engine/streaming` y `SearchViewModel`, con **sustitutos mínimos** de `androidx.paging.PagingData`,
+  `ViewModel`/`SavedStateHandle`/`viewModelScope` y `@HiltViewModel` (Google Maven no responde). Resultado: 49 pruebas,
+  0 fallos (`StartupTimerTest` 5, `MemoryStartupLogTest` 5, `StreamChainTest` 26, `StreamWarmupTest` 1,
+  `SearchViewModelTest` 12). Las 22 nuevas son: 5+5+7 (3 de medición y 4 de preparar en `StreamChainTest`)+1+4.
+  `StartupTimer` se probó copiado tal cual del archivo (el resto de `StartupMeter` depende de media3).
+- Comprobé que las pruebas muestran el cambio: con el `SearchViewModel` original, 3 de las 4 nuevas fallan.
+- **Una sola vez** (en más de 15 corridas completas) falló `StreamChainTest › after its audio is rejected while playing...`
+  con `expected:<NEWPIPE> but was:<YTDLP>` en su última afirmación; no se repitió (ni en 6 corridas del código original
+  de `9e8bbee` ni en las de después en el mío). Parece una carrera preexistente de ese test con `backgroundScope`, no se investigó.
+  Si sale en la PC, avisar.
+- **ktlint 1.8.0** (CLI con el `.editorconfig`) sobre los 19 `.kt` cambiados: sin errores tras `--format` (corrigió el
+  orden de un import). **Detekt 2.0.0-alpha.6** (CLI, `config/detekt/detekt.yml` sobre la config por defecto, sin
+  resolución de tipos) sobre los `src/main` cambiados: sin hallazgos tras sacar los oyentes de `PlaybackService.onCreate`
+  a una función (pasaba de 60 líneas). No son idénticos a las tareas de Gradle (p. ej. ktlint-gradle puede tener otras
+  reglas); correr las de verdad en la PC.
+- Sin compilar (Android): `StartupMeter`, `StreamRecovery`, `PlaybackService`, `NewPipeProvider`, `ReportViewModel`,
+  `SonoraApp`, el enlace de Hilt y todo lo de `app`. Los revisé a mano contra la API de media3 y el código de NewPipe
+  v0.27.0 (leído en GitHub). Los 596 de Kotlin del CI no se contaron.
+
+#### Falta (en la PC y en el teléfono)
+
+1. `git fetch origin`, `git switch arranque-rapido`; `./gradlew ktlintFormat`, `ktlintCheck detekt testDebugUnitTest
+   --continue`, `:app:lintDebug` (con Rust y NDK 30.0.16248370 instalados). Cualquier error de compilación de los módulos
+   Android sería de los archivos listados arriba como "sin compilar".
+2. Compilar, **firmar** (`keystore.properties`) e instalar en el Vivo.
+3. Medir: abrir la app, esperar unos segundos y tocar **la primera canción en línea** de la sesión; luego otras dos.
+   Reportar un problema (o ver el JSON) y mirar `"arranques"`: la primera debería tener `enFrio` en `false` y un
+   `resolverMs` bajo si la preparación sirvió. Para el "antes": en esta misma rama, comentar la línea
+   `streamWarmup.start()` de `SonoraApp`, compilar y repetir; la 2.0.15 no tiene la medición.
+4. Buscar algo, tocar el primer resultado enseguida: `deCache` debería salir `true`.
+5. Confirmar que sin red (modo avión) al abrir no pasa nada, y que con "YouTube" apagado en Ajustes no se prepara.
+
+Archivos cambiados: `app/.../SonoraApp.kt`; `core/domain/.../streaming/{Streaming,StartupLog}.kt`;
+`core/testing/.../Fakes.kt`; `engine/playback/.../{PlaybackService.kt,streaming/StartupMeter.kt,streaming/StreamRecovery.kt}`;
+`engine/streaming/.../chain/{StreamChain,MemoryStartupLog,StreamWarmup}.kt` y `di/StreamingModule.kt`;
+`engine/youtube/.../NewPipeProvider.kt`; `feature/report/.../ReportViewModel.kt`;
+`feature/search/.../SearchViewModel.kt`; pruebas en `engine/streaming` (`StreamChainTest`, `MemoryStartupLogTest`,
+`StreamWarmupTest`), `engine/playback` (`StartupTimerTest`) y `feature/search` (`SearchViewModelTest`).
+
 ## Pendiente
 
 ### Rama de respaldo
