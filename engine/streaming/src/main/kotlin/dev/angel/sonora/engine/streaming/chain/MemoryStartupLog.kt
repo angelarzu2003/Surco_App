@@ -1,9 +1,9 @@
 package dev.angel.sonora.engine.streaming.chain
 
-import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.StartupEntry
 import dev.angel.sonora.core.domain.streaming.StartupLog
+import dev.angel.sonora.core.domain.streaming.StartupResolution
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,25 +14,21 @@ import javax.inject.Singleton
 @Singleton
 class MemoryStartupLog @Inject constructor() : StartupLog {
 
-    private class Resolution(val plan: ProviderId, val ms: Long, val fromCache: Boolean, val cold: Boolean)
-
     private val lock = Any()
 
-    private val pending = object : LinkedHashMap<String, Resolution>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Resolution>?): Boolean = size > MAX_PENDING
+    private val pending = object : LinkedHashMap<String, StartupResolution>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StartupResolution>?): Boolean = size > MAX_PENDING
     }
     private val entries = ArrayDeque<StartupEntry>()
 
-    override fun resolved(source: TrackSource, sourceId: String, plan: ProviderId, resolveMs: Long, fromCache: Boolean, cold: Boolean) {
-        synchronized(lock) { pending[key(source, sourceId)] = Resolution(plan, resolveMs, fromCache, cold) }
+    override fun resolved(source: TrackSource, sourceId: String, resolution: StartupResolution) {
+        synchronized(lock) { pending[key(source, sourceId)] = resolution }
     }
 
     override fun playing(source: TrackSource, sourceId: String, soundMs: Long) {
         synchronized(lock) {
             val resolution = pending.remove(key(source, sourceId)) ?: return
-            entries.addFirst(
-                StartupEntry(source.key, resolution.plan.key, resolution.ms, resolution.fromCache, resolution.cold, soundMs),
-            )
+            entries.addFirst(StartupEntry(source.key, resolution.plan.key, resolution.ms, resolution.fromCache, resolution.cold, soundMs))
             while (entries.size > MAX_ENTRIES) entries.removeLast()
         }
     }

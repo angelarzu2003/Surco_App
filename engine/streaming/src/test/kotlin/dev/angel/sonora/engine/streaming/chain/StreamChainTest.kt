@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.domain.streaming.StartupResolution
 import dev.angel.sonora.core.testing.FakeDeviceIntegrity
 import dev.angel.sonora.core.testing.FakeDownloadStore
 import dev.angel.sonora.core.testing.FakeLibraryRepository
@@ -343,10 +344,8 @@ class StreamChainTest {
         chain.resolve(song.source, song.sourceId)
 
         val (first, second) = startup.resolutions
-        assertEquals(FakeStartupLog.Resolution(song.source, song.sourceId, ProviderId.NEWPIPE, 0, fromCache = false, cold = true), first)
-        assertTrue(second.fromCache)
-        assertEquals(ProviderId.NEWPIPE, second.plan)
-        assertFalse(second.cold)
+        assertEquals((song.source to song.sourceId) to StartupResolution(ProviderId.NEWPIPE, 0, fromCache = false, cold = true), first)
+        assertEquals((song.source to song.sourceId) to StartupResolution(ProviderId.NEWPIPE, 0, fromCache = true, cold = false), second)
         assertEquals(1, newPipe.calls)
     }
 
@@ -357,8 +356,8 @@ class StreamChainTest {
         chain.resolve(song.source, song.sourceId)
         chain.resolve(TrackSource.YOUTUBE, "otra")
 
-        assertEquals(listOf(true, false), startup.resolutions.map { it.cold })
-        assertEquals(listOf(false, false), startup.resolutions.map { it.fromCache })
+        assertEquals(listOf(true, false), startup.resolutions.map { it.second.cold })
+        assertEquals(listOf(false, false), startup.resolutions.map { it.second.fromCache })
     }
 
     @Test

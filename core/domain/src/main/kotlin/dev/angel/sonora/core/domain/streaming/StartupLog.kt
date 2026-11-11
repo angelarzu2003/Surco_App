@@ -22,13 +22,16 @@ data class StartupEntry(
     val soundMs: Long,
 )
 
+/** Cómo entregó la cadena la dirección de una canción (lo que luego se junta con lo que tardó en sonar). */
+data class StartupResolution(val plan: ProviderId, val ms: Long, val fromCache: Boolean, val cold: Boolean)
+
 /**
  * Las últimas canciones en línea que empezaron a sonar, solo en memoria (nada se escribe a disco y se pierden al cerrar
  * la app). Anotar es instantáneo y no bloquea: la cadena y el reproductor lo llaman desde sus hilos.
  */
 interface StartupLog {
     /** La cadena entregó la dirección de una canción. Se junta con [playing] cuando esa misma canción suena. */
-    fun resolved(source: TrackSource, sourceId: String, plan: ProviderId, resolveMs: Long, fromCache: Boolean, cold: Boolean)
+    fun resolved(source: TrackSource, sourceId: String, resolution: StartupResolution)
 
     /** La canción empezó a sonar [soundMs] después de pedirla. Sin [resolved] previo (descargas) no se anota. */
     fun playing(source: TrackSource, sourceId: String, soundMs: Long)

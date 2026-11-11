@@ -15,6 +15,7 @@ import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.streaming.StartupLog
+import dev.angel.sonora.core.domain.streaming.StartupResolution
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.streaming.di.StreamingScope
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
@@ -96,7 +97,8 @@ class StreamChain @Inject constructor(
             val track = remoteTracks.get(source, sourceId)
             offline(track)?.let { return@withLock it.also { served[key] = it } }
             urlCache[key]?.takeIf { isFresh(it) }?.let { cached ->
-                startup.resolved(source, sourceId, cached.provider, clock.nowMs() - startedAt, fromCache = true, cold = false)
+                val resolution = StartupResolution(cached.provider, clock.nowMs() - startedAt, fromCache = true, cold = false)
+                startup.resolved(source, sourceId, resolution)
                 return@withLock ResolvedStream(cached).also { served[key] = it }
             }
             val candidates = resolveCandidates(
@@ -109,10 +111,7 @@ class StreamChain @Inject constructor(
             startup.resolved(
                 source,
                 sourceId,
-                best.provider,
-                clock.nowMs() - startedAt,
-                fromCache = false,
-                cold = best.provider !in warmBefore,
+                StartupResolution(best.provider, clock.nowMs() - startedAt, fromCache = false, cold = best.provider !in warmBefore),
             )
             ResolvedStream(best).also { served[key] = it }
         }

@@ -524,21 +524,13 @@ class FakeProblemLog : dev.angel.sonora.core.domain.repository.ProblemLog {
 
 /** Guarda en memoria lo que se anota: [resolutions] y [plays] en el orden en que pasó. */
 class FakeStartupLog : dev.angel.sonora.core.domain.streaming.StartupLog {
-    data class Resolution(
-        val source: TrackSource,
-        val sourceId: String,
-        val plan: ProviderId,
-        val resolveMs: Long,
-        val fromCache: Boolean,
-        val cold: Boolean,
-    )
-
-    val resolutions = mutableListOf<Resolution>()
+    /** La canción (fuente e id) y cómo se resolvió. */
+    val resolutions = mutableListOf<Pair<Pair<TrackSource, String>, dev.angel.sonora.core.domain.streaming.StartupResolution>>()
     val plays = mutableListOf<Triple<TrackSource, String, Long>>()
     var entries = emptyList<dev.angel.sonora.core.domain.streaming.StartupEntry>()
 
-    override fun resolved(source: TrackSource, sourceId: String, plan: ProviderId, resolveMs: Long, fromCache: Boolean, cold: Boolean) {
-        resolutions += Resolution(source, sourceId, plan, resolveMs, fromCache, cold)
+    override fun resolved(source: TrackSource, sourceId: String, resolution: dev.angel.sonora.core.domain.streaming.StartupResolution) {
+        resolutions += (source to sourceId) to resolution
     }
 
     override fun playing(source: TrackSource, sourceId: String, soundMs: Long) {
