@@ -30,7 +30,8 @@ class StreamWarmupTest {
 
     private val resolver = CountingResolver()
 
-    private fun TestScope.warmup(network: FakeNetworkStatus) = StreamWarmup(resolver, network, backgroundScope)
+    // El ámbito de la prueba (no backgroundScope): advanceUntilIdle no ejecuta lo que corre en segundo plano.
+    private fun TestScope.warmup(network: FakeNetworkStatus) = StreamWarmup(resolver, network, this)
 
     @Test
     fun `it waits for network and then prepares only once however many times it starts`() = runTest {
