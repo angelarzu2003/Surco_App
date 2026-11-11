@@ -13,6 +13,7 @@ import dagger.hilt.android.HiltAndroidApp
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.crash.CrashReports
+import dev.angel.sonora.engine.streaming.chain.StreamWarmup
 import dev.angel.sonora.engine.streaming.download.OfflineKeeper
 import javax.inject.Inject
 
@@ -29,6 +30,8 @@ class SonoraApp :
 
     @Inject lateinit var offlineKeeper: OfflineKeeper
 
+    @Inject lateinit var streamWarmup: StreamWarmup
+
     override fun onCreate() {
         super.onCreate()
         CrashReports.install(this)
@@ -39,6 +42,8 @@ class SonoraApp :
         userData.startAutoSave()
         // "Sin conexión": lo elegido se mantiene descargado (no toca al reproductor).
         offlineKeeper.start()
+        // El reproductor de YouTube se baja ahora, con la app abierta, y no al tocar la primera canción.
+        streamWarmup.start()
     }
 
     /** Portadas: menos memoria y menor profundidad de color en teléfonos modestos, donde cuesta más que la nitidez. */

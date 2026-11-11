@@ -37,6 +37,13 @@ interface SourceProvider {
 
     /** Formas de obtener el audio de [track], de mejor a peor calidad. Lanza excepción si falla. */
     suspend fun resolve(track: RemoteTrack): List<StreamCandidate>
+
+    /**
+     * Deja listo lo que la primera canción de la sesión tendría que preparar (NewPipe: el reproductor de YouTube).
+     * Opcional: por defecto no hace nada y devuelve false. Devuelve true si dejó algo listo (así la cadena sabe que el
+     * plan ya está caliente). Si falla, la cadena lo ignora y la canción se resuelve como siempre.
+     */
+    suspend fun prepare(): Boolean = false
 }
 
 /** Busca y explora en los catálogos en línea activos, y guarda en la base las pistas que el usuario toca. */
@@ -104,6 +111,12 @@ interface StreamResolver {
 
     /** Resuelve por adelantado (canción actual y siguientes de la cola). */
     suspend fun prefetch(items: List<Pair<TrackSource, String>>)
+
+    /**
+     * Prepara los planes activos en segundo plano (ver [SourceProvider.prepare]) para que la primera canción de la
+     * sesión no pague el arranque en frío. Opcional: por defecto no hace nada. No lanza excepciones.
+     */
+    suspend fun prepare() = Unit
 
     /** Lo último que se entregó para esa canción (formato real y plan), para el indicador de calidad. */
     fun lastServed(source: TrackSource, sourceId: String): ResolvedStream?

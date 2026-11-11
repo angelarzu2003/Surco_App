@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -81,6 +82,9 @@ class StreamChain @Inject constructor(
 
     /** Planes que ya respondieron en este proceso; los demás tienen el margen de arranque en frío. */
     private val warm: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
+
+    /** Planes que ya se intentaron preparar en este proceso: se hace una sola vez, salga bien o mal. */
+    private val prepared: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
 
     override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream {
         val key = key(source, sourceId)
@@ -195,6 +199,31 @@ class StreamChain @Inject constructor(
                     // Si falla ahora, se reintenta al reproducirla.
                 }
             }
+    }
+
+    /**
+     * Prepara cada plan activo una sola vez (sin red no hace nada). No pasa por [attempt]: un fallo aquí no es del plan
+     * (no suma en [ProviderHealth] ni abre su circuito) y la primera canción se resuelve como siempre. Si sale bien, el
+     * plan queda como "ya respondió" y usa el límite de tiempo normal en vez del de arranque en frío.
+     */
+    override suspend fun prepare() {
+        if (!network.canStream.value) return
+        val current = settings.get()
+        for (provider in providers.values.filter { it.isEnabled(current) && policy.current.allowsProvider(it.id) }) {
+            if (!prepared.add(provider.id)) continue
+            try {
+                if (withTimeout(PREPARE_TIMEOUT) { provider.prepare() }) warm += provider.id
+            } catch (_: TimeoutCancellationException) {
+                // Se colgó: igual que cualquier otro fallo, la canción lo intentará por su cuenta.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                // Sin red o YouTube cambió: no pasa nada, la canción lo intentará por su cuenta.
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+            ) {
+                Unit
+            }
+        }
     }
 
     private suspend fun offline(track: Track?): ResolvedStream? {
@@ -317,6 +346,9 @@ class StreamChain @Inject constructor(
         /** URLs resueltas que se recuerdan (la cola y lo reciente); las más viejas se descartan. */
         const val URL_CACHE_SIZE = 200
         const val TIMEOUT = "Tiempo agotado"
+
+        /** Preparar corre en segundo plano y nadie espera, pero un plan colgado no debe quedarse ahí para siempre. */
+        val PREPARE_TIMEOUT = 30.seconds
 
         /** Cuánto se evita, para una canción, el plan cuyo audio no se pudo reproducir. */
         val PLAYBACK_FAILURE_MEMORY = 30.minutes

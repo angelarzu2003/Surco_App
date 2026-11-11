@@ -371,6 +371,61 @@ class StreamChainTest {
         assertTrue(startup.resolutions.isEmpty())
     }
 
+    @Test
+    fun `preparing runs once per plan no matter how many times it is asked`() = runTest {
+        newPipe.prepares = true
+        val chain = chain()
+        chain.prepare()
+        chain.prepare()
+
+        assertEquals(1, newPipe.prepareCalls)
+        // Los planes que no preparan nada también se consultan una vez, pero no cuentan como calientes.
+        assertEquals(1, ytDlp.prepareCalls)
+        assertEquals(0, newPipe.calls)
+    }
+
+    @Test
+    fun `a failed preparation does not touch the score and the first song still gets the cold margin`() = runTest {
+        saveSong()
+        newPipe.prepares = true
+        newPipe.prepareFails = true
+        val chain = chain()
+        chain.prepare()
+
+        assertTrue(healthStore.events.value.isEmpty())
+        assertEquals(health.score(ProviderId.YTDLP), health.score(ProviderId.NEWPIPE), 0.0)
+        // Sigue en frío: 5 s caben en los 10 s de arranque y no entra otro plan.
+        newPipe.delayMs = 5_000
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+    }
+
+    @Test
+    fun `after preparing, the plan uses the normal limit instead of the cold-start one`() = runTest {
+        saveSong()
+        newPipe.prepares = true
+        val chain = chain()
+        chain.prepare()
+
+        newPipe.delayMs = 5_000
+        assertEquals(ProviderId.YTDLP, chain.resolveCandidates(song).first().provider)
+        assertEquals("Tiempo agotado", healthStore.events.value.last { it.provider == ProviderId.NEWPIPE }.error)
+    }
+
+    @Test
+    fun `nothing is prepared without network or for plans that are turned off`() = runTest {
+        newPipe.prepares = true
+        network.canStream.value = false
+        val chain = chain()
+        chain.prepare()
+        assertEquals(0, newPipe.prepareCalls)
+
+        network.canStream.value = true
+        settings.current.value = AppSettings(streaming = StreamingSettings(newPipeEnabled = false))
+        chain.prepare()
+        assertEquals(0, newPipe.prepareCalls)
+        assertTrue(healthStore.events.value.isEmpty())
+    }
+
     private inner class FakeProvider(override val id: ProviderId) : SourceProvider {
         var fail = false
         var delayMs = 0L
@@ -378,6 +433,17 @@ class StreamChainTest {
         var expiresInMs: Long? = null
         var searchResults: List<RemoteTrack> = emptyList()
         var urlOverride: String? = null
+
+        /** [prepare] deja algo listo (como NewPipe); los demás planes no preparan nada. */
+        var prepares = false
+        var prepareFails = false
+        var prepareCalls = 0
+
+        override suspend fun prepare(): Boolean {
+            prepareCalls++
+            if (prepareFails) throw IOException("sin red")
+            return prepares
+        }
 
         override fun isEnabled(settings: StreamingSettings) = when (id) {
             ProviderId.NEWPIPE -> settings.youtubeEnabled && settings.newPipeEnabled
