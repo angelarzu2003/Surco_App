@@ -17,6 +17,7 @@ import dev.angel.sonora.core.testing.FakeNetworkStatus
 import dev.angel.sonora.core.testing.FakeProviderHealthStore
 import dev.angel.sonora.core.testing.FakeRemoteTrackRepository
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.core.testing.FakeStartupLog
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.File
@@ -48,6 +49,7 @@ class StreamChainTest {
     private val healthStore = FakeProviderHealthStore()
     private val health = ProviderHealth(healthStore, config, clock)
     private val network = FakeNetworkStatus()
+    private val startup = FakeStartupLog()
 
     private val newPipe = FakeProvider(ProviderId.NEWPIPE)
     private val ytDlp = FakeProvider(ProviderId.YTDLP)
@@ -77,6 +79,7 @@ class StreamChainTest {
         policy = policy,
         scope = backgroundScope,
         probe = probe,
+        startup = startup,
     )
 
     private suspend fun saveSong() = remoteTracks.upsert(listOf(song)).single()
@@ -330,6 +333,42 @@ class StreamChainTest {
 
         assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
         assertEquals(0, newPipe.calls)
+    }
+
+    @Test
+    fun `the first resolution is reported as a cold start and the next one comes from the cache`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolve(song.source, song.sourceId)
+        chain.resolve(song.source, song.sourceId)
+
+        val (first, second) = startup.resolutions
+        assertEquals(FakeStartupLog.Resolution(song.source, song.sourceId, ProviderId.NEWPIPE, 0, fromCache = false, cold = true), first)
+        assertTrue(second.fromCache)
+        assertEquals(ProviderId.NEWPIPE, second.plan)
+        assertFalse(second.cold)
+        assertEquals(1, newPipe.calls)
+    }
+
+    @Test
+    fun `a song resolved by a plan that was already warm is not a cold start`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolve(song.source, song.sourceId)
+        chain.resolve(TrackSource.YOUTUBE, "otra")
+
+        assertEquals(listOf(true, false), startup.resolutions.map { it.cold })
+        assertEquals(listOf(false, false), startup.resolutions.map { it.fromCache })
+    }
+
+    @Test
+    fun `a downloaded song is not reported because no plan was asked`() = runTest {
+        val track = saveSong()
+        val file = File.createTempFile("sonora", ".webm").apply { deleteOnExit() }
+        downloads.files[track.id] = DownloadedFile(file.absolutePath, "audio/webm", file.length(), 160, 48_000, null)
+        chain().resolve(song.source, song.sourceId)
+
+        assertTrue(startup.resolutions.isEmpty())
     }
 
     private inner class FakeProvider(override val id: ProviderId) : SourceProvider {

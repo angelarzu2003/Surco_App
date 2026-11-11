@@ -20,6 +20,7 @@ import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
+import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.domain.streaming.TagLookup
@@ -29,6 +30,7 @@ import dev.angel.sonora.engine.streaming.catalog.DefaultQualityOptionsFinder
 import dev.angel.sonora.engine.streaming.chain.Clock
 import dev.angel.sonora.engine.streaming.chain.DefaultProviderDiagnostics
 import dev.angel.sonora.engine.streaming.chain.HttpStreamProbe
+import dev.angel.sonora.engine.streaming.chain.MemoryStartupLog
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
@@ -107,6 +109,10 @@ abstract class StreamingBindings {
 
     @Binds
     abstract fun diagnostics(impl: DefaultProviderDiagnostics): ProviderDiagnostics
+
+    /** Lo que tarda en sonar cada canción en línea (solo en memoria), para "Reportar un problema". */
+    @Binds
+    abstract fun startupLog(impl: MemoryStartupLog): StartupLog
 
     @Binds
     abstract fun downloader(impl: WorkManagerDownloader): Downloader

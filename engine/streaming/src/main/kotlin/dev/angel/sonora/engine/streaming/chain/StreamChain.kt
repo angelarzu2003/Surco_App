@@ -14,6 +14,7 @@ import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.streaming.di.StreamingScope
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
@@ -59,6 +60,7 @@ class StreamChain @Inject constructor(
     private val policy: SourcePolicySource,
     @StreamingScope private val scope: CoroutineScope,
     private val probe: StreamProbe,
+    private val startup: StartupLog,
 ) : StreamResolver {
 
     private val providers: Map<ProviderId, SourceProvider> = providers.associateBy { it.id }
@@ -82,11 +84,17 @@ class StreamChain @Inject constructor(
 
     override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream {
         val key = key(source, sourceId)
+        val startedAt = clock.nowMs()
+        // Quién estaba ya caliente antes de preguntar: si el plan que responde no lo estaba, fue un arranque en frío.
+        val warmBefore = warm.toSet()
         // Una sola resolución a la vez por canción: la precarga y el reproductor no se pisan.
         return locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)].withLock {
             val track = remoteTracks.get(source, sourceId)
             offline(track)?.let { return@withLock it.also { served[key] = it } }
-            urlCache[key]?.takeIf { isFresh(it) }?.let { return@withLock ResolvedStream(it).also { served[key] = it } }
+            urlCache[key]?.takeIf { isFresh(it) }?.let { cached ->
+                startup.resolved(source, sourceId, cached.provider, clock.nowMs() - startedAt, fromCache = true, cold = false)
+                return@withLock ResolvedStream(cached).also { served[key] = it }
+            }
             val candidates = resolveCandidates(
                 track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0),
                 skip = recentPlaybackFailures(key),
@@ -94,6 +102,14 @@ class StreamChain @Inject constructor(
             // El perfil de calidad elige entre lo que ofrece el plan que respondió (p. ej. FLAC u Opus).
             val best = CandidateSelector.pick(candidates, settings.get().streamQuality, network.isMetered.value) ?: candidates.first()
             urlCache[key] = best
+            startup.resolved(
+                source,
+                sourceId,
+                best.provider,
+                clock.nowMs() - startedAt,
+                fromCache = false,
+                cold = best.provider !in warmBefore,
+            )
             ResolvedStream(best).also { served[key] = it }
         }
     }

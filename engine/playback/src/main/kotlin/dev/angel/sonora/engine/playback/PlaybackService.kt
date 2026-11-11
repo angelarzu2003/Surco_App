@@ -40,6 +40,7 @@ import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.playback.auto.AutoBrowseTree
 import dev.angel.sonora.engine.playback.cast.DlnaCastController
@@ -49,6 +50,7 @@ import dev.angel.sonora.engine.playback.effects.AudioEffectsController
 import dev.angel.sonora.engine.playback.effects.AudioSessionHolder
 import dev.angel.sonora.engine.playback.effects.BitPerfectController
 import dev.angel.sonora.engine.playback.route.AndroidAudioRouteMonitor
+import dev.angel.sonora.engine.playback.streaming.StartupMeter
 import dev.angel.sonora.engine.playback.streaming.StreamRecovery
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
 import javax.inject.Inject
@@ -88,6 +90,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var streamResolver: StreamResolver
 
+    @Inject lateinit var startupLog: StartupLog
+
     @Inject lateinit var resilienceConfig: ResilienceConfig
 
     @Inject lateinit var networkStatus: NetworkStatus
@@ -118,6 +122,7 @@ class PlaybackService : MediaLibraryService() {
         val mediaSourceFactory = streamingMediaSource.factory()
         val player = buildPlayer(mediaSourceFactory)
         player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig))
+        player.addListener(StartupMeter(player, startupLog))
         val eventRecorder = PlayEventRecorder(player, this, historyRepository, playbackConfig) {
             recommender.onPlayed(it)
         }.also { it.attach() }

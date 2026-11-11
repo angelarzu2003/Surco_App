@@ -89,11 +89,6 @@ internal class StreamRecovery(
     /** Errores de red o de HTTP: otro plan puede arreglarlos. Un archivo dañado no. */
     private fun PlaybackException.isRecoverable(): Boolean = errorCode in RECOVERABLE
 
-    private fun MediaItem.remoteKey(): Pair<TrackSource, String>? {
-        val uri = localConfiguration?.uri ?: requestMetadata.mediaUri ?: return null
-        return RemoteTrack.parseUri(uri.toString())
-    }
-
     private companion object {
         const val MAX_SKIPS_IN_A_ROW = 3
 
@@ -107,4 +102,10 @@ internal class StreamRecovery(
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         )
     }
+}
+
+/** La fuente y el id de una canción en línea (`sonora://fuente/id`); null para archivos locales. */
+internal fun MediaItem.remoteKey(): Pair<TrackSource, String>? {
+    val uri = localConfiguration?.uri ?: requestMetadata.mediaUri ?: return null
+    return RemoteTrack.parseUri(uri.toString())
 }

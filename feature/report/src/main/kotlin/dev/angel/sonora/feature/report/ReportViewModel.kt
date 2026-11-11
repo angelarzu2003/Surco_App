@@ -14,6 +14,7 @@ import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
+import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,7 @@ class ReportViewModel @Inject constructor(
     private val providers: ProviderDiagnostics,
     private val settings: SettingsRepository,
     private val problems: ProblemLog,
+    private val startups: StartupLog,
 ) : ViewModel() {
 
     private val trail = ReportTrail.recent()
@@ -187,7 +189,17 @@ class ReportViewModel @Inject constructor(
         val failures = problems.recent().map { entry ->
             JSONObject().put("donde", entry.where).put("error", entry.error).put("haceSeg", (now - entry.atMs) / MS_PER_S)
         }
-        return json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures)).toString(2)
+        // Cuánto tardó en sonar cada canción en línea (solo números, sin títulos), para comparar el arranque.
+        val starts = startups.recent().map { entry ->
+            JSONObject()
+                .put("fuente", entry.source)
+                .put("plan", entry.plan)
+                .put("resolverMs", entry.resolveMs)
+                .put("deCache", entry.fromCache)
+                .put("enFrio", entry.cold)
+                .put("sonarMs", entry.soundMs)
+        }
+        return json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures)).put("arranques", JSONArray(starts)).toString(2)
     }
 
     private fun appVersion(): String =
