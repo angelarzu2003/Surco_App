@@ -2,10 +2,12 @@ package dev.angel.sonora.feature.search
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeOnlineBrowser
 import dev.angel.sonora.core.testing.FakeOnlineCatalog
@@ -13,13 +15,17 @@ import dev.angel.sonora.core.testing.FakeSearchHistory
 import dev.angel.sonora.core.testing.FakeStreamResolver
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -178,5 +184,112 @@ class SearchViewModelTest {
             assertEquals(listOf("Luz en línea"), state.results.bySource[TrackSource.AUDIUS]?.map { it.title })
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    private fun audiusTrack(id: String, title: String) = RemoteTrack(TrackSource.AUDIUS, id, title, "Faros", durationMs = 180_000)
+
+    /** Un catálogo que primero entrega [first] y solo termina con [last] cuando se abre [gate] (la fuente más lenta). */
+    private fun slowCatalog(first: OnlineSearchResults, last: OnlineSearchResults, gate: CompletableDeferred<Unit>) =
+        object : OnlineCatalog by catalog {
+            override fun searchProgressive(query: String) = flow {
+                emit(first.copy(query = query))
+                gate.await()
+                emit(last.copy(query = query))
+            }
+        }
+
+    @Test
+    fun `the first partial with songs starts the prefetch with three songs, without waiting for the slowest source`() =
+        runTest(main.dispatcher) {
+            val songs = (1..5).map { audiusTrack("a$it", "Luz $it") }
+            val gate = CompletableDeferred<Unit>()
+            val slow = slowCatalog(
+                first = OnlineSearchResults("luz", mapOf(TrackSource.AUDIUS to songs)),
+                last = OnlineSearchResults("luz", mapOf(TrackSource.AUDIUS to songs, TrackSource.JAMENDO to emptyList())),
+                gate = gate,
+            )
+            val resolver = FakeStreamResolver()
+            val viewModel = SearchViewModel(SavedStateHandle(), library, slow, FakeOnlineBrowser(), history, resolver)
+            val collector = launch { viewModel.online.collect {} }
+
+            viewModel.onQueryChange("luz")
+            advanceUntilIdle()
+
+            // La fuente lenta no ha contestado (la búsqueda sigue cargando) y la precarga ya salió.
+            assertTrue(viewModel.online.value.loading)
+            assertEquals(listOf(songs.take(3).map { it.source to it.sourceId }), resolver.prefetched)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.online.value.loading)
+            // La respuesta completa no repite la precarga.
+            assertEquals(1, resolver.prefetched.size)
+            collector.cancel()
+        }
+
+    @Test
+    fun `an empty partial does not use up the prefetch, the first one with songs does`() = runTest(main.dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val songs = listOf(audiusTrack("a1", "Luz 1"))
+        val partials = flow {
+            emit(OnlineSearchResults("luz", mapOf(TrackSource.JAMENDO to emptyList())))
+            gate.await()
+            emit(OnlineSearchResults("luz", mapOf(TrackSource.JAMENDO to emptyList(), TrackSource.AUDIUS to songs)))
+        }
+        val progressive = object : OnlineCatalog by catalog {
+            override fun searchProgressive(query: String) = partials
+        }
+        val resolver = FakeStreamResolver()
+        val viewModel = SearchViewModel(SavedStateHandle(), library, progressive, FakeOnlineBrowser(), history, resolver)
+        val collector = launch { viewModel.online.collect {} }
+
+        viewModel.onQueryChange("luz")
+        advanceUntilIdle()
+        assertEquals(emptyList<Any>(), resolver.prefetched)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(listOf(TrackSource.AUDIUS to "a1")), resolver.prefetched)
+        collector.cancel()
+    }
+
+    @Test
+    fun `typing something else cancels the pending prefetch of the previous text`() = runTest(main.dispatcher) {
+        catalog.results[TrackSource.AUDIUS] = listOf(audiusTrack("a1", "Luz en línea"), audiusTrack("m1", "Marea en línea"))
+        val resolver = FakeStreamResolver()
+        var cancelled = 0
+        // La precarga se queda esperando (una resolución lenta) hasta que la cancelen.
+        resolver.onPrefetch = {
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled++
+            }
+        }
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, resolver)
+        val collector = launch { viewModel.online.collect {} }
+
+        viewModel.onQueryChange("luz")
+        advanceUntilIdle()
+        assertEquals(listOf(listOf(TrackSource.AUDIUS to "a1")), resolver.prefetched)
+        assertEquals(0, cancelled)
+
+        viewModel.onQueryChange("marea")
+        advanceUntilIdle()
+        assertEquals(1, cancelled)
+        assertEquals(listOf(TrackSource.AUDIUS to "m1"), resolver.prefetched.last())
+        collector.cancel()
+    }
+
+    @Test
+    fun `a search that finds no songs prefetches nothing`() = runTest(main.dispatcher) {
+        val resolver = FakeStreamResolver()
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, resolver)
+        val collector = launch { viewModel.online.collect {} }
+
+        viewModel.onQueryChange("zzz")
+        advanceUntilIdle()
+        assertEquals(emptyList<Any>(), resolver.prefetched)
+        collector.cancel()
     }
 }

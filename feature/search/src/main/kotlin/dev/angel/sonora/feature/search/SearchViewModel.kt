@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.SongFilter
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
@@ -82,6 +83,7 @@ class SearchViewModel @Inject constructor(
                 val artists = async { orEmpty { browser.artists(trimmed) } }
                 // Cada fuente aparece en cuanto responde; "cargando" sigue hasta que contesta la última.
                 var last = OnlineSearchResults(text, emptyMap())
+                var prefetching = false
                 try {
                     catalog.searchProgressive(trimmed).collect { partial ->
                         last =
@@ -92,6 +94,15 @@ class SearchViewModel @Inject constructor(
                                 },
                             )
                         emit(OnlineState(query = text, loading = true, results = last))
+                        // Con lo primero que traiga canciones, sin esperar a la fuente más lenta; una vez por texto. Va
+                        // dentro de este bloque: si se escribe otra cosa, transformLatest lo cancela junto con la búsqueda.
+                        if (!prefetching) {
+                            val top = prefetchTargets(last)
+                            if (top.isNotEmpty()) {
+                                prefetching = true
+                                launch { prefetch(top) }
+                            }
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -100,7 +111,6 @@ class SearchViewModel @Inject constructor(
                 ) {
                     // Se queda con lo que alcanzó a llegar.
                 }
-                prefetchTop(last)
                 emit(
                     OnlineState(
                         query = text,
@@ -147,23 +157,23 @@ class SearchViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /** Las primeras canciones de la primera fuente que trajo alguna: lo que más probablemente se toque. */
+    private fun prefetchTargets(results: OnlineSearchResults): List<Pair<TrackSource, String>> =
+        results.bySource.values.firstOrNull { it.isNotEmpty() }.orEmpty().take(PREFETCH_TOP).map { it.source to it.sourceId }
+
     /**
      * Las primeras canciones en línea se resuelven por adelantado (URL lista en caché): al tocarlas, el
      * reproductor ya no espera a la cadena de planes y empieza a sonar casi al instante.
      */
-    private fun prefetchTop(results: OnlineSearchResults) {
-        val top = results.bySource.values.firstOrNull().orEmpty().take(PREFETCH_TOP).map { it.source to it.sourceId }
-        if (top.isEmpty()) return
-        viewModelScope.launch {
-            try {
-                resolver.prefetch(top)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
-            ) {
-                // Solo era una ayuda: al tocarla se resuelve como siempre.
-            }
+    private suspend fun prefetch(items: List<Pair<TrackSource, String>>) {
+        try {
+            resolver.prefetch(items)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            // Solo era una ayuda: al tocarla se resuelve como siempre.
         }
     }
 
@@ -220,7 +230,7 @@ class SearchViewModel @Inject constructor(
         const val KEY_FILTER = "filter"
         const val DEBOUNCE_MS = 80L
         const val ONLINE_DEBOUNCE_MS = 280L
-        const val PREFETCH_TOP = 2
+        const val PREFETCH_TOP = 3
         const val MIN_ONLINE_QUERY = 2
         const val SUGGEST_DEBOUNCE_MS = 120L
         const val MAX_PAST_SUGGESTIONS = 3

@@ -408,7 +408,16 @@ class FakeStreamResolver : StreamResolver {
 
     override fun reportPlaybackFailure(source: TrackSource, sourceId: String, error: String?) = Unit
 
-    override suspend fun prefetch(items: List<Pair<TrackSource, String>>) = Unit
+    /** Cada llamada a [prefetch], en orden. */
+    val prefetched = mutableListOf<List<Pair<TrackSource, String>>>()
+
+    /** Lo que hace [prefetch] después de anotar lo pedido (p. ej. quedarse esperando para probar que se cancela). */
+    var onPrefetch: suspend () -> Unit = {}
+
+    override suspend fun prefetch(items: List<Pair<TrackSource, String>>) {
+        prefetched.add(items)
+        onPrefetch()
+    }
 
     override fun lastServed(source: TrackSource, sourceId: String): ResolvedStream? = served[source to sourceId]
 }
