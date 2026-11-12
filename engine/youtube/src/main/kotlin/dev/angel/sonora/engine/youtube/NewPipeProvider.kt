@@ -83,11 +83,11 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
      * haga: es lo que la volvía lenta. [YoutubeJavaScriptPlayerManager.getSignatureTimestamp] es la llamada pública más
      * barata que lo consigue: con el id vacío (NewPipe lo admite) saca el reproductor del recurso `iframe_api` de YouTube,
      * sin pedir ninguna canción, y lo deja en la caché de NewPipe junto a la marca de firma. No prepara la función que
-     * descifra el parámetro "n" (hace falta una dirección real); esa se saca del mismo código ya descargado, rápido.
+     * descifra el parámetro "n": hace falta una dirección real (con una de muestra NewPipe falla, y tarda más de lo que
+     * ahorra). Medido con LiveWarmupTest en una PC: la primera canción baja de ~850 a ~400 ms; las siguientes, ~200 ms.
      */
-    override suspend fun prepare(): Boolean {
+    override suspend fun prepare() {
         blocking { YoutubeJavaScriptPlayerManager.getSignatureTimestamp("") }
-        return true
     }
 
     /** Audio del cliente visionOS, ya listo para pedirse (URL descifrada y agente de visionOS). */

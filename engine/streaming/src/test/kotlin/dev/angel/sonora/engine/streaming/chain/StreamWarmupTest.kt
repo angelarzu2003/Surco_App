@@ -4,12 +4,14 @@ import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.testing.FakeNetworkStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StreamWarmupTest {
 
     private class CountingResolver : StreamResolver {

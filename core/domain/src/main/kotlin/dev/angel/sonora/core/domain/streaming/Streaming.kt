@@ -39,11 +39,10 @@ interface SourceProvider {
     suspend fun resolve(track: RemoteTrack): List<StreamCandidate>
 
     /**
-     * Deja listo lo que la primera canción de la sesión tendría que preparar (NewPipe: el reproductor de YouTube).
-     * Opcional: por defecto no hace nada y devuelve false. Devuelve true si dejó algo listo (así la cadena sabe que el
-     * plan ya está caliente). Si falla, la cadena lo ignora y la canción se resuelve como siempre.
+     * Adelanta lo que la primera canción de la sesión tendría que preparar (NewPipe: bajar el reproductor de YouTube).
+     * Opcional: por defecto no hace nada. Si falla, la cadena lo ignora y la canción se resuelve como siempre.
      */
-    suspend fun prepare(): Boolean = false
+    suspend fun prepare() = Unit
 }
 
 /** Busca y explora en los catálogos en línea activos, y guarda en la base las pistas que el usuario toca. */
@@ -114,7 +113,7 @@ interface StreamResolver {
 
     /**
      * Prepara los planes activos en segundo plano (ver [SourceProvider.prepare]) para que la primera canción de la
-     * sesión no pague el arranque en frío. Opcional: por defecto no hace nada. No lanza excepciones.
+     * sesión pague menos arranque en frío. Opcional: por defecto no hace nada. No lanza excepciones.
      */
     suspend fun prepare() = Unit
 

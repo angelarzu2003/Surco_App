@@ -202,8 +202,11 @@ class StreamChain @Inject constructor(
 
     /**
      * Prepara cada plan activo una sola vez (sin red no hace nada). No pasa por [attempt]: un fallo aquí no es del plan
-     * (no suma en [ProviderHealth] ni abre su circuito) y la primera canción se resuelve como siempre. Si sale bien, el
-     * plan queda como "ya respondió" y usa el límite de tiempo normal en vez del de arranque en frío.
+     * (no suma en [ProviderHealth] ni abre su circuito) y la primera canción se resuelve como siempre.
+     *
+     * Preparar NO marca el plan como "ya respondió": su primera canción conserva el margen de arranque en frío. Lo
+     * preparado es solo una parte (medido con LiveWarmupTest: la primera canción aún tarda el doble que las siguientes),
+     * y con el límite corto un teléfono lento caería a los planes de respaldo, cuyas direcciones YouTube rechaza.
      */
     override suspend fun prepare() {
         if (!network.canStream.value) return
@@ -211,16 +214,15 @@ class StreamChain @Inject constructor(
         for (provider in providers.values.filter { it.isEnabled(current) && policy.current.allowsProvider(it.id) }) {
             if (!prepared.add(provider.id)) continue
             try {
-                if (withTimeout(PREPARE_TIMEOUT) { provider.prepare() }) warm += provider.id
+                withTimeout(PREPARE_TIMEOUT) { provider.prepare() }
             } catch (_: TimeoutCancellationException) {
                 // Se colgó: igual que cualquier otro fallo, la canción lo intentará por su cuenta.
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                // Sin red o YouTube cambió: no pasa nada, la canción lo intentará por su cuenta.
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+                @Suppress("TooGenericExceptionCaught") _: Exception,
             ) {
-                Unit
+                // Sin red o YouTube cambió: no pasa nada, la canción lo intentará por su cuenta.
             }
         }
     }

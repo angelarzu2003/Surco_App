@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.15-exp` (versionCode 215). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.16-exp` (versionCode 216). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -455,7 +455,30 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
 6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
    descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
 
-### Rama `arranque-rapido` (sin versión todavía)
+### 2.0.16 (experimental): arranque más rápido y medido (rama `arranque-rapido`)
+
+#### Revisión en la PC (12 de noviembre de 2026): manda sobre el informe de abajo
+
+El informe que sigue lo escribió la sesión en la nube, que no pudo compilar Android. En la laptop se compiló y se corrió
+todo, y se cambió una decisión:
+
+- **Preparar ya no marca el plan como "ya respondió".** La primera canción conserva el margen de arranque en frío
+  (10 s). Motivo: lo preparado es solo la descarga del reproductor; con el límite de 3 s un teléfono lento caería a los
+  planes B y C, cuyas direcciones YouTube rechaza (403). `SourceProvider.prepare()` ya no devuelve nada. Por lo mismo,
+  en `"arranques"` la primera canción de la sesión **sigue saliendo con `enFrio` en `true`**: lo que hay que comparar es
+  su `resolverMs` con y sin la preparación.
+- **Medido contra YouTube real** con la herramienta nueva `LiveWarmupTest` (`engine/youtube`, como las otras "Live";
+  `-Psonora.liveWarmup=<id1,id2>[,sin][,n]`), en la laptop: sin preparar, la primera canción tardó 854 ms y la segunda
+  263; preparando (829 ms en segundo plano), 410 y 200. Ensayar el descifrado del parámetro "n" con una dirección de
+  muestra falla dentro de NewPipe y tarda 2,1 s: no se hace. En el teléfono los tiempos serán otros; para eso está la
+  medición.
+- **Verificado en la laptop:** ktlint sin correcciones; Detekt solo marca las 2 líneas de `RustTasks.kt` (parche local);
+  604 pruebas, con los 7 fallos de siempre en Windows (2 de `EncryptedSettingsTest`, 5 de `NativeEngineTest`). El fallo
+  intermitente de `StreamChainTest` que vio la nube no salió.
+- Versión subida a 2.0.16 (216). **Falta probarla en el teléfono** (pasos 3 a 5 de "Falta", abajo).
+
+#### Informe de la sesión en la nube
+
 
 Sale de `experimental/ui` (`9e8bbee`). **Falta compilarla, firmarla y probarla en el teléfono**; no se tocaron
 `versionCode` ni `versionName`, ni se hizo PR. Objetivo: que una canción en línea (YouTube vía NewPipe) suene casi al
