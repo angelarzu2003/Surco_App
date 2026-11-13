@@ -39,6 +39,7 @@ import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
@@ -92,6 +93,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var startupLog: StartupLog
 
+    @Inject lateinit var audioPreloader: AudioPreloader
+
     @Inject lateinit var resilienceConfig: ResilienceConfig
 
     @Inject lateinit var networkStatus: NetworkStatus
@@ -118,7 +121,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Lo de las canciones en línea: reintentos y precarga (StreamRecovery) y cuánto tardan en sonar (StartupMeter). */
     private fun addStreamingListeners(player: Player) {
-        player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig))
+        player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader))
         player.addListener(StartupMeter(player, startupLog))
     }
 

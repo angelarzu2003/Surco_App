@@ -20,6 +20,8 @@ data class StartupEntry(
     val cold: Boolean,
     /** Desde que se pidió reproducir hasta que empezó a sonar de verdad. */
     val soundMs: Long,
+    /** El comienzo del audio ya estaba guardado en el teléfono (precarga o canción ya escuchada): no se esperó a la red. */
+    val audioCached: Boolean = false,
 )
 
 /** Cómo entregó la cadena la dirección de una canción (lo que luego se junta con lo que tardó en sonar). */
@@ -32,6 +34,9 @@ data class StartupResolution(val plan: ProviderId, val ms: Long, val fromCache: 
 interface StartupLog {
     /** La cadena entregó la dirección de una canción. Se junta con [playing] cuando esa misma canción suena. */
     fun resolved(source: TrackSource, sourceId: String, resolution: StartupResolution)
+
+    /** El reproductor abrió la canción desde el principio; [cached]: su comienzo ya estaba en la caché de audio. */
+    fun audioCached(source: TrackSource, sourceId: String, cached: Boolean) = Unit
 
     /** La canción empezó a sonar [soundMs] después de pedirla. Sin [resolved] previo (descargas) no se anota. */
     fun playing(source: TrackSource, sourceId: String, soundMs: Long)

@@ -8,11 +8,11 @@ import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.testing.FakeAudioPreloader
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeOnlineBrowser
 import dev.angel.sonora.core.testing.FakeOnlineCatalog
 import dev.angel.sonora.core.testing.FakeSearchHistory
-import dev.angel.sonora.core.testing.FakeStreamResolver
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
 import kotlinx.coroutines.CompletableDeferred
@@ -48,7 +48,7 @@ class SearchViewModelTest {
 
     @Test
     fun `typing quickly searches only once with the final text`() = runTest(main.dispatcher) {
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         viewModel.results.test {
             viewModel.onQueryChange("l")
             viewModel.onQueryChange("lu")
@@ -65,11 +65,11 @@ class SearchViewModelTest {
     @Test
     fun `query and filter survive process death`() {
         val handle = SavedStateHandle()
-        SearchViewModel(handle, library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver()).apply {
+        SearchViewModel(handle, library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader()).apply {
             onQueryChange("marea")
             onFilterChange(SearchFilter.ALBUMS)
         }
-        val restored = SearchViewModel(handle, library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val restored = SearchViewModel(handle, library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         assertEquals("marea", restored.query.value)
         assertEquals(SearchFilter.ALBUMS, restored.filter.value)
     }
@@ -77,7 +77,7 @@ class SearchViewModelTest {
     @Test
     fun `online search waits longer, groups by source and reports sources that failed`() = runTest(main.dispatcher) {
         catalog.failing = setOf(TrackSource.JAMENDO)
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         viewModel.online.test {
             viewModel.onQueryChange("l")
             viewModel.onQueryChange("luz")
@@ -92,7 +92,7 @@ class SearchViewModelTest {
 
     @Test
     fun `one letter does not hit the online catalogs`() = runTest(main.dispatcher) {
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         viewModel.online.test {
             viewModel.onQueryChange("l")
             var state = awaitItem()
@@ -107,7 +107,7 @@ class SearchViewModelTest {
     fun `suggestions start with past searches and then add the catalog ones without repeats`() = runTest(main.dispatcher) {
         history.current.value = listOf("luz de neón faros", "marea alta", "Luz")
         catalog.suggested = listOf("luz de neón faros", "luz verde", "luz")
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         val recent = backgroundScope.launch { viewModel.recent.collect {} }
         viewModel.suggestions.test {
             viewModel.onQueryChange("luz")
@@ -121,7 +121,7 @@ class SearchViewModelTest {
 
     @Test
     fun `confirming or using a suggestion remembers the search`() = runTest(main.dispatcher) {
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         viewModel.onQueryChange("faros")
         viewModel.remember()
         viewModel.useSuggestion("marea alta")
@@ -140,7 +140,7 @@ class SearchViewModelTest {
             RemoteTrack(TrackSource.AUDIUS, "a1", "Luz en línea", "Faros", durationMs = 180_000),
             RemoteTrack(TrackSource.AUDIUS, "a2", "Luz (Preview)", "Faros", durationMs = 180_000),
         )
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         viewModel.online.test {
             viewModel.onQueryChange("luz")
             var state = awaitItem()
@@ -168,7 +168,7 @@ class SearchViewModelTest {
             albums = listOf(OnlineAlbum("https://www.youtube.com/playlist?list=OLAK5uy_1", "Nectar", "Joji"))
             artists = listOf(OnlineArtist("https://www.youtube.com/channel/UC1", "Joji"))
         }
-        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, browser, history, FakeStreamResolver())
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, browser, history, FakeAudioPreloader())
         viewModel.online.test {
             viewModel.onQueryChange("luz")
             var state = awaitItem()
@@ -208,7 +208,7 @@ class SearchViewModelTest {
                 last = OnlineSearchResults("luz", mapOf(TrackSource.AUDIUS to songs, TrackSource.JAMENDO to emptyList())),
                 gate = gate,
             )
-            val resolver = FakeStreamResolver()
+            val resolver = FakeAudioPreloader()
             val viewModel = SearchViewModel(SavedStateHandle(), library, slow, FakeOnlineBrowser(), history, resolver)
             val collector = launch { viewModel.online.collect {} }
 
@@ -217,13 +217,13 @@ class SearchViewModelTest {
 
             // La fuente lenta no ha contestado (la búsqueda sigue cargando) y la precarga ya salió.
             assertTrue(viewModel.online.value.loading)
-            assertEquals(listOf(songs.take(3).map { it.source to it.sourceId }), resolver.prefetched)
+            assertEquals(listOf(songs.take(3).map { it.source to it.sourceId }), resolver.preloaded)
 
             gate.complete(Unit)
             advanceUntilIdle()
             assertFalse(viewModel.online.value.loading)
             // La respuesta completa no repite la precarga.
-            assertEquals(1, resolver.prefetched.size)
+            assertEquals(1, resolver.preloaded.size)
             collector.cancel()
         }
 
@@ -239,27 +239,27 @@ class SearchViewModelTest {
         val progressive = object : OnlineCatalog by catalog {
             override fun searchProgressive(query: String) = partials
         }
-        val resolver = FakeStreamResolver()
+        val resolver = FakeAudioPreloader()
         val viewModel = SearchViewModel(SavedStateHandle(), library, progressive, FakeOnlineBrowser(), history, resolver)
         val collector = launch { viewModel.online.collect {} }
 
         viewModel.onQueryChange("luz")
         advanceUntilIdle()
-        assertEquals(emptyList<Any>(), resolver.prefetched)
+        assertEquals(emptyList<Any>(), resolver.preloaded)
 
         gate.complete(Unit)
         advanceUntilIdle()
-        assertEquals(listOf(listOf(TrackSource.AUDIUS to "a1")), resolver.prefetched)
+        assertEquals(listOf(listOf(TrackSource.AUDIUS to "a1")), resolver.preloaded)
         collector.cancel()
     }
 
     @Test
     fun `typing something else cancels the pending prefetch of the previous text`() = runTest(main.dispatcher) {
         catalog.results[TrackSource.AUDIUS] = listOf(audiusTrack("a1", "Luz en línea"), audiusTrack("m1", "Marea en línea"))
-        val resolver = FakeStreamResolver()
+        val resolver = FakeAudioPreloader()
         var cancelled = 0
         // La precarga se queda esperando (una resolución lenta) hasta que la cancelen.
-        resolver.onPrefetch = {
+        resolver.onPreload = {
             try {
                 awaitCancellation()
             } finally {
@@ -271,25 +271,25 @@ class SearchViewModelTest {
 
         viewModel.onQueryChange("luz")
         advanceUntilIdle()
-        assertEquals(listOf(listOf(TrackSource.AUDIUS to "a1")), resolver.prefetched)
+        assertEquals(listOf(listOf(TrackSource.AUDIUS to "a1")), resolver.preloaded)
         assertEquals(0, cancelled)
 
         viewModel.onQueryChange("marea")
         advanceUntilIdle()
         assertEquals(1, cancelled)
-        assertEquals(listOf(TrackSource.AUDIUS to "m1"), resolver.prefetched.last())
+        assertEquals(listOf(TrackSource.AUDIUS to "m1"), resolver.preloaded.last())
         collector.cancel()
     }
 
     @Test
     fun `a search that finds no songs prefetches nothing`() = runTest(main.dispatcher) {
-        val resolver = FakeStreamResolver()
+        val resolver = FakeAudioPreloader()
         val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, resolver)
         val collector = launch { viewModel.online.collect {} }
 
         viewModel.onQueryChange("zzz")
         advanceUntilIdle()
-        assertEquals(emptyList<Any>(), resolver.prefetched)
+        assertEquals(emptyList<Any>(), resolver.preloaded)
         collector.cancel()
     }
 }

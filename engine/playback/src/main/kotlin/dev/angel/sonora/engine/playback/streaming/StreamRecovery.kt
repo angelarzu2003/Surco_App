@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,7 @@ internal class StreamRecovery(
     private val scope: CoroutineScope,
     private val playbackConfig: PlaybackConfig,
     private val resilienceConfig: ResilienceConfig,
+    private val preloader: AudioPreloader,
 ) : Player.Listener {
 
     private var recoveries = 0
@@ -75,7 +77,13 @@ internal class StreamRecovery(
         val start = player.currentMediaItemIndex.takeIf { it >= 0 } ?: return
         val end = (start + resilienceConfig.prefetchAhead).coerceAtMost(player.mediaItemCount - 1)
         val upcoming = (start..end).mapNotNull { player.getMediaItemAt(it).remoteKey() }
-        if (upcoming.isNotEmpty()) scope.launch(Dispatchers.IO) { resolver.prefetch(upcoming) }
+        if (upcoming.isEmpty()) return
+        // La siguiente queda lista también en audio: "Siguiente" suena enseguida. Las demás, solo con su dirección.
+        val next = (start + 1).takeIf { it < player.mediaItemCount }?.let { player.getMediaItemAt(it).remoteKey() }
+        scope.launch(Dispatchers.IO) {
+            resolver.prefetch(upcoming)
+            next?.let { preloader.preload(listOf(it)) }
+        }
     }
 
     private fun recoveriesFor(item: MediaItem): Int {

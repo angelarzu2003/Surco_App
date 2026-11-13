@@ -10,10 +10,18 @@ object SearchRelevance {
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
     private val DIACRITICS = Regex("\\p{Mn}+")
 
+    /** Lo que separa a los artistas de una colaboración: "Lady Gaga, Bruno Mars", "A & B", "A feat. B". */
+    private val ARTIST_SEPARATORS = Regex("\\s*(?:[,&/+]|\\bfeat\\.?|\\bft\\.?|\\bx\\b|\\bwith\\b)\\s*", RegexOption.IGNORE_CASE)
+
     /** Versiones de otra persona: bajan cuando el artista no es el que se buscó. */
-    private val REWORK_WORDS = setOf("cover", "karaoke", "tribute", "tributo", "instrumental", "nightcore", "remix", "8d", "slowed", "sped")
+    private val REWORK_WORDS = setOf(
+        "cover", "karaoke", "tribute", "tributo", "instrumental", "nightcore", "remix", "8d", "slowed", "sped", "parody", "parodia",
+    )
 
     const val ARTIST_EXACT = 100
+
+    /** "daft punk get lucky": una parte es el artista y el resto está en el título. Es la canción que se buscaba. */
+    const val ARTIST_AND_TITLE = 90
     const val ARTIST_CONTAINS = 80
     const val TITLE_EXACT = 70
     const val ALL_WORDS_IN_ARTIST = 60
@@ -30,6 +38,7 @@ object SearchRelevance {
         val artistWords = a.split(' ').toSet()
         val base = when {
             a == q -> ARTIST_EXACT
+            artistPlusTitle(words, artistNames(artist), t) -> ARTIST_AND_TITLE
             a.containsPhrase(q) -> ARTIST_CONTAINS
             t == q -> TITLE_EXACT
             words.all { it in artistWords } -> ALL_WORDS_IN_ARTIST
@@ -50,6 +59,30 @@ object SearchRelevance {
         .lowercase()
         .replace(NON_ALPHANUMERIC, " ")
         .trim()
+
+    /**
+     * Lo buscado se parte en dos (artista + título o título + artista): el trozo del artista es el nombre completo de uno
+     * de los artistas y cada palabra del otro trozo está en el título (la última puede estar a medio escribir). Así "daft
+     * punk get lucky" da con "Get Lucky" de Daft Punk y no con una parodia titulada "Daft Punk - Get Lucky" de otro
+     * canal, y "lady gaga" no premia una canción "Gaga" de "Lady Bird".
+     */
+    private fun artistPlusTitle(words: List<String>, names: Set<String>, title: String): Boolean {
+        if (words.size < 2 || names.isEmpty() || title.isEmpty()) return false
+        val titleWords = title.split(' ')
+        fun inTitle(part: List<String>, lastMayBePartial: Boolean) = part.withIndex().all { (index, word) ->
+            word in titleWords || (lastMayBePartial && index == part.lastIndex && titleWords.any { it.startsWith(word) })
+        }
+        return (1 until words.size).any { cut ->
+            val first = words.subList(0, cut)
+            val rest = words.subList(cut, words.size)
+            (first.joinToString(" ") in names && inTitle(rest, lastMayBePartial = true)) ||
+                (rest.joinToString(" ") in names && inTitle(first, lastMayBePartial = false))
+        }
+    }
+
+    /** Cada artista de una colaboración por separado, normalizado. */
+    private fun artistNames(artist: String): Set<String> =
+        artist.split(ARTIST_SEPARATORS).map(::normalize).filter { it.isNotEmpty() }.toSet()
 
     /** La frase completa como palabras enteras: "lady gaga" está en "lady gaga bruno mars", no en "ladygagafan". */
     private fun String.containsPhrase(phrase: String): Boolean = " $this ".contains(" $phrase ")

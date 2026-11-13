@@ -17,7 +17,7 @@ import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
-import dev.angel.sonora.core.domain.streaming.StreamResolver
+import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -58,7 +58,7 @@ class HomeViewModel @Inject constructor(
     private val scanner: LibraryScanner,
     private val recommender: Recommender,
     config: LibraryConfig,
-    private val resolver: StreamResolver,
+    private val preloader: AudioPreloader,
 ) : ViewModel() {
 
     private val size = config.homeSectionSize
@@ -156,7 +156,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun prefetchQuietly(items: List<Pair<TrackSource, String>>) {
         try {
-            resolver.prefetch(items)
+            preloader.preload(items)
         } catch (e: CancellationException) {
             throw e
         } catch (

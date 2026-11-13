@@ -32,6 +32,17 @@ class MemoryStartupLogTest {
     }
 
     @Test
+    fun `it says whether the start of the audio was already on the phone, once per play`() = runTest {
+        log.resolved(TrackSource.YOUTUBE, "a", StartupResolution(ProviderId.NEWPIPE, 1, fromCache = true, cold = false))
+        log.audioCached(TrackSource.YOUTUBE, "a", cached = true)
+        log.playing(TrackSource.YOUTUBE, "a", 150)
+        // La vez siguiente no hereda el dato de la anterior.
+        play("a", soundMs = 700)
+
+        assertEquals(listOf(false, true), log.recent().map { it.audioCached })
+    }
+
+    @Test
     fun `only the last 20 are kept, newest first`() = runTest {
         repeat(25) { play("id$it", soundMs = it.toLong()) }
 

@@ -549,6 +549,17 @@ class FakeStartupLog : dev.angel.sonora.core.domain.streaming.StartupLog {
     override suspend fun recent() = entries
 }
 
+/** Precarga que solo anota lo pedido, en orden; [onPreload] permite simular una que tarda (para probar que se cancela). */
+class FakeAudioPreloader : dev.angel.sonora.core.domain.streaming.AudioPreloader {
+    val preloaded = mutableListOf<List<Pair<TrackSource, String>>>()
+    var onPreload: suspend () -> Unit = {}
+
+    override suspend fun preload(items: List<Pair<TrackSource, String>>) {
+        preloaded += items
+        onPreload()
+    }
+}
+
 class FakeOnlineBrowser : dev.angel.sonora.core.domain.streaming.OnlineBrowser {
     var albums = emptyList<dev.angel.sonora.core.domain.streaming.OnlineAlbum>()
     var artists = emptyList<dev.angel.sonora.core.domain.streaming.OnlineArtist>()

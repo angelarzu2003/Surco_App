@@ -53,6 +53,14 @@
     <string name="diag_latency">p95 %d ms</string>
     <string name="diag_score">Score %s</string>
     <string name="diag_last_error">Last failure: %s</string>
+    <string name="diag_startups_title">How long songs take to start</string>
+    <string name="diag_startups_hint">The latest online songs of this session, newest first. Cleared when the app closes.</string>
+    <string name="diag_startup_sound">Started after %d ms</string>
+    <string name="diag_startup_url_ready">address ready (%d ms)</string>
+    <string name="diag_startup_url_asked">address fetched in %d ms</string>
+    <string name="diag_startup_audio_ready">audio preloaded</string>
+    <string name="diag_startup_audio_network">audio from the network</string>
+    <string name="diag_startup_cold">plan\'s first</string>
     <string name="diag_empty">No data yet: play something online.</string>
     <string name="settings_offline_mode">Downloaded only</string>
     <string name="settings_offline_mode_desc">Doesn’t use data to stream; everything else is dimmed</string>

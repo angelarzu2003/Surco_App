@@ -10,11 +10,11 @@ import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
-import dev.angel.sonora.core.domain.streaming.StreamResolver
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,7 +53,7 @@ class SearchViewModel @Inject constructor(
     catalog: OnlineCatalog,
     browser: OnlineBrowser,
     private val history: SearchHistoryRepository,
-    private val resolver: StreamResolver,
+    private val preloader: AudioPreloader,
 ) : ViewModel() {
 
     val query: StateFlow<String> = savedState.getStateFlow(KEY_QUERY, "")
@@ -167,7 +167,7 @@ class SearchViewModel @Inject constructor(
      */
     private suspend fun prefetch(items: List<Pair<TrackSource, String>>) {
         try {
-            resolver.prefetch(items)
+            preloader.preload(items)
         } catch (e: CancellationException) {
             throw e
         } catch (

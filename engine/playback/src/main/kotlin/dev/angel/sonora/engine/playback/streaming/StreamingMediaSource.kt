@@ -12,6 +12,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -25,6 +26,7 @@ import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.security.DownloadCipher
 import java.io.File
@@ -53,6 +55,7 @@ class StreamingMediaSource @Inject constructor(
     private val settings: SettingsRepository,
     private val cipher: DownloadCipher,
     private val downloads: DownloadStore,
+    private val startup: StartupLog,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -96,13 +99,14 @@ class StreamingMediaSource @Inject constructor(
 
     fun factory(): MediaSource.Factory = DefaultMediaSourceFactory(dataSourceFactory())
 
+    // Sin agente fijo en la fábrica: Media3 lo pone DESPUÉS de las cabeceras de cada petición y pisaba el que exige
+    // cada URL (las de YouTube firmadas para Android/iPhone respondían 403). El agente va en cada DataSpec.
+    private val http = DefaultHttpDataSource.Factory()
+        .setAllowCrossProtocolRedirects(false)
+        .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
+        .setReadTimeoutMs(READ_TIMEOUT_MS)
+
     private fun dataSourceFactory(): DataSource.Factory {
-        // Sin agente fijo en la fábrica: Media3 lo pone DESPUÉS de las cabeceras de cada petición y pisaba el que exige
-        // cada URL (las de YouTube firmadas para Android/iPhone respondían 403). El agente va en cada DataSpec.
-        val http = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(false)
-            .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
-            .setReadTimeoutMs(READ_TIMEOUT_MS)
         // Solo lo que llega por HTTP pasa por la caché; archivos locales y descargas se leen directo.
         val cached = DataSource.Factory {
             CacheDataSource.Factory()
@@ -128,7 +132,32 @@ class StreamingMediaSource @Inject constructor(
             // Sin red: si la canción quedó completa en la caché, se reproduce desde ahí.
             return cachedFallback(dataSpec, uri) ?: throw e
         }
-        return specFor(dataSpec, uri, resolved)
+        val spec = specFor(dataSpec, uri, resolved)
+        // Al abrir desde el principio se anota si el comienzo ya estaba guardado (lo que hace que suene al instante).
+        val key = spec.key
+        if (dataSpec.position == 0L && !resolved.isOffline && key != null) {
+            startup.audioCached(source, sourceId, cache.isCached(key, 0, PRELOAD_BYTES))
+        }
+        return spec
+    }
+
+    /**
+     * Guarda en la caché del reproductor los primeros [PRELOAD_BYTES] de una canción ya resuelta, con la misma clave y la
+     * misma forma de pedirla que usa el reproductor: al tocarla, esos bytes salen del teléfono y empieza a sonar sin
+     * esperar la conexión con YouTube. Nada si es una descarga o si ya están. Un fallo no importa: se pide al tocarla.
+     * Bloquea (red): se llama dentro de runInterruptible para que cancelar la corte.
+     */
+    internal fun preloadStart(trackUri: String, resolved: ResolvedStream) {
+        if (resolved.isOffline) return
+        val spec = specFor(DataSpec.Builder().setUri(trackUri).setLength(PRELOAD_BYTES).build(), trackUri, resolved)
+        val key = spec.key ?: return
+        if (cache.isCached(key, 0, PRELOAD_BYTES)) return
+        val writer = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http).createDataSource()
+        try {
+            CacheWriter(writer, spec, null, null).cache()
+        } catch (_: IOException) {
+            // Sin red, URL vencida o se canceló: al tocarla se pide como siempre.
+        }
     }
 
     /**
@@ -181,6 +210,12 @@ class StreamingMediaSource @Inject constructor(
         const val USER_AGENT_HEADER = "User-Agent"
         const val CONNECT_TIMEOUT_MS = 6_000
         const val READ_TIMEOUT_MS = 10_000
+
+        /**
+         * Lo que se guarda por adelantado de cada canción: 256 KB son unos 12 s de Opus a 160 kbps, de sobra para que el
+         * reproductor arranque (le bastan 150 ms) mientras pide el resto. Pocos datos aunque se precarguen varias.
+         */
+        const val PRELOAD_BYTES = 256L * 1024
         val YOUTUBE_POST_BODY = byteArrayOf(0x78, 0)
 
         fun isYouTubePlayback(url: Uri): Boolean =

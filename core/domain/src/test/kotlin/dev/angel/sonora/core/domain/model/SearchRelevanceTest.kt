@@ -31,6 +31,42 @@ class SearchRelevanceTest {
     }
 
     @Test
+    fun `artist plus song puts the original first, ahead of parodies and karaoke that name both`() {
+        // Lo que dio YouTube al buscar "daft punk get lucky" en el teléfono, en su orden.
+        val found = listOf(
+            "Daft Punk - Get Lucky (Parody)" to "Tobuscus",
+            "Get Lucky (feat. Pharrell Williams and Nile Rodgers)" to "Daft Punk",
+            "Get Lucky (Daft Punk)" to "Karolina Protsenko",
+            "Get Lucky (Originally Performed By Daft Punk) [Karaoke Version]" to "Karaoke Idols",
+        )
+        val ranked = SearchRelevance.rank(found, "daft punk get lucky", { it.first }, { it.second }).map { it.second }
+        // La parodia y el karaoke bajan aunque su título diga las dos cosas.
+        assertEquals(listOf("Daft Punk", "Karolina Protsenko", "Tobuscus", "Karaoke Idols"), ranked)
+    }
+
+    @Test
+    fun `the song can come before the artist and the last word can be half typed`() {
+        assertEquals(SearchRelevance.ARTIST_AND_TITLE, SearchRelevance.score("blinding lights the weeknd", "Blinding Lights", "The Weeknd"))
+        assertEquals(SearchRelevance.ARTIST_AND_TITLE, SearchRelevance.score("the weeknd blinding lig", "Blinding Lights", "The Weeknd"))
+        // Con un artista de varios nombres basta el que se escribió.
+        val collab = SearchRelevance.score("bruno mars die with", "Die With A Smile", "Lady Gaga, Bruno Mars")
+        assertEquals(SearchRelevance.ARTIST_AND_TITLE, collab)
+    }
+
+    @Test
+    fun `artist plus song needs both parts`() {
+        // Todo es del título: no hay parte del artista.
+        assertTrue(SearchRelevance.score("get lucky", "Get Lucky", "Daft Punk") < SearchRelevance.ARTIST_AND_TITLE)
+        // Una palabra que no está en ningún lado.
+        assertTrue(SearchRelevance.score("daft punk get happy", "Get Lucky", "Daft Punk") < SearchRelevance.ARTIST_AND_TITLE)
+        // El trozo del artista va en palabras enteras: "daf" no es "Daft".
+        assertTrue(SearchRelevance.score("daf get lucky", "Get Lucky", "Daft Punk") < SearchRelevance.ARTIST_AND_TITLE)
+        // Y es el nombre completo de un artista: "lady gaga" no es "Gaga" de "Lady Bird".
+        assertTrue(SearchRelevance.score("lady gaga", "Gaga", "Lady Bird") < SearchRelevance.ARTIST_CONTAINS)
+        assertEquals(SearchRelevance.ARTIST_AND_TITLE, SearchRelevance.score("lady gaga judas", "Judas", "Lady Gaga feat. Someone"))
+    }
+
+    @Test
     fun `ties keep the catalog order`() {
         val found = listOf("Alejandro" to "Lady Gaga", "Judas" to "Lady Gaga", "Bad Romance" to "Lady Gaga")
         assertEquals(found, SearchRelevance.rank(found, "lady gaga", { it.first }, { it.second }))

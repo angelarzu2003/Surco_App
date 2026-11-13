@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.16-exp` (versionCode 216). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.17-exp` (versionCode 217). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -454,6 +454,28 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
    No desinstalar antes. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, se compiló sin la llave: revisar el paso 2.
 6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
    descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
+
+### 2.0.17 (experimental): búsqueda "artista + canción", tiempos a la vista y audio precargado (rama `arranque-rapido`)
+
+Medido antes en el Vivo con la 2.0.16 (por fuera, con la sesión multimedia; margen ~100 ms): archivo local 108 ms;
+canciones en línea 700–1100 ms, la primera de la sesión incluida (755 ms); una de Inicio tardó más de 4 s sin saber
+por qué. Con la dirección ya resuelta casi no cambiaba: lo que quedaba era conectarse a YouTube y bajar el comienzo.
+
+- **Búsqueda** (`SearchRelevance`): nuevo nivel `ARTIST_AND_TITLE` (90). Lo escrito se parte en dos y un trozo es el
+  nombre completo de uno de los artistas (las colaboraciones se separan por `,` `&` `/` `+` `feat` `ft` `x` `with`) y el
+  otro está en el título (la última palabra puede estar a medio escribir). "daft punk get lucky" ya pone primero "Get
+  Lucky" de Daft Punk y no la parodia "Daft Punk - Get Lucky" de otro canal. `parody` y `parodia` bajan como `cover`.
+  Vale para la búsqueda en línea y la de la biblioteca (usan lo mismo).
+- **Ajustes → Diagnóstico → "Cuánto tardan en sonar"**: las últimas 10 canciones en línea con el tiempo hasta sonar, el
+  plan, si la dirección ya estaba lista, si el comienzo del audio salió del teléfono y si fue la primera del plan. Se
+  relee cada 2 s. El informe de "Reportar un problema" suma `audioEnCache`.
+- **Comienzo del audio precargado** (`AudioPreloader` en `core/domain`, `CacheAudioPreloader` en `engine/playback`):
+  Inicio, Búsqueda y la siguiente de la cola resuelven la dirección (como antes) y, **solo con Wi-Fi**, guardan los
+  primeros 256 KB del audio en la caché del reproductor con la misma clave y la misma petición (POST de YouTube) que
+  usa él (`StreamingMediaSource.preloadStart`, con `CacheWriter` de Media3). Al tocar la canción esos bytes salen del
+  teléfono. Con datos móviles solo la dirección. Un fallo no hace nada: se pide al tocarla.
+- Versión 2.0.17 (217). **Falta medir en el Vivo** con Diagnóstico abierto: comparar "audio precargado" contra "audio
+  desde la red".
 
 ### 2.0.16 (experimental): arranque más rápido y medido (rama `arranque-rapido`)
 

@@ -33,8 +33,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.CircuitState
 import dev.angel.sonora.core.domain.model.IntegrityReport
+import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.ProviderStatus
 import dev.angel.sonora.core.domain.model.SignatureState
+import dev.angel.sonora.core.domain.streaming.StartupEntry
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -54,6 +56,7 @@ import java.util.Locale
 fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltViewModel()) {
     val statuses by viewModel.statuses.collectAsStateWithLifecycle()
     val integrity by viewModel.integrity.collectAsStateWithLifecycle()
+    val startups by viewModel.startups.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -77,6 +80,7 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             integrity?.let { report -> item(key = "security") { GlassCard { SecurityCard(report) } } }
+            if (startups.isNotEmpty()) item(key = "startups") { GlassCard { StartupCard(startups) } }
             if (list.all { it.successes24h + it.failures24h == 0 }) {
                 item {
                     Text(
@@ -124,6 +128,41 @@ private fun ProviderCard(status: ProviderStatus) {
         }
     }
 }
+
+/**
+ * Cuánto tardaron en sonar las últimas canciones en línea: el tiempo total y de qué dependió (si la dirección y el
+ * comienzo del audio ya estaban listos). Sirve para ver en el propio teléfono si una lenta lo fue por YouTube o por la red.
+ */
+@Composable
+private fun StartupCard(entries: List<StartupEntry>) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(SettingsR.string.diag_startups_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(SettingsR.string.diag_startups_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        entries.take(MAX_STARTUPS_SHOWN).forEach { entry ->
+            val address = if (entry.fromCache) SettingsR.string.diag_startup_url_ready else SettingsR.string.diag_startup_url_asked
+            val audio = if (entry.audioCached) SettingsR.string.diag_startup_audio_ready else SettingsR.string.diag_startup_audio_network
+            Column {
+                Text(stringResource(SettingsR.string.diag_startup_sound, entry.soundMs), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = joinSubtitle(
+                        ProviderId.entries.firstOrNull { it.key == entry.plan }?.let { providerLabel(it) } ?: entry.plan,
+                        stringResource(address, entry.resolveMs),
+                        stringResource(audio),
+                        if (entry.cold) stringResource(SettingsR.string.diag_startup_cold) else null,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private const val MAX_STARTUPS_SHOWN = 10
 
 /** Lo que la app sabe de su propia integridad y qué apaga por eso (plan, Fase 6). */
 @Composable

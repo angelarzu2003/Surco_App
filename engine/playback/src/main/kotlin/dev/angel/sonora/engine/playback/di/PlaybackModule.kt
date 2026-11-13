@@ -9,11 +9,13 @@ import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
+import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.engine.playback.MediaControllerPlaybackController
 import dev.angel.sonora.engine.playback.cast.DlnaCastController
 import dev.angel.sonora.engine.playback.effects.VisualizerSpectrum
 import dev.angel.sonora.engine.playback.lyrics.Media3EmbeddedLyrics
 import dev.angel.sonora.engine.playback.route.AndroidAudioRouteMonitor
+import dev.angel.sonora.engine.playback.streaming.CacheAudioPreloader
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,4 +34,8 @@ abstract class PlaybackModule {
 
     @Binds
     abstract fun bindEmbeddedLyrics(impl: Media3EmbeddedLyrics): EmbeddedLyricsSource
+
+    /** Inicio, Búsqueda y la cola dejan listo el comienzo de las canciones que probablemente se toquen. */
+    @Binds
+    abstract fun bindAudioPreloader(impl: CacheAudioPreloader): AudioPreloader
 }

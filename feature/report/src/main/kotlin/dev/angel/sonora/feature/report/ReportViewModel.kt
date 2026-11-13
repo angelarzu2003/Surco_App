@@ -198,6 +198,7 @@ class ReportViewModel @Inject constructor(
                 .put("deCache", entry.fromCache)
                 .put("enFrio", entry.cold)
                 .put("sonarMs", entry.soundMs)
+                .put("audioEnCache", entry.audioCached)
         }
         return json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures)).put("arranques", JSONArray(starts)).toString(2)
     }

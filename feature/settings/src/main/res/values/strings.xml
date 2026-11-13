@@ -54,6 +54,14 @@
     <string name="diag_score">Puntaje %s</string>
     <string name="diag_last_error">Último fallo: %s</string>
     <string name="diag_empty">Aún no hay datos: reproduce algo en línea.</string>
+    <string name="diag_startups_title">Cuánto tardan en sonar</string>
+    <string name="diag_startups_hint">Las últimas canciones en línea de esta sesión, la más reciente arriba. Se borra al cerrar la app.</string>
+    <string name="diag_startup_sound">Sonó en %d ms</string>
+    <string name="diag_startup_url_ready">dirección lista (%d ms)</string>
+    <string name="diag_startup_url_asked">dirección pedida en %d ms</string>
+    <string name="diag_startup_audio_ready">audio precargado</string>
+    <string name="diag_startup_audio_network">audio desde la red</string>
+    <string name="diag_startup_cold">primera del plan</string>
     <string name="settings_offline_mode">Solo descargadas</string>
     <string name="settings_offline_mode_desc">No usa datos para escuchar en línea; lo demás se atenúa</string>
     <string name="settings_audio_quality">Calidad de audio</string>
