@@ -138,14 +138,14 @@ class HomeViewModel @Inject constructor(
 
     /**
      * Deja listas por adelantado las primeras canciones en línea de cada sección (y del estado de ánimo elegido): al
-     * tocarlas suenan casi al instante. Primero las de "Selecciones rápidas", que es lo de arriba y lo que más se toca
-     * (en el teléfono, sin ellas en la lista una de esa sección tardaba 600–1000 ms y una precargada ~100 ms). Pocas y una
-     * sola vez cada una, para no gastar datos ni pedirle de más a YouTube.
+     * tocarlas suenan casi al instante. Primero la primera columna de "Selecciones rápidas" (con internet es el mix "Para
+     * ti", lo de arriba y lo que más se toca: en el teléfono, de esa columna sonaban en ~150 ms las 2 que se precargaban y
+     * en ~1150 ms las otras 2). Pocas y una sola vez cada una, para no gastar datos ni pedirle de más a YouTube.
      */
     private fun prefetchFirst(state: HomeUiState) {
         val recs = state.recommendations
-        val mixes = listOfNotNull(state.mood?.mix, recs.forYou, recs.similarTo, recs.discoveries) + recs.clusterMixes
-        val quick = state.quickPicks.filter { it.isRemote }.take(PREFETCH_QUICK_PICKS)
+        val quick = recs.forYou?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_QUICK_PICKS)
+        val mixes = listOfNotNull(state.mood?.mix, recs.similarTo, recs.discoveries) + recs.clusterMixes
         val pending = (quick + mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) })
             .mapNotNull { RemoteTrack.parseUri(it.uri) }
             .distinct()
@@ -194,7 +194,7 @@ class HomeViewModel @Inject constructor(
         /** Primeras canciones de cada sección que se dejan listas, y cuántas como máximo cada vez que cambia Inicio. */
         const val PREFETCH_PER_SECTION = 2
 
-        /** Las filas de "Selecciones rápidas" que se ven sin desplazar. */
+        /** La primera columna de "Selecciones rápidas" (el mix "Para ti"): las 4 que se ven sin deslizar. */
         const val PREFETCH_QUICK_PICKS = 4
         const val PREFETCH_MAX = 10
     }

@@ -76,7 +76,9 @@ internal class StreamRecovery(
     fun prefetchFromCurrent() {
         val start = player.currentMediaItemIndex.takeIf { it >= 0 } ?: return
         val end = (start + resilienceConfig.prefetchAhead).coerceAtMost(player.mediaItemCount - 1)
-        val upcoming = (start..end).mapNotNull { player.getMediaItemAt(it).remoteKey() }
+        // Desde la siguiente: la actual ya la pide el reproductor. Pedirla aquí también la hacía esperar a esta petición
+        // (una sola a la vez por canción) y Diagnóstico la marcaba "dirección lista" aunque se estuviera pidiendo.
+        val upcoming = (start + 1..end).mapNotNull { player.getMediaItemAt(it).remoteKey() }
         if (upcoming.isEmpty()) return
         // La siguiente queda lista también en audio: "Siguiente" suena enseguida. Las demás, solo con su dirección.
         val next = (start + 1).takeIf { it < player.mediaItemCount }?.let { player.getMediaItemAt(it).remoteKey() }

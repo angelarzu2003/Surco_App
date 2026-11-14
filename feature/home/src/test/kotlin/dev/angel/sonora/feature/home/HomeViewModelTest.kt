@@ -51,32 +51,31 @@ class HomeViewModelTest {
 
         viewModel.uiState.test {
             expectMostRecentItem()
-            // Las del teléfono no se piden; la 2 sale en las dos secciones y se pide una vez.
-            assertEquals(listOf("v1", "v2", "v3"), resolver.preloaded.flatten().map { it.second })
+            // Las del teléfono no se piden; las de "Para ti" van primero y las repetidas se piden una vez.
+            assertEquals(listOf("v1", "v2", "v3", "v4"), resolver.preloaded.flatten().map { it.second })
             recommender.home.value = recommender.home.value.copy(provisional = false)
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(3, resolver.preloaded.flatten().size)
+        assertEquals(4, resolver.preloaded.flatten().size)
     }
 
     @Test
-    fun `the first quick picks are preloaded before the other sections`() = runTest {
-        val online = (1L..6L).map {
-            testTrack(it).copy(source = TrackSource.YOUTUBE, uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "q$it"))
-        }
-        library.tracks.value = online
-        library.mostPlayed.value = online
-        val other = testTrack(20).copy(source = TrackSource.YOUTUBE, uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "m1"))
+    fun `the first column of quick picks (for you) is preloaded before the other sections`() = runTest {
+        fun online(id: String, n: Long) =
+            testTrack(n).copy(source = TrackSource.YOUTUBE, uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, id))
+        fun mix(kind: MixKind, tracks: List<Track>) =
+            Mix(kind.name, kind, "", tracks.map { Recommendation(it, RecommendationReason.Session, 1f) })
+        val forYou = (1L..6L).map { online("q$it", it) }
         recommender.home.value = HomeRecommendations(
-            forYou = Mix("forYou", MixKind.FOR_YOU, "", listOf(Recommendation(other, RecommendationReason.Session, 1f))),
+            forYou = mix(MixKind.FOR_YOU, forYou),
+            discoveries = mix(MixKind.DISCOVERIES, listOf(online("d1", 20), online("d2", 21), online("d3", 22))),
         )
 
         viewModel.uiState.test {
-            val state = expectMostRecentItem()
-            val quick = state.quickPicks.take(4).map { RemoteTrack.parseUri(it.uri)?.second }
+            expectMostRecentItem()
             val asked = resolver.preloaded.flatten().map { it.second }
-            assertEquals("las 4 de arriba primero", quick, asked.take(4))
-            assertTrue("y después las demás secciones", "m1" in asked)
+            // Las 4 que se ven de "Selecciones rápidas" y después 2 de cada sección.
+            assertEquals(listOf("q1", "q2", "q3", "q4", "d1", "d2"), asked)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.19-exp` (versionCode 219). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.20-exp` (versionCode 220). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -454,6 +454,20 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
    No desinstalar antes. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, se compiló sin la llave: revisar el paso 2.
 6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
    descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
+
+### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
+
+Medido en el Vivo con la 2.0.19: de las 4 de "Selecciones rápidas", otra vez la 1.ª y la 2.ª en 125–175 ms (todo
+precargado) y la 3.ª y la 4.ª en ~1150 ms (audio desde la red y ~470 ms de "dirección lista"), con canciones distintas
+a las de la 2.0.18. **Causa real:** con internet, "Selecciones rápidas" es el mix "Para ti" (`HomeScreen`, `forYou`),
+del que solo se precargaban 2; la 2.0.18 precargaba `quickPicks`, que solo se muestra sin internet. Y la "dirección
+lista" lenta no era la base ni las descargas (las hipótesis de la 2.0.18 y la 2.0.19, que se quedan porque no estorban):
+al tocar, `StreamRecovery` pedía también la dirección de la canción actual y el reproductor esperaba esa petición.
+
+- `HomeViewModel.prefetchFirst`: primero las 4 primeras de "Para ti" (la columna que se ve) y luego 2 por sección.
+- `StreamRecovery.prefetchFromCurrent`: desde la siguiente; la actual la pide el reproductor. Diagnóstico ya no la marca
+  "lista" cuando se estaba pidiendo.
+- **Falta medir en el Vivo.**
 
 ### 2.0.19 (experimental): el camino rápido solo mira descargas terminadas (rama `arranque-rapido`)
 
