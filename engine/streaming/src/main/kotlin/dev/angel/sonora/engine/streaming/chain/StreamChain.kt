@@ -23,6 +23,7 @@ import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
@@ -87,11 +88,32 @@ class StreamChain @Inject constructor(
     /** Planes que ya se intentaron preparar en este proceso: se hace una sola vez, salga bien o mal. */
     private val prepared: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
 
+    /**
+     * Las canciones que tienen descarga (en cualquier estado), al día con la base. null hasta su primer dato: mientras
+     * tanto no hay camino rápido en [resolve] y todo va por el de siempre, que mira la base. Se empieza a vigilar con la
+     * primera canción que se pide, no al crear la cadena: así abrir la app no abre la base antes de tiempo.
+     */
+    @Volatile private var withDownload: Set<String>? = null
+    private val watchingDownloads = AtomicBoolean(false)
+
+    private fun watchDownloads() {
+        if (!watchingDownloads.compareAndSet(false, true)) return
+        scope.launch { downloads.observeAll().collect { list -> withDownload = list.mapTo(HashSet()) { it.track.uri } } }
+    }
+
     override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream {
         val key = key(source, sourceId)
         val startedAt = clock.nowMs()
         // Quién estaba ya caliente antes de preguntar: si el plan que responde no lo estaba, fue un arranque en frío.
         val warmBefore = warm.toSet()
+        watchDownloads()
+        // Camino rápido: la dirección ya está resuelta y la canción no tiene descarga (que mandaría sobre la dirección).
+        // Sin la base ni el bloqueo: en el teléfono, al cambiar de canción, consultar la base (mientras se guardan el
+        // historial y las recomendaciones) y esperar el bloqueo sumaban 200–350 ms a una dirección ya lista.
+        readyAddress(source, sourceId)?.let { ready ->
+            startup.resolved(source, sourceId, StartupResolution(ready.provider, clock.nowMs() - startedAt, fromCache = true, cold = false))
+            return ResolvedStream(ready).also { served[key] = it }
+        }
         // Una sola resolución a la vez por canción: la precarga y el reproductor no se pisan.
         return locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)].withLock {
             val track = remoteTracks.get(source, sourceId)
@@ -225,6 +247,13 @@ class StreamChain @Inject constructor(
                 // Sin red o YouTube cambió: no pasa nada, la canción lo intentará por su cuenta.
             }
         }
+    }
+
+    /** La dirección fresca de la caché, solo si se sabe que la canción no tiene descarga. */
+    private fun readyAddress(source: TrackSource, sourceId: String): StreamCandidate? {
+        val downloaded = withDownload ?: return null
+        if (RemoteTrack.remoteUri(source, sourceId) in downloaded) return null
+        return urlCache[key(source, sourceId)]?.takeIf { isFresh(it) }
     }
 
     private suspend fun offline(track: Track?): ResolvedStream? {

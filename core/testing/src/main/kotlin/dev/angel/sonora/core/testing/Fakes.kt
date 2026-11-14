@@ -347,7 +347,10 @@ class FakeDownloadStore : DownloadStore {
     val files = mutableMapOf<TrackId, DownloadedFile>()
     val states = MutableStateFlow<Map<TrackId, DownloadState>>(emptyMap())
 
-    override fun observeAll(): Flow<List<Download>> = flowOf(emptyList())
+    /** Lo que devuelve [observeAll]; las pruebas lo cambian para simular descargas. */
+    val all = MutableStateFlow<List<Download>>(emptyList())
+
+    override fun observeAll(): Flow<List<Download>> = all
     override fun observe(id: TrackId): Flow<Download?> = flowOf(null)
     override suspend fun get(id: TrackId): Download? = null
     override suspend fun file(id: TrackId): DownloadedFile? = files[id]

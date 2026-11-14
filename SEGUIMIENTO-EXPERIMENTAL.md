@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.17-exp` (versionCode 217). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.18-exp` (versionCode 218). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -454,6 +454,23 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
    No desinstalar antes. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, se compiló sin la llave: revisar el paso 2.
 6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
    descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
+
+### 2.0.18 (experimental): la precarga cubre lo que se toca (rama `arranque-rapido`)
+
+Medido en el Vivo con la 2.0.17 y Wi-Fi, leyendo Diagnóstico: con dirección y audio precargados una canción en línea
+sonó en **49–101 ms** (un archivo local: 108 ms); sin el audio precargado, 630–980 ms. Tres huecos y su arreglo:
+
+- **Inicio** (`HomeViewModel.prefetchFirst`): "Selecciones rápidas", la sección de arriba, no se precargaba. Ahora van
+  primero sus 4 filas visibles y luego 2 por sección, hasta 10 (con Wi-Fi, ~2,5 MB una vez por canción).
+- **Búsqueda** (`SearchViewModel`): solo se precargaba la primera fuente que contestaba (casi siempre Audius) aunque
+  arriba quedara YouTube. Ahora también la que pasa arriba después, como mucho 2 fuentes por texto.
+- **Dirección "lista" que tardaba 200–350 ms al cambiar de canción** (`StreamChain.resolve`): antes de usar la dirección
+  guardada se consultaba la base cifrada (la canción y su descarga) y se esperaba el bloqueo, justo cuando se escriben el
+  historial y las recomendaciones. Ahora, si la dirección está fresca y la canción no tiene descarga, se usa sin pasar por
+  la base. La lista de descargas se vigila en memoria desde la primera canción pedida (no al crear la cadena: en las
+  pruebas de `:app` eso abría la base sin SQLCipher y rompía `CrashReportsTest`). Con descarga, el camino de siempre.
+- Pruebas nuevas: 3 en `StreamChainTest`, 1 en `SearchViewModelTest`, 1 en `HomeViewModelTest`. 613 pruebas, los 7
+  fallos de siempre en Windows. **Falta medir en el Vivo.**
 
 ### 2.0.17 (experimental): búsqueda "artista + canción", tiempos a la vista y audio precargado (rama `arranque-rapido`)
 

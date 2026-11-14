@@ -21,6 +21,7 @@ import dev.angel.sonora.core.testing.testTrack
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -56,6 +57,28 @@ class HomeViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(3, resolver.preloaded.flatten().size)
+    }
+
+    @Test
+    fun `the first quick picks are preloaded before the other sections`() = runTest {
+        val online = (1L..6L).map {
+            testTrack(it).copy(source = TrackSource.YOUTUBE, uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "q$it"))
+        }
+        library.tracks.value = online
+        library.mostPlayed.value = online
+        val other = testTrack(20).copy(source = TrackSource.YOUTUBE, uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "m1"))
+        recommender.home.value = HomeRecommendations(
+            forYou = Mix("forYou", MixKind.FOR_YOU, "", listOf(Recommendation(other, RecommendationReason.Session, 1f))),
+        )
+
+        viewModel.uiState.test {
+            val state = expectMostRecentItem()
+            val quick = state.quickPicks.take(4).map { RemoteTrack.parseUri(it.uri)?.second }
+            val asked = resolver.preloaded.flatten().map { it.second }
+            assertEquals("las 4 de arriba primero", quick, asked.take(4))
+            assertTrue("y después las demás secciones", "m1" in asked)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

@@ -228,6 +228,32 @@ class SearchViewModelTest {
         }
 
     @Test
+    fun `a better source that arrives later and goes on top also gets its songs preloaded`() = runTest(main.dispatcher) {
+        val audius = (1..4).map { audiusTrack("a$it", "Luz $it") }
+        val youtube = (1..4).map { RemoteTrack(TrackSource.YOUTUBE, "y$it", "Luz $it", "Faros", durationMs = 180_000) }
+        val gate = CompletableDeferred<Unit>()
+        // Audius contesta primero; YouTube llega después con mejores resultados y queda arriba.
+        val slow = slowCatalog(
+            first = OnlineSearchResults("luz", mapOf(TrackSource.AUDIUS to audius)),
+            last = OnlineSearchResults("luz", mapOf(TrackSource.YOUTUBE to youtube, TrackSource.AUDIUS to audius)),
+            gate = gate,
+        )
+        val preloader = FakeAudioPreloader()
+        val viewModel = SearchViewModel(SavedStateHandle(), library, slow, FakeOnlineBrowser(), history, preloader)
+        val collector = launch { viewModel.online.collect {} }
+
+        viewModel.onQueryChange("luz")
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("a1", "a2", "a3"), preloader.preloaded.first().map { it.second })
+        assertEquals(listOf("y1", "y2", "y3"), preloader.preloaded.last().map { it.second })
+        assertEquals(2, preloader.preloaded.size)
+        collector.cancel()
+    }
+
+    @Test
     fun `an empty partial does not use up the prefetch, the first one with songs does`() = runTest(main.dispatcher) {
         val gate = CompletableDeferred<Unit>()
         val songs = listOf(audiusTrack("a1", "Luz 1"))

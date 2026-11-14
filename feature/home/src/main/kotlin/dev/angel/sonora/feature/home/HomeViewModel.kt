@@ -137,14 +137,16 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Pide por adelantado la URL de las primeras canciones en línea de cada sección (y del estado de ánimo elegido):
-     * al tocarlas, el reproductor ya no espera a YouTube y empieza a sonar en menos de un segundo. Pocas y una sola
-     * vez cada una, para no gastar datos ni pedirle de más a YouTube.
+     * Deja listas por adelantado las primeras canciones en línea de cada sección (y del estado de ánimo elegido): al
+     * tocarlas suenan casi al instante. Primero las de "Selecciones rápidas", que es lo de arriba y lo que más se toca
+     * (en el teléfono, sin ellas en la lista una de esa sección tardaba 600–1000 ms y una precargada ~100 ms). Pocas y una
+     * sola vez cada una, para no gastar datos ni pedirle de más a YouTube.
      */
     private fun prefetchFirst(state: HomeUiState) {
         val recs = state.recommendations
         val mixes = listOfNotNull(state.mood?.mix, recs.forYou, recs.similarTo, recs.discoveries) + recs.clusterMixes
-        val pending = mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) }
+        val quick = state.quickPicks.filter { it.isRemote }.take(PREFETCH_QUICK_PICKS)
+        val pending = (quick + mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) })
             .mapNotNull { RemoteTrack.parseUri(it.uri) }
             .distinct()
             .filter { (source, id) -> "${source.key}:$id" !in prefetched }
@@ -191,6 +193,9 @@ class HomeViewModel @Inject constructor(
 
         /** Primeras canciones de cada sección que se dejan listas, y cuántas como máximo cada vez que cambia Inicio. */
         const val PREFETCH_PER_SECTION = 2
-        const val PREFETCH_MAX = 8
+
+        /** Las filas de "Selecciones rápidas" que se ven sin desplazar. */
+        const val PREFETCH_QUICK_PICKS = 4
+        const val PREFETCH_MAX = 10
     }
 }

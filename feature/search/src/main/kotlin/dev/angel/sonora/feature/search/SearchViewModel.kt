@@ -83,7 +83,7 @@ class SearchViewModel @Inject constructor(
                 val artists = async { orEmpty { browser.artists(trimmed) } }
                 // Cada fuente aparece en cuanto responde; "cargando" sigue hasta que contesta la última.
                 var last = OnlineSearchResults(text, emptyMap())
-                var prefetching = false
+                val preloadedSources = HashSet<TrackSource>()
                 try {
                     catalog.searchProgressive(trimmed).collect { partial ->
                         last =
@@ -94,14 +94,14 @@ class SearchViewModel @Inject constructor(
                                 },
                             )
                         emit(OnlineState(query = text, loading = true, results = last))
-                        // Con lo primero que traiga canciones, sin esperar a la fuente más lenta; una vez por texto. Va
-                        // dentro de este bloque: si se escribe otra cosa, transformLatest lo cancela junto con la búsqueda.
-                        if (!prefetching) {
-                            val top = prefetchTargets(last)
-                            if (top.isNotEmpty()) {
-                                prefetching = true
-                                launch { prefetch(top) }
-                            }
+                        // La fuente que va arriba recibe la precarga en cuanto aparece, sin esperar a la más lenta. Si
+                        // después llega otra con mejores resultados (YouTube suele contestar después de Audius) y pasa
+                        // arriba, también la suya: es la que se toca. Va dentro de este bloque: si se escribe otra cosa,
+                        // transformLatest la cancela junto con la búsqueda.
+                        val leader = leadingSongs(last)
+                        if (leader != null && leader.first !in preloadedSources && preloadedSources.size < MAX_PRELOADED_SOURCES) {
+                            preloadedSources += leader.first
+                            launch { prefetch(leader.second) }
                         }
                     }
                 } catch (e: CancellationException) {
@@ -157,9 +157,14 @@ class SearchViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    /** Las primeras canciones de la primera fuente que trajo alguna: lo que más probablemente se toque. */
-    private fun prefetchTargets(results: OnlineSearchResults): List<Pair<TrackSource, String>> =
-        results.bySource.values.firstOrNull { it.isNotEmpty() }.orEmpty().take(PREFETCH_TOP).map { it.source to it.sourceId }
+    /**
+     * La fuente que va arriba (las fuentes llegan ordenadas por su mejor resultado) y sus primeras canciones: lo que más
+     * probablemente se toque. null si ninguna trajo canciones.
+     */
+    private fun leadingSongs(results: OnlineSearchResults): Pair<TrackSource, List<Pair<TrackSource, String>>>? =
+        results.bySource.entries.firstOrNull { it.value.isNotEmpty() }?.let { (source, tracks) ->
+            source to tracks.take(PREFETCH_TOP).map { it.source to it.sourceId }
+        }
 
     /**
      * Las primeras canciones en línea se resuelven por adelantado (URL lista en caché): al tocarlas, el
@@ -231,6 +236,9 @@ class SearchViewModel @Inject constructor(
         const val DEBOUNCE_MS = 80L
         const val ONLINE_DEBOUNCE_MS = 280L
         const val PREFETCH_TOP = 3
+
+        /** Como mucho la primera fuente que contesta y la que quede arriba al final: pocos datos aunque cambie el orden. */
+        const val MAX_PRELOADED_SOURCES = 2
         const val MIN_ONLINE_QUERY = 2
         const val SUGGEST_DEBOUNCE_MS = 120L
         const val MAX_PAST_SUGGESTIONS = 3

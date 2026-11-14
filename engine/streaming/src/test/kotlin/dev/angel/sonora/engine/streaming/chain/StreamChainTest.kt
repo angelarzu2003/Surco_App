@@ -2,13 +2,18 @@ package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.streaming.StartupResolution
 import dev.angel.sonora.core.testing.FakeDeviceIntegrity
@@ -24,8 +29,13 @@ import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +43,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StreamChainTest {
 
     private var now = 1_000_000L
@@ -67,11 +78,15 @@ class StreamChainTest {
 
     private val song = RemoteTrack(TrackSource.YOUTUBE, "dQw4w9WgXcQ", "Luz de neón", "Faros", durationMs = 200_000)
 
-    private fun TestScope.chain(policy: SourcePolicySource = OpenSourcePolicy) = StreamChain(
+    private fun TestScope.chain(
+        policy: SourcePolicySource = OpenSourcePolicy,
+        tracks: RemoteTrackRepository = remoteTracks,
+        store: DownloadStore = downloads,
+    ) = StreamChain(
         providers = setOf(newPipe, ytDlp, piped, audius),
         settings = CurrentSettings(settings, integrity),
-        remoteTracks = remoteTracks,
-        downloads = downloads,
+        remoteTracks = tracks,
+        downloads = store,
         library = library,
         health = health,
         config = config,
@@ -358,6 +373,63 @@ class StreamChainTest {
 
         assertEquals(listOf(true, false), startup.resolutions.map { it.second.cold })
         assertEquals(listOf(false, false), startup.resolutions.map { it.second.fromCache })
+    }
+
+    @Test
+    fun `a ready address is served without looking at the database again`() = runTest {
+        val gets = countingTracks()
+        saveSong()
+        val chain = chain(tracks = gets)
+        chain.resolve(song.source, song.sourceId)
+        // La primera canción empieza a vigilar las descargas; aquí llega la lista (vacía).
+        runCurrent()
+        val afterFirst = gets.calls
+
+        val again = chain.resolve(song.source, song.sourceId)
+        assertEquals(ProviderId.NEWPIPE, again.candidate.provider)
+        assertEquals("la segunda vez no consulta la base", afterFirst, gets.calls)
+        assertEquals(listOf(false, true), startup.resolutions.map { it.second.fromCache })
+    }
+
+    @Test
+    fun `a song with a download still goes the long way so the file wins over the address`() = runTest {
+        val track = saveSong()
+        val chain = chain()
+        chain.resolve(song.source, song.sourceId)
+        runCurrent()
+        // Se descargó después de tener la dirección.
+        val file = File.createTempFile("sonora", ".webm").apply { deleteOnExit() }
+        downloads.files[track.id] = DownloadedFile(file.absolutePath, "audio/webm", file.length(), 160, 48_000, null)
+        downloads.all.value = listOf(Download(track, DownloadState.DONE, file.length(), file.length(), ProviderId.NEWPIPE, 0L))
+        runCurrent()
+
+        assertTrue(chain.resolve(song.source, song.sourceId).isOffline)
+    }
+
+    @Test
+    fun `before the download list is known there is no shortcut`() = runTest {
+        val gets = countingTracks()
+        saveSong()
+        // La lista de descargas nunca llega (la base aún no contestó).
+        val silent = object : DownloadStore by downloads {
+            override fun observeAll(): Flow<List<Download>> = flow { awaitCancellation() }
+        }
+        val chain = chain(tracks = gets, store = silent)
+        chain.resolve(song.source, song.sourceId)
+        runCurrent()
+        val afterFirst = gets.calls
+        chain.resolve(song.source, song.sourceId)
+        assertEquals(afterFirst + 1, gets.calls)
+    }
+
+    /** Las canciones guardadas, contando cuántas veces se consultan. */
+    private fun countingTracks() = object : RemoteTrackRepository by remoteTracks {
+        var calls = 0
+
+        override suspend fun get(source: TrackSource, sourceId: String): Track? {
+            calls++
+            return remoteTracks.get(source, sourceId)
+        }
     }
 
     @Test
