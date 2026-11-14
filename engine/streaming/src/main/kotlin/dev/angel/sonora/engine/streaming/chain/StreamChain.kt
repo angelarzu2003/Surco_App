@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.CandidateSelector
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.ResolvedStream
@@ -89,7 +90,9 @@ class StreamChain @Inject constructor(
     private val prepared: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
 
     /**
-     * Las canciones que tienen descarga (en cualquier estado), al día con la base. null hasta su primer dato: mientras
+     * Las canciones con descarga terminada (solo esas tienen archivo: una en cola o fallida suena igual por la red), al
+     * día con la base. En el teléfono, mirar todos los estados mandaba al camino lento canciones con una descarga en cola
+     * y les sumaba ~300 ms. null hasta su primer dato: mientras
      * tanto no hay camino rápido en [resolve] y todo va por el de siempre, que mira la base. Se empieza a vigilar con la
      * primera canción que se pide, no al crear la cadena: así abrir la app no abre la base antes de tiempo.
      */
@@ -98,7 +101,11 @@ class StreamChain @Inject constructor(
 
     private fun watchDownloads() {
         if (!watchingDownloads.compareAndSet(false, true)) return
-        scope.launch { downloads.observeAll().collect { list -> withDownload = list.mapTo(HashSet()) { it.track.uri } } }
+        scope.launch {
+            downloads.observeAll().collect { list ->
+                withDownload = list.filter { it.state == DownloadState.DONE }.mapTo(HashSet()) { it.track.uri }
+            }
+        }
     }
 
     override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream {

@@ -407,6 +407,23 @@ class StreamChainTest {
     }
 
     @Test
+    fun `a download that is only queued or failed does not stop the shortcut`() = runTest {
+        val gets = countingTracks()
+        val track = saveSong()
+        val chain = chain(tracks = gets)
+        chain.resolve(song.source, song.sourceId)
+        downloads.all.value = listOf(
+            Download(track, DownloadState.QUEUED, 0L, null, null, 0L),
+            Download(track.copy(uri = "sonora://youtube/otra"), DownloadState.FAILED, 0L, null, null, 0L),
+        )
+        runCurrent()
+        val afterFirst = gets.calls
+
+        chain.resolve(song.source, song.sourceId)
+        assertEquals("sin archivo, la dirección guardada sirve igual", afterFirst, gets.calls)
+    }
+
+    @Test
     fun `before the download list is known there is no shortcut`() = runTest {
         val gets = countingTracks()
         saveSong()
