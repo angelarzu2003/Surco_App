@@ -282,6 +282,13 @@ private fun MarkableShot(shot: android.net.Uri, marks: List<Offset>, onMark: (Of
 /** Paso 4: contarlo (opcional), qué datos van y Enviar. */
 @Composable
 private fun DetailsStep(state: ReportUiState, viewModel: ReportViewModel, onSend: () -> Unit) {
+    if (state.crash != null) {
+        Text(
+            stringResource(ReportR.string.report_crash_attached),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     Question(stringResource(ReportR.string.report_details_question))
     SonoraTextField(
         value = state.description,

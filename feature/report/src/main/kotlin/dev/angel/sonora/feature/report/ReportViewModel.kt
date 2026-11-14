@@ -10,12 +10,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.repository.CrashLog
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
+import dev.angel.sonora.core.ui.R as CoreR
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +42,8 @@ data class ReportUiState(
     val marks: List<Offset> = emptyList(),
     val description: String = "",
     val includeTechnical: Boolean = true,
+    /** El reporte del último cierre inesperado: se adjunta al correo y, al mandarlo, se borra del teléfono. */
+    val crash: String? = null,
 )
 
 /**
@@ -58,6 +62,7 @@ class ReportViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val problems: ProblemLog,
     private val startups: StartupLog,
+    private val crashes: CrashLog,
 ) : ViewModel() {
 
     private val trail = ReportTrail.recent()
@@ -66,6 +71,11 @@ class ReportViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { _state.update { it.copy(song = currentSong()) } }
+        // Se llega desde el aviso de cierre (o había uno sin mandar): ya se sabe qué pasó, se pasa a contarlo.
+        viewModelScope.launch {
+            val crash = crashes.pending() ?: return@launch
+            _state.update { it.copy(crash = crash, kind = ReportKind.CRASH, step = ReportStep.DETAILS) }
+        }
     }
 
     private fun initialState(): ReportUiState {
@@ -122,7 +132,9 @@ class ReportViewModel @Inject constructor(
         )
         val diagnostics = if (state.includeTechnical) diagnostics(draft) else JSONObject().put("codigo", code).toString(2)
         val body = ReportText.body(draft, names.labels)
-        return ReportMail(code, ReportText.subject(draft), body, diagnostics, state.screenshot, state.marks)
+        // El cierre ya va en el correo: no se vuelve a ofrecer.
+        if (state.crash != null) crashes.discard()
+        return ReportMail(code, ReportText.subject(draft), body, diagnostics, state.screenshot, state.marks, state.crash)
     }
 
     private suspend fun currentSong(): ReportSong? {
@@ -189,18 +201,30 @@ class ReportViewModel @Inject constructor(
         val failures = problems.recent().map { entry ->
             JSONObject().put("donde", entry.where).put("error", entry.error).put("haceSeg", (now - entry.atMs) / MS_PER_S)
         }
-        // Cuánto tardó en sonar cada canción en línea (solo números, sin títulos), para comparar el arranque.
-        val starts = startups.recent().map { entry ->
-            JSONObject()
-                .put("fuente", entry.source)
-                .put("plan", entry.plan)
-                .put("resolverMs", entry.resolveMs)
-                .put("deCache", entry.fromCache)
-                .put("enFrio", entry.cold)
-                .put("sonarMs", entry.soundMs)
-                .put("audioEnCache", entry.audioCached)
-        }
-        return json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures)).put("arranques", JSONArray(starts)).toString(2)
+        json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures))
+        startTimes()?.let { json.put("arranques", it) }
+        return json.toString(2)
+    }
+
+    /**
+     * Cuánto tardó en sonar cada canción en línea (solo números, sin títulos). Herramienta de prueba: solo en la versión
+     * experimental; en la estable, null (no va en el reporte).
+     */
+    private suspend fun startTimes(): JSONArray? {
+        if (!context.resources.getBoolean(CoreR.bool.show_test_tools)) return null
+        val entries = startups.recent().takeIf { it.isNotEmpty() } ?: return null
+        return JSONArray(
+            entries.map { entry ->
+                JSONObject()
+                    .put("fuente", entry.source)
+                    .put("plan", entry.plan)
+                    .put("resolverMs", entry.resolveMs)
+                    .put("deCache", entry.fromCache)
+                    .put("enFrio", entry.cold)
+                    .put("sonarMs", entry.soundMs)
+                    .put("audioEnCache", entry.audioCached)
+            },
+        )
     }
 
     private fun appVersion(): String =

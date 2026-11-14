@@ -1,7 +1,6 @@
 package dev.angel.sonora.crash
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import dev.angel.sonora.BuildConfig
 import java.io.File
@@ -13,7 +12,8 @@ import java.util.Locale
 
 /**
  * Cierres inesperados, sin servicios de terceros: si la app se cae, se guarda el error en el teléfono y, al volver a
- * abrirla, se ofrece compartirlo (por WhatsApp, correo…) con quien la mantiene. No se envía nada solo.
+ * abrirla, se ofrece mandarlo a soporte con "Reportar un problema" (por correo, con lo que se cuente). No se envía nada
+ * solo.
  * Solo errores de Kotlin/Java: si se cae el motor nativo, Android no da oportunidad de guardarlo.
  */
 object CrashReports {
@@ -35,14 +35,6 @@ object CrashReports {
     fun discard(context: Context) {
         File(context.filesDir, FILE).delete()
     }
-
-    fun shareIntent(report: String): Intent = Intent.createChooser(
-        Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Surco ${BuildConfig.VERSION_NAME}: cierre inesperado")
-            .putExtra(Intent.EXTRA_TEXT, report),
-        null,
-    )
 
     /** Versión, teléfono y error: lo necesario para encontrar el fallo, sin canciones, listas ni nada personal. */
     internal fun format(thread: String, error: Throwable, at: Date = Date()): String {

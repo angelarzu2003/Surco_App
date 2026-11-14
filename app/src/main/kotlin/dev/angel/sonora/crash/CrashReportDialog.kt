@@ -1,6 +1,5 @@
 package dev.angel.sonora.crash
 
-import android.content.Intent
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,14 +15,17 @@ import dev.angel.sonora.core.ui.component.SonoraDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Al abrir tras un cierre inesperado: compartir el reporte o descartarlo. Se pregunta una sola vez por cierre. */
+/**
+ * Al abrir tras un cierre inesperado: avisar a soporte (abre "Reportar un problema" con el cierre adjunto, que se borra
+ * al mandarlo) o descartarlo. Se pregunta una sola vez por cierre.
+ */
 @Composable
-fun CrashReportDialog() {
+fun CrashReportDialog(onReport: () -> Unit) {
     val context = LocalContext.current
     var report by remember { mutableStateOf<String?>(null) }
     // Se lee del disco fuera del hilo principal: el primer cuadro de la app no espera a este archivo.
     LaunchedEffect(Unit) { report = withContext(Dispatchers.IO) { CrashReports.pending(context) } }
-    val shown = report ?: return
+    report ?: return
     val close = {
         CrashReports.discard(context)
         report = null
@@ -34,8 +36,9 @@ fun CrashReportDialog() {
         text = { Text(stringResource(R.string.crash_message)) },
         confirmButton = {
             TextButton(onClick = {
-                context.startActivity(CrashReports.shareIntent(shown).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                close()
+                // No se borra aquí: lo borra el reporte cuando lo manda (si se sale sin mandarlo, se ofrece otra vez).
+                report = null
+                onReport()
             }) { Text(stringResource(R.string.crash_share)) }
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.crash_discard)) } },

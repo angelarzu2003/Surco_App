@@ -7,4 +7,6 @@
     <!-- El widget también: con el mismo nombre que el de la estable, en la lista de widgets parecía que no había. -->
     <string name="widget_name">Surco Exp</string>
     <color name="ic_launcher_background">#141414</color>
+    <!-- Tiempos de arranque en Diagnóstico y en el reporte: solo para probar aquí, la estable no los muestra. -->
+    <bool name="show_test_tools">true</bool>
 </resources>

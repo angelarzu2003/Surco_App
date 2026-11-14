@@ -30,6 +30,7 @@
     <string name="report_next">Next</string>
     <string name="report_details_question">Anything else we should know?</string>
     <string name="report_details_hint">For example: what you tapped before and what you expected to happen (optional)</string>
+    <string name="report_crash_attached">What the app recorded when it closed is attached. Tell us what you were doing.</string>
     <string name="report_technical">Include technical details</string>
     <string name="report_technical_desc">Version, phone, the last screens and how the music was doing. It helps find the problem.</string>
     <string name="report_privacy">Your email app opens with everything ready; nothing is sent until you tap Send there. Your passwords and keys are never included.</string>

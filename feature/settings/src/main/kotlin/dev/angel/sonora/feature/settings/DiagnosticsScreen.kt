@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -57,6 +58,8 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
     val statuses by viewModel.statuses.collectAsStateWithLifecycle()
     val integrity by viewModel.integrity.collectAsStateWithLifecycle()
     val startups by viewModel.startups.collectAsStateWithLifecycle()
+    // Herramienta de prueba: solo en la versión experimental.
+    val showStartups = booleanResource(R.bool.show_test_tools)
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -80,7 +83,7 @@ fun DiagnosticsRoute(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltV
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             integrity?.let { report -> item(key = "security") { GlassCard { SecurityCard(report) } } }
-            if (startups.isNotEmpty()) item(key = "startups") { GlassCard { StartupCard(startups) } }
+            if (showStartups && startups.isNotEmpty()) item(key = "startups") { GlassCard { StartupCard(startups) } }
             if (list.all { it.successes24h + it.failures24h == 0 }) {
                 item {
                     Text(

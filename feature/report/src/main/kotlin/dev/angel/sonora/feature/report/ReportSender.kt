@@ -20,6 +20,8 @@ internal data class ReportMail(
     val diagnostics: String,
     val screenshot: Uri?,
     val marks: List<Offset>,
+    /** El reporte del último cierre inesperado (va como archivo aparte). */
+    val crash: String? = null,
 )
 
 /**
@@ -40,6 +42,7 @@ internal object ReportSender {
         folder.listFiles()?.forEach { it.delete() }
         val files = buildList {
             add(File(folder, "diagnostico-${mail.code}.json").apply { writeText(mail.diagnostics) })
+            mail.crash?.let { add(File(folder, "cierre-${mail.code}.txt").apply { writeText(it) }) }
             mail.screenshot?.let { markedScreenshot(context, it, mail.marks, File(folder, "captura-${mail.code}.png")) }?.let(::add)
         }
         val authority = "${context.packageName}.files"

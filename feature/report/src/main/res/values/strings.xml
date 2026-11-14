@@ -30,6 +30,7 @@
     <string name="report_next">Siguiente</string>
     <string name="report_details_question">¿Algo más que debamos saber?</string>
     <string name="report_details_hint">Por ejemplo: qué tocaste antes y qué esperabas que pasara (opcional)</string>
+    <string name="report_crash_attached">Va adjunto lo que registró la app al cerrarse. Cuéntanos qué estabas haciendo.</string>
     <string name="report_technical">Incluir datos técnicos</string>
     <string name="report_technical_desc">Versión, teléfono, las últimas pantallas y cómo iba la música. Ayuda a encontrar el problema.</string>
     <string name="report_privacy">Se abre tu app de correo con todo listo; no se manda nada hasta que toques Enviar ahí. Nunca van tus contraseñas ni claves.</string>

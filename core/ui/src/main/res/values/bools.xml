@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Herramientas para probar en el teléfono (tiempos de arranque en Diagnóstico y en el reporte). Apagadas aquí; la
+         versión experimental las enciende en app/src/experimental/res. La estable no las muestra. -->
+    <bool name="show_test_tools">false</bool>
+</resources>

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.20-exp` (versionCode 220). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.21-exp` (versionCode 221). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -454,6 +454,24 @@ Se trajo `respaldo-experimental-local` encima de la 1.9.8. En lo que las dos ya 
    No desinstalar antes. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, se compiló sin la llave: revisar el paso 2.
 6. Probar: canción en línea sin 403; 5 min con pantalla apagada y una canción completa; radio; Música popular y Por
    descubrir; descargar una y oírla sin red; un video con 1080p; revisar cierres con `adb logcat -d -b crash`.
+
+### 2.0.21: lista para estable (rama `arranque-rapido`)
+
+Medido en el Vivo con la 2.0.20 y Wi-Fi: las 4 de "Selecciones rápidas" en **106–144 ms** con dirección y audio
+precargados (antes 700–1100 ms). El usuario pidió pasarla a estable sin lo técnico de las pruebas.
+
+- **Herramientas de prueba solo en la experimental:** `bool/show_test_tools` (`core/ui`, falso) que
+  `app/src/experimental/res` enciende. Con él se muestran "Cuánto tardan en sonar" en Diagnóstico y `arranques` en el
+  archivo técnico del reporte. Comprobado en el APK estable: `show_test_tools` falso.
+- **Cierres a soporte:** el aviso tras un cierre ya no comparte a cualquier app: "Avisar a soporte" abre "Reportar un
+  problema" marcado como cierre y en el paso de contarlo; el correo lleva lo escrito, el cierre como
+  `cierre-SR-….txt` y el registro de fallos (`problemas`). `CrashLog` (`core/domain`), `AppCrashLog` (`app`). Al mandarlo
+  se borra; si se sale sin mandar, se ofrece otra vez. `CrashReports.shareIntent` se quitó.
+- Pruebas: `ReportViewModelTest` (4, Robolectric). 618 pruebas, los 7 fallos de siempre en Windows.
+- Estable compilada en la laptop (`compilar_estable.ps1`): `Sonora-2.0.21.apk`, `dev.angel.sonora` 221, "Surco:
+  Reproductor Música", firma y motor con la huella de producción, mismos 20 permisos que la 2.0.14. **La instala el
+  usuario a mano; falta publicarla** (`tools/publicar.sh`) cuando lo pida.
+- Propuesto para la siguiente: barra inferior Inicio | Biblioteca | Sin conexión | Explorar (lo propio junto a Inicio).
 
 ### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
 
