@@ -15,11 +15,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.angel.sonora.core.domain.repository.UserDataFolder
+import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import dev.angel.sonora.core.ui.actions.PendingUpdate
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.SonoraTheme
@@ -63,11 +66,17 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             LaunchedEffect(settings.refreshRateHz) { applyRefreshRate(settings.refreshRateHz) }
+            // Versión nueva: Inicio muestra "Actualizar" aunque el cuadro se haya dejado para más tarde.
+            val available by viewModel.update.collectAsStateWithLifecycle()
+            val pendingUpdate = available?.version?.let { version ->
+                remember(version) { PendingUpdate(version, viewModel::showUpdate) }
+            }
             SonoraTheme(settings) {
                 CompositionLocalProvider(
                     LocalReorderLocked provides settings.reorderLocked,
                     LocalVideosEnabled provides settings.hiddenVideos,
                     LocalEcoMode provides settings.performanceMode.ecoActive(lowEndDevice),
+                    LocalPendingUpdate provides pendingUpdate,
                 ) {
                     val shared by viewModel.sharedText.collectAsStateWithLifecycle()
                     val update by viewModel.updatePrompt.collectAsStateWithLifecycle()

@@ -20,6 +20,12 @@ val LocalReorderLocked = staticCompositionLocalOf { false }
 /** Función oculta "Videos de YouTube" (Ajustes → Avanzado): si está encendida, Inicio muestra su botón. */
 val LocalVideosEnabled = staticCompositionLocalOf { false }
 
+/** Hay una versión nueva: Inicio muestra el botón "Actualizar" a la vista aunque el cuadro se haya dejado para más tarde. */
+class PendingUpdate(val version: String, val open: () -> Unit)
+
+/** null si no hay versión nueva (o no se pudo revisar). */
+val LocalPendingUpdate = staticCompositionLocalOf<PendingUpdate?> { null }
+
 /** Las opciones para mover una canción de la posición [index] (de 0 a [lastIndex]) dentro de su lista. */
 fun interface MoveActions {
     fun forPosition(index: Int, lastIndex: Int, moveTo: (Int) -> Unit): List<MenuAction>

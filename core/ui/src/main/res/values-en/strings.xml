@@ -241,6 +241,8 @@
     <string name="update_downloading">Downloading… %d %%</string>
     <string name="update_permission">Allow Surco to install apps, then tap Update again</string>
     <string name="update_failed">Couldn\'t download the update</string>
+    <string name="update_later">Later</string>
+    <string name="update_button">Update to version %s</string>
     <string name="folders_setup_title">Your music folders</string>
     <string name="folders_setup_body">Give Surco access and you will see every folder with music on your phone here. Open the one you want and pick the song.</string>
     <string name="folders_setup_pick">Choose which folders to use</string>

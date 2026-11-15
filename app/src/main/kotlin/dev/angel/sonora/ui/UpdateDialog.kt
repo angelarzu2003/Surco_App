@@ -48,6 +48,12 @@ internal fun UpdateDialog(update: AppUpdate, progress: UpdateProgress, onUpdate:
         confirmButton = {
             TextButton(onClick = onUpdate, enabled = !busy) { Text(stringResource(R.string.update_open)) }
         },
+        // Una obligatoria no se puede dejar para después; si no, "Más tarde" la deja en el botón de Inicio.
+        dismissButton = if (update.required) {
+            null
+        } else {
+            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) } }
+        },
     )
 }
 

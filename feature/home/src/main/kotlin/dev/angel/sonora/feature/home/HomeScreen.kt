@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.component.Artwork
@@ -114,6 +116,7 @@ fun HomeScreen(
     onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
 ) {
     val videos = LocalVideosEnabled.current
+    val pendingUpdate = LocalPendingUpdate.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -121,6 +124,15 @@ fun HomeScreen(
             SonoraTopBar(
                 title = { SurcoTitle(stringResource(HomeR.string.app_title)) },
                 actions = {
+                    // Versión nueva sin instalar: el botón queda a la vista aunque el cuadro se dejara para más tarde.
+                    pendingUpdate?.let { pending ->
+                        LiquidIconButton(
+                            Icons.Rounded.SystemUpdate,
+                            stringResource(R.string.update_button, pending.version),
+                            onClick = pending.open,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (videos) LiquidIconButton(Icons.Rounded.OndemandVideo, stringResource(R.string.videos_title), onClick = onOpenVideos)
                     LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
                     LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)

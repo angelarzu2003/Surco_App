@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.21-exp` (versionCode 221). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.22-exp` (versionCode 222). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -469,9 +469,25 @@ precargados (antes 700–1100 ms). El usuario pidió pasarla a estable sin lo t�
   se borra; si se sale sin mandar, se ofrece otra vez. `CrashReports.shareIntent` se quitó.
 - Pruebas: `ReportViewModelTest` (4, Robolectric). 618 pruebas, los 7 fallos de siempre en Windows.
 - Estable compilada en la laptop (`compilar_estable.ps1`): `Sonora-2.0.21.apk`, `dev.angel.sonora` 221, "Surco:
-  Reproductor Música", firma y motor con la huella de producción, mismos 20 permisos que la 2.0.14. **La instala el
-  usuario a mano; falta publicarla** (`tools/publicar.sh`) cuando lo pida.
+  Reproductor Música", firma y motor con la huella de producción, mismos 20 permisos que la 2.0.14. **Publicada el
+  14 de noviembre** con `tools/publicar_release.py` sobre ese mismo APK (`publicar.sh` compila en el clon y la laptop no
+  tiene NDK).
 - Propuesto para la siguiente: barra inferior Inicio | Biblioteca | Sin conexión | Explorar (lo propio junto a Inicio).
+
+### 2.0.22 (experimental): el aviso de versión nueva no se pierde (rama `arranque-rapido`)
+
+El usuario encontró que, al quitar el cuadro de actualización, no volvía aunque cerrara y abriera la app (la
+2.0.14 lo escondía 12 horas guardado en el teléfono y solo quedaba en Ajustes).
+
+- **"Más tarde" dura mientras la app está abierta:** `PostponedUpdate` pasa a memoria del proceso. Al cerrarla y
+  abrirla, el cuadro sale otra vez. El cuadro tiene ahora el botón "Más tarde" (no en una obligatoria).
+- **Botón "Actualizar a la versión X" en Inicio** (ícono de actualización, color principal) mientras haya versión
+  nueva: `LocalPendingUpdate` (`core/ui`) lo da `MainActivity`; tocarlo vuelve a abrir el cuadro.
+- **Varias versiones juntas:** se lee `releases?per_page=20` (una consulta, como antes) en vez de `releases/latest`.
+  `GitHubUpdateNotice.pending` elige la más nueva que le toca al teléfono por rollout, instala solo esa y junta las
+  notas de todas las saltadas (de la más nueva a la más vieja, cada una con su "Surco X"). Obligatoria si alguna lo era.
+- Pruebas: `PendingUpdateTest` (8) reemplaza a `PostponedUpdateTest`.
+- Solo sirve desde la versión que lo trae: quien tiene la 2.0.14 o la 2.0.21 sigue con las 12 horas.
 
 ### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
 

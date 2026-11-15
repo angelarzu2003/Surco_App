@@ -474,8 +474,8 @@ fun SonoraAppUi(
         FirstRun()
         CrashReportDialog(onReport = navController::navigateToReport)
 
-        // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en Ajustes y
-        // no la vuelve a ofrecer en 12 horas (ver PostponedUpdate). Una obligatoria no se puede dejar para después.
+        // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en el botón
+        // de Inicio y en Ajustes hasta que se vuelva a abrir la app (ver PostponedUpdate). Una obligatoria no se pospone.
         update?.let { available ->
             UpdateDialog(
                 update = available,

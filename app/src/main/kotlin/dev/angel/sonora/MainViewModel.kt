@@ -53,19 +53,24 @@ class MainViewModel @Inject constructor(
     /** Versión nueva publicada (se revisa al arrancar, al volver a la app y una vez al día). */
     val update: StateFlow<AppUpdate?> = updates.available
 
-    private val postponed = PostponedUpdate(context)
     private val foregroundTick = MutableStateFlow(0L)
 
     /**
-     * Lo que se muestra en el cuadro: la versión nueva salvo que se haya dejado "para más tarde" hace menos de
-     * [PostponedUpdate.SNOOZE_MS] (una obligatoria sale siempre). Se vuelve a evaluar cada vez que se entra a la app.
+     * Lo que se muestra en el cuadro: la versión nueva salvo que se haya dejado "para más tarde" con la app abierta
+     * (una obligatoria sale siempre). Al cerrar y abrir la app vuelve a salir (ver [PostponedUpdate]).
      */
     val updatePrompt: StateFlow<AppUpdate?> = combine(updates.available, foregroundTick) { available, _ ->
-        available?.takeIf { it.required || !postponed.isPostponed(it.version) }
+        available?.takeIf { it.required || !PostponedUpdate.isPostponed(it.version) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun postponeUpdate(version: String) {
-        postponed.postpone(version)
+        PostponedUpdate.postpone(version)
+        foregroundTick.value = System.currentTimeMillis()
+    }
+
+    /** El botón "Actualizar" de Inicio: vuelve a abrir el cuadro con las novedades. */
+    fun showUpdate() {
+        PostponedUpdate.clear()
         foregroundTick.value = System.currentTimeMillis()
     }
     val updateProgress: StateFlow<UpdateProgress> = updates.progress

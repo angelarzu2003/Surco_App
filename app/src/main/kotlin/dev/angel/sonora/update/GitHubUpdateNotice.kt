@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -65,11 +66,13 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
         scope.launch { newer() }
     }
 
-    /** La versión publicada si es más nueva que la instalada; null si no, o si no se pudo preguntar. */
+    /**
+     * La versión más nueva publicada para este teléfono, con las novedades de todas las que se saltó; null si no hay,
+     * o si no se pudo preguntar.
+     */
     suspend fun newer(): AppUpdate? = try {
-        latest()
-            ?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
-            ?.takeIf { it.required || rolloutBucket() < it.rolloutPercent }
+        published()
+            ?.let { pending(it, BuildConfig.VERSION_NAME, rolloutBucket()) }
             ?.also { _available.value = it }
     } catch (e: CancellationException) {
         throw e
@@ -115,14 +118,15 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     /** Sin límite total (con internet lento el APK tarda minutos); solo se corta si deja de llegar. */
     private val downloadClient: OkHttpClient by lazy { withoutTotalLimit(client) }
 
-    private suspend fun latest(): AppUpdate? {
+    /** Las últimas versiones publicadas (una sola consulta, como antes con "la última"). */
+    private suspend fun published(): List<AppUpdate>? {
         val request = Request.Builder()
-            .url("https://api.github.com/repos/$REPOSITORY/releases/latest")
+            .url("https://api.github.com/repos/$REPOSITORY/releases?per_page=$RELEASES_PER_PAGE")
             .header("Accept", "application/vnd.github+json")
             .build()
         return client.newCall(request).await().use { response ->
             if (!response.isSuccessful) return null
-            parseRelease(response.body.string())
+            parseReleases(response.body.string())
         }
     }
 
@@ -189,9 +193,48 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
         private const val BUFFER_BYTES = 64 * 1024
         private const val PERCENT = 100
 
+        /** Releases que se consultan: con los pre-release "-instalar", alcanza para unas 10 versiones. */
+        private const val RELEASES_PER_PAGE = 20
+
+        /** La lista de Releases: solo las versiones (no los pre-release "-instalar" que guardan el APK ni borradores). */
+        fun parseReleases(json: String): List<AppUpdate> {
+            val releases = JSONArray(json)
+            return (0 until releases.length())
+                .map { releases.getJSONObject(it) }
+                .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
+                .map(::parseRelease)
+        }
+
+        /**
+         * Lo que se ofrece: la versión más nueva que le toca a este teléfono ([bucket] contra su rollout). Si se juntaron
+         * varias sin instalar (p. ej. de 2.0.14 a 2.0.22), se instala solo la más nueva y el cuadro muestra las
+         * novedades de todas, de la más nueva a la más vieja. Es obligatoria si cualquiera de ellas lo era.
+         */
+        fun pending(releases: List<AppUpdate>, installed: String, bucket: Int): AppUpdate? {
+            val skipped = releases.filter { isNewer(it.version, installed) }.sortedWith(NEWEST_FIRST)
+            val target = skipped.firstOrNull { it.required || bucket < it.rolloutPercent } ?: return null
+            val included = skipped.filterNot { isNewer(it.version, target.version) }
+            if (included.size == 1) return target
+            val notes = included.joinToString("\n\n") { release ->
+                val body = release.notes.substringBefore(UpdateNotes.PAGE_ONLY).trim()
+                // Cada bloque con su versión, aunque sus notas no la digan.
+                if (release.version in UpdateNotes.forDialog(body)) body else "Surco ${release.version}\n\n$body"
+            }
+            return target.copy(notes = "$notes\n\n${UpdateNotes.PAGE_ONLY}", required = included.any { it.required })
+        }
+
+        private val NEWEST_FIRST = Comparator<AppUpdate> { a, b ->
+            when {
+                isNewer(a.version, b.version) -> -1
+                isNewer(b.version, a.version) -> 1
+                else -> 0
+            }
+        }
+
         /** El Release de GitHub: versión (sin la "v" de la etiqueta), página, notas y el primer APK adjunto. */
-        fun parseRelease(json: String): AppUpdate {
-            val release = JSONObject(json)
+        fun parseRelease(json: String): AppUpdate = parseRelease(JSONObject(json))
+
+        private fun parseRelease(release: JSONObject): AppUpdate {
             val notes = release.optString("body")
             val attached = release.optJSONArray("assets")?.let { assets ->
                 (0 until assets.length())

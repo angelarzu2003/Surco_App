@@ -244,6 +244,8 @@
     <string name="update_downloading">Descargando… %d %%</string>
     <string name="update_permission">Permite que Surco instale apps y vuelve a tocar Actualizar (solo la primera vez)</string>
     <string name="update_failed">No se pudo descargar la actualización</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_button">Actualizar a la versión %s</string>
     <string name="folders_setup_title">Tus carpetas de música</string>
     <string name="folders_setup_body">Dale acceso a Surco y aquí verás todas las carpetas con música de tu teléfono. Entra en la que quieras y elige la canción.</string>
     <string name="folders_setup_pick">Elegir qué carpetas usar</string>
