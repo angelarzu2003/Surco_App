@@ -163,12 +163,16 @@ import kotlinx.coroutines.launch
 
 private data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
-/** Inicio · Explorar · Biblioteca · Descargas, como en el plan. */
+/**
+ * Inicio · Biblioteca · Sin conexión · Explorar: lo tuyo (lo del teléfono y lo descargado) junto a Inicio, y después lo
+ * que se descubre en línea. Antes era Inicio · Explorar · Biblioteca · Sin conexión, como en el plan. El orden también
+ * decide hacia qué lado se desliza la pantalla al cambiar de pestaña.
+ */
 private enum class TopLevel(val route: String, val label: Int, val selected: ImageVector, val unselected: ImageVector) {
     HOME(HOME_ROUTE, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
-    EXPLORE(EXPLORE_ROUTE, R.string.nav_explore, Icons.Rounded.Explore, Icons.Outlined.Explore),
     LIBRARY(LIBRARY_ROUTE, R.string.nav_library, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
     DOWNLOADS(DOWNLOADS_ROUTE, R.string.nav_downloads, Icons.Rounded.DownloadForOffline, Icons.Outlined.DownloadForOffline),
+    EXPLORE(EXPLORE_ROUTE, R.string.nav_explore, Icons.Rounded.Explore, Icons.Outlined.Explore),
 }
 
 /**

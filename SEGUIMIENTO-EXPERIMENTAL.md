@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.22-exp` (versionCode 222). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.23-exp` (versionCode 223). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -488,6 +488,16 @@ El usuario encontró que, al quitar el cuadro de actualización, no volvía aunq
   notas de todas las saltadas (de la más nueva a la más vieja, cada una con su "Surco X"). Obligatoria si alguna lo era.
 - Pruebas: `PendingUpdateTest` (8) reemplaza a `PostponedUpdateTest`.
 - Solo sirve desde la versión que lo trae: quien tiene la 2.0.14 o la 2.0.21 sigue con las 12 horas.
+- **Publicada como estable 2.0.22** el 14 de noviembre (mismo código, `compilar_estable.ps1` + `publicar_release.py`),
+  con las notas de la 2.0.21 más la línea del aviso: quien la había quitado la ve porque es un número nuevo.
+  `experimental/ui` y `surco-2.0` adelantadas a `arranque-rapido`.
+
+### 2.0.23 (experimental): Biblioteca junto a Inicio (rama `arranque-rapido`)
+
+- Barra inferior **Inicio · Biblioteca · Sin conexión · Explorar** (antes Inicio · Explorar · Biblioteca · Sin
+  conexión): lo propio junto a Inicio, lo que se descubre al final. Solo cambia el orden de `TopLevel`; la burbuja y el
+  deslizamiento entre pestañas lo siguen solos.
+- Siguiente paso posible (opción B): tres pestañas, con "Sin conexión" como filtro "Descargadas" dentro de Biblioteca.
 
 ### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
 
