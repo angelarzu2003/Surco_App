@@ -516,7 +516,8 @@ teléfono tiene Gmail, Outlook, Proton y otras (todas aceptan `SEND_MULTIPLE`).
   reporte: el selector ofrece Gmail, Proton Mail y Email con "2 elementos"; en Gmail, Para
   `thomasbaker93846@gmail.com`, asunto "Surco 2.0.24-exp · Se cerró o se trabó · Inicio · SR-…" y los adjuntos
   `diagnostico-SR-….json` y `cierre-SR-….txt`. El borrador se descartó sin enviar.
-- La estable 2.0.22 publicada tiene este fallo.
+- La estable 2.0.22 publicada tiene este fallo. **Corregido en la estable 2.0.24**, publicada el 15 de noviembre con
+  el mismo código (incluye el orden de pestañas de la 2.0.23); notas cortas, porque la 2.0.22 ya junta las de antes.
 
 ### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
 
