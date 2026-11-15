@@ -105,10 +105,11 @@ fun ReportRoute(onBack: () -> Unit, viewModel: ReportViewModel = hiltViewModel()
             val mail = viewModel.mail(names)
             val email = ReportSender.intent(context, mail)
             val title = sendWith
-            // Sin app de correo (pasa en algunos teléfonos), el selector se quedaba vacío: se ofrece compartir.
-            val target = if (ReportSender.hasEmailApp(context)) email else ReportSender.shareFallback(email)
+            // Sin app de correo (pasa en algunos teléfonos), se ofrece compartir con la dirección en el texto.
+            val target = ReportSender.mailChooser(ReportSender.mailApps(context, email), title)
+                ?: Intent.createChooser(ReportSender.shareFallback(email), title)
             try {
-                context.startActivity(Intent.createChooser(target, title))
+                context.startActivity(target)
             } catch (_: ActivityNotFoundException) {
                 context.startActivity(Intent.createChooser(ReportSender.shareFallback(email), title))
             }

@@ -56,15 +56,31 @@ internal object ReportSender {
             // Sin esto Gmail no puede leer los adjuntos.
             clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            // Solo apps de correo (Gmail, Outlook…): sin esto se ofrecían también WhatsApp o Drive.
-            selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
         }
         return send
     }
 
-    /** Si hay alguna app de correo (Gmail, Outlook…); en Android 11+ hace falta el <queries> del manifiesto. */
-    fun hasEmailApp(context: Context): Boolean =
-        context.packageManager.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0).isNotEmpty()
+    /**
+     * El correo dirigido a cada app de correo (Gmail, Outlook…) que acepta varios adjuntos: así el selector ofrece solo
+     * esas y no WhatsApp o Drive. Antes se usaba `selector = mailto:`, pero en Android 17 (probado en un Vivo) el
+     * selector lo ignoraba y salía "Ninguna aplicación puede realizar esta acción" aunque Gmail estuviera instalado.
+     * En Android 11+ las apps de correo se ven gracias al `<queries>` del manifiesto.
+     */
+    fun mailApps(context: Context, email: Intent): List<Intent> {
+        val packages = context.packageManager
+        val mail = packages.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+            .map { it.activityInfo.packageName }
+            .distinct()
+        // Una app que abre "mailto:" pero no recibe adjuntos (p. ej. una de pagos) no sirve.
+        return mail.map { Intent(email).setPackage(it) }.filter { packages.queryIntentActivities(it, 0).isNotEmpty() }
+    }
+
+    /** El selector con solo las apps de correo; si hay una sola, se abre directo. null si no hay ninguna. */
+    fun mailChooser(apps: List<Intent>, title: String): Intent? = when (apps.size) {
+        0 -> null
+        1 -> apps.first()
+        else -> Intent.createChooser(apps.first(), title).putExtra(Intent.EXTRA_INITIAL_INTENTS, apps.drop(1).toTypedArray())
+    }
 
     /** Lo mismo sin limitarse a apps de correo; la dirección va en el texto, porque WhatsApp o Drive no la leen. */
     fun shareFallback(email: Intent): Intent = Intent(email).apply {

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.23-exp` (versionCode 223). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.24-exp` (versionCode 224). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -498,6 +498,21 @@ El usuario encontró que, al quitar el cuadro de actualización, no volvía aunq
   conexión): lo propio junto a Inicio, lo que se descubre al final. Solo cambia el orden de `TopLevel`; la burbuja y el
   deslizamiento entre pestañas lo siguen solos.
 - Siguiente paso posible (opción B): tres pestañas, con "Sin conexión" como filtro "Descargadas" dentro de Biblioteca.
+
+### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
+
+Probado en el Vivo (Android 17) con la estable 2.0.22 y `adb shell am crash dev.angel.sonora`: al reabrir sale "Surco
+se cerró sin querer"; "Avisar a soporte" abre el reporte en el paso 4 con "Va adjunto lo que registró la app al
+cerrarse". Pero **Enviar reporte** abría el selector con "Ninguna aplicación puede realizar esta acción", aunque el
+teléfono tiene Gmail, Outlook, Proton y otras (todas aceptan `SEND_MULTIPLE`).
+
+- Causa: el correo usaba `selector = mailto:` para limitar el selector a apps de correo; el selector de Android 17 lo
+  ignora y no encuentra nada. Afectaba a **todo** reporte, no solo a los de cierre.
+- Ahora `ReportSender.mailApps` busca las apps que abren `mailto:` y, de esas, las que reciben el correo con adjuntos
+  (una app de pagos que abre `mailto:` queda fuera); `mailChooser` abre directo si hay una sola, o el selector con
+  solo esas (`EXTRA_INITIAL_INTENTS`). Sin ninguna, sigue el "compartir" con la dirección en el texto.
+- Pruebas: `ReportSenderTest` (3, Robolectric).
+- La estable 2.0.22 publicada tiene este fallo.
 
 ### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
 
