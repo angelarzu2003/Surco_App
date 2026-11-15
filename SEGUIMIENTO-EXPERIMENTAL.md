@@ -512,6 +512,10 @@ teléfono tiene Gmail, Outlook, Proton y otras (todas aceptan `SEND_MULTIPLE`).
   (una app de pagos que abre `mailto:` queda fuera); `mailChooser` abre directo si hay una sola, o el selector con
   solo esas (`EXTRA_INITIAL_INTENTS`). Sin ninguna, sigue el "compartir" con la dirección en el texto.
 - Pruebas: `ReportSenderTest` (3, Robolectric).
+- **Comprobado en el Vivo con la 2.0.24-exp:** cierre con `am crash` → aviso → "Avisar a soporte" → paso 4 → Enviar
+  reporte: el selector ofrece Gmail, Proton Mail y Email con "2 elementos"; en Gmail, Para
+  `thomasbaker93846@gmail.com`, asunto "Surco 2.0.24-exp · Se cerró o se trabó · Inicio · SR-…" y los adjuntos
+  `diagnostico-SR-….json` y `cierre-SR-….txt`. El borrador se descartó sin enviar.
 - La estable 2.0.22 publicada tiene este fallo.
 
 ### 2.0.20 (experimental): se precarga la columna que de verdad se ve (rama `arranque-rapido`)
