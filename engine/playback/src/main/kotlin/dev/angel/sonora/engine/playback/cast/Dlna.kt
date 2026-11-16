@@ -265,7 +265,7 @@ internal class DlnaRenderer(
             if (xml.startsWith(name, at) && !isNameChar(xml.getOrNull(at + name.length))) return at + name.length
             var k = at
             while (k < xml.length && isNameChar(xml[k])) k++
-            if (k == at || k >= xml.length || xml[k] != ':') return null
+            if (k == at || xml.getOrNull(k) != ':') return null
             val start = k + 1
             return if (xml.startsWith(name, start) && !isNameChar(xml.getOrNull(start + name.length))) start + name.length else null
         }
