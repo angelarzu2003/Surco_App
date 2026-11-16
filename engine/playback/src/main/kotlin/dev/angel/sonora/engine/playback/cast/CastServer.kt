@@ -8,19 +8,27 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
 import java.io.OutputStream
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Servidor HTTP del teléfono para el aparato que reproduce: le entrega la canción (local, descargada o en línea) leyéndola
  * con el mismo lector del reproductor, con saltos (Range) para adelantar. Cada sesión tiene una ruta secreta: otros
  * aparatos de la red no pueden pedir nada.
+ *
+ * Solo escucha en la dirección del Wi-Fi con la que se llegó al aparato (no en datos móviles ni en una VPN) y atiende
+ * como mucho [MAX_CLIENTS] conexiones a la vez: un aparato real usa una o dos, y sin tope cualquiera de la red podía
+ * abrir cientos y ocupar un hilo por cada una.
  */
 @OptIn(UnstableApi::class)
 internal class CastServer(private val newSource: () -> DataSource) {
@@ -32,40 +40,61 @@ internal class CastServer(private val newSource: () -> DataSource) {
     private val entries = ConcurrentHashMap<String, Entry>()
     private val counter = AtomicInteger()
     private var server: ServerSocket? = null
-    private var pool: ExecutorService? = null
+    private var acceptor: Thread? = null
+    private var workers: ThreadPoolExecutor? = null
 
     val port: Int get() = server?.localPort ?: 0
 
+    /** La dirección en la que escucha (para las pruebas); null si no está arrancado. */
+    internal val boundAddress: InetAddress? get() = server?.inetAddress
+
+    /** Escucha solo en [bind]: la IP del teléfono en la red donde está el aparato. */
     @Synchronized
-    fun start() {
+    fun start(bind: InetAddress) {
         if (server != null) return
-        val socket = ServerSocket(0)
-        val workers = Executors.newCachedThreadPool()
+        val socket = ServerSocket(0, BACKLOG, bind)
+        // Sin cola: si ya hay MAX_CLIENTS atendiéndose, la conexión nueva se rechaza (se cierra) en vez de esperar.
+        val pool = ThreadPoolExecutor(0, MAX_CLIENTS, IDLE_SECONDS, TimeUnit.SECONDS, SynchronousQueue())
         server = socket
-        pool = workers
-        workers.execute {
-            while (!socket.isClosed) {
-                val client = try {
-                    socket.accept()
-                } catch (_: IOException) {
-                    break
-                }
-                workers.execute { serve(client) }
+        workers = pool
+        acceptor = Thread({ accept(socket, pool) }, "CastServer-accept").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun accept(socket: ServerSocket, pool: ThreadPoolExecutor) {
+        while (!socket.isClosed) {
+            val client = try {
+                socket.accept()
+            } catch (_: IOException) {
+                break
+            }
+            try {
+                pool.execute { serve(client) }
+            } catch (_: RejectedExecutionException) {
+                closeQuietly(client)
             }
         }
     }
 
+    /** Funciona aunque [start] haya fallado: primero se deja de aceptar, luego se cortan las que estaban en curso. */
     @Synchronized
     fun stop() {
+        server?.let(::closeQuietly)
+        server = null
+        acceptor = null
+        workers?.shutdownNow()
+        workers = null
+        entries.clear()
+    }
+
+    private fun closeQuietly(closeable: java.io.Closeable) {
         try {
-            server?.close()
+            closeable.close()
         } catch (_: IOException) {
             // Ya estaba cerrado.
         }
-        server = null
-        pool?.shutdownNow()
-        pool = null
-        entries.clear()
     }
 
     /** Publica una canción y devuelve su dirección para el aparato; se conservan solo las últimas. */
@@ -102,7 +131,8 @@ internal class CastServer(private val newSource: () -> DataSource) {
 
     /** Solo bajo la ruta secreta de esta sesión: `/<token>/<n>.ext`. */
     private fun entryFor(path: List<String>): Entry? {
-        if (path.size != 2 || path[0] != token) return null
+        // En tiempo constante, como UpdateIntentToken: la comparación no da pistas de cuántas letras se acertaron.
+        if (path.size != 2 || !MessageDigest.isEqual(path[0].toByteArray(), token.toByteArray())) return null
         return entries[path[1].substringBefore('.')]
     }
 
@@ -166,6 +196,11 @@ internal class CastServer(private val newSource: () -> DataSource) {
         private const val KEEP = 4
         private const val BUFFER = 64 * 1024
         private const val READ_TIMEOUT_MS = 15_000
+        private const val BACKLOG = 16
+        private const val IDLE_SECONDS = 30L
+
+        /** Conexiones atendidas a la vez. */
+        const val MAX_CLIENTS = 8
         private const val NOT_FOUND = 404
         private const val BAD_METHOD = 405
         private const val RANGE_NOT_SATISFIABLE = 416

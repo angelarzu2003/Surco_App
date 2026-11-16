@@ -23,6 +23,8 @@ import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.playback.R
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -160,7 +162,7 @@ class DlnaCastController @Inject constructor(
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    castServer.start()
+                    castServer.start(bindAddress(host))
                     // Que el aparato responda antes de soltar el reproductor del teléfono.
                     renderer.transportState()
                 }
@@ -213,6 +215,15 @@ class DlnaCastController @Inject constructor(
         server = null
         releaseLocks()
         state.update { it.copy(connected = null, connecting = null, error = error) }
+    }
+
+    /**
+     * La IP del teléfono con la que se llegó al aparato. Es literal (no consulta DNS). Solo IPv4: DLNA lo es en la
+     * práctica y la dirección que se publica no lleva corchetes de IPv6. Si no sirve, el aparato no se puede usar.
+     */
+    private fun bindAddress(host: String): InetAddress {
+        if (host.isBlank()) throw IOException("Sin dirección local")
+        return InetAddress.getByName(host) as? Inet4Address ?: throw IOException("Dirección local no IPv4: $host")
     }
 
     /** Publica la canción y arma lo que se le manda al aparato (dirección y datos para su pantalla). */

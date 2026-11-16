@@ -7,7 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import java.io.IOException
+import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.util.Collections
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
@@ -53,7 +55,7 @@ class DlnaTest {
     fun `serves the song with ranges only under its secret path`() {
         val bytes = ByteArray(1000) { it.toByte() }
         val server = CastServer { ByteArrayDataSource(bytes) }
-        server.start()
+        server.start(InetAddress.getLoopbackAddress())
         try {
             val entry = CastServer.Entry("audio/mp4") { DataSpec.Builder().setUri("x://song").setPosition(it).build() }
             val url = server.publish("127.0.0.1", entry, "m4a")
@@ -72,6 +74,52 @@ class DlnaTest {
 
             assertEquals(404, LanHttp.request("http://127.0.0.1:${server.port}/otro/1.m4a").code)
         } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `the cast server listens only on the address it was given`() {
+        val server = CastServer { ByteArrayDataSource(ByteArray(1)) }
+        server.start(InetAddress.getLoopbackAddress())
+        try {
+            assertEquals(InetAddress.getLoopbackAddress(), server.boundAddress)
+        } finally {
+            server.stop()
+        }
+        // Parar sin haber arrancado tampoco falla.
+        CastServer { ByteArrayDataSource(ByteArray(1)) }.stop()
+    }
+
+    @Test
+    fun `beyond the client limit a connection is closed at once and service resumes when one frees up`() {
+        val bytes = ByteArray(10) { it.toByte() }
+        val server = CastServer { ByteArrayDataSource(bytes) }
+        server.start(InetAddress.getLoopbackAddress())
+        val idle = mutableListOf<Socket>()
+        try {
+            val entry = CastServer.Entry("audio/mp4") { DataSpec.Builder().setUri("x://song").setPosition(it).build() }
+            val url = server.publish("127.0.0.1", entry, "m4a")
+            // Conexiones que no mandan nada: cada una ocupa un trabajador hasta que se cierra.
+            repeat(CastServer.MAX_CLIENTS) { idle += Socket("127.0.0.1", server.port) }
+            Thread.sleep(SETTLE_MS)
+
+            Socket("127.0.0.1", server.port).use { extra ->
+                extra.soTimeout = 2_000
+                assertEquals(-1, extra.getInputStream().read())
+            }
+
+            idle.removeAt(0).close()
+            // El trabajador se libera al notar el cierre: se reintenta hasta que vuelva a atender.
+            val deadline = System.currentTimeMillis() + 3_000
+            var code = 0
+            while (code != 200 && System.currentTimeMillis() < deadline) {
+                code = runCatching { LanHttp.request(url).code }.getOrDefault(0)
+                if (code != 200) Thread.sleep(SETTLE_MS)
+            }
+            assertEquals(200, code)
+        } finally {
+            idle.forEach { it.close() }
             server.stop()
         }
     }
@@ -222,3 +270,5 @@ class DlnaTest {
         }
     }
 }
+
+private const val SETTLE_MS = 100L
