@@ -530,6 +530,9 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
 - R3: cronometrar la primera canción en línea tras abrir la app, en la 2.0.24 y la 2.0.25.
 - R5: la cola refleja al instante agregar, quitar, mover, aleatorio y el mix infinito.
 - S5: subir y ver una corrida en verde en Actions (puede fallar la primera vez: nunca corrió sobre este código).
+  Primera corrida (CI #37): gitleaks marcó `KEY_TEMPLATE = "AES256_GCM_HKDF_1MB"` de `DownloadCipher.kt` (commit
+  77191d8), que es el nombre de una plantilla de Tink y no una clave. Se ignora solo ese hallazgo en `.gitleaksignore`.
+  "Compilar, analizar y probar" también falló; falta ver su error.
 - S4: en el teléfono, apagar el interruptor y ver que `Surco/datos/anteriores/` queda vacío y que el archivo ya no
   trae `history` con escuchas.
 - **S6** (controladores de reproducción permitidos) y **R6** (audio por trozos): necesitan el teléfono para su

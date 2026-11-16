@@ -1,0 +1,6 @@
+# Falsas alarmas de gitleaks revisadas a mano: una por línea, solo ese commit, archivo, regla y línea.
+# Cualquier otro hallazgo (aunque sea en el mismo archivo) sigue fallando el CI.
+#
+# DownloadCipher.kt:59 es `KEY_TEMPLATE = "AES256_GCM_HKDF_1MB"`: el nombre público de una plantilla de Tink, no una
+# clave. La clave real se genera en el teléfono y vive en el Keystore (ADR 0004). Revisado el 16/11/2026.
+77191d8e0d68e3e46684113d30a6a7cdcf13794f:core/security/src/main/kotlin/dev/angel/sonora/core/security/DownloadCipher.kt:generic-api-key:59
