@@ -11,6 +11,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -69,9 +70,14 @@ class MediaControllerPlaybackController @Inject constructor(
     private var shuffleCount = 0
     private var lastShuffle: List<String> = emptyList()
 
+    private val queueChanges = QueueChanges()
+
     private val listener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) = queueChanges.onTimelineChanged(timeline, reason)
+
+        // onEvents llega después de los avisos individuales del mismo lote: la bandera ya está puesta si cambió la lista.
         override fun onEvents(player: Player, events: Player.Events) {
-            publish(player, rebuildQueue = events.contains(Player.EVENT_TIMELINE_CHANGED))
+            publish(player, rebuildQueue = queueChanges.consume())
         }
     }
 
