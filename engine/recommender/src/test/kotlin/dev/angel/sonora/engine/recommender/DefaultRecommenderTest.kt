@@ -11,8 +11,11 @@ import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TasteSeed
+import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.testing.FakeArtistGenreSource
 import dev.angel.sonora.core.testing.FakeArtistGenreStore
 import dev.angel.sonora.core.testing.FakeAudioAnalyzer
@@ -33,7 +36,9 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -122,6 +127,7 @@ class DefaultRecommenderTest {
             FakeNetworkStatus(online),
             RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
             genres,
+            backgroundScope,
         ),
         catalog = catalog,
         similarArtists = similar,
@@ -507,6 +513,7 @@ class DefaultRecommenderTest {
             library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
             FakeNetworkStatus(true), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
             genres,
+            backgroundScope,
         )
         val config = RecommenderConfig(mixSize = 6)
         loader.load(now, rebuildClusters = false).use { model ->
@@ -526,6 +533,7 @@ class DefaultRecommenderTest {
                     library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
                     network, RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
                     genres,
+                    backgroundScope,
                 ),
                 catalog = source,
                 similarArtists = similar,
@@ -549,12 +557,45 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `the library is read once while in use, follows changes and is read again after a while idle`() = runTest {
+        listenToRock()
+        var reads = 0
+        val counting = object : LibraryRepository by library {
+            override fun observeTracks(filter: TrackFilter, sort: TrackSort) = library.observeTracks(filter, sort).onStart { reads++ }
+        }
+        val loader = TasteModelLoader(
+            counting, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
+            FakeNetworkStatus(false), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
+            backgroundScope,
+        )
+        loader.load(now, rebuildClusters = false).use { }
+        loader.load(now, rebuildClusters = false).use { }
+        assertEquals("dos cargas seguidas leen la biblioteca una vez", 1, reads)
+
+        // Un Me gusta cambia la biblioteca y la base vuelve a emitir: la siguiente carga lo ve sin releer.
+        val liked = library.tracks.value.first().copy(liked = true)
+        library.tracks.value = listOf(liked) + library.tracks.value.drop(1)
+        testScheduler.runCurrent()
+        loader.load(now, rebuildClusters = false).use { model -> assertTrue(model.tracks.getValue(liked.id).liked) }
+        assertEquals(1, reads)
+
+        // Sin uso un buen rato se suelta; la siguiente carga vuelve a leer y obtiene lo actual.
+        advanceTimeBy(TasteModelLoader.KEEP_LIBRARY_MS + 1)
+        val renamed = liked.copy(title = "Nombre nuevo")
+        library.tracks.value = listOf(renamed) + library.tracks.value.drop(1)
+        loader.load(now, rebuildClusters = false).use { model -> assertEquals("Nombre nuevo", model.tracks.getValue(liked.id).title) }
+        assertEquals(2, reads)
+    }
+
+    @Test
     fun `without a live session the profile of this time of day is used`() = runTest {
         listenToRock() // escuchas de hace días, justo antes de la medianoche UTC (franja de la noche)
         val loader = TasteModelLoader(
             library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
             FakeNetworkStatus(false), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
             genres,
+            backgroundScope,
         )
         val hour = 3_600_000L
         loader.load(now - 2 * hour, rebuildClusters = false).use { model ->

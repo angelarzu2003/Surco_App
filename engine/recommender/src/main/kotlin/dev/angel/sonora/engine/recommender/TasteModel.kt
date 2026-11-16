@@ -25,7 +25,10 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.shareIn
 
 /**
  * Foto del gusto en un momento: pesos por canción, artista y género, grupos de gusto, vector de sesión y el índice
@@ -214,8 +217,23 @@ internal class TasteModelLoader @Inject constructor(
     private val network: NetworkStatus,
     private val environment: RecommenderEnvironment,
     private val genreFill: ArtistGenreFill,
+    @RecommenderScope scope: CoroutineScope,
 ) {
     private val sharedSpace = SharedVectorSpace(vectors)
+
+    /**
+     * La biblioteca entera, leída una vez y compartida mientras se use: antes se releía de la base cifrada en cada
+     * actualización de Inicio, radio y estado de ánimo (los mixes infinitos piden radio cada vez que quedan pocas). Room
+     * vuelve a emitir cuando cambian sus tablas (canciones, Me gusta, descargas), así que el valor sigue al día. Tras
+     * [KEEP_LIBRARY_MS] sin uso se suelta, y `replayExpirationMillis = 0` hace que la siguiente carga vuelva a leer: con
+     * el valor por defecto se quedaría para siempre con la biblioteca vieja. Lo analizado ya se guarda en memoria en
+     * su propio almacén (2.0.9) y lo barato (historial, pesos, sesión) se sigue leyendo en cada carga, al día.
+     */
+    private val sharedLibrary = libraryRepository.observeTracks(TrackFilter.All).shareIn(
+        scope,
+        SharingStarted.WhileSubscribed(stopTimeoutMillis = KEEP_LIBRARY_MS, replayExpirationMillis = 0),
+        replay = 1,
+    )
 
     /** Pregunta en línea el género de los artistas que más escuchas y no tienen ninguno (de a pocos). */
     suspend fun learnGenres(artists: List<String>) {
@@ -224,7 +242,7 @@ internal class TasteModelLoader @Inject constructor(
 
     suspend fun load(nowMs: Long, rebuildClusters: Boolean): TasteModel {
         // Lo que no trae etiqueta de género toma el de su artista.
-        val library = genreFill.fill(libraryRepository.observeTracks(TrackFilter.All).first())
+        val library = genreFill.fill(sharedLibrary.first())
         val events = signals.playEvents(nowMs - HISTORY_WINDOW_HALF_LIVES * config.signalHalfLife.inWholeMilliseconds)
         val feedback = signals.feedback()
         val weights = Signals.weights(events, feedback, signals.playlistAdds(), signals.downloads(), nowMs, config.signalHalfLife)
@@ -388,19 +406,22 @@ internal class TasteModelLoader @Inject constructor(
         return space.weightedMean(recent.toIntArray(), weights)
     }
 
-    private companion object {
+    internal companion object {
+        /** Cuánto se conserva la biblioteca sin que nadie la pida. */
+        const val KEEP_LIBRARY_MS = 60_000L
+
         /** Más allá de unas cuantas vidas medias el peso es despreciable: no hace falta leerlo. */
-        const val HISTORY_WINDOW_HALF_LIVES = 6
+        private const val HISTORY_WINDOW_HALF_LIVES = 6
 
         /** Artistas sin género por los que se pregunta en cada actualización de Inicio (una consulta cada uno). */
-        const val GENRES_PER_REFRESH = 15
-        const val COUNTED_FRACTION = 0.5f
-        const val CLUSTER_SEED = 20_261_024L
-        const val LABEL_ARTISTS = 2
-        const val MIN_PER_CLUSTER = 4
+        private const val GENRES_PER_REFRESH = 15
+        private const val COUNTED_FRACTION = 0.5f
+        private const val CLUSTER_SEED = 20_261_024L
+        private const val LABEL_ARTISTS = 2
+        private const val MIN_PER_CLUSTER = 4
 
         /** Lo que suma cada persona de una colaboración; la canción cuenta entera para el nombre completo. */
-        const val COLLABORATOR_SHARE = 0.5f
+        private const val COLLABORATOR_SHARE = 0.5f
     }
 }
 
