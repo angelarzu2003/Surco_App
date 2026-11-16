@@ -6,7 +6,6 @@ import java.net.DatagramPacket
 import java.net.InetAddress
 import java.net.MulticastSocket
 import java.net.SocketTimeoutException
-import java.net.URI
 
 /** Búsqueda SSDP de reproductores DLNA/UPnP (la Xbox con "Play To", Smart TVs, bocinas de red). */
 internal object Ssdp {
@@ -138,7 +137,7 @@ internal class DlnaRenderer(
             val xml = response.body
             val base = tag(xml, "URLBase")?.takeIf { it.startsWith("http") } ?: location
             val (control, serviceType) = service(xml, base, ":AVTransport:") ?: return null
-            val name = tag(xml, "friendlyName")?.let(::xmlUnescape)?.ifBlank { null } ?: URI(location).host
+            val name = tag(xml, "friendlyName")?.let(::xmlUnescape)?.ifBlank { null } ?: LanHttp.parseUri(location).host
             val id = tag(xml, "UDN") ?: location
             val device = CastDevice(id = id, name = name, model = tag(xml, "modelName")?.let(::xmlUnescape))
             val renderer = DlnaRenderer(device, location, control, serviceType, service(xml, base, ":RenderingControl:"))
@@ -150,7 +149,13 @@ internal class DlnaRenderer(
             val service = blocks(xml, "service").firstOrNull { tag(it, "serviceType")?.contains(kind) == true } ?: return null
             val type = tag(service, "serviceType") ?: return null
             val control = tag(service, "controlURL") ?: return null
-            return URI(base).resolve(control.trim()).toString() to type
+            val resolved = try {
+                LanHttp.parseUri(base).resolve(control.trim())
+            } catch (e: IllegalArgumentException) {
+                // resolve() lanza esto con una controlURL mal escrita: para el paquete es una respuesta inválida.
+                throw IOException("controlURL inválida", e)
+            }
+            return resolved.toString() to type
         }
 
         fun tag(xml: String, name: String): String? =

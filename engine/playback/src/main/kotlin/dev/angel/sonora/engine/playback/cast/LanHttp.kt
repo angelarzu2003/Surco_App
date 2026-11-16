@@ -7,18 +7,23 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * HTTP mínimo para hablar con aparatos de la red local (descripción y control UPnP). Va por un socket propio: la app
  * solo permite HTTPS hacia internet y los aparatos DLNA solo hablan HTTP sin cifrar dentro de tu Wi-Fi.
+ *
+ * Todo lo que llega de un aparato es entrada no confiable: cualquier dato inválido (dirección mal escrita, tamaño
+ * negativo o enorme, demasiadas cabeceras) termina en [IOException], que es lo que el resto del paquete ya maneja. Antes
+ * algunos casos lanzaban otras excepciones que nadie atrapaba y la app se cerraba al abrir "Transmitir".
  */
 internal object LanHttp {
 
     class Response(val code: Int, val headers: Map<String, String>, val body: String, val localAddress: InetAddress)
 
     fun request(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), body: ByteArray? = null): Response {
-        val uri = URI(url)
-        require(uri.scheme == "http") { "Solo HTTP local" }
+        val uri = parseUri(url)
+        if (uri.scheme != "http") throw IOException("Solo HTTP local")
         val host = uri.host ?: throw IOException("URL sin host")
         val port = if (uri.port > 0) uri.port else DEFAULT_PORT
         Socket().use { socket ->
@@ -42,6 +47,13 @@ internal object LanHttp {
         }
     }
 
+    /** [URI] de una dirección que mandó un aparato; una mal formada es [IOException], no [URISyntaxException]. */
+    fun parseUri(text: String): URI = try {
+        URI(text)
+    } catch (e: URISyntaxException) {
+        throw IOException("Dirección inválida", e)
+    }
+
     private fun parse(input: InputStream, local: InetAddress): Response {
         val status = readLine(input) ?: throw IOException("Sin respuesta")
         val code = status.split(' ').getOrNull(1)?.toIntOrNull() ?: throw IOException("Respuesta inválida: $status")
@@ -60,6 +72,7 @@ internal object LanHttp {
         val headers = LinkedHashMap<String, String>()
         var line = readLine(input)
         while (!line.isNullOrEmpty()) {
+            if (headers.size >= MAX_HEADERS) throw IOException("Demasiadas cabeceras")
             val colon = line.indexOf(':')
             if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
             line = readLine(input)
@@ -71,6 +84,8 @@ internal object LanHttp {
         val out = ByteArrayOutputStream()
         var size = chunkSize(input)
         while (size > 0) {
+            // Sin tope total, muchos trozos chicos sumaban más que MAX_BODY.
+            if (out.size().toLong() + size > MAX_BODY) throw IOException("Respuesta demasiado grande")
             out.write(readExactly(input, size))
             readLine(input)
             size = chunkSize(input)
@@ -81,7 +96,8 @@ internal object LanHttp {
     private fun chunkSize(input: InputStream): Int = readLine(input)?.substringBefore(';')?.trim()?.toIntOrNull(HEX) ?: 0
 
     private fun readExactly(input: InputStream, length: Int): ByteArray {
-        require(length <= MAX_BODY) { "Respuesta demasiado grande" }
+        // Content-Length lo manda el aparato: negativo o enorme no es un tamaño válido.
+        if (length !in 0..MAX_BODY) throw IOException("Tamaño de respuesta inválido: $length")
         val buffer = ByteArray(length)
         var read = 0
         while (read < length) {
@@ -123,5 +139,6 @@ internal object LanHttp {
     private const val BUFFER = 8 * 1024
     private const val MAX_LINE = 8 * 1024
     private const val MAX_BODY = 1024 * 1024
+    private const val MAX_HEADERS = 64
     const val USER_AGENT = "Android/UPnP/1.0 Surco/2.0 DLNADOC/1.50"
 }

@@ -6,11 +6,13 @@ import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamCandidate
+import java.io.IOException
 import java.net.ServerSocket
 import java.util.Collections
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,6 +91,67 @@ class DlnaTest {
         assertFalse(DlnaCastController.playableOnDevice(candidate("audio/webm; codecs=\"opus\"")))
         assertEquals("audio/mp4", DlnaCastController.cleanMime("audio/mp4; codecs=\"mp4a.40.2\""))
         assertEquals("http://h/x.mp3", Ssdp.location("HTTP/1.1 200 OK\r\nLOCATION: http://h/x.mp3\r\nST: x\r\n"))
+    }
+
+    @Test
+    fun `a malformed location is an IOException, not a crash`() {
+        assertThrows(IOException::class.java) { LanHttp.request("http://192.168.1.9:80/desc xml") }
+        assertThrows(IOException::class.java) { LanHttp.request("http://[bad/desc.xml") }
+        assertThrows(IOException::class.java) { DlnaRenderer.describe("http://[bad/desc.xml") }
+    }
+
+    @Test
+    fun `a negative content length is an IOException`() {
+        RawServer("HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n").use { server ->
+            assertThrows(IOException::class.java) { LanHttp.request("http://127.0.0.1:${server.port}/") }
+        }
+    }
+
+    @Test
+    fun `a huge content length is an IOException`() {
+        RawServer("HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n").use { server ->
+            assertThrows(IOException::class.java) { LanHttp.request("http://127.0.0.1:${server.port}/") }
+        }
+    }
+
+    @Test
+    fun `too many headers is an IOException`() {
+        val headers = (1..200).joinToString("") { "X-Cabecera-$it: a\r\n" }
+        RawServer("HTTP/1.1 200 OK\r\n$headers\r\n").use { server ->
+            assertThrows(IOException::class.java) { LanHttp.request("http://127.0.0.1:${server.port}/") }
+        }
+    }
+
+    @Test
+    fun `a chunked answer over the size limit is an IOException`() {
+        // 300 trozos de 4 KB: cada uno es chico, pero juntos pasan de 1 MB.
+        val chunk = "1000\r\n" + "a".repeat(4096) + "\r\n"
+        RawServer("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunk.repeat(300) + "0\r\n\r\n").use { server ->
+            assertThrows(IOException::class.java) { LanHttp.request("http://127.0.0.1:${server.port}/") }
+        }
+    }
+
+    /** Responde siempre lo mismo sin mirar la petición: un aparato mal hecho o con malas intenciones. */
+    private class RawServer(reply: String) : AutoCloseable {
+        private val socket = ServerSocket(0)
+        private val bytes = reply.toByteArray(Charsets.ISO_8859_1)
+        val port: Int = socket.localPort
+
+        init {
+            thread(isDaemon = true) {
+                while (!socket.isClosed) {
+                    val client = try {
+                        socket.accept()
+                    } catch (_: IOException) {
+                        break
+                    }
+                    // El cliente puede cortar antes de leerlo todo (justo lo que se prueba): no es una falla.
+                    client.use { runCatching { it.getOutputStream().write(bytes) } }
+                }
+            }
+        }
+
+        override fun close() = socket.close()
     }
 
     /** Un reproductor DLNA mínimo: su descripción y respuestas SOAP como las de una Xbox. */
