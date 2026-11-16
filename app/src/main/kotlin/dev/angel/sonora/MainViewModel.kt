@@ -17,6 +17,7 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.engine.streaming.chain.StreamWarmup
 import dev.angel.sonora.ui.InfiniteMix
 import dev.angel.sonora.update.PostponedUpdate
 import javax.inject.Inject
@@ -48,6 +49,7 @@ class MainViewModel @Inject constructor(
     private val playlistSync: PlaylistSync,
     private val updates: UpdateNotice,
     infiniteMix: InfiniteMix,
+    private val streamWarmup: StreamWarmup,
 ) : ViewModel() {
 
     /** Versión nueva publicada (se revisa al arrancar, al volver a la app y una vez al día). */
@@ -115,6 +117,9 @@ class MainViewModel @Inject constructor(
 
     /** Al volver a la app: lo nuevo en las carpetas elegidas; un escaneo sin cambios casi no cuesta. */
     fun onForeground() {
+        // El reproductor de YouTube se baja con la app abierta y no al tocar la primera canción. Una sola vez por
+        // proceso (start() lo cuida): volver al frente no repite el trabajo.
+        streamWarmup.start()
         val now = System.currentTimeMillis()
         foregroundTick.value = now
         // Aunque la app estuviera en segundo plano: ¿hay versión nueva? (con su propio límite de frecuencia).
