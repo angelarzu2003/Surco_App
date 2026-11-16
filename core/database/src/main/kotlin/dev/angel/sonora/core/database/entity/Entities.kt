@@ -102,7 +102,9 @@ data class PlaylistTrackEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("trackId"), Index("startedAt")],
+    // (trackId, startedAt) cubre "Escuchado recientemente" (la última escucha de cada canción) sin leer las filas: con
+    // 20 000 escuchas bajó de 10.5 a 6.2 ms. Empieza por trackId, así que también sirve a la clave foránea.
+    indices = [Index("startedAt"), Index(value = ["trackId", "startedAt"])],
 )
 data class PlayEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

@@ -114,6 +114,30 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `v13 to latest keeps every row and the history gets its combined index`() {
+        helper.createDatabase(path, 13).use { db ->
+            insertLibrary(db)
+            db.execSQL(
+                "INSERT INTO play_events (id, trackId, startedAt, listenedMs, fraction, endReason, origin, output) " +
+                    "VALUES (1, 1, 1000, 180000, 0.9, 'ended', 'list', 'speaker'), (2, 1, 2000, 5000, 0.1, 'skipped', 'list', 'speaker')",
+            )
+            db.execSQL("INSERT INTO quick_access_pins (`key`, pinnedAt) VALUES ('playlist:1', 0)")
+        }
+
+        helper.runMigrationsAndValidate(path, SonoraDatabase.VERSION, true, *sonoraMigrations(context)).use { db ->
+            assertEquals(1, db.count("tracks"))
+            assertEquals(1, db.count("playlist_tracks"))
+            assertEquals(1, db.count("feedback"))
+            assertEquals(2, db.count("play_events"))
+            assertEquals(1, db.count("quick_access_pins"))
+            val indices = db.query("PRAGMA index_list(play_events)").use { c ->
+                buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
+            }
+            assertTrue(indices.toString(), "index_play_events_trackId_startedAt" in indices)
+        }
+    }
+
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun insertLibrary(db: SupportSQLiteDatabase) {
