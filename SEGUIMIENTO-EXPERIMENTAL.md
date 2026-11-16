@@ -502,6 +502,7 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
 | S1 | Respuestas mal formadas de un aparato DLNA (dirección inválida, `Content-Length` negativo o enorme, 200 cabeceras, respuesta por trozos de más de 1 MB) terminan en `IOException`; antes cerraban la app. | `cast/LanHttp.kt`, `Dlna.kt` | `DlnaTest` (+5) |
 | S2 | El servidor de la canción escucha solo en la IP del Wi-Fi del aparato (IPv4), un hilo acepta y como mucho 8 atienden (la que sobra se cierra); ruta secreta en tiempo constante. | `cast/CastServer.kt`, `DlnaCastController.kt` | `DlnaTest` (+2) |
 | S3 | Solo aparatos con IP privada que coincida con quien respondió (la última usada: IP privada), máximo 32; servicios del mismo host; descripción con tope de 256 KB; XML leído en tiempo lineal. ADR 0033. | `cast/Dlna.kt`, `LanHttp.kt`, `DlnaCastController.kt` | `DlnaTest` (+4) |
+| S4 | Opción A (elegida por el dueño): interruptor "Guardar también el historial" en Ajustes → Tus datos → Carpeta Surco (encendido por defecto) y aviso de que otras apps con acceso a archivos pueden leer la carpeta, también en el cuadro del permiso. Apagado: el archivo va sin escuchas, se guarda al momento y se borran las copias de `anteriores/`; una escucha nueva no reescribe el archivo. ADR 0034. | `backup/SonoraDataFolder.kt`, `Settings.kt`, ajustes cifrados, `DataFolderViewModel.kt`, textos es/en | `SonoraDataFolderTest` (+4) |
 | S5 | El CI corre también en `experimental/ui` y `surco-2.0`; cada acción fijada por commit (SHA sacado con `git ls-remote`); Dependabot semanal. | `.github/workflows/ci.yml`, `.github/dependabot.yml` | — |
 | S7 | `tools/publicar.sh` usa `SURCO_PUBLISH_TOKEN` (token limitado a `sonora-releases`) si existe; si no, el de git con un aviso. | `tools/publicar.sh`, `README.md` | `bash -n` |
 | S8 | Fuera los `.pyc` del repositorio; `__pycache__/` y `*.pyc` en `.gitignore`. | `.gitignore` | `git ls-files` sin `pyc` |
@@ -529,8 +530,8 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
 - R3: cronometrar la primera canción en línea tras abrir la app, en la 2.0.24 y la 2.0.25.
 - R5: la cola refleja al instante agregar, quitar, mover, aleatorio y el mix infinito.
 - S5: subir y ver una corrida en verde en Actions (puede fallar la primera vez: nunca corrió sobre este código).
-- **S4** (historial legible en la carpeta Surco): espera la decisión del dueño (opción A: aviso + interruptor; opción B:
-  cifrar con contraseña).
+- S4: en el teléfono, apagar el interruptor y ver que `Surco/datos/anteriores/` queda vacío y que el archivo ya no
+  trae `history` con escuchas.
 - **S6** (controladores de reproducción permitidos) y **R6** (audio por trozos): necesitan el teléfono para su
   verificación o medición; no se hicieron.
 

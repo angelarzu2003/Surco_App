@@ -34,6 +34,7 @@ data class StoredSettings(
     val phoneAccessAsked: Boolean = false,
     val dataFolderAsked: Boolean = false,
     val downloadsInSonoraFolder: Boolean? = null,
+    val historyInDataFolder: Boolean = true,
     val excludedFolders: Set<String> = emptySet(),
     val musicFolders: Set<String> = emptySet(),
     val streaming: StoredStreaming = StoredStreaming(),

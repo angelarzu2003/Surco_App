@@ -63,6 +63,11 @@ data class AppSettings(
     val dataFolderAsked: Boolean = false,
     /** Descargas en Sonora/Descargas (visibles, sin cifrar, sobreviven a desinstalar); null = todavía no se preguntó. */
     val downloadsInSonoraFolder: Boolean? = null,
+    /**
+     * El historial de escuchas (con fecha y hora) también va a la carpeta Surco. Otras apps con acceso a archivos pueden
+     * leer esa carpeta: el usuario puede dejarlo fuera y quedan solo Me gusta, listas y ajustes.
+     */
+    val historyInDataFolder: Boolean = true,
     /** Carpetas (rutas relativas de MediaStore) que el usuario quitó de la biblioteca. */
     val excludedFolders: Set<String> = emptySet(),
     /** Carpetas de música elegidas en el selector del sistema (URIs de árbol con permiso guardado). */

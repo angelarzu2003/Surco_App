@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Icon
@@ -50,6 +51,9 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
     val downloadsInFolder: StateFlow<Boolean> = settings.settings.map { it.downloadsInSonoraFolder == true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    val historyInFolder: StateFlow<Boolean> = settings.settings.map { it.historyInDataFolder }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
+
     /** true: guardado; false: no se pudo; null: nada que avisar. */
     private val _saved = MutableStateFlow<Boolean?>(null)
     val saved: StateFlow<Boolean?> = _saved.asStateFlow()
@@ -62,17 +66,31 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
         viewModelScope.launch { settings.setDownloadsInSonoraFolder(enabled) }
     }
 
-    fun saveNow() {
+    /**
+     * Al dejar fuera el historial se guarda ya sin él y se borran las copias de `anteriores/`, que todavía lo tenían:
+     * si no, apagarlo no quitaba nada de lo ya escrito.
+     */
+    fun setHistoryInFolder(enabled: Boolean) {
         viewModelScope.launch {
-            _saved.value = try {
-                folder.save()
-                true
-            } catch (
-                @Suppress("SwallowedException") e: IOException,
-            ) {
-                false
-            }
+            settings.setHistoryInDataFolder(enabled)
+            if (enabled) return@launch
+            // Sin espacio o sin permiso las copias se quedan (aún hacen falta) y se avisa; el próximo guardado ya sale
+            // sin historial.
+            if (saveFolder()) folder.clearPrevious() else _saved.value = false
         }
+    }
+
+    fun saveNow() {
+        viewModelScope.launch { _saved.value = saveFolder() }
+    }
+
+    private suspend fun saveFolder(): Boolean = try {
+        folder.save()
+        true
+    } catch (
+        @Suppress("SwallowedException") e: IOException,
+    ) {
+        false
     }
 
     fun onSavedShown() {
@@ -88,6 +106,7 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
 internal fun DataFolderSection(viewModel: DataFolderViewModel = hiltViewModel()) {
     val hasAccess by viewModel.hasAccess.collectAsStateWithLifecycle()
     val downloads by viewModel.downloadsInFolder.collectAsStateWithLifecycle()
+    val history by viewModel.historyInFolder.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val ask = rememberFilesAccessRequest(viewModel::refresh)
     LifecycleResumeEffect(Unit) {
@@ -120,6 +139,14 @@ internal fun DataFolderSection(viewModel: DataFolderViewModel = hiltViewModel())
                 trailingContent = { Switch(checked = downloads, onCheckedChange = null) },
                 colors = transparent,
                 modifier = Modifier.clickable(role = Role.Switch) { viewModel.setDownloadsInFolder(!downloads) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.data_folder_history)) },
+                supportingContent = { Text(stringResource(R.string.data_folder_history_hint)) },
+                leadingContent = { Icon(Icons.Rounded.History, contentDescription = null) },
+                trailingContent = { Switch(checked = history, onCheckedChange = null) },
+                colors = transparent,
+                modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHistoryInFolder(!history) },
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.data_folder_save_now)) },

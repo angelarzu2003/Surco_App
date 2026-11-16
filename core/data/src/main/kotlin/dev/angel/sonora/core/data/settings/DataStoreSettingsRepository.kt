@@ -112,6 +112,10 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(downloadsInSonoraFolder = enabled) }
     }
 
+    override suspend fun setHistoryInDataFolder(enabled: Boolean) {
+        store.updateData { it.copy(historyInDataFolder = enabled) }
+    }
+
     override suspend fun setAutomix(enabled: Boolean) {
         store.updateData { it.copy(automix = enabled) }
     }
@@ -210,6 +214,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
         phoneAccessAsked = phoneAccessAsked,
         dataFolderAsked = dataFolderAsked,
         downloadsInSonoraFolder = downloadsInSonoraFolder,
+        historyInDataFolder = historyInDataFolder,
         excludedFolders = excludedFolders,
         musicFolders = musicFolders,
         streaming = streaming.toDomain(),

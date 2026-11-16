@@ -138,18 +138,25 @@ class SonoraDataFolder @Inject constructor(
     /**
      * Lo que usan el guardado periódico, el de cambios y el de "al salir": sin escuchas nuevas ni cambios no se vuelve a
      * leer el historial ni a reescribir el archivo (antes se hacía cada 15 minutos aunque nada hubiera cambiado). Se
-     * compara "distinto" y no "mayor": borrar el historial baja el conteo y también hay que guardarlo.
+     * compara "distinto" y no "mayor": borrar el historial baja el conteo y también hay que guardarlo. Con el historial
+     * fuera de la carpeta las escuchas no cuentan (volver a encenderlo es un cambio de ajustes: sí guarda).
      */
     internal suspend fun saveIfChanged(): Boolean {
-        if (!dirty && signals.playEventCount() == playsAtLastSave) return false
+        val playsChanged = settings.settings.first().historyInDataFolder && signals.playEventCount() != playsAtLastSave
+        if (!dirty && !playsChanged) return false
         save()
         return true
     }
 
-    /** Lo de la biblioteca de [FileLibraryBackup] más el historial (con las canciones una sola vez) y los ajustes. */
+    /**
+     * Lo de la biblioteca de [FileLibraryBackup] más el historial (con las canciones una sola vez) y los ajustes. Con
+     * "Guardar el historial" apagado van vacíos el historial y sus canciones: el formato (v2) no cambia y la restauración
+     * ya no hace nada con un historial vacío.
+     */
     private suspend fun snapshot(): UserDataFile {
         val library = backup.snapshot()
-        val recent = signals.recentPlayEvents(MAX_HISTORY)
+        val current = settings.settings.first()
+        val recent = if (current.historyInDataFolder) signals.recentPlayEvents(MAX_HISTORY) else emptyList()
         // Por id y no por la biblioteca: lo escuchado en línea sin guardarlo también cuenta.
         val byId = this.library.getTracks(recent.map { TrackId(it.trackId) }.distinct()).associateBy { it.id.value }
         val events = recent.filter { it.trackId in byId }
@@ -163,7 +170,7 @@ class SonoraDataFolder @Inject constructor(
             history = events.map {
                 HistoryEntry(index.getValue(it.trackId), it.startedAt, it.listenedMs, it.fraction, it.endReason, it.origin)
             },
-            settings = SavedSettings.from(settings.settings.first()),
+            settings = SavedSettings.from(current),
             tastes = taste.seeds().map { SavedTaste(it.kind.name, it.value) },
         )
     }
@@ -276,6 +283,16 @@ class SonoraDataFolder @Inject constructor(
                     bitDepth = null,
                 ),
             )
+        }
+    }
+
+    override suspend fun clearPrevious() {
+        withContext(io) {
+            writing.withLock {
+                File(dataDir, PREVIOUS_DIR).listFiles().orEmpty()
+                    .filter { it.name.startsWith(PREVIOUS_PREFIX) || it.name.startsWith(OLD_PREVIOUS_PREFIX) }
+                    .forEach { it.delete() }
+            }
         }
     }
 
@@ -436,6 +453,7 @@ internal data class SavedSettings(
     val skipSponsors: Boolean? = null,
     val videoBackgroundAudio: Boolean? = null,
     val downloadsInSonoraFolder: Boolean? = null,
+    val historyInDataFolder: Boolean? = null,
 ) {
     suspend fun applyTo(settings: SettingsRepository) {
         applyLook(settings)
@@ -447,6 +465,7 @@ internal data class SavedSettings(
         skipSponsors?.let { settings.setSkipSponsors(it) }
         videoBackgroundAudio?.let { settings.setVideoBackgroundAudio(it) }
         downloadsInSonoraFolder?.let { settings.setDownloadsInSonoraFolder(it) }
+        historyInDataFolder?.let { settings.setHistoryInDataFolder(it) }
     }
 
     /** Tema, Modo Eco y colores. */
@@ -474,6 +493,7 @@ internal data class SavedSettings(
             skipSponsors = settings.skipSponsors,
             videoBackgroundAudio = settings.videoBackgroundAudio,
             downloadsInSonoraFolder = settings.downloadsInSonoraFolder,
+            historyInDataFolder = settings.historyInDataFolder,
         )
     }
 }

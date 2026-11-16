@@ -191,7 +191,7 @@
     <string name="artwork_picker_empty">No results: try another name.</string>
     <string name="artwork_picker_action">Choose</string>
     <string name="data_folder_access_title">Keep your data outside the app</string>
-    <string name="data_folder_access_message">Surco can save your likes, playlists, history and settings in the Surco folder on your phone, so they survive uninstalling or reinstalling the app. Android calls this “All files access”: turn it on in the screen that opens and come back.</string>
+    <string name="data_folder_access_message">Surco can save your likes, playlists, history and settings in the Surco folder on your phone, so they survive uninstalling or reinstalling the app. Android calls this “All files access”: turn it on in the screen that opens and come back. Note: the folder is not encrypted and other apps with that same permission can read it. If you don’t want them to see your history, turn it off in Settings → Your data.</string>
     <string name="data_folder_access_allow">Allow</string>
     <string name="data_folder_access_skip">Not now</string>
     <string name="saved_data_title">Use saved user data</string>

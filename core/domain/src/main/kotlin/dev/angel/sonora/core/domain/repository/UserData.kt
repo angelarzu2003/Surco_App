@@ -29,6 +29,9 @@ interface UserDataFolder {
     /** Recupera Me gusta, listas, historial, ajustes y descargas de la carpeta, sin borrar lo que ya hay. */
     suspend fun restore(): BackupSummary
 
+    /** Borra las copias de `anteriores/`: al dejar fuera el historial todavía lo tenían. */
+    suspend fun clearPrevious()
+
     /** "No, iniciar desde 0": aparta los datos guardados (se renombran, no se borran). */
     suspend fun setAside()
 

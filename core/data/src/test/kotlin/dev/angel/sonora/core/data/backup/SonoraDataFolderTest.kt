@@ -194,6 +194,50 @@ class SonoraDataFolderTest : DatabaseTest() {
     }
 
     @Test
+    fun `with history left out the file keeps likes but no plays`() = runTest {
+        val (luz) = seed(entity("1", title = "Luz de neón", artist = "Faros"))
+        library.setFeedback(luz.id, Feedback.LIKE)
+        play(luz, at = 1_000)
+        play(luz, at = 2_000)
+        settings.setHistoryInDataFolder(false)
+        folder().save()
+
+        val saved = folder().saved()!!
+        assertEquals(1, saved.likes)
+        assertEquals(0, saved.plays)
+        val file = SonoraDataFolder.JSON.decodeFromString(
+            UserDataFile.serializer(),
+            File(root, "datos/${SonoraDataFolder.DATA_FILE}").readText(),
+        )
+        assertTrue("ni escuchas ni las canciones del historial", file.history.isEmpty() && file.tracks.isEmpty())
+
+        reinstall()
+        seed(entity("7", title = "Luz de neón", artist = "Faros"))
+        folder().restore()
+        assertEquals(0, db.signalDao().playEventCount())
+        assertFalse("la otra instalación tampoco lo guarda", settings.current.value.historyInDataFolder)
+    }
+
+    @Test
+    fun `with history on (the default) plays are still saved`() = runTest {
+        val (luz) = seed(entity("1"))
+        play(luz, at = 1_000)
+        assertTrue(settings.current.value.historyInDataFolder)
+        folder().save()
+        assertEquals(1, folder().saved()?.plays)
+    }
+
+    @Test
+    fun `clearing the previous copies deletes only those`() = runTest {
+        val previous = File(root, "datos/anteriores").apply { mkdirs() }
+        File(previous, "surco-datos-20260101-000000.json").writeText("{}")
+        File(previous, "sonora-datos-20250101-000000.json").writeText("{}")
+        File(previous, "nota.txt").writeText("de otra app")
+        folder().clearPrevious()
+        assertEquals(listOf("nota.txt"), previous.listFiles().orEmpty().map { it.name })
+    }
+
+    @Test
     fun `an old backup file (version 1) is read as saved data`() = runTest {
         File(root, "datos").mkdirs()
         File(root, "datos/${SonoraDataFolder.DATA_FILE}").writeText(
@@ -304,6 +348,16 @@ class SonoraDataFolderTest : DatabaseTest() {
         play(song, at = 5_000)
         assertTrue(folder.saveIfChanged())
         assertTrue(savedAt() > first)
+    }
+
+    @Test
+    fun `with history left out a new play does not rewrite the file`() = runTest {
+        val (song) = seed(entity("1"))
+        settings.setHistoryInDataFolder(false)
+        val folder = folder()
+        folder.save()
+        play(song, at = 5_000)
+        assertFalse(folder.saveIfChanged())
     }
 
     @Test

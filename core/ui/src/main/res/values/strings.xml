@@ -194,7 +194,7 @@
     <string name="artwork_picker_empty">Sin resultados: prueba con otro nombre.</string>
     <string name="artwork_picker_action">Elegir</string>
     <string name="data_folder_access_title">Guarda tus datos fuera de la app</string>
-    <string name="data_folder_access_message">Surco puede guardar tus Me gusta, listas, historial y ajustes en la carpeta Surco de tu teléfono. Así no se pierden si desinstalas o reinstalas la app. Para eso Android pide “Acceso a todos los archivos”: actívalo en la pantalla que se abre y vuelve.</string>
+    <string name="data_folder_access_message">Surco puede guardar tus Me gusta, listas, historial y ajustes en la carpeta Surco de tu teléfono. Así no se pierden si desinstalas o reinstalas la app. Para eso Android pide “Acceso a todos los archivos”: actívalo en la pantalla que se abre y vuelve. Ojo: la carpeta no va cifrada y otras apps con ese mismo permiso pueden leerla. Si no quieres que vean tu historial, apágalo en Ajustes → Tus datos.</string>
     <string name="data_folder_access_allow">Permitir</string>
     <string name="data_folder_access_skip">Ahora no</string>
     <string name="saved_data_title">Usar datos de usuario guardados</string>

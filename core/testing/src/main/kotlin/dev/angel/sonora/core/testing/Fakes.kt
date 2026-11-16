@@ -259,6 +259,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setPhoneAccessAsked() = current.update { it.copy(phoneAccessAsked = true) }
     override suspend fun setDataFolderAsked() = current.update { it.copy(dataFolderAsked = true) }
     override suspend fun setDownloadsInSonoraFolder(enabled: Boolean) = current.update { it.copy(downloadsInSonoraFolder = enabled) }
+    override suspend fun setHistoryInDataFolder(enabled: Boolean) = current.update { it.copy(historyInDataFolder = enabled) }
     override suspend fun setPastelPalette(id: String, customColor: Int?) =
         current.update { it.copy(pastelPalette = id, customColor = customColor ?: it.customColor) }
     override suspend fun setFolderExcluded(path: String, excluded: Boolean) = current.update {
@@ -513,6 +514,8 @@ class FakeUserDataFolder(
         restored++
         return dev.angel.sonora.core.domain.repository.BackupSummary(likes = stored?.likes ?: 0, playlists = stored?.playlists ?: 0)
     }
+    override suspend fun clearPrevious() = Unit
+
     override suspend fun setAside() {
         setAside++
         stored = null

@@ -174,6 +174,8 @@
     <string name="data_folder_off">No permission: your data only lives inside the app. Tap to allow “All files access”.</string>
     <string name="data_folder_downloads">Downloads in the Surco folder</string>
     <string name="data_folder_downloads_hint">New downloads go to Surco/Descargas: not encrypted, visible, and they stay if you uninstall.</string>
+    <string name="data_folder_history">Also save listening history</string>
+    <string name="data_folder_history_hint">The folder is not encrypted: other apps with file access can read what you played and when. When off, only likes, playlists and settings are saved, and older copies are deleted.</string>
     <string name="data_folder_save_now">Save now</string>
     <string name="data_folder_saved">Data saved in the Surco folder</string>
     <string name="data_folder_save_failed">Could not save the data</string>

@@ -178,6 +178,7 @@ interface SettingsRepository {
     suspend fun setPhoneAccessAsked()
     suspend fun setDataFolderAsked()
     suspend fun setDownloadsInSonoraFolder(enabled: Boolean)
+    suspend fun setHistoryInDataFolder(enabled: Boolean)
     suspend fun setFolderExcluded(path: String, excluded: Boolean)
 
     /** Igual que [setFolderExcluded] para muchas carpetas a la vez (una sola escritura). */
