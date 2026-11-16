@@ -38,7 +38,7 @@ object CrashReports {
 
     /** Versión, teléfono y error: lo necesario para encontrar el fallo, sin canciones, listas ni nada personal. */
     internal fun format(thread: String, error: Throwable, at: Date = Date()): String {
-        val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString().take(MAX_STACK_CHARS)
+        val trace = redact(StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()).take(MAX_STACK_CHARS)
         return buildString {
             appendLine("Surco ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
@@ -47,6 +47,27 @@ object CrashReports {
             append(trace)
         }
     }
+
+    /**
+     * El mensaje de un error de red puede traer la URL del audio con sus firmas (`sig=`, `pot=`), y uno de archivos la
+     * ruta con nombres de carpetas del usuario; el reporte se manda por correo. De cada URL queda el esquema y el host,
+     * y se ocultan las direcciones `content://` y las rutas del almacenamiento. Las líneas `at paquete.Clase(...)` no se
+     * tocan: son lo que sirve para encontrar el fallo.
+     */
+    internal fun redact(text: String): String = text.lines().joinToString("\n") { line ->
+        if (STACK_FRAME.matches(line)) {
+            line
+        } else {
+            line.replace(CONTENT_URI, "content://<oculto>")
+                .replace(URL) { "${it.groupValues[1]}://${it.groupValues[2]}/…" }
+                .replace(STORAGE_PATH, "<ruta>")
+        }
+    }
+
+    private val STACK_FRAME = Regex("""^\s*at [\w$.<>]+\(.*\)\s*$""")
+    private val CONTENT_URI = Regex("""content://\S+""")
+    private val URL = Regex("""\b(https?)://([^/\s?#:]+(?::\d+)?)\S*""")
+    private val STORAGE_PATH = Regex("""/(?:storage|sdcard)/\S+""")
 
     private fun save(file: File, thread: Thread, error: Throwable) {
         file.parentFile?.mkdirs()

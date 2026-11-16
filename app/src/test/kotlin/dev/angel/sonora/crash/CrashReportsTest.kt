@@ -3,6 +3,7 @@ package dev.angel.sonora.crash
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Date
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,21 @@ class CrashReportsTest {
         assertTrue(report.contains("Android "))
         assertTrue(report.contains("hilo main"))
         assertTrue(report.contains("IllegalStateException: se rompió algo"))
+    }
+
+    @Test
+    fun `urls with signatures, content uris and storage paths are hidden but stack lines are kept`() {
+        val url = "https://rr1.googlevideo.com/videoplayback?expire=1&sig=SECRETO&pot=TOKEN&itag=251"
+        val error = java.io.IOException("HTTP 403 en $url (content://media/external/audio/7 · /storage/emulated/0/Música/mía.mp3)")
+        val report = CrashReports.format("main", error, Date(0))
+        assertTrue(report.contains("https://rr1.googlevideo.com/…"))
+        assertFalse(report.contains("sig="))
+        assertFalse(report.contains("pot="))
+        assertTrue(report.contains("content://<oculto>"))
+        assertFalse(report.contains("mía.mp3"))
+        assertTrue(report.contains("<ruta>"))
+        // Las líneas de la pila quedan intactas.
+        assertTrue(report.lines().any { it.trim().startsWith("at dev.angel.sonora.crash.CrashReportsTest.") && it.contains(".kt:") })
     }
 
     @Test
