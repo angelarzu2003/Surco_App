@@ -2,12 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    # main es la estable; experimental/ui y surco-2.0 son donde se trabaja (antes no se revisaban).
+    branches: [ main, experimental/ui, surco-2.0 ]
   pull_request:
   schedule:
     # Escaneo diario de dependencias y secretos (plan: "CI diario").
     - cron: "0 9 * * *"
 
+# Cada acción va fijada por commit (la etiqueta en el comentario): una etiqueta la puede mover su autor.
+# Dependabot (.github/dependabot.yml) propone actualizarlas cada semana.
 permissions:
   contents: read
 
@@ -21,22 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
       # Motor nativo (engine/audio-analysis/rust): Rust con los targets de Android, cargo-ndk y el NDK del catálogo.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
           components: clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: engine/audio-analysis/rust
 
@@ -66,7 +69,7 @@ jobs:
 
       - name: Reportes
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: reportes
           path: |
@@ -75,7 +78,7 @@ jobs:
           retention-days: 14
 
       - name: APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apk
           path: app/build/outputs/apk/
@@ -85,17 +88,17 @@ jobs:
     name: Secretos y dependencias vulnerables
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Buscar secretos (gitleaks)
-        uses: gitleaks/gitleaks-action@v3
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Dependencias con vulnerabilidades conocidas (osv-scanner)
-        uses: google/osv-scanner-action/osv-scanner-action@v2.7.0
+        uses: google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36 # v2.7.0
         with:
           scan-args: |-
             --config=osv-scanner.toml
@@ -103,7 +106,7 @@ jobs:
             ./
 
       # Motor nativo: avisos de RustSec, licencias y origen de cada crate (excepciones razonadas en deny.toml).
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Dependencias del motor Rust (cargo audit y cargo deny)
         working-directory: engine/audio-analysis/rust
         run: |
