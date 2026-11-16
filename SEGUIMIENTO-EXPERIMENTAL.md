@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.24-exp` (versionCode 224). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.25-exp` (versionCode 225). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -40,6 +40,7 @@ Revisión completa: `gradlew ktlintCheck detekt testDebugUnitTest lintDebug`.
 | 1.9.9 | Se trajo todo lo de `respaldo-experimental-local` (ver abajo) y el logo nuevo "01 Surco". | ver abajo |
 | 2.0.0 | **Surco**: nombre nuevo, selección legible, solo música en recomendaciones, Ajustes simplificado, explorador de carpetas, aviso de privacidad y seguridad (ver abajo). | ver abajo |
 | 2.0.1 | Etiqueta de calidad por códec (el Opus de YouTube ya no sale "Baja") y filtro de comerciales en recomendaciones. | ver abajo |
+| 2.0.25 | Seguridad y rendimiento según `MEJORAS-SEGURIDAD-Y-RENDIMIENTO.md` (S1–S3, S5, S7–S9, R1–R5; ver abajo). | `engine/playback/.../cast/`, `TasteModel.kt`, `SonoraDataFolder.kt`, `CrashReports.kt`, base v14, `ci.yml` |
 | 2.0.2 | Búsqueda desde arriba, descargar solo la canción que suena, borrar varias descargas, pestaña **Sin conexión**, carpetas más claras, Acceso rápido sin listas vacías y con mixes, Selecciones rápidas que cambian poco a poco, el widget ya no despierta al reproductor y **Reportar un problema**. | ver abajo |
 
 ### 1.9.8: arreglos urgentes
@@ -491,6 +492,47 @@ El usuario encontró que, al quitar el cuadro de actualización, no volvía aunq
 - **Publicada como estable 2.0.22** el 14 de noviembre (mismo código, `compilar_estable.ps1` + `publicar_release.py`),
   con las notas de la 2.0.21 más la línea del aviso: quien la había quitado la ve porque es un número nuevo.
   `experimental/ui` y `surco-2.0` adelantadas a `arranque-rapido`.
+
+### 2.0.25 (experimental): seguridad y rendimiento (guía `MEJORAS-SEGURIDAD-Y-RENDIMIENTO.md`)
+
+Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo que pide teléfono real está abajo.
+
+| Mejora | Qué cambió | Archivos | Pruebas |
+|---|---|---|---|
+| S1 | Respuestas mal formadas de un aparato DLNA (dirección inválida, `Content-Length` negativo o enorme, 200 cabeceras, respuesta por trozos de más de 1 MB) terminan en `IOException`; antes cerraban la app. | `cast/LanHttp.kt`, `Dlna.kt` | `DlnaTest` (+5) |
+| S2 | El servidor de la canción escucha solo en la IP del Wi-Fi del aparato (IPv4), un hilo acepta y como mucho 8 atienden (la que sobra se cierra); ruta secreta en tiempo constante. | `cast/CastServer.kt`, `DlnaCastController.kt` | `DlnaTest` (+2) |
+| S3 | Solo aparatos con IP privada que coincida con quien respondió (la última usada: IP privada), máximo 32; servicios del mismo host; descripción con tope de 256 KB; XML leído en tiempo lineal. ADR 0033. | `cast/Dlna.kt`, `LanHttp.kt`, `DlnaCastController.kt` | `DlnaTest` (+4) |
+| S5 | El CI corre también en `experimental/ui` y `surco-2.0`; cada acción fijada por commit (SHA sacado con `git ls-remote`); Dependabot semanal. | `.github/workflows/ci.yml`, `.github/dependabot.yml` | — |
+| S7 | `tools/publicar.sh` usa `SURCO_PUBLISH_TOKEN` (token limitado a `sonora-releases`) si existe; si no, el de git con un aviso. | `tools/publicar.sh`, `README.md` | `bash -n` |
+| S8 | Fuera los `.pyc` del repositorio; `__pycache__/` y `*.pyc` en `.gitignore`. | `.gitignore` | `git ls-files` sin `pyc` |
+| S9 | Los reportes de cierre dejan de cada URL solo esquema y host, y ocultan `content://` y rutas de `/storage` y `/sdcard`; las líneas `at …` intactas. | `crash/CrashReports.kt` | `CrashReportsTest` (+1) |
+| R1 | El recomendador comparte la biblioteca entre cargas (`shareIn`, se suelta a los 60 s, `replayExpirationMillis = 0`). Lo analizado ya estaba en memoria desde la 2.0.9 (`RoomTrackFeaturesStore`), así que esa parte de la guía no hizo falta. | `TasteModel.kt` | `DefaultRecommenderTest` (+1) |
+| R2 | El guardado automático de la carpeta Surco solo escribe con escuchas nuevas o cambios; "Guardar ahora" siempre escribe. | `backup/SonoraDataFolder.kt` | `SonoraDataFolderTest` (+4) |
+| R3 | La preparación de YouTube pasa de `SonoraApp` a `MainViewModel.onForeground`: ya no corre cuando Android despierta la app por el widget o la revisión de versiones. | `SonoraApp.kt`, `MainViewModel.kt` | `StreamWarmupTest` |
+| R4 | Índice `(trackId, startedAt)` en `play_events` en lugar del de `trackId` solo; base **v14** con `AutoMigration(13, 14)`. | `Entities.kt`, `SonoraDatabase.kt`, `schemas/.../14.json` | `MigrationTest` (+1), `HistoryIndexTest` |
+| R5 | La cola solo se reconstruye con `TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED` (no al conocer la duración). | `QueueChanges.kt`, `MediaControllerPlaybackController.kt` | `QueueChangesTest` (2, ExoPlayer real) |
+
+**Números (método igual antes y después):**
+- R2: sin cambios, reescrituras de la carpeta por hora: 4 → 0 (se deduce del código: el bucle de 15 min ya no escribe).
+- R4: 2 000 canciones y 20 000 escuchas en Robolectric, mediana de 7: "Escuchado recientemente" 10.5 → 5.6 ms
+  (`SCAN … USING COVERING INDEX`); "Más escuchadas" 10.2 → 10.4 ms (sin cambio: filtra por `fraction`, que no está en el
+  índice). No es un teléfono: falta medir con el historial real del dueño.
+- R1: falta medir `radio()` en el Vivo (3 veces antes y después). Las pruebas cuentan lecturas: 2 cargas seguidas leen la
+  biblioteca 1 vez.
+
+**Lección:** al medir R4 se compiló con `VERSION = 13` y el índice nuevo, y Room reescribió `13.json`. Se restauró con
+`git checkout` antes de generar la migración. Nunca compilar con un cambio de entidades sin subir antes la versión.
+
+**Falta (necesita teléfono o decisión):**
+- Verificación manual de S2/S3 con la Xbox o TV: buscar, conectar a la última usada, transmitir canción local,
+  descargada y en línea, adelantar, cambiar de canción y 5 min con la pantalla apagada.
+- R3: cronometrar la primera canción en línea tras abrir la app, en la 2.0.24 y la 2.0.25.
+- R5: la cola refleja al instante agregar, quitar, mover, aleatorio y el mix infinito.
+- S5: subir y ver una corrida en verde en Actions (puede fallar la primera vez: nunca corrió sobre este código).
+- **S4** (historial legible en la carpeta Surco): espera la decisión del dueño (opción A: aviso + interruptor; opción B:
+  cifrar con contraseña).
+- **S6** (controladores de reproducción permitidos) y **R6** (audio por trozos): necesitan el teléfono para su
+  verificación o medición; no se hicieron.
 
 ### 2.0.23 (experimental): Biblioteca junto a Inicio (rama `arranque-rapido`)
 
