@@ -13,8 +13,13 @@
 # 3. Sube el APK a un pre-release "v<versión>-instalar" y crea el Release "v<versión>" SIN APK adjunto, con el enlace en
 #    la primera línea de las notas. Así la 1.7.1 (clave vieja) nunca baja un archivo que Android rechazaría.
 #
-# Usa las credenciales de GitHub que git ya tiene guardadas (las mismas de "git push"); no hace falta gh. El token
-# nunca se imprime. El código sigue en el repositorio privado: al público solo va el APK.
+# Token: si existe la variable SURCO_PUBLISH_TOKEN se usa esa (recomendado). Créala en GitHub → Settings → Developer
+# settings → Fine-grained tokens, limitada al repositorio angelarzu2003/sonora-releases con permiso "Contents: Read and
+# write" y nada más:
+#   SURCO_PUBLISH_TOKEN=github_pat_... tools/publicar.sh notas.md
+# Sin ella se usan las credenciales que git ya tiene guardadas (las mismas de "git push"), que sirven para todos tus
+# repositorios aunque aquí solo haga falta subir un archivo. No hace falta gh. El token nunca se imprime. El código
+# sigue en el repositorio privado: al público solo va el APK.
 set -euo pipefail
 export PYTHONIOENCODING=utf-8
 cd "$(dirname "$0")/.."
@@ -31,8 +36,13 @@ NOTES_ARG="${1:-}"
 export JAVA_HOME
 
 echo "Sonora $VERSION ($CODE)"
-TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill 2>/dev/null | sed -n 's/^password=//p')
-[ -n "$TOKEN" ] || { echo "No hay credenciales de GitHub guardadas (haz un git push primero)."; exit 1; }
+if [ -n "${SURCO_PUBLISH_TOKEN:-}" ]; then
+  TOKEN="$SURCO_PUBLISH_TOKEN"
+else
+  echo "Aviso: se usa el token general de git; mejor uno limitado a sonora-releases en SURCO_PUBLISH_TOKEN (ver arriba)."
+  TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill 2>/dev/null | sed -n 's/^password=//p')
+fi
+[ -n "$TOKEN" ] || { echo "No hay token: define SURCO_PUBLISH_TOKEN o haz un git push primero."; exit 1; }
 export GH_TOKEN_PUBLISH="$TOKEN"
 
 echo "Compilando…"

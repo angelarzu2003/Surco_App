@@ -53,7 +53,14 @@ la PC: sin ella no se puede actualizar la app instalada.
 
 Las versiones salen en [sonora-releases](https://github.com/angelarzu2003/sonora-releases) (ADR 0027). Todo esto lo
 hace `tools/publicar.sh notas.md` desde Git Bash (`ROLLOUT=10` y `MINIMA=1.8.7` delante agregan las marcas del paso
-4). Comprueba la firma y el motor antes de subir nada. A mano:
+4). Comprueba la firma y el motor antes de subir nada.
+
+Token: define `SURCO_PUBLISH_TOKEN` con un token detallado ("fine-grained") limitado al repositorio
+`angelarzu2003/sonora-releases` y con permiso "Contents: Read and write"
+(`SURCO_PUBLISH_TOKEN=github_pat_... tools/publicar.sh notas.md`). Sin ella, el script usa las credenciales de
+`git push`, que sirven para todos tus repositorios. El token nunca se imprime ni se guarda.
+
+A mano:
 
 1. Sube `versionCode` y `versionName` en `app/build.gradle.kts` y compila el release con la clave de siempre (huella
    `20546b8c…31d8`). Otra clave haría que Android rechace la actualización.
