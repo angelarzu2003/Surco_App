@@ -21,7 +21,13 @@ internal object LanHttp {
 
     class Response(val code: Int, val headers: Map<String, String>, val body: String, val localAddress: InetAddress)
 
-    fun request(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), body: ByteArray? = null): Response {
+    fun request(
+        url: String,
+        method: String = "GET",
+        headers: Map<String, String> = emptyMap(),
+        body: ByteArray? = null,
+        maxBody: Int = MAX_BODY,
+    ): Response {
         val uri = parseUri(url)
         if (uri.scheme != "http") throw IOException("Solo HTTP local")
         val host = uri.host ?: throw IOException("URL sin host")
@@ -43,7 +49,7 @@ internal object LanHttp {
             out.write(head.toByteArray(Charsets.ISO_8859_1))
             body?.let(out::write)
             out.flush()
-            return parse(socket.getInputStream(), socket.localAddress)
+            return parse(socket.getInputStream(), socket.localAddress, maxBody)
         }
     }
 
@@ -54,15 +60,15 @@ internal object LanHttp {
         throw IOException("Dirección inválida", e)
     }
 
-    private fun parse(input: InputStream, local: InetAddress): Response {
+    private fun parse(input: InputStream, local: InetAddress, maxBody: Int): Response {
         val status = readLine(input) ?: throw IOException("Sin respuesta")
         val code = status.split(' ').getOrNull(1)?.toIntOrNull() ?: throw IOException("Respuesta inválida: $status")
         val headers = readHeaders(input)
         val raw = if (headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) {
-            readChunked(input)
+            readChunked(input, maxBody)
         } else {
             val length = headers["content-length"]?.toIntOrNull()
-            if (length != null) readExactly(input, length) else readAll(input)
+            if (length != null) readExactly(input, length, maxBody) else readAll(input, maxBody)
         }
         return Response(code, headers, raw.toString(Charsets.UTF_8), local)
     }
@@ -80,13 +86,13 @@ internal object LanHttp {
         return headers
     }
 
-    private fun readChunked(input: InputStream): ByteArray {
+    private fun readChunked(input: InputStream, maxBody: Int): ByteArray {
         val out = ByteArrayOutputStream()
         var size = chunkSize(input)
         while (size > 0) {
             // Sin tope total, muchos trozos chicos sumaban más que MAX_BODY.
-            if (out.size().toLong() + size > MAX_BODY) throw IOException("Respuesta demasiado grande")
-            out.write(readExactly(input, size))
+            if (out.size().toLong() + size > maxBody) throw IOException("Respuesta demasiado grande")
+            out.write(readExactly(input, size, maxBody))
             readLine(input)
             size = chunkSize(input)
         }
@@ -95,9 +101,9 @@ internal object LanHttp {
 
     private fun chunkSize(input: InputStream): Int = readLine(input)?.substringBefore(';')?.trim()?.toIntOrNull(HEX) ?: 0
 
-    private fun readExactly(input: InputStream, length: Int): ByteArray {
+    private fun readExactly(input: InputStream, length: Int, maxBody: Int): ByteArray {
         // Content-Length lo manda el aparato: negativo o enorme no es un tamaño válido.
-        if (length !in 0..MAX_BODY) throw IOException("Tamaño de respuesta inválido: $length")
+        if (length !in 0..maxBody) throw IOException("Tamaño de respuesta inválido: $length")
         val buffer = ByteArray(length)
         var read = 0
         while (read < length) {
@@ -108,14 +114,14 @@ internal object LanHttp {
         return if (read == length) buffer else buffer.copyOf(read)
     }
 
-    private fun readAll(input: InputStream): ByteArray {
+    private fun readAll(input: InputStream, maxBody: Int): ByteArray {
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(BUFFER)
         while (true) {
             val n = input.read(buffer)
             if (n < 0) break
             out.write(buffer, 0, n)
-            if (out.size() > MAX_BODY) throw IOException("Respuesta demasiado grande")
+            if (out.size() > maxBody) throw IOException("Respuesta demasiado grande")
         }
         return out.toByteArray()
     }
@@ -138,7 +144,7 @@ internal object LanHttp {
     private const val HEX = 16
     private const val BUFFER = 8 * 1024
     private const val MAX_LINE = 8 * 1024
-    private const val MAX_BODY = 1024 * 1024
+    const val MAX_BODY = 1024 * 1024
     private const val MAX_HEADERS = 64
     const val USER_AGENT = "Android/UPnP/1.0 Surco/2.0 DLNADOC/1.50"
 }

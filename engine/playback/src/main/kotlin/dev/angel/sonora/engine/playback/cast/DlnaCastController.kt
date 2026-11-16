@@ -128,7 +128,9 @@ class DlnaCastController @Inject constructor(
                 emptySet()
             }
             // La última Xbox se pregunta directo: aparece aunque la red no deje pasar la búsqueda.
-            describeAll(locations + listOfNotNull(prefs.getString(LAST_LOCATION, null)))
+            // Lo guardado también es entrada no confiable (otra versión, otra red): solo si es una IP privada.
+            val last = prefs.getString(LAST_LOCATION, null)?.takeIf { Ssdp.trustedLocation(it, sender = null) }
+            describeAll(locations + listOfNotNull(last))
         } finally {
             multicast?.release()
         }

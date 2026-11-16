@@ -14,6 +14,7 @@ import java.util.Collections
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -176,6 +177,57 @@ class DlnaTest {
         val chunk = "1000\r\n" + "a".repeat(4096) + "\r\n"
         RawServer("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + chunk.repeat(300) + "0\r\n\r\n").use { server ->
             assertThrows(IOException::class.java) { LanHttp.request("http://127.0.0.1:${server.port}/") }
+        }
+    }
+
+    @Test
+    fun `only private addresses that match the sender are trusted`() {
+        val xbox = InetAddress.getByName("192.168.1.20")
+        assertTrue(Ssdp.trustedLocation("http://192.168.1.20:2869/x", xbox))
+        assertFalse("otro remitente", Ssdp.trustedLocation("http://192.168.1.20:2869/x", InetAddress.getByName("192.168.1.21")))
+        assertFalse("nombre en vez de IP", Ssdp.trustedLocation("http://xbox.local/x", xbox))
+        assertFalse("IP pública", Ssdp.trustedLocation("http://8.8.8.8/x", InetAddress.getByName("8.8.8.8")))
+        assertFalse("loopback", Ssdp.trustedLocation("http://127.0.0.1/x", InetAddress.getLoopbackAddress()))
+        assertFalse("otro esquema", Ssdp.trustedLocation("https://192.168.1.20/x", xbox))
+        assertFalse("mal escrita", Ssdp.trustedLocation("http://[bad/x", xbox))
+        // La última usada (sin remitente): basta con que sea privada.
+        assertTrue(Ssdp.trustedLocation("http://10.0.0.5:2869/desc.xml", sender = null))
+        assertFalse(Ssdp.trustedLocation("http://8.8.8.8/desc.xml", sender = null))
+    }
+
+    @Test
+    fun `a control url pointing to another host means the device is not used`() {
+        val xml = FakeRenderer.DESCRIPTION.replace("<controlURL>control/avt</controlURL>", "<controlURL>http://10.0.0.99/avt</controlURL>")
+        val bytes = xml.toByteArray(Charsets.UTF_8)
+        RawServer("HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${bytes.size}\r\n\r\n$xml").use { server ->
+            assertNull(DlnaRenderer.describe("http://127.0.0.1:${server.port}/desc.xml"))
+        }
+    }
+
+    @Test
+    fun `tags are read with or without prefix and with attributes`() {
+        val xml = "<s:Envelope><s:Body><u:R xmlns:u=\"x\"><CurrentVolume a=\"1\" >37</CurrentVolume ></u:R>" +
+            "<serviceType>t</serviceType><service id=\"1\"><a>1</a></service><ns-2:service>\n<a>2</a></ns-2:service></s:Body></s:Envelope>"
+        assertEquals("37", DlnaRenderer.tag(xml, "CurrentVolume"))
+        assertEquals("t", DlnaRenderer.tag(xml, "serviceType"))
+        assertEquals(listOf("<a>1</a>", "\n<a>2</a>"), DlnaRenderer.blocks(xml, "service"))
+        assertNull(DlnaRenderer.tag(xml, "friendlyName"))
+    }
+
+    @Test
+    fun `hostile xml is read in linear time`() {
+        val inputs = listOf(
+            "<service ".repeat(256 * 1024 / 9),
+            "</service>".repeat(256 * 1024 / 10),
+            "<service>".repeat(256 * 1024 / 9) + "</service>",
+            "<s:service x=\"".repeat(256 * 1024 / 15),
+        )
+        inputs.forEach { xml ->
+            val start = System.nanoTime()
+            DlnaRenderer.blocks(xml, "service")
+            DlnaRenderer.tag(xml, "friendlyName")
+            val ms = (System.nanoTime() - start) / 1_000_000
+            assertTrue("tardó $ms ms", ms < 1_000)
         }
     }
 
