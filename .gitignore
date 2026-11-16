@@ -26,3 +26,7 @@ keystore.properties
 # Volcados de la JVM cuando Gradle se queda sin memoria
 hs_err_pid*.log
 replay_pid*.log
+
+# Caché de Python (tools/*.py): se genera sola al correr los scripts.
+__pycache__/
+*.pyc
