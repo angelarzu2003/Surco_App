@@ -274,4 +274,66 @@ class SonoraDataFolderTest : DatabaseTest() {
         assertEquals(song.absolutePath, file?.path)
         assertEquals("audio/mp4", file?.mimeType)
     }
+
+    private fun savedAt(): Long = SonoraDataFolder.JSON.decodeFromString(
+        UserDataFile.serializer(),
+        File(root, "datos/${SonoraDataFolder.DATA_FILE}").readText(),
+    ).savedAt
+
+    /** Para que dos guardados seguidos no caigan en el mismo milisegundo. */
+    private fun tick() = Thread.sleep(5)
+
+    @Test
+    fun `without changes a second save does not rewrite the file`() = runTest {
+        seed(entity("1"))
+        val folder = folder()
+        folder.save()
+        val first = savedAt()
+        tick()
+        assertFalse(folder.saveIfChanged())
+        assertEquals(first, savedAt())
+    }
+
+    @Test
+    fun `a new play makes the next save rewrite the file`() = runTest {
+        val (song) = seed(entity("1"))
+        val folder = folder()
+        folder.save()
+        val first = savedAt()
+        tick()
+        play(song, at = 5_000)
+        assertTrue(folder.saveIfChanged())
+        assertTrue(savedAt() > first)
+    }
+
+    @Test
+    fun `a new like triggers a save even without new plays`() = runTest {
+        val (song) = seed(entity("1"))
+        val folder = folder()
+        folder.startAutoSave()
+        testScheduler.runCurrent()
+        folder.save()
+        assertFalse(folder.saveIfChanged())
+        library.setFeedback(song.id, Feedback.LIKE)
+        // La base avisa del cambio desde otro hilo: se espera a que el guardado automático lo note.
+        val deadline = System.currentTimeMillis() + 3_000
+        var saved = false
+        while (!saved && System.currentTimeMillis() < deadline) {
+            testScheduler.runCurrent()
+            saved = folder.saveIfChanged()
+            if (!saved) Thread.sleep(50)
+        }
+        assertTrue(saved)
+    }
+
+    @Test
+    fun `save now always writes`() = runTest {
+        seed(entity("1"))
+        val folder = folder()
+        folder.save()
+        val first = savedAt()
+        tick()
+        folder.save()
+        assertTrue(savedAt() > first)
+    }
 }

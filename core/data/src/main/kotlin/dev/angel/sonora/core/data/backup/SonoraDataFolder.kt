@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +80,12 @@ class SonoraDataFolder @Inject constructor(
     private val writing = Mutex()
     private var autoSave: Job? = null
 
+    /** Hubo un cambio de Me gusta, listas, ajustes o gustos desde el último guardado (al arrancar no se sabe: sí). */
+    @Volatile private var dirty = true
+
+    /** Escuchas que había en el último guardado bueno; -1 = todavía ninguno en este proceso. */
+    @Volatile private var playsAtLastSave = -1
+
     @Volatile private var chosenRoot: File? = null
 
     private val root: File
@@ -103,16 +110,40 @@ class SonoraDataFolder @Inject constructor(
         SavedUserData(likes = data.likes.size, playlists = data.playlists.size, plays = data.history.size, savedAtMs = data.savedAt)
     }
 
+    /**
+     * Siempre escribe ("Guardar ahora" en Ajustes lo usa directo). El conteo de escuchas se toma antes de armar la foto
+     * y se recuerda solo si se escribió bien; [dirty] se baja antes: un cambio que llegue a mitad del guardado lo vuelve a
+     * subir y entra en el siguiente, no se pierde.
+     */
     override suspend fun save() {
         if (!hasAccess) return
         withContext(io) {
             writing.withLock {
-                val text = JSON.encodeToString(UserDataFile.serializer(), snapshot())
-                dataDir.mkdirs()
-                keepPrevious()
-                writeSafely(dataFile, text)
+                val plays = signals.playEventCount()
+                dirty = false
+                try {
+                    val text = JSON.encodeToString(UserDataFile.serializer(), snapshot())
+                    dataDir.mkdirs()
+                    keepPrevious()
+                    writeSafely(dataFile, text)
+                } catch (e: IOException) {
+                    dirty = true
+                    throw e
+                }
+                playsAtLastSave = plays
             }
         }
+    }
+
+    /**
+     * Lo que usan el guardado periódico, el de cambios y el de "al salir": sin escuchas nuevas ni cambios no se vuelve a
+     * leer el historial ni a reescribir el archivo (antes se hacía cada 15 minutos aunque nada hubiera cambiado). Se
+     * compara "distinto" y no "mayor": borrar el historial baja el conteo y también hay que guardarlo.
+     */
+    internal suspend fun saveIfChanged(): Boolean {
+        if (!dirty && signals.playEventCount() == playsAtLastSave) return false
+        save()
+        return true
     }
 
     /** Lo de la biblioteca de [FileLibraryBackup] más el historial (con las canciones una sola vez) y los ajustes. */
@@ -150,6 +181,7 @@ class SonoraDataFolder @Inject constructor(
                     taste.observeSeeds(),
                 ) { _, _, _, _ -> }
                     .drop(1)
+                    .onEach { dirty = true }
                     .debounce(CHANGE_DELAY_MS)
                     .collect { saveQuietly() }
             }
@@ -171,7 +203,7 @@ class SonoraDataFolder @Inject constructor(
     private suspend fun saveQuietly() {
         if (!settings.settings.first().restoreOffered) return
         try {
-            save()
+            saveIfChanged()
         } catch (
             // Sin espacio o la carpeta se borró a mano: se intenta en el próximo cambio.
             e: IOException,
