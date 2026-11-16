@@ -251,7 +251,7 @@ internal class DlnaRenderer(
             var at = if (before > 0) xml.lastIndexOf('<', before - 1) else -1
             while (at >= from) {
                 val end = nameEnd(xml, at + 1, name)
-                if (end != null && end < before && (xml[end] == '>' || xml[end].isWhitespace())) {
+                if (end != null && end < before && endsName(xml[end])) {
                     val close = xml.indexOf('>', end)
                     if (close in end until before) return close + 1
                 }
@@ -269,6 +269,9 @@ internal class DlnaRenderer(
             val start = k + 1
             return if (xml.startsWith(name, start) && !isNameChar(xml.getOrNull(start + name.length))) start + name.length else null
         }
+
+        /** Tras el nombre de una apertura viene `>` o un espacio (y luego atributos). */
+        private fun endsName(c: Char): Boolean = c == '>' || c.isWhitespace()
 
         private fun isNameChar(c: Char?): Boolean = c != null && (c.isLetterOrDigit() || c == '_' || c == '-')
 
