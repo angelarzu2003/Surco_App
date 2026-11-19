@@ -40,7 +40,7 @@ Revisión completa: `gradlew ktlintCheck detekt testDebugUnitTest lintDebug`.
 | 1.9.9 | Se trajo todo lo de `respaldo-experimental-local` (ver abajo) y el logo nuevo "01 Surco". | ver abajo |
 | 2.0.0 | **Surco**: nombre nuevo, selección legible, solo música en recomendaciones, Ajustes simplificado, explorador de carpetas, aviso de privacidad y seguridad (ver abajo). | ver abajo |
 | 2.0.1 | Etiqueta de calidad por códec (el Opus de YouTube ya no sale "Baja") y filtro de comerciales en recomendaciones. | ver abajo |
-| 2.0.26 | Lo que no es música ya no forma tus gustos; títulos sin repetir en Ajustes; aviso al quitar el historial; la carpeta con su nombre real (ver abajo). | `TasteModel.kt`, `SongIdentity.kt`, `DataFolderViewModel.kt`, `YourDataScreen.kt`, `SettingsScreen.kt` |
+| 2.0.26 | Lo que no es música ya no forma tus gustos; títulos sin repetir en Ajustes; aviso al quitar el historial; la carpeta con su nombre real; sin modo técnico ni proveedores a la vista ("Estado del servicio"); fluidez según la pantalla (ver abajo). | `TasteModel.kt`, `SongIdentity.kt`, `DataFolderViewModel.kt`, `YourDataScreen.kt`, `SettingsScreen.kt` |
 | 2.0.25 | Seguridad y rendimiento según `MEJORAS-SEGURIDAD-Y-RENDIMIENTO.md` (S1–S3, S5, S7–S9, R1–R5; ver abajo). | `engine/playback/.../cast/`, `TasteModel.kt`, `SonoraDataFolder.kt`, `CrashReports.kt`, base v14, `ci.yml` |
 | 2.0.2 | Búsqueda desde arriba, descargar solo la canción que suena, borrar varias descargas, pestaña **Sin conexión**, carpetas más claras, Acceso rápido sin listas vacías y con mixes, Selecciones rápidas que cambian poco a poco, el widget ya no despierta al reproductor y **Reportar un problema**. | ver abajo |
 
@@ -583,6 +583,21 @@ Cuatro mejoras elegidas por el dueño de las que salieron al probar la 2.0.25 en
 | 5 | En Ajustes, "Tus datos" era título de sección y opción a la vez; dentro, otro "Tus datos" y "Carpeta Surco" repetido. | Sección "Datos y privacidad"; en Tus datos, "Historial y respaldo"; la fila de la carpeta se llama "Guardado automático". | compila; ver en el teléfono |
 | 6 | Apagar "Guardar también el historial" no mostraba nada (solo avisaba si fallaba). | Aviso "Historial quitado de la carpeta y copias anteriores borradas". | `DataFolderViewModelTest` (4) |
 | 7 | La experimental decía "Surco/datos" y su carpeta es "Surco Exp". | `UserDataFolder.folderName` (sin tocar el disco) y los textos de la carpeta lo usan: título, guardado, descargas y "Datos guardados en…". El aviso de privacidad sigue hablando de "la carpeta Surco" en general. | `SonoraDataFolderTest` (+1), `DataFolderViewModelTest` |
+
+**Segunda ronda de la 2.0.26 (pedida por el dueño al probar la estable; misma versión, probado en vivo sin subir el
+número):**
+
+| Qué pidió | Qué cambió | Pruebas |
+|---|---|---|
+| "Fluidez de la pantalla" sin datos de su teléfono ("Hasta 144 Hz en este teléfono") | Solo las frecuencias que reporta la pantalla de cada teléfono (≥ 30 Hz, misma resolución); con una sola no se muestra. La más alta dice "La más fluida" y la más baja "Gasta menos batería". "La máxima" guardada de antes se marca como la más alta. Se aceptan valores guardados como 30 o 144. | `RefreshRatesTest` (2); en el Vivo: 60 / 90 / 120 / 144 |
+| Quitar el modo técnico al 100 % | Sin las 5 tocadas en "Versión", sin "Avanzado", sin catálogos, cadena de YouTube, servidores, claves, caché ni la pantalla Diagnóstico (borrada). "Videos de YouTube" y "Saltar patrocinios" pasan a una sección "Videos" normal. "Ahorro de batería al escuchar" y "Cifrar descargas" quedan para todos; bit-perfect USB y la caché se quitaron (se quedan con su valor). El campo `technicalMode` sigue en los ajustes cifrados solo para leer los de antes. | `SettingsViewModelTest` |
+| Proveedores: solo nombre y "En línea" / "Con problemas", y poder reportarlo | Pantalla "Estado del servicio" (Ajustes → Acerca de): un servicio por catálogo encendido, "En línea" (verde) mientras alguno de sus planes funcione, "Con problemas" (rojo) si todos tienen el circuito abierto o 3+ fallos sin aciertos en 24 h; botón a "Reportar un problema". | `ServiceHealthTest` (3); en el Vivo: Audius, YouTube e Internet Archive "En línea" |
+| En la búsqueda, sin la fuente | Las filas de canciones dicen solo "Artista · duración" en toda la app; en la búsqueda, las de internet van juntas en "Canciones" / "Más canciones" y sin repetir las del teléfono; "No respondió: YouTube" pasa a "Algunos resultados de internet no cargaron". También sin fuente: "Tendencias" en Explorar, "En línea" en Opciones de calidad y "Fuente: En línea / Descargada / Este teléfono" en Detalles de calidad. `providerLabel` se borró. | `SameSongKeyTest` (2); en el Vivo: ninguna mención de una fuente |
+
+**Estable 2.0.26 probada encima de la 2.0.24 en el Vivo (con sus datos reales, carpeta Surco respaldada antes):** misma
+cuenta de Tus datos antes y después (633 escuchas, 23 Me gusta, 3 No me gusta, los mismos 3 grupos), sin cierres,
+permiso de música conservado, suenan una de la biblioteca y una de YouTube, teclas de medios bien, la carpeta se
+guarda al salir con el historial encendido por defecto. (Esa prueba fue con la 2.0.26 antes de la segunda ronda.)
 
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 

@@ -46,7 +46,6 @@ import dev.angel.sonora.core.ui.format.formatKhz
 import dev.angel.sonora.core.ui.format.formatMegabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityLevelLabel
-import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
@@ -158,7 +157,7 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
             Text(
                 joinSubtitle(
                     qualityLevelLabel(candidate.quality),
-                    option.remote?.let { sourceLabel(it.source) } ?: stringResource(SearchR.string.options_on_phone),
+                    stringResource(if (option.remote != null) SearchR.string.options_online else SearchR.string.options_on_phone),
                     option.title.takeIf { option.remote != null },
                 ),
                 style = MaterialTheme.typography.bodySmall,

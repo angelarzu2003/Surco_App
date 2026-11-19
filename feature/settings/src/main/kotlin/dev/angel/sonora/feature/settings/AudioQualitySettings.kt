@@ -1,6 +1,5 @@
 package dev.angel.sonora.feature.settings
 
-import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectable
@@ -27,10 +26,7 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.feature.settings.R as SettingsR
 
-/**
- * Ajustes → Calidad de audio: un perfil para escuchar en línea y otro para descargar. La descarga del audio al chip
- * (offload) y el USB bit-perfect son del modo técnico.
- */
+/** Ajustes → Calidad de audio: un perfil para escuchar en línea y otro para descargar, ecualizador y ahorro de batería. */
 @Composable
 internal fun AudioQualitySettings(
     settings: StreamingSettings,
@@ -38,7 +34,6 @@ internal fun AudioQualitySettings(
     audio: AudioEffectsSettings,
     onUpdateAudio: ((AudioEffectsSettings) -> AudioEffectsSettings) -> Unit,
     onOpenEqualizer: () -> Unit,
-    technical: Boolean = true,
 ) {
     var choosing by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = streaming, false = descargas
 
@@ -67,31 +62,19 @@ internal fun AudioQualitySettings(
     ) {
         onUpdateAudio { a -> a.copy(normalizeVolume = it) }
     }
-    if (technical) {
-        SwitchItem(
-            stringResource(SettingsR.string.settings_offload),
-            stringResource(
-                if (audio.batteryOffload &&
-                    !audio.offloadActive
-                ) {
-                    SettingsR.string.settings_offload_blocked
-                } else {
-                    SettingsR.string.settings_offload_desc
-                },
-            ),
-            audio.batteryOffload,
-        ) {
-            onUpdateAudio { a -> a.copy(batteryOffload = it) }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            SwitchItem(
-                stringResource(SettingsR.string.settings_bit_perfect),
-                stringResource(SettingsR.string.settings_bit_perfect_desc),
-                audio.bitPerfectUsb,
-            ) {
-                onUpdateAudio { a -> a.copy(bitPerfectUsb = it) }
-            }
-        }
+    // Para todos (ya no hay modo técnico). La salida bit-perfect por USB se quitó de Ajustes y queda como esté.
+    SwitchItem(
+        stringResource(SettingsR.string.settings_offload),
+        stringResource(
+            if (audio.batteryOffload && !audio.offloadActive) {
+                SettingsR.string.settings_offload_blocked
+            } else {
+                SettingsR.string.settings_offload_desc
+            },
+        ),
+        audio.batteryOffload,
+    ) {
+        onUpdateAudio { a -> a.copy(batteryOffload = it) }
     }
 
     choosing?.let { streaming ->

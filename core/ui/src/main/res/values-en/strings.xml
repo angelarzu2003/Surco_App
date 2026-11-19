@@ -283,10 +283,8 @@
     <string name="folders_group_summary">%1$d of %2$d folders · %3$s</string>
     <string name="settings_refresh_rate">Screen smoothness</string>
     <string name="settings_refresh_rate_hz">%1$d Hz</string>
-    <string name="settings_refresh_rate_max">Screen maximum</string>
-    <string name="settings_refresh_rate_max_desc">Up to %1$d Hz on this phone</string>
-    <string name="settings_refresh_rate_unsupported">This screen goes up to %1$d Hz: that will be used</string>
-    <string name="settings_refresh_rate_default">Recommended: smoother animations</string>
+    <string name="settings_refresh_rate_smoothest">Smoothest</string>
+    <string name="settings_refresh_rate_saver">Uses less battery</string>
     <string name="artist_album_online">Online album</string>
     <string name="artist_download_all">Download ALL albums</string>
     <string name="artist_download_all_desc">%1$d albums · %2$d songs by this artist to your phone</string>

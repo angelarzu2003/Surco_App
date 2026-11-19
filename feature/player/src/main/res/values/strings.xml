@@ -28,7 +28,8 @@
     <string name="output_bluetooth">Bluetooth</string>
     <string name="output_unknown">Desconocida</string>
     <string name="quality_bit_perfect">bit-perfect</string>
-    <string name="quality_downloaded">descargada</string>
+    <string name="quality_from_download">Descargada</string>
+    <string name="quality_online">En línea</string>
     <string name="quality_codecs_supported">Codecs Bluetooth del teléfono: %s</string>
     <string name="quality_codecs_permission">Ver qué codecs soporta tu teléfono</string>
     <string name="quality_codec_help">Android elige el códec Bluetooth; Surco no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>

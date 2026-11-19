@@ -122,6 +122,15 @@
     <string name="your_data_forget_message">Your plays, taste groups and picks are deleted. Your playlists, downloads and likes stay.</string>
     <string name="settings_your_data">Your data</string>
     <string name="settings_data_section">Data &amp; privacy</string>
+    <string name="settings_videos">Videos</string>
+    <string name="service_status_title">Service status</string>
+    <string name="service_status_entry_desc">If an online song won’t load, check whether it’s the service</string>
+    <string name="service_status_intro">If an online song won’t load or keeps stopping, this shows whether the service has problems. Surco tries another way on its own; if it keeps failing, let us know.</string>
+    <string name="service_status_ok">Online</string>
+    <string name="service_status_problem">Having problems</string>
+    <string name="service_status_none">No online services are turned on.</string>
+    <string name="service_status_help">Something not working?</string>
+    <string name="service_status_report_desc">Tell us which song didn’t load; it takes a minute</string>
     <string name="your_data_controls">History &amp; backup</string>
     <string name="settings_your_data_summary">Recommendations, history and privacy</string>
     <string name="settings_automix">Automix (DJ-style mixing)</string>
@@ -203,7 +212,7 @@
     <string name="backup_now">Back up now</string>
     <string name="backup_auto_failed">The last backup could not be saved. Check that the folder still exists or choose another one.</string>
     <string name="settings_hidden_videos">YouTube videos</string>
-    <string name="settings_hidden_videos_desc">Hidden feature: watch videos by name or link, full screen, choosing the quality. Adds a button to Home.</string>
+    <string name="settings_hidden_videos_desc">Watch videos by name or link, full screen, choosing the quality. Adds a button to Home.</string>
     <string name="settings_skip_sponsors">Skip sponsors (SponsorBlock)</string>
     <string name="settings_skip_sponsors_desc">In videos, automatically skip sponsors, self-promotion and subscribe reminders marked by the community</string>
     <string name="settings_performance">Performance</string>

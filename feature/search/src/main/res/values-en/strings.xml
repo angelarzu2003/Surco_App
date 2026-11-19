@@ -4,13 +4,15 @@
     <string name="search_hint">Search songs, albums and artists</string>
     <string name="search_no_results">No results for “%s”</string>
     <string name="filter_online">Online</string>
-    <string name="search_online_failed">Didn’t respond: %s</string>
+    <string name="search_online_failed">Some online results didn’t load.</string>
+    <string name="search_more_songs">More songs</string>
     <string name="search_offline">Offline: only what’s on this phone is shown.</string>
     <string name="options_title">Quality options</string>
     <string name="options_searching">Looking for the same song on every source…</string>
     <string name="options_empty">No other version of this song was found.</string>
     <string name="options_ldac">Ideal for LDAC / LHDC</string>
     <string name="options_on_phone">On your phone</string>
+    <string name="options_online">Online</string>
     <string name="options_best">Best quality</string>
     <string name="options_size">%s MB</string>
     <string name="options_size_estimated">≈ %s MB</string>

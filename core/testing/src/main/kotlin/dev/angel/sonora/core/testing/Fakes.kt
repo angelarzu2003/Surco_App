@@ -247,7 +247,6 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setCrossfadeSeconds(seconds: Int) = current.update { it.copy(crossfadeSeconds = seconds) }
     override suspend fun setAutomix(enabled: Boolean) = current.update { it.copy(automix = enabled) }
     override suspend fun setVisualizer(enabled: Boolean) = current.update { it.copy(visualizer = enabled) }
-    override suspend fun setTechnicalMode(enabled: Boolean) = current.update { it.copy(technicalMode = enabled) }
     override suspend fun setMusicFolders(uris: Set<String>) = current.update { it.copy(musicFolders = uris) }
     override suspend fun setPerformanceMode(mode: PerformanceMode) = current.update { it.copy(performanceMode = mode) }
     override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }

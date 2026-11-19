@@ -3,7 +3,6 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.FolderSelection
@@ -43,7 +42,6 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val scanner: LibraryScanner,
     library: LibraryRepository,
-    streamingConfig: StreamingConfig,
     private val artworkFixer: ArtworkFixer,
     private val updates: UpdateNotice,
 ) : ViewModel() {
@@ -56,12 +54,6 @@ class SettingsViewModel @Inject constructor(
 
     /** Progreso de "Buscar carátulas de todas las canciones" (sigue aunque se cierre Ajustes). */
     val artworkState: StateFlow<ArtworkFixState> = artworkFixer.state
-
-    /** Claves que Sonora ya trae: AcoustID y Last.fm funcionan sin escribir nada. */
-    val includedKeys = IncludedKeys(
-        acoustId = streamingConfig.acoustIdBuiltInKey.isNotBlank(),
-        lastFm = streamingConfig.lastFmBuiltInKey.isNotBlank(),
-    )
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settings,
@@ -102,10 +94,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setSkipSponsors(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setSkipSponsors(enabled) }
-    }
-
-    fun setTechnicalMode(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setTechnicalMode(enabled) }
     }
 
     fun setAutomix(enabled: Boolean) {

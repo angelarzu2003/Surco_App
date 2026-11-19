@@ -123,6 +123,15 @@
     <string name="settings_your_data">Tus datos</string>
     <string name="settings_your_data_summary">Recomendaciones, historial y privacidad</string>
     <string name="settings_data_section">Datos y privacidad</string>
+    <string name="settings_videos">Videos</string>
+    <string name="service_status_title">Estado del servicio</string>
+    <string name="service_status_entry_desc">Si una canción en línea no carga, mira si es el servicio</string>
+    <string name="service_status_intro">Si una canción en línea no carga o se corta, aquí ves si el servicio tiene problemas. Surco prueba otro camino solo; si sigue fallando, avísanos.</string>
+    <string name="service_status_ok">En línea</string>
+    <string name="service_status_problem">Con problemas</string>
+    <string name="service_status_none">No hay servicios en línea encendidos.</string>
+    <string name="service_status_help">¿Algo no funciona?</string>
+    <string name="service_status_report_desc">Cuéntanos qué canción no cargó; te toma un minuto</string>
     <string name="your_data_controls">Historial y respaldo</string>
     <string name="settings_automix">Automix (mezcla tipo DJ)</string>
     <string name="settings_automix_desc">Une canciones sin silencio, al ritmo de la música</string>
@@ -203,7 +212,7 @@
     <string name="backup_now">Hacer una copia ahora</string>
     <string name="backup_auto_failed">La última copia no se pudo guardar. Revisa que la carpeta siga existiendo o elige otra.</string>
     <string name="settings_hidden_videos">Videos de YouTube</string>
-    <string name="settings_hidden_videos_desc">Función oculta: ver videos por nombre o enlace, en pantalla completa y eligiendo la calidad. Agrega un botón en Inicio.</string>
+    <string name="settings_hidden_videos_desc">Ver videos por nombre o enlace, en pantalla completa y eligiendo la calidad. Agrega un botón en Inicio.</string>
     <string name="settings_skip_sponsors">Saltar patrocinios (SponsorBlock)</string>
     <string name="settings_skip_sponsors_desc">En los videos, salta solo los patrocinios, la autopromoción y los «suscríbete» que marca la comunidad</string>
     <string name="settings_performance">Rendimiento</string>

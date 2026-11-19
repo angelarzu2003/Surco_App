@@ -40,7 +40,6 @@ import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityLevelLabel
-import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.theme.Dimens
 
 @Composable
@@ -55,14 +54,10 @@ fun TrackRow(
     showArtwork: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    showSource: Boolean = true,
 ) {
-    // Las canciones en línea dicen de dónde vienen: "Artista · Audius · 3:21" (en Selecciones rápidas, solo artista y duración).
-    val subtitle = joinSubtitle(
-        artistOrUnknown(track.artist),
-        if (track.isRemote && showSource) sourceLabel(track.source) else null,
-        formatDuration(track.durationMs),
-    )
+    // Solo artista y duración: de dónde viene (YouTube, Audius…) no le importa a quien escucha. Está en "Detalles de
+    // calidad" del reproductor para quien lo quiera ver.
+    val subtitle = joinSubtitle(artistOrUnknown(track.artist), formatDuration(track.durationMs))
     // Sin red, lo que no está en el teléfono se ve atenuado (el plan: "las pistas no disponibles aparecen atenuadas").
     val available = LocalCanStream.current || track.playableOffline
     TrackRowLayout(
@@ -84,12 +79,12 @@ fun TrackRow(
     )
 }
 
-/** Resultado de un catálogo en línea, antes de guardarlo: misma fila, con la fuente en el subtítulo. */
+/** Resultado de un catálogo en línea, antes de guardarlo: la misma fila que una canción guardada. */
 @Composable
 fun RemoteTrackRow(track: RemoteTrack, onClick: () -> Unit, modifier: Modifier = Modifier, onMoreClick: (() -> Unit)? = null) {
     TrackRowLayout(
         title = track.title,
-        subtitle = joinSubtitle(artistOrUnknown(track.artist), sourceLabel(track.source), formatDuration(track.durationMs)),
+        subtitle = joinSubtitle(artistOrUnknown(track.artist), formatDuration(track.durationMs)),
         artworkUri = track.artworkUrl,
         quality = QualityLevel.UNKNOWN,
         onClick = onClick,

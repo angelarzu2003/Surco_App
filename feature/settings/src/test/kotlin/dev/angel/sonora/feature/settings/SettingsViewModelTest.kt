@@ -1,6 +1,5 @@
 package dev.angel.sonora.feature.settings
 
-import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.testing.FakeArtworkFixer
@@ -23,7 +22,7 @@ class SettingsViewModelTest {
     private val scanner = FakeLibraryScanner()
     private val artwork = FakeArtworkFixer()
     private val viewModel by lazy {
-        SettingsViewModel(settings, scanner, FakeLibraryRepository(), StreamingConfig(), artwork, FakeUpdateNotice())
+        SettingsViewModel(settings, scanner, FakeLibraryRepository(), artwork, FakeUpdateNotice())
     }
 
     @Test
@@ -62,9 +61,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `technical mode is saved and finding artwork starts the search`() {
-        viewModel.setTechnicalMode(true)
-        assertTrue(settings.current.value.technicalMode)
+    fun `finding artwork starts the search`() {
         viewModel.findArtwork()
         assertEquals(1, artwork.starts)
     }

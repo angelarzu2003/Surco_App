@@ -55,6 +55,7 @@ import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.R
@@ -71,7 +72,6 @@ import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.playlistSubtitle
 import dev.angel.sonora.core.ui.format.songCount
-import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
@@ -255,7 +255,8 @@ private fun Results(
         artists(localArtists, online.artistsIf(withOnline(SearchFilter.ARTISTS), limit), open)
         if (local && show(SearchFilter.PLAYLISTS)) playlists(results, limit, actions, open)
         if (withOnline(SearchFilter.SONGS)) {
-            onlineResults(online, actions, onUsed, onRetryOnline)
+            val shownLocal = if (local && show(SearchFilter.SONGS)) results.tracks.take(limit) else emptyList()
+            onlineResults(online, actions, onUsed, onRetryOnline, shownLocal)
         } else if (online.loading && (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS)) {
             item(key = "online_loading") { DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } } }
         }
@@ -356,11 +357,24 @@ private fun PlaylistResult(playlist: Playlist, open: OpenActions) {
 
 private val NESTED_INDENT = 24.dp
 
-/** Resultados de los catálogos en línea, una sección por fuente (Audius, Jamendo, YouTube). */
-private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActions, onUsed: () -> Unit, onRetry: () -> Unit) {
-    online.results.bySource.forEach { (source, tracks) ->
-        if (tracks.isEmpty()) return@forEach
-        item(key = "h_online_${source.key}") { SectionHeader(sourceLabel(source)) }
+/**
+ * Las canciones de internet, todas juntas y sin decir de qué catálogo vienen (antes, una sección "YouTube", otra
+ * "Audius"…): a quien busca solo le importa lo que buscó. "Más canciones" si arriba ya están las del teléfono, y sin
+ * repetir las que ya se ven ahí (sin la etiqueta de la fuente, la misma canción dos veces parecía un error).
+ */
+private fun LazyListScope.onlineResults(
+    online: OnlineState,
+    actions: TrackActions,
+    onUsed: () -> Unit,
+    onRetry: () -> Unit,
+    shownLocal: List<Track>,
+) {
+    val seen = shownLocal.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
+    val tracks = online.results.bySource.values.flatten().filterNot { sameSongKey(it.title, it.artist) in seen }
+    if (tracks.isNotEmpty()) {
+        item(key = "h_online") {
+            SectionHeader(stringResource(if (shownLocal.isNotEmpty()) SearchR.string.search_more_songs else R.string.library_songs))
+        }
         itemsIndexed(tracks, key = { _, t -> "o_${t.source.key}_${t.sourceId}" }) { index, track ->
             RemoteTrackRow(
                 track = track,
@@ -380,20 +394,18 @@ private fun LazyListScope.onlineResults(online: OnlineState, actions: TrackActio
         }
 
         online.results.failed.isNotEmpty() -> item(key = "online_failed") {
-            OnlineNote(
-                stringResource(
-                    SearchR.string.search_online_failed,
-                    online.results.failed.map {
-                        sourceLabel(it)
-                    }.joinToString(),
-                ),
-                onRetry,
-            )
+            OnlineNote(stringResource(SearchR.string.search_online_failed), onRetry)
         }
     }
 }
 
 private const val ONLINE_SKELETON_ROWS = 3
+
+/** Misma canción aunque cambien mayúsculas o espacios: "The Less I Know The Better" / "the less i know the better". */
+internal fun sameSongKey(title: String, artist: String): String =
+    "${title.trim().lowercase().replace(SPACES, " ")}|${artist.trim().lowercase().replace(SPACES, " ")}"
+
+private val SPACES = Regex("\\s+")
 
 /** Aviso de la búsqueda en línea (sin red, un catálogo que no respondió) con su "Reintentar". */
 @Composable

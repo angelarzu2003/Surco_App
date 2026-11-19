@@ -148,11 +148,11 @@ import dev.angel.sonora.feature.search.navigateToOnlineArtist
 import dev.angel.sonora.feature.search.navigateToQualityOptions
 import dev.angel.sonora.feature.search.searchScreen
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
-import dev.angel.sonora.feature.settings.navigateToDiagnostics
 import dev.angel.sonora.feature.settings.navigateToEqualizer
 import dev.angel.sonora.feature.settings.navigateToFoldersSettings
 import dev.angel.sonora.feature.settings.navigateToLicenses
 import dev.angel.sonora.feature.settings.navigateToPrivacy
+import dev.angel.sonora.feature.settings.navigateToServiceStatus
 import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
 import dev.angel.sonora.feature.video.VideoActivity
@@ -585,7 +585,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
         playlistScreen(onBack = back)
         settingsScreens(
             onBack = back,
-            onOpenDiagnostics = navController::navigateToDiagnostics,
+            onOpenServiceStatus = navController::navigateToServiceStatus,
             onOpenEqualizer = navController::navigateToEqualizer,
             onOpenYourData = navController::navigateToYourData,
             onOpenLicenses = navController::navigateToLicenses,

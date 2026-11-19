@@ -24,6 +24,7 @@ data class StoredSettings(
     val crossfadeSeconds: Int = 0,
     val automix: Boolean = false,
     val visualizer: Boolean = false,
+    // Ya no se usa (se quitó el modo técnico en la 2.0.26); se queda para leer los ajustes guardados de antes.
     val technicalMode: Boolean = false,
     val reorderLocked: Boolean = false,
     val hiddenVideos: Boolean = false,

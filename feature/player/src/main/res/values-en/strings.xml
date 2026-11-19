@@ -28,7 +28,8 @@
     <string name="output_bluetooth">Bluetooth</string>
     <string name="output_unknown">Unknown</string>
     <string name="quality_bit_perfect">bit-perfect</string>
-    <string name="quality_downloaded">downloaded</string>
+    <string name="quality_from_download">Downloaded</string>
+    <string name="quality_online">Online</string>
     <string name="quality_codecs_supported">Phone Bluetooth codecs: %s</string>
     <string name="quality_codecs_permission">See which codecs your phone supports</string>
     <string name="quality_codec_help">Android picks the Bluetooth codec; Surco can\'t force it. For LDAC: Developer options → Bluetooth audio codec.</string>

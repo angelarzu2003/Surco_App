@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="explore_genres">Géneros y ánimos</string>
-    <string name="explore_trending">Tendencias en %s</string>
+    <string name="explore_trending">Tendencias</string>
     <string name="explore_no_sources">No hay fuentes en línea activas. Actívalas en Ajustes → Fuentes en línea.</string>
     <string name="explore_error">No se pudo cargar. Revisa tu conexión.</string>
     <string name="explore_offline">Sin conexión. Explorar vuelve sola cuando regrese la red.</string>

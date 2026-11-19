@@ -288,10 +288,8 @@
     <string name="folders_group_summary">%1$d de %2$d carpetas · %3$s</string>
     <string name="settings_refresh_rate">Fluidez de la pantalla</string>
     <string name="settings_refresh_rate_hz">%1$d Hz</string>
-    <string name="settings_refresh_rate_max">La máxima de la pantalla</string>
-    <string name="settings_refresh_rate_max_desc">Hasta %1$d Hz en este teléfono</string>
-    <string name="settings_refresh_rate_unsupported">Esta pantalla llega a %1$d Hz: se usará esa</string>
-    <string name="settings_refresh_rate_default">Recomendado: animaciones más fluidas</string>
+    <string name="settings_refresh_rate_smoothest">La más fluida</string>
+    <string name="settings_refresh_rate_saver">Gasta menos batería</string>
     <string name="artist_album_online">Álbum en línea</string>
     <string name="artist_download_all">Descargar TODOS los álbumes</string>
     <string name="artist_download_all_desc">%1$d álbumes · %2$d canciones del artista al teléfono</string>

@@ -49,7 +49,6 @@ import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.format.genreLabel
-import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -138,12 +137,13 @@ private fun ExploreContent(state: ExploreUiState, onOpenGenre: (ExploreGenre) ->
                 GenreGrid(onOpenGenre)
             }
         }
+        // Un solo "Tendencias" para todo: de qué catálogo viene cada canción no se muestra.
+        if (state.sections.isNotEmpty()) item(key = "h_trending") { SectionHeader(stringResource(ExploreR.string.explore_trending)) }
         state.sections.forEach { trendingSection(it, onRetry) }
     }
 }
 
 private fun LazyListScope.trendingSection(section: TrendingSection, onRetry: () -> Unit) {
-    item(key = "h_${section.source.key}") { SectionHeader(stringResource(ExploreR.string.explore_trending, sourceLabel(section.source))) }
     when (val state = section.state) {
         SectionState.Loading -> item(key = "l_${section.source.key}") {
             SkeletonTrackList(rows = 4)

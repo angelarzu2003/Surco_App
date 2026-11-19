@@ -28,8 +28,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val performanceMode: PerformanceMode = PerformanceMode.AUTO,
     /**
-     * Frecuencia de pantalla pedida para la app (60, 90, 120…); [REFRESH_RATE_MAX] = la más alta que tenga
-     * la pantalla. Si la pantalla no llega a ese valor se usa la más cercana.
+     * Frecuencia de pantalla pedida para la app: una de las de la pantalla ([RefreshRates]); [REFRESH_RATE_MAX] (de
+     * versiones anteriores) = la más alta que tenga. Si la pantalla no llega a ese valor se usa la más cercana.
      */
     val refreshRateHz: Int = DEFAULT_REFRESH_RATE,
     val dynamicColor: Boolean = false,
@@ -43,11 +43,9 @@ data class AppSettings(
     val automix: Boolean = false,
     /** Barras que siguen la música sobre la portada del reproductor (extra del plan). */
     val visualizer: Boolean = false,
-    /** Muestra en Ajustes lo avanzado (servidores de YouTube, claves, códecs, caché, diagnóstico). */
-    val technicalMode: Boolean = false,
     /** Sin arrastrar canciones en listas, "Me gusta" y la cola; se mueven desde el menú ⋮. */
     val reorderLocked: Boolean = false,
-    /** Función oculta (Ajustes → Avanzado, con el modo técnico): ver videos de YouTube; agrega un botón en Inicio. */
+    /** Ajustes → Videos: ver videos de YouTube; agrega un botón en Inicio. */
     val hiddenVideos: Boolean = false,
     /** En los videos, saltar patrocinios, autopromoción y "suscríbete" marcados en SponsorBlock. */
     val skipSponsors: Boolean = true,
@@ -80,7 +78,6 @@ data class AppSettings(
         const val MAX_CROSSFADE_SECONDS = 12
         const val DEFAULT_REFRESH_RATE = 120
         const val REFRESH_RATE_MAX = 0
-        val REFRESH_RATE_OPTIONS = listOf(60, 90, 120, REFRESH_RATE_MAX)
         const val DEFAULT_PASTEL_PALETTE = "bubblegum"
     }
 }

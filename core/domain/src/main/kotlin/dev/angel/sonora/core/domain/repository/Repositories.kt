@@ -167,7 +167,6 @@ interface SettingsRepository {
     suspend fun setCrossfadeSeconds(seconds: Int)
     suspend fun setAutomix(enabled: Boolean)
     suspend fun setVisualizer(enabled: Boolean)
-    suspend fun setTechnicalMode(enabled: Boolean)
     suspend fun setPerformanceMode(mode: PerformanceMode)
     suspend fun setReorderLocked(locked: Boolean)
     suspend fun setHiddenVideos(enabled: Boolean)

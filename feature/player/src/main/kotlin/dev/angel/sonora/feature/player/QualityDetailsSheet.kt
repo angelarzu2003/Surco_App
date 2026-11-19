@@ -35,7 +35,6 @@ import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.formatKhz
 import dev.angel.sonora.core.ui.format.formatMegabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
-import dev.angel.sonora.core.ui.format.providerLabel
 import dev.angel.sonora.core.ui.format.qualityLevelLabel
 import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidButton
@@ -157,20 +156,12 @@ private fun resolution(track: Track): String? {
     }
 }
 
+/** Solo de dónde suena para quien escucha: el teléfono, una descarga o internet (sin catálogo ni plan). */
 @Composable
 private fun source(track: Track, stream: ResolvedStream?): String = when {
     !track.isRemote -> sourceLabel(track.source)
-
-    stream?.isOffline == true -> joinSubtitle(sourceLabel(track.source), stringResource(PlayerR.string.quality_downloaded))
-
-    // El plan solo dice algo cuando la fuente tiene varios (YouTube A–C) o vino de otra fuente (Plan D).
-    stream != null && stream.candidate.provider.source == track.source && stream.candidate.provider.plan.isEmpty() -> sourceLabel(
-        track.source,
-    )
-
-    stream != null -> joinSubtitle(sourceLabel(track.source), providerLabel(stream.candidate.provider))
-
-    else -> sourceLabel(track.source)
+    stream?.isOffline == true -> stringResource(PlayerR.string.quality_from_download)
+    else -> stringResource(PlayerR.string.quality_online)
 }
 
 @Composable

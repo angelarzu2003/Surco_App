@@ -3,12 +3,11 @@ package dev.angel.sonora.core.ui.format
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.angel.sonora.core.domain.model.ExploreGenre
-import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.ui.R
 import java.text.DecimalFormat
 
-/** Nombres visibles de fuentes, proveedores y géneros de la fase de streaming. */
+/** Nombres visibles de los servicios (solo en "Estado del servicio") y de los géneros. */
 @Composable
 fun sourceLabel(source: TrackSource): String = stringResource(
     when (source) {
@@ -17,19 +16,6 @@ fun sourceLabel(source: TrackSource): String = stringResource(
         TrackSource.JAMENDO -> R.string.source_jamendo
         TrackSource.YOUTUBE -> R.string.source_youtube
         TrackSource.ARCHIVE -> R.string.source_archive
-    },
-)
-
-@Composable
-fun providerLabel(provider: ProviderId): String = stringResource(
-    when (provider) {
-        ProviderId.AUDIUS -> R.string.provider_audius
-        ProviderId.JAMENDO -> R.string.provider_jamendo
-        ProviderId.ARCHIVE -> R.string.source_archive
-        ProviderId.NEWPIPE -> R.string.provider_newpipe
-        ProviderId.YTDLP -> R.string.provider_ytdlp
-        ProviderId.INNERTUBE -> R.string.provider_innertube
-        ProviderId.FALLBACK -> R.string.provider_fallback
     },
 )
 

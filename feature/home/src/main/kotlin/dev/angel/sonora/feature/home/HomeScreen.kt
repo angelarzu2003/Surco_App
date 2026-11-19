@@ -289,7 +289,6 @@ internal fun QuickPicks(tracks: List<Track>, onPlay: (Int) -> Unit) {
                 track = track,
                 onClick = { onPlay(index) },
                 onMoreClick = { actions.openMenu(track) },
-                showSource = false,
                 modifier = Modifier.width(columnWidth),
             )
         }

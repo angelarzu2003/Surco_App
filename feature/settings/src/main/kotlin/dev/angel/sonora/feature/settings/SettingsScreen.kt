@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Feedback
@@ -59,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.FolderSelection
 import dev.angel.sonora.core.domain.model.PerformanceMode
+import dev.angel.sonora.core.domain.model.RefreshRates
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
@@ -81,7 +83,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
-    onOpenDiagnostics: () -> Unit,
+    onOpenServiceStatus: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenYourData: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -212,26 +214,13 @@ fun SettingsRoute(
                         audio = state.settings.audio,
                         onUpdateAudio = viewModel::updateAudio,
                         onOpenEqualizer = onOpenEqualizer,
-                        technical = state.settings.technicalMode,
                     )
                 }
             }
 
-            item {
-                SectionHeader(
-                    stringResource(if (state.settings.technicalMode) SettingsR.string.settings_online else R.string.nav_downloads),
-                )
-            }
-            item(key = "online") {
-                GlassCard {
-                    OnlineSourcesSettings(
-                        state.settings.streaming,
-                        viewModel::updateStreaming,
-                        onOpenDiagnostics,
-                        included = viewModel.includedKeys,
-                        technical = state.settings.technicalMode,
-                    )
-                }
+            item { SectionHeader(stringResource(R.string.nav_downloads)) }
+            item(key = "downloads") {
+                GlassCard { DownloadSettings(state.settings.streaming, viewModel::updateStreaming) }
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_data_section)) }
@@ -259,44 +248,26 @@ fun SettingsRoute(
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
-            // Como las opciones de desarrollador de Android: "Avanzado" aparece al tocar 5 veces "Versión" y se va al
-            // apagar el modo técnico (los videos ocultos, si siguen encendidos, la mantienen para poder apagarlos).
-            if (state.settings.technicalMode || state.settings.hiddenVideos) {
-                item { SectionHeader(stringResource(SettingsR.string.settings_advanced)) }
-                item(key = "advanced") {
-                    GlassCard {
+            item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
+            item(key = "videos") {
+                GlassCard {
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_hidden_videos)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_hidden_videos_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
+                        trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHiddenVideos(!state.settings.hiddenVideos) },
+                    )
+                    if (state.settings.hiddenVideos) {
                         ListItem(
-                            headlineContent = { Text(stringResource(SettingsR.string.settings_technical_mode)) },
-                            supportingContent = { Text(stringResource(SettingsR.string.settings_technical_mode_desc)) },
-                            trailingContent = { Switch(checked = state.settings.technicalMode, onCheckedChange = null) },
+                            headlineContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors)) },
+                            supportingContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors_desc)) },
+                            leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
+                            trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
                             colors = TransparentItem,
-                            modifier = Modifier.clickable(role = Role.Switch) { viewModel.setTechnicalMode(!state.settings.technicalMode) },
+                            modifier = Modifier.clickable(role = Role.Switch) { viewModel.setSkipSponsors(!state.settings.skipSponsors) },
                         )
-                        // Función oculta: solo se ve con el modo técnico (o si ya está encendida, para poder apagarla).
-                        if (state.settings.technicalMode || state.settings.hiddenVideos) {
-                            ListItem(
-                                headlineContent = { Text(stringResource(SettingsR.string.settings_hidden_videos)) },
-                                supportingContent = { Text(stringResource(SettingsR.string.settings_hidden_videos_desc)) },
-                                leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
-                                trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
-                                colors = TransparentItem,
-                                modifier = Modifier.clickable(role = Role.Switch) {
-                                    viewModel.setHiddenVideos(!state.settings.hiddenVideos)
-                                },
-                            )
-                            if (state.settings.hiddenVideos) {
-                                ListItem(
-                                    headlineContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors)) },
-                                    supportingContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors_desc)) },
-                                    leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
-                                    trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
-                                    colors = TransparentItem,
-                                    modifier = Modifier.clickable(role = Role.Switch) {
-                                        viewModel.setSkipSponsors(!state.settings.skipSponsors)
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -304,7 +275,10 @@ fun SettingsRoute(
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
             item(key = "about") {
                 GlassCard {
-                    VersionRow(version, technical = state.settings.technicalMode) { viewModel.setTechnicalMode(true) }
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
+                        colors = TransparentItem,
+                    )
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.settings_licenses)) },
                         supportingContent = { Text(stringResource(SettingsR.string.settings_licenses_desc)) },
@@ -321,6 +295,15 @@ fun SettingsRoute(
                         colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onOpenPrivacy),
                     )
+                    // Si una canción en línea no carga: ¿es el servicio? (solo "En línea" / "Con problemas").
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.service_status_title)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.service_status_entry_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.CloudQueue, contentDescription = null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenServiceStatus),
+                    )
                     // Discreto, al final: para cuando algo no funciona (ver feature:report).
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.settings_report)) },
@@ -335,49 +318,6 @@ fun SettingsRoute(
         }
     }
 }
-
-/**
- * "Versión 2.0.0". Cinco toques seguidos encienden el modo técnico (servidores de YouTube, claves, diagnóstico),
- * igual que las opciones de desarrollador de Android; desde el tercero avisa cuántos faltan.
- */
-@Composable
-private fun VersionRow(version: String, technical: Boolean, onUnlock: () -> Unit) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    var taps by remember { mutableIntStateOf(0) }
-    var lastTap by remember { mutableLongStateOf(0L) }
-    ListItem(
-        headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
-        colors = TransparentItem,
-        modifier = Modifier.clickable {
-            val now = SystemClock.elapsedRealtime()
-            taps = if (now - lastTap > TAP_WINDOW_MS) 1 else taps + 1
-            lastTap = now
-            val message = when {
-                technical -> resources.getString(SettingsR.string.settings_technical_already)
-
-                taps >= TAPS_TO_UNLOCK -> {
-                    taps = 0
-                    onUnlock()
-                    resources.getString(SettingsR.string.settings_technical_unlocked)
-                }
-
-                taps >= TAPS_BEFORE_HINT -> resources.getQuantityString(
-                    SettingsR.plurals.settings_technical_taps_left,
-                    TAPS_TO_UNLOCK - taps,
-                    TAPS_TO_UNLOCK - taps,
-                )
-
-                else -> null
-            }
-            message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-        },
-    )
-}
-
-private const val TAPS_TO_UNLOCK = 5
-private const val TAPS_BEFORE_HINT = 2
-private const val TAP_WINDOW_MS = 1_500L
 
 @Composable
 private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel, onOpenFolders: () -> Unit) {
@@ -533,14 +473,24 @@ private fun PerformanceSetting(selected: PerformanceMode, onSelect: (Performance
     }
 }
 
-/** Frecuencia de la pantalla para la app: 60/90/120 Hz o la máxima; marca las que esta pantalla no alcanza. */
+/**
+ * Frecuencia de la pantalla para la app: solo las que tiene esta pantalla (con su resolución actual, como las aplica
+ * `applyRefreshRate`). Con una sola no hay nada que elegir y no se muestra.
+ */
 @Composable
 private fun RefreshRateSetting(selected: Int, onSelect: (Int) -> Unit) {
     val view = LocalView.current
-    val supported = remember(view) {
-        view.display?.supportedModes?.map { it.refreshRate.roundToInt() }?.distinct()?.sorted().orEmpty()
+    val offered = remember(view) {
+        val display = view.display ?: return@remember emptyList()
+        val current = display.mode
+        RefreshRates.offered(
+            display.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .map { it.refreshRate },
+        )
     }
-    val max = supported.maxOrNull()
+    if (offered.size < 2) return
+    val shown = RefreshRates.shown(selected, offered)
     GlassCard(Modifier.padding(top = 12.dp)) {
         Text(
             text = stringResource(R.string.settings_refresh_rate),
@@ -548,24 +498,18 @@ private fun RefreshRateSetting(selected: Int, onSelect: (Int) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
         )
-        AppSettings.REFRESH_RATE_OPTIONS.forEach { hz ->
-            val title = if (hz == AppSettings.REFRESH_RATE_MAX) {
-                stringResource(R.string.settings_refresh_rate_max)
-            } else {
-                stringResource(R.string.settings_refresh_rate_hz, hz)
-            }
-            val description = when {
-                hz == AppSettings.REFRESH_RATE_MAX && max != null -> stringResource(R.string.settings_refresh_rate_max_desc, max)
-                max != null && hz > max -> stringResource(R.string.settings_refresh_rate_unsupported, max)
-                hz == AppSettings.DEFAULT_REFRESH_RATE -> stringResource(R.string.settings_refresh_rate_default)
+        offered.forEach { hz ->
+            val description = when (hz) {
+                offered.last() -> stringResource(R.string.settings_refresh_rate_smoothest)
+                offered.first() -> stringResource(R.string.settings_refresh_rate_saver)
                 else -> null
             }
             ListItem(
-                headlineContent = { Text(title) },
+                headlineContent = { Text(stringResource(R.string.settings_refresh_rate_hz, hz)) },
                 supportingContent = description?.let { { Text(it) } },
-                leadingContent = { RadioButton(selected = selected == hz, onClick = null) },
+                leadingContent = { RadioButton(selected = shown == hz, onClick = null) },
                 colors = TransparentItem,
-                modifier = Modifier.selectable(selected = selected == hz, role = Role.RadioButton, onClick = { onSelect(hz) }),
+                modifier = Modifier.selectable(selected = shown == hz, role = Role.RadioButton, onClick = { onSelect(hz) }),
             )
         }
     }

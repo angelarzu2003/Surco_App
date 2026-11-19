@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.EqPreset
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RecommendationSettings
+import dev.angel.sonora.core.domain.model.RefreshRates
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
@@ -62,10 +63,6 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
 
     override suspend fun setVisualizer(enabled: Boolean) {
         store.updateData { it.copy(visualizer = enabled) }
-    }
-
-    override suspend fun setTechnicalMode(enabled: Boolean) {
-        store.updateData { it.copy(technicalMode = enabled) }
     }
 
     override suspend fun setMusicFolders(uris: Set<String>) {
@@ -197,14 +194,15 @@ internal fun StoredSettings.toDomain(): AppSettings {
     return AppSettings(
         themeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: defaults.themeMode,
         performanceMode = PerformanceMode.entries.firstOrNull { it.name == performanceMode } ?: defaults.performanceMode,
-        refreshRateHz = refreshRateHz.takeIf { it in AppSettings.REFRESH_RATE_OPTIONS } ?: defaults.refreshRateHz,
+        // Cualquier frecuencia de pantalla (ahora se ofrecen las del teléfono: 30, 144…) o "la máxima" de antes.
+        refreshRateHz = refreshRateHz.takeIf { it == AppSettings.REFRESH_RATE_MAX || it in RefreshRates.VALID }
+            ?: defaults.refreshRateHz,
         dynamicColor = dynamicColor,
         pastelPalette = pastelPalette.ifBlank { defaults.pastelPalette },
         customColor = customColor,
         crossfadeSeconds = crossfadeSeconds.coerceIn(0, AppSettings.MAX_CROSSFADE_SECONDS),
         automix = automix,
         visualizer = visualizer,
-        technicalMode = technicalMode,
         reorderLocked = reorderLocked,
         hiddenVideos = hiddenVideos,
         skipSponsors = skipSponsors,
