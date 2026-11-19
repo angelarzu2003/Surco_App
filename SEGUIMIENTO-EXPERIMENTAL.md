@@ -541,7 +541,17 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
   Vivo (Origin Player) y el mosaico de reproducir/pausar. La música sigue con la pantalla bloqueada. **Falta a mano**:
   controles de la pantalla de bloqueo, audífonos Bluetooth reales, "Ok Google" y reloj/pulsera si el dueño usa uno.
   Sin probar: widget (no está puesto), Android Auto (sin auto ni DHU).
-- **R6** (audio por trozos): pendiente de medir.
+- **R6** (audio por trozos): **descartado** por el criterio de la guía (mejora < 30 %). Experimento del 18/11 en el
+  Vivo, Wi-Fi de casa: `ChunkedDataSource` (copia del de videos, trozos de 4 MB) debajo de `CacheDataSource`, APK de
+  prueba instalado encima de la experimental y luego la normal de vuelta; el código no se subió. Canciones de YouTube de
+  4 min o más sin caché, distintas en cada corrida; "salto" = tocar el 70 % de la barra hasta que vuelve a avanzar
+  (medido con `dumpsys media_session`, resolución ~0.3 s):
+  - normal: 3 101 / 3 202 / 3 297 / 3 478 / 3 808 / 9 985 ms → mediana **3 388 ms**; búfer a los 10 s: 42 / 43 / 5 /
+    50 / 55 / 45 s.
+  - por trozos: 3 089 / 3 161 / 3 183 / 3 187 / 3 225 / 3 289 ms → mediana **3 185 ms (−6 %)**; búfer 51 / 53 / 54 /
+    43 / 50 / 51 s; arranque (tocar → suena) 280 / 315 / 271 ms, igual que sin trozos (mediana 275).
+  - Lo único a favor: la normal tuvo un caso frenado por YouTube (Bohemian Rhapsody, 10 s y 5 s de búfer) y por
+    trozos ninguno en 6. Si eso se vuelve frecuente, vale repetir con más corridas; con estos números no se integra.
 
 **Comprobado en el teléfono (Vivo V2547A, Android 17, 18/11):**
 - R4: la 2.0.25 abre sobre los datos reales (base v14) sin cierres; arranque en frío 1.2 s.
