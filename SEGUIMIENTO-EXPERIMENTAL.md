@@ -504,6 +504,7 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
 | S3 | Solo aparatos con IP privada que coincida con quien respondió (la última usada: IP privada), máximo 32; servicios del mismo host; descripción con tope de 256 KB; XML leído en tiempo lineal. ADR 0033. | `cast/Dlna.kt`, `LanHttp.kt`, `DlnaCastController.kt` | `DlnaTest` (+4) |
 | S4 | Opción A (elegida por el dueño): interruptor "Guardar también el historial" en Ajustes → Tus datos → Carpeta Surco (encendido por defecto) y aviso de que otras apps con acceso a archivos pueden leer la carpeta, también en el cuadro del permiso. Apagado: el archivo va sin escuchas, se guarda al momento y se borran las copias de `anteriores/`; una escucha nueva no reescribe el archivo. ADR 0034. | `backup/SonoraDataFolder.kt`, `Settings.kt`, ajustes cifrados, `DataFolderViewModel.kt`, textos es/en | `SonoraDataFolderTest` (+4) |
 | S5 | El CI corre también en `experimental/ui` y `surco-2.0`; cada acción fijada por commit (SHA sacado con `git ls-remote`); Dependabot semanal. | `.github/workflows/ci.yml`, `.github/dependabot.yml` | — |
+| S6 | Solo pueden conectarse al servicio de música la propia app, las apps de sistema, quien tiene permiso de control de medios, el control de la plataforma, Android Auto y el asistente; el resto se rechaza (y queda en el registro como "Control rechazado"). Regla copiada de `VideoControllers` (los módulos no dependen uno del otro). En el Vivo del dueño la app de Google no viene de fábrica: se agregó `com.google.android.googlequicksearchbox` a los de confianza para que "pon … en Surco" siga sirviendo (solo conectar, no explorar). | `PlaybackControllers.kt`, `PlaybackService.kt` | `PlaybackControllersTest` (4) |
 | S7 | `tools/publicar.sh` usa `SURCO_PUBLISH_TOKEN` (token limitado a `sonora-releases`) si existe; si no, el de git con un aviso. | `tools/publicar.sh`, `README.md` | `bash -n` |
 | S8 | Fuera los `.pyc` del repositorio; `__pycache__/` y `*.pyc` en `.gitignore`. | `.gitignore` | `git ls-files` sin `pyc` |
 | S9 | Los reportes de cierre dejan de cada URL solo esquema y host, y ocultan `content://` y rutas de `/storage` y `/sdcard`; las líneas `at …` intactas. | `crash/CrashReports.kt` | `CrashReportsTest` (+1) |
@@ -535,8 +536,24 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
   "Compilar, analizar y probar" también falló; falta ver su error.
 - S4: en el teléfono, apagar el interruptor y ver que `Surco/datos/anteriores/` queda vacío y que el archivo ya no
   trae `history` con escuchas.
-- **S6** (controladores de reproducción permitidos) y **R6** (audio por trozos): necesitan el teléfono para su
-  verificación o medición; no se hicieron.
+- **S6**, comprobado en el Vivo (18/11, sin ningún "Control rechazado" en el registro): botones de medios (los de
+  audífonos: reproducir, pausar, siguiente, anterior, botón de cable), notificación de Surco Exp, tarjeta de música de
+  Vivo (Origin Player) y el mosaico de reproducir/pausar. La música sigue con la pantalla bloqueada. **Falta a mano**:
+  controles de la pantalla de bloqueo, audífonos Bluetooth reales, "Ok Google" y reloj/pulsera si el dueño usa uno.
+  Sin probar: widget (no está puesto), Android Auto (sin auto ni DHU).
+- **R6** (audio por trozos): pendiente de medir.
+
+**Comprobado en el teléfono (Vivo V2547A, Android 17, 18/11):**
+- R4: la 2.0.25 abre sobre los datos reales (base v14) sin cierres; arranque en frío 1.2 s.
+- S4: apagado, el archivo pasa de 58 784 a 7 260 bytes con `"history":[]` y `anteriores/` queda vacía; encendido
+  vuelve a guardar el historial. Los datos del dueño se respaldaron antes y quedaron como estaban.
+- R3 (tocar una canción de YouTube recién abierta la app → suena), 3 veces cada una: 2.0.24 264 / 287 / 265 ms,
+  2.0.25 707 / 262 / 275 ms. Sin diferencia fuera del ruido.
+- R5: mover (arrastrando), quitar (deslizando), "Reproducir siguiente" y aleatorio se reflejan al instante y la tecla
+  "siguiente" pone lo que la cola muestra. Ojo para quien pruebe con adb: `input draganddrop` no suelta la fila (la
+  pantalla la mueve pero el reproductor no, también en la 2.0.24); `input swipe` lento sí.
+- S2/S3: Transmitir no encontró aparatos ni en la 2.0.24 ni en la 2.0.25 (la Xbox/TV no estaba encendida): sigue
+  pendiente.
 
 ### 2.0.23 (experimental): Biblioteca junto a Inicio (rama `arranque-rapido`)
 

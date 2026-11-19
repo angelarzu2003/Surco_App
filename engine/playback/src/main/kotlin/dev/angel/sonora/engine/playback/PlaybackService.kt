@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -313,10 +314,20 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
 
-        /** La propia app puede además programar el temporizador de apagado. */
+        /**
+         * Solo la propia app, el sistema, Android Auto, el asistente y quien tenga permiso de control de medios pueden
+         * conectarse (S6, `PlaybackControllers`). La propia app puede además programar el temporizador de apagado.
+         */
         @OptIn(UnstableApi::class)
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            if (controller.packageName != packageName) return super.onConnect(session, controller)
+            if (controller.packageName != packageName) {
+                if (!PlaybackControllers.allows(this@PlaybackService, controller)) {
+                    // Solo el nombre del paquete: sirve para revisar en el teléfono si se rechazó algo que debía pasar.
+                    Log.i(TAG, "Control rechazado: ${controller.packageName}")
+                    return MediaSession.ConnectionResult.reject()
+                }
+                return super.onConnect(session, controller)
+            }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(SleepTimerCommands.COMMAND)
                 .build()
@@ -340,7 +351,7 @@ class PlaybackService : MediaLibraryService() {
         @OptIn(UnstableApi::class)
         private fun canBrowse(browser: MediaSession.ControllerInfo): Boolean = browser.packageName == packageName ||
             browser.isTrusted ||
-            browser.packageName in TRUSTED_BROWSERS
+            browser.packageName in PlaybackControllers.TRUSTED_BROWSERS
 
         @OptIn(UnstableApi::class)
         override fun onGetLibraryRoot(
@@ -480,10 +491,7 @@ class PlaybackService : MediaLibraryService() {
 
         /** Clave de la API de navegadores de medios: Android Auto muestra la lupa. */
         const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
-        val TRUSTED_BROWSERS = setOf(
-            "com.google.android.projection.gearhead", // Android Auto
-            "com.google.android.carassistant",
-        )
+        const val TAG = "PlaybackService"
     }
 }
 
