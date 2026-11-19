@@ -599,6 +599,11 @@ cuenta de Tus datos antes y después (633 escuchas, 23 Me gusta, 3 No me gusta, 
 permiso de música conservado, suenan una de la biblioteca y una de YouTube, teclas de medios bien, la carpeta se
 guarda al salir con el historial encendido por defecto. (Esa prueba fue con la 2.0.26 antes de la segunda ronda.)
 
+**Publicada como estable 2.0.26** el 19 de noviembre con `tools/publicar.sh` (firma `20546b8c…`, motor con huella en 2
+ABI; APK sha256 `3aceb928bc770d92…`), con las notas de `app/release/notas-2.0.26.md`. Control de calidad completo en
+verde antes de publicar. Quien tenía claves propias (Last.fm, AcoustID, Jamendo, yt-dlp) las conserva pero ya no las
+puede ver ni cambiar.
+
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 
 Probado en el Vivo (Android 17) con la estable 2.0.22 y `adb shell am crash dev.angel.sonora`: al reabrir sale "Surco
