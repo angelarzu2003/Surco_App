@@ -92,10 +92,19 @@ internal object Recommendable {
             "abogados?)\\b",
     )
 
-    /** Los sellos y productoras sí son música aunque sean empresas ("… Records LLC", "Sony Music Entertainment Inc"). */
-    private val MUSIC_BUSINESS = Regex("\\b(records|recordings|music|musica|entertainment|studios?|productions|producciones)\\b")
+    /**
+     * Los sellos, productoras y DJ sí son música aunque sean empresas ("… Records LLC", "Sony Music Entertainment Inc",
+     * "DJ_AFTERBURNZ LLC"). "dj" puede ir pegado con guion bajo, que para la expresión es parte de la palabra.
+     */
+    private val MUSIC_BUSINESS = Regex(
+        "\\b(records|recordings|music|musica|entertainment|studios?|productions|producciones)\\b|\\bdj(\\b|_)",
+    )
 
-    private fun advertises(text: String) = ADVERTISING.containsMatchIn(text) && !MUSIC_BUSINESS.containsMatchIn(text)
+    /** Un nombre que es solo la forma legal ("LLC") es un artista que se llama así, no una empresa ("Fulano LLC"). */
+    private val ONLY_LEGAL_FORM = Regex("(llc|inc|corp)")
+
+    private fun advertises(text: String) = ADVERTISING.containsMatchIn(text) && !MUSIC_BUSINESS.containsMatchIn(text) &&
+        !ONLY_LEGAL_FORM.matches(text.trim())
 
     /**
      * Sin importar la duración: el título y el canal no delatan un pódcast, entrevista, programa, audio hablado ni un

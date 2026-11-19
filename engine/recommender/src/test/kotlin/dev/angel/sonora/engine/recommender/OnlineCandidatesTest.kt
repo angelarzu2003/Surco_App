@@ -99,6 +99,18 @@ class OnlineCandidatesTest {
     }
 
     @Test
+    fun `an artist named like a legal form or a dj company is still music`() {
+        val config = RecommenderConfig()
+        // Del historial del dueño: un artista que se llama "LLC" y un DJ con empresa.
+        assertTrue(Recommendable.allows("Not Yesterday (feat. Luna)", 237_000, config, "LLC"))
+        assertTrue(Recommendable.allows("FUCK VTUBERS (VTUBE DISS)", 166_000, config, "DJ_AFTERBURNZ LLC"))
+        assertTrue(Recommendable.allows("Night Set", 200_000, config, "DJ Snake Inc"))
+        // El anuncio que se coló sigue fuera.
+        assertFalse(Recommendable.allows("Cindys Florida LLC Formations", 120_000, config, "Cindys Florida LLC Formations"))
+        assertFalse(Recommendable.allows("Grand opening", 120_000, config, "Inc"))
+    }
+
+    @Test
     fun `fusion rewards what several lists agree on and merges sources`() {
         val shared = testTrack(1, title = "Compartida", artist = "A")
         val sameInOtherSource = testTrack(2, title = "A - Compartida (Audio)", artist = "A")

@@ -243,13 +243,17 @@ internal class TasteModelLoader @Inject constructor(
     suspend fun load(nowMs: Long, rebuildClusters: Boolean): TasteModel {
         // Lo que no trae etiqueta de género toma el de su artista.
         val library = genreFill.fill(sharedLibrary.first())
-        val events = signals.playEvents(nowMs - HISTORY_WINDOW_HALF_LIVES * config.signalHalfLife.inWholeMilliseconds)
+        val allEvents = signals.playEvents(nowMs - HISTORY_WINDOW_HALF_LIVES * config.signalHalfLife.inWholeMilliseconds)
         val feedback = signals.feedback()
-        val weights = Signals.weights(events, feedback, signals.playlistAdds(), signals.downloads(), nowMs, config.signalHalfLife)
+        val allWeights = Signals.weights(allEvents, feedback, signals.playlistAdds(), signals.downloads(), nowMs, config.signalHalfLife)
         val libraryIds = library.associateBy { it.id }
         val served = taste.servedSince(nowMs - config.servedMemory.inWholeMilliseconds)
-        val missing = (weights.keys + events.map { it.trackId } + served.map { it.trackId }).filterNot(libraryIds::containsKey).distinct()
+        val missing = (allWeights.keys + allEvents.map { it.trackId } + served.map { it.trackId })
+            .filterNot(libraryIds::containsKey).distinct()
         val tracks = libraryIds + genreFill.fill(libraryRepository.getTracks(missing)).associateBy { it.id }
+        val music = musicIn(tracks)
+        val weights = allWeights.filterKeys(music)
+        val events = allEvents.filter { music(it.trackId) }
 
         // También las canciones en línea que ya sonaron y se analizaron: forman parte del gusto.
         val features = featureStore.all().filter { it.version == analyzer.version && it.trackId in tracks }
@@ -287,8 +291,9 @@ internal class TasteModelLoader @Inject constructor(
             genreWeights = genreWeights,
             // Como "No me gusta": lo que saltaste al principio varias veces y nunca escuchaste completo.
             disliked = feedback.filterValues { it.first == Feedback.DISLIKE }.keys +
-                Signals.skippedOften(events).filterNot { feedback[it]?.first == Feedback.LIKE },
-            lastPlayed = events.groupBy { it.trackId }.mapValues { (_, list) -> list.maxOf { it.startedAtMs } },
+                Signals.skippedOften(allEvents).filterNot { feedback[it]?.first == Feedback.LIKE },
+            // Todo lo que sonó, también lo que no cuenta como gusto: así no se vuelve a servir enseguida.
+            lastPlayed = allEvents.groupBy { it.trackId }.mapValues { (_, list) -> list.maxOf { it.startedAtMs } },
             playCounts = events.filter { it.fraction >= COUNTED_FRACTION }.groupingBy { it.trackId }.eachCount(),
             clusters = clusters,
             session = session,
@@ -303,6 +308,15 @@ internal class TasteModelLoader @Inject constructor(
                 .mapNotNull { tracks[it.trackId]?.artist?.takeIf(String::isNotBlank) }
                 .flatMapTo(HashSet()) { it.artistKeys() },
         )
+    }
+
+    /**
+     * Un anuncio o un pódcast que sonó (desde una recomendación de antes del filtro, por ejemplo) no es parte del gusto:
+     * no suma a artistas ni géneros, no forma grupos ("Mi mix") ni cuenta para la sesión. Sin borrar nada: el historial
+     * sigue ahí y se recalcula en cada carga. Lo que no se encuentra cuenta como música (no hay cómo saberlo).
+     */
+    private fun musicIn(tracks: Map<TrackId, Track>): (TrackId) -> Boolean = { id ->
+        tracks[id]?.let { Recommendable.soundsLikeMusic(it.title, it.artist) } ?: true
     }
 
     /** Pesos por artista y por género: suma de los de sus canciones, más las semillas del primer uso. */

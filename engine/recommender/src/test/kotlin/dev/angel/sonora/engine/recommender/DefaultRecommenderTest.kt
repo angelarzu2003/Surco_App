@@ -173,6 +173,32 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `an ad that played does not shape the taste but still counts as recently played`() = runTest {
+        listenToRock()
+        // Del historial del dueño: un anuncio de Audius que sonó desde una recomendación de antes del filtro.
+        val ad = testTrack(13, title = "Cindys Florida LLC Formations", artist = "Cindys Florida LLC Formations")
+        library.tracks.value = rock + lofi + ad
+        features.features.value = features.features.value + (ad.id to testFeatures(13, floatArrayOf(1f, 1.3f, 0f)))
+        signals.events.value = signals.events.value + (1L..5L).map { event(13, it * day, 200_000, PlayEndReason.COMPLETED) }
+        signals.feedback[ad.id] = Feedback.LIKE to now - day
+
+        val loader = TasteModelLoader(
+            library, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
+            FakeNetworkStatus(false), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
+            backgroundScope,
+        )
+        loader.load(now, rebuildClusters = true).use { model ->
+            assertFalse(ad.id in model.weights)
+            assertTrue(model.artistWeights.keys.none { "cindys" in it })
+            assertTrue(taste.clusters.value.none { "Cindys" in it.label })
+            assertTrue("no se vuelve a servir enseguida", ad.id in model.lastPlayed)
+            // Lo que sí es música sigue igual.
+            assertTrue(model.artistWeights.getValue("faros") > 0f)
+        }
+    }
+
+    @Test
     fun `similar to uses the latest liked song as the seed`() = runTest {
         listenToRock()
         val recommender = recommender()
