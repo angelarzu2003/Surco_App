@@ -95,6 +95,12 @@ class SonoraDataFolder @Inject constructor(
 
     override val hasAccess: Boolean get() = accessCheck()
 
+    // La ya elegida (puede ser la vieja "Sonora" si guarda descargas); si no, la que se va a usar. Sin tocar el disco.
+    override val folderName: String
+        get() = chosenRoot?.name ?: if (isExperimental) EXPERIMENTAL_FOLDER else FOLDER
+
+    private val isExperimental: Boolean get() = context.packageName.endsWith(EXPERIMENTAL_SUFFIX)
+
     /** Las pruebas lo reemplazan: el permiso de "todos los archivos" no se puede dar en Robolectric. */
     internal var accessCheck: () -> Boolean = ::systemAccess
 
@@ -363,9 +369,8 @@ class SonoraDataFolder @Inject constructor(
      * así que en ese caso se sigue usando la carpeta vieja tal cual (nada se rompe ni se pierde).
      */
     private fun chooseRoot(): File {
-        val experimental = context.packageName.endsWith(EXPERIMENTAL_SUFFIX)
-        val current = File(storageRoot(), if (experimental) "Surco Exp" else "Surco")
-        val old = File(storageRoot(), if (experimental) "Sonora Exp" else "Sonora")
+        val current = File(storageRoot(), if (isExperimental) EXPERIMENTAL_FOLDER else FOLDER)
+        val old = File(storageRoot(), if (isExperimental) "Sonora Exp" else "Sonora")
         if (current.exists() || !old.isDirectory || !hasAccess) return current.also(::renameOldDataFile)
         val hasDownloads = File(old, DOWNLOADS_DIR).listFiles().orEmpty().any { it.isFile }
         val chosen = if (hasDownloads || !old.renameTo(current)) old else current
@@ -391,6 +396,8 @@ class SonoraDataFolder @Inject constructor(
         // Las copias de antes de la 2.0: "surco-" va después de "sonora-" al ordenar, así que se borran primero.
         private const val OLD_PREVIOUS_PREFIX = "sonora-datos-"
         private const val EXPERIMENTAL_SUFFIX = ".experimental"
+        private const val FOLDER = "Surco"
+        private const val EXPERIMENTAL_FOLDER = "Surco Exp"
         private const val RESTORED_OUTPUT = "restored"
         private const val MAX_HISTORY = 5_000
         private const val INSERT_CHUNK = 500

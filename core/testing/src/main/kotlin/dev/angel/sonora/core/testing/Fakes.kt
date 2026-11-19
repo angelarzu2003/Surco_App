@@ -501,9 +501,14 @@ class FakeUserDataFolder(
     var restored = 0
     var setAside = 0
     var downloads: java.io.File? = null
+    var clearedPrevious = 0
+
+    /** true: el próximo guardado falla (sin espacio o sin permiso). */
+    var failSaves = false
 
     override suspend fun saved() = stored.takeIf { hasAccess }
     override suspend fun save() {
+        if (failSaves) throw java.io.IOException("sin espacio")
         saves++
     }
     override fun startAutoSave() = Unit
@@ -514,7 +519,11 @@ class FakeUserDataFolder(
         restored++
         return dev.angel.sonora.core.domain.repository.BackupSummary(likes = stored?.likes ?: 0, playlists = stored?.playlists ?: 0)
     }
-    override suspend fun clearPrevious() = Unit
+    override var folderName: String = "Surco"
+
+    override suspend fun clearPrevious() {
+        clearedPrevious++
+    }
 
     override suspend fun setAside() {
         setAside++

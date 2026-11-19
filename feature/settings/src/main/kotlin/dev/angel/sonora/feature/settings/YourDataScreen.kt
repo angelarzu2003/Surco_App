@@ -180,7 +180,13 @@ class YourDataViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: YourDataViewModel = hiltViewModel()) {
+fun YourDataRoute(
+    onBack: () -> Unit,
+    onChangeTaste: () -> Unit,
+    viewModel: YourDataViewModel = hiltViewModel(),
+    // El mismo que usa la sección de la carpeta: el título de la sección lleva el nombre real ("Surco Exp").
+    folder: DataFolderViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
@@ -251,9 +257,9 @@ fun YourDataRoute(onBack: () -> Unit, onChangeTaste: () -> Unit, viewModel: Your
                 item { SectionHeader(stringResource(SettingsR.string.your_data_analysis)) }
                 item(key = "analysis") { GlassCard { Analysis(summary.analysis, viewModel::analyzeNow) } }
             }
-            item { SectionHeader(stringResource(SettingsR.string.data_folder_title)) }
-            item(key = "data-folder") { DataFolderSection() }
-            item { SectionHeader(stringResource(SettingsR.string.settings_your_data)) }
+            item { SectionHeader(stringResource(SettingsR.string.data_folder_title, folder.folderName)) }
+            item(key = "data-folder") { DataFolderSection(folder) }
+            item { SectionHeader(stringResource(SettingsR.string.your_data_controls)) }
             item(key = "controls") {
                 GlassCard {
                     ListItem(

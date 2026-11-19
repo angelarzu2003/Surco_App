@@ -228,6 +228,13 @@ class SonoraDataFolderTest : DatabaseTest() {
     }
 
     @Test
+    fun `the folder says its real name without touching the disk`() = runTest {
+        // Las pruebas corren con el paquete de la app normal: "Surco" (la experimental dice "Surco Exp").
+        assertEquals("Surco", folder().folderName)
+        assertFalse("solo preguntar el nombre no crea la carpeta", root.exists())
+    }
+
+    @Test
     fun `clearing the previous copies deletes only those`() = runTest {
         val previous = File(root, "datos/anteriores").apply { mkdirs() }
         File(previous, "surco-datos-20260101-000000.json").writeText("{}")

@@ -234,7 +234,7 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(SettingsR.string.settings_your_data)) }
+            item { SectionHeader(stringResource(SettingsR.string.settings_data_section)) }
             item(key = "your_data") {
                 GlassCard {
                     ListItem(

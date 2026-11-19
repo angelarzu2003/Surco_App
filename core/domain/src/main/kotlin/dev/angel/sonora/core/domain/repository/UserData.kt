@@ -14,6 +14,9 @@ interface UserDataFolder {
     /** Hay permiso para leer y escribir la carpeta. */
     val hasAccess: Boolean
 
+    /** El nombre de la carpeta como se ve en el administrador de archivos ("Surco", "Surco Exp"). Sin leer el disco. */
+    val folderName: String
+
     /** Lo guardado en la carpeta; null si no hay datos (o no hay permiso). */
     suspend fun saved(): SavedUserData?
 

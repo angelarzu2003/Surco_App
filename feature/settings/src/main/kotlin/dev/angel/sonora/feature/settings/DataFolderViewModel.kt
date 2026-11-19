@@ -40,7 +40,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** "Carpeta Sonora" en Tus datos (ADR 0029): el permiso, dónde van las descargas y guardar ya. */
+/** Lo que se avisa abajo de la pantalla después de guardar o de quitar el historial. */
+enum class FolderNotice { SAVED, SAVE_FAILED, HISTORY_REMOVED }
+
+/** "Carpeta Surco" en Tus datos (ADR 0029): el permiso, dónde van las descargas y guardar ya. */
 @HiltViewModel
 class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder, private val settings: SettingsRepository) : ViewModel() {
 
@@ -54,9 +57,12 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
     val historyInFolder: StateFlow<Boolean> = settings.settings.map { it.historyInDataFolder }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
 
-    /** true: guardado; false: no se pudo; null: nada que avisar. */
-    private val _saved = MutableStateFlow<Boolean?>(null)
-    val saved: StateFlow<Boolean?> = _saved.asStateFlow()
+    /** El nombre real de la carpeta ("Surco" o "Surco Exp"): los textos lo muestran tal cual. */
+    val folderName: String get() = folder.folderName
+
+    /** null: nada que avisar. */
+    private val _notice = MutableStateFlow<FolderNotice?>(null)
+    val notice: StateFlow<FolderNotice?> = _notice.asStateFlow()
 
     fun refresh() {
         _hasAccess.value = folder.hasAccess
@@ -75,13 +81,18 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
             settings.setHistoryInDataFolder(enabled)
             if (enabled) return@launch
             // Sin espacio o sin permiso las copias se quedan (aún hacen falta) y se avisa; el próximo guardado ya sale
-            // sin historial.
-            if (saveFolder()) folder.clearPrevious() else _saved.value = false
+            // sin historial. Si salió bien también se dice: apagarlo borra cosas y no se veía ningún cambio.
+            _notice.value = if (saveFolder()) {
+                folder.clearPrevious()
+                FolderNotice.HISTORY_REMOVED
+            } else {
+                FolderNotice.SAVE_FAILED
+            }
         }
     }
 
     fun saveNow() {
-        viewModelScope.launch { _saved.value = saveFolder() }
+        viewModelScope.launch { _notice.value = if (saveFolder()) FolderNotice.SAVED else FolderNotice.SAVE_FAILED }
     }
 
     private suspend fun saveFolder(): Boolean = try {
@@ -93,8 +104,8 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
         false
     }
 
-    fun onSavedShown() {
-        _saved.value = null
+    fun onNoticeShown() {
+        _notice.value = null
     }
 
     private companion object {
@@ -107,7 +118,8 @@ internal fun DataFolderSection(viewModel: DataFolderViewModel = hiltViewModel())
     val hasAccess by viewModel.hasAccess.collectAsStateWithLifecycle()
     val downloads by viewModel.downloadsInFolder.collectAsStateWithLifecycle()
     val history by viewModel.historyInFolder.collectAsStateWithLifecycle()
-    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val name = viewModel.folderName
     val ask = rememberFilesAccessRequest(viewModel::refresh)
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -115,17 +127,23 @@ internal fun DataFolderSection(viewModel: DataFolderViewModel = hiltViewModel())
     }
     val messenger = LocalMessenger.current
     val resources = LocalResources.current
-    LaunchedEffect(saved) {
-        val done = saved ?: return@LaunchedEffect
-        messenger.show(resources.getString(if (done) R.string.data_folder_saved else R.string.data_folder_save_failed))
-        viewModel.onSavedShown()
+    LaunchedEffect(notice) {
+        val shown = notice ?: return@LaunchedEffect
+        messenger.show(
+            when (shown) {
+                FolderNotice.SAVED -> resources.getString(R.string.data_folder_saved, name)
+                FolderNotice.SAVE_FAILED -> resources.getString(R.string.data_folder_save_failed)
+                FolderNotice.HISTORY_REMOVED -> resources.getString(R.string.data_folder_history_removed)
+            },
+        )
+        viewModel.onNoticeShown()
     }
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     GlassCard {
         ListItem(
-            headlineContent = { Text(stringResource(R.string.data_folder_title)) },
+            headlineContent = { Text(stringResource(R.string.data_folder_auto)) },
             supportingContent = {
-                Text(stringResource(if (hasAccess) R.string.data_folder_on else R.string.data_folder_off))
+                Text(if (hasAccess) stringResource(R.string.data_folder_on, name) else stringResource(R.string.data_folder_off))
             },
             leadingContent = { Icon(Icons.Rounded.Folder, contentDescription = null) },
             colors = transparent,
@@ -133,8 +151,8 @@ internal fun DataFolderSection(viewModel: DataFolderViewModel = hiltViewModel())
         )
         if (hasAccess) {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.data_folder_downloads)) },
-                supportingContent = { Text(stringResource(R.string.data_folder_downloads_hint)) },
+                headlineContent = { Text(stringResource(R.string.data_folder_downloads, name)) },
+                supportingContent = { Text(stringResource(R.string.data_folder_downloads_hint, name)) },
                 leadingContent = { Icon(Icons.Rounded.LibraryMusic, contentDescription = null) },
                 trailingContent = { Switch(checked = downloads, onCheckedChange = null) },
                 colors = transparent,

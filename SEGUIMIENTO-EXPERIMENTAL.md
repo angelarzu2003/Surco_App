@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.25-exp` (versionCode 225). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.26-exp` (versionCode 226). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -40,6 +40,7 @@ Revisión completa: `gradlew ktlintCheck detekt testDebugUnitTest lintDebug`.
 | 1.9.9 | Se trajo todo lo de `respaldo-experimental-local` (ver abajo) y el logo nuevo "01 Surco". | ver abajo |
 | 2.0.0 | **Surco**: nombre nuevo, selección legible, solo música en recomendaciones, Ajustes simplificado, explorador de carpetas, aviso de privacidad y seguridad (ver abajo). | ver abajo |
 | 2.0.1 | Etiqueta de calidad por códec (el Opus de YouTube ya no sale "Baja") y filtro de comerciales en recomendaciones. | ver abajo |
+| 2.0.26 | Lo que no es música ya no forma tus gustos; títulos sin repetir en Ajustes; aviso al quitar el historial; la carpeta con su nombre real (ver abajo). | `TasteModel.kt`, `SongIdentity.kt`, `DataFolderViewModel.kt`, `YourDataScreen.kt`, `SettingsScreen.kt` |
 | 2.0.25 | Seguridad y rendimiento según `MEJORAS-SEGURIDAD-Y-RENDIMIENTO.md` (S1–S3, S5, S7–S9, R1–R5; ver abajo). | `engine/playback/.../cast/`, `TasteModel.kt`, `SonoraDataFolder.kt`, `CrashReports.kt`, base v14, `ci.yml` |
 | 2.0.2 | Búsqueda desde arriba, descargar solo la canción que suena, borrar varias descargas, pestaña **Sin conexión**, carpetas más claras, Acceso rápido sin listas vacías y con mixes, Selecciones rápidas que cambian poco a poco, el widget ya no despierta al reproductor y **Reportar un problema**. | ver abajo |
 
@@ -571,6 +572,17 @@ Un commit por mejora, en el orden de la guía. Todo con pruebas automáticas; lo
   conexión): lo propio junto a Inicio, lo que se descubre al final. Solo cambia el orden de `TopLevel`; la burbuja y el
   deslizamiento entre pestañas lo siguen solos.
 - Siguiente paso posible (opción B): tres pestañas, con "Sin conexión" como filtro "Descargadas" dentro de Biblioteca.
+
+### 2.0.26 (experimental): lo que se ve, antes de pasar a estable
+
+Cuatro mejoras elegidas por el dueño de las que salieron al probar la 2.0.25 en su Vivo (ideas 1, 5, 6 y 7):
+
+| # | Qué se vio | Qué cambió | Pruebas |
+|---|---|---|---|
+| 1 | "Mi mix 4 · LLC, Growth" en Tus grupos de gusto. Revisado su historial: "LLC" es un artista ("Not Yesterday (feat. Luna)") y "Growth" quien subió una canción de anime de su lista; el que sí era basura es el anuncio "Cindys Florida LLC Formations" (Audius, sonó 1 vez desde una recomendación). | Lo que no es música (`Recommendable.soundsLikeMusic`: anuncios, pódcasts, entrevistas) ya no suma a artistas ni géneros, no forma grupos ni cuenta para la sesión; sin borrar historial (se recalcula al cargar). "Saltado varias veces" y "escuchado hace poco" siguen mirando todo. El filtro de anuncios ya no confunde a un artista llamado solo "LLC"/"Inc" ni a un "DJ_… LLC". | `DefaultRecommenderTest` (+1), `OnlineCandidatesTest` (+1) |
+| 5 | En Ajustes, "Tus datos" era título de sección y opción a la vez; dentro, otro "Tus datos" y "Carpeta Surco" repetido. | Sección "Datos y privacidad"; en Tus datos, "Historial y respaldo"; la fila de la carpeta se llama "Guardado automático". | compila; ver en el teléfono |
+| 6 | Apagar "Guardar también el historial" no mostraba nada (solo avisaba si fallaba). | Aviso "Historial quitado de la carpeta y copias anteriores borradas". | `DataFolderViewModelTest` (4) |
+| 7 | La experimental decía "Surco/datos" y su carpeta es "Surco Exp". | `UserDataFolder.folderName` (sin tocar el disco) y los textos de la carpeta lo usan: título, guardado, descargas y "Datos guardados en…". El aviso de privacidad sigue hablando de "la carpeta Surco" en general. | `SonoraDataFolderTest` (+1), `DataFolderViewModelTest` |
 
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 
