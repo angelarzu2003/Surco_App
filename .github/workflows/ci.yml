@@ -2,8 +2,8 @@ name: CI
 
 on:
   push:
-    # main es la estable; experimental/ui y surco-2.0 son donde se trabaja (antes no se revisaban).
-    branches: [ main, experimental/ui, surco-2.0 ]
+    # Solo hay dos ramas: experimental/ui (pruebas) y surco-2.0 (estable, la principal del repo).
+    branches: [ experimental/ui, surco-2.0 ]
   pull_request:
   schedule:
     # Escaneo diario de dependencias y secretos (plan: "CI diario").

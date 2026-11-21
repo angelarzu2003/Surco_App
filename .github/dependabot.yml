@@ -3,5 +3,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # Se prueba primero en la experimental, como todo lo demas.
+    target-branch: experimental/ui
     schedule:
       interval: weekly
