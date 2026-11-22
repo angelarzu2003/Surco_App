@@ -238,3 +238,60 @@ getdeploying.com/gpus/nvidia-rtx-5090, beam.cloud/blog/nvidia-rtx-4090-pricing.
 1. Pedir el Music4All original desde ya (la respuesta puede tardar).
 2. Plan A completo y medido (en la nube si se elige la opción 2).
 3. Sumar, midiendo después de cada una: dos etapas → oído → ajuste diario.
+
+---
+
+# Anexo: Edición X300 (opcional, solo para el teléfono del dueño)
+
+El teléfono del dueño es un **vivo X300 Ultra**: Snapdragon 8 Elite Gen 5 (SM8850) con NPU Qualcomm Hexagon y 12–16 GB
+de RAM (confirmar al conectarlo: `getprop ro.soc.model` y la RAM). Desde enero de 2026 LiteRT usa la NPU de Qualcomm
+en producción (Qualcomm AI Engine Direct; Google reporta hasta 100× sobre CPU y 10× sobre GPU en sus pruebas;
+Android 12+ y arm64). Eso permite usar en este teléfono modelos más grandes que los del diseño normal.
+
+## Qué cambia en este teléfono
+
+| Pieza | Diseño normal (Plan B) | Edición X300 |
+|---|---|---|
+| Oído | Modelo chico (2–5 M) o Discogs-EffNet | Modelo grande directo (MERT o MuQ, ~95–300 M), sin destilar |
+| Buscar por descripción | — | MuQ-MuLan (~700 M): "algo tranquilo para cuando llueve" → canciones por cómo suenan |
+| Recomendador | Chico, mapa de 1–2 M canciones | ~10× más grande, mapa de 3–5 M canciones |
+| Ajuste diario | Última capa | Modelo completo, de noche mientras carga |
+| "DJ" (opcional, al final) | — | Modelo de lenguaje pequeño (tipo Gemma, 1–4 mil M, 4 bits) que convierte frases en consultas al recomendador |
+
+## Sobrecarga estimada
+
+| | Plan B normal | Edición X300 |
+|---|---|---|
+| Recomendar | 10–40 ms | 10–50 ms (en la NPU) |
+| Analizar cada canción | +50–200 ms | +100–300 ms (NPU) |
+| Primera pasada de toda la biblioteca | — | una noche, cargando |
+| Buscar por descripción | — | < 1 s |
+| "DJ" | — | unos segundos por frase |
+| RAM mientras trabaja | 100–200 MB | 1–3 GB |
+| Espacio | 80–200 MB | 1–5 GB |
+| Batería | ~0.1–0.5 % al día | ~0.5–1.5 % al día (lo pesado, cargando) |
+
+## Cómo se haría
+
+1. El entrenamiento no cambia (PC o nube); el teléfono solo **usa** modelos más grandes.
+2. En la PC, los modelos se compilan para el SM8850 con las herramientas de LiteRT (compilación anticipada) y se
+   cuantizan a 8 o 4 bits.
+3. Los modelos van en la carpeta Surco (no en el APK), firmados con la llave del dueño. Como no se instala desde
+   Play Store (no hay Play for On-device AI), las librerías de la NPU de Qualcomm van con la app (solo arm64).
+4. Al arrancar, la app mira el chip: SM8850 → edición X300 en la NPU; otro teléfono → diseño normal. Cualquier
+   fallo: NPU → GPU → CPU → algoritmo de hoy.
+5. Trabajos largos (analizar la biblioteca, ajuste completo) solo cargando y con el teléfono fresco, con su
+   notificación (Vivo cierra lo que corre en segundo plano), como la búsqueda de carátulas.
+6. Solo en la experimental o detrás de una opción interna; la estable queda igual.
+
+## A tener en cuenta
+
+- Solo funciona en ese chip; en otro teléfono, el diseño normal.
+- Cada reentrenamiento produce dos versiones del modelo (normal y X300).
+- El "DJ" es lo que más pesa: último y opcional.
+- Por comprobar en el teléfono: que la NPU corra con LiteRT en su Android y las velocidades reales (las cifras son de
+  Google y Qualcomm).
+
+Fuentes: vivo.com/ph/products/param/x300-ultra, gsmarena.com/vivo_x300_ultra_5g-14388.php,
+developers.googleblog.com/en/unlocking-peak-performance-on-qualcomm-npu-with-litert,
+developers.google.com/edge/litert/next/npu.
