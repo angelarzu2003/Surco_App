@@ -8,7 +8,9 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
   `2.0.26-exp` (versionCode 226). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
-- Todo se sube a **`experimental/ui`**. La rama `sonora-exp` es una copia vieja de lo mismo y se puede borrar.
+- **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
+  `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
+  `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
 - La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
@@ -603,6 +605,29 @@ guarda al salir con el historial encendido por defecto. (Esa prueba fue con la 2
 ABI; APK sha256 `3aceb928bc770d92…`), con las notas de `app/release/notas-2.0.26.md`. Control de calidad completo en
 verde antes de publicar. Quien tenía claves propias (Last.fm, AcoustID, Jamendo, yt-dlp) las conserva pero ya no las
 puede ver ni cambiar.
+
+### 2.0.26 (experimental): librerías al día, primera tanda (21/11)
+
+Misma versión (se prueba en vivo). Compose va aparte en una segunda tanda porque cambia cómo se ve.
+
+| Librería | Antes | Ahora | Por qué |
+|---|---|---|---|
+| kotlinx.serialization | 1.12.0 | 1.13.0 | La 1.12.0 envolvía los errores de los serializadores; sus autores lo revirtieron en la 1.13.0. `JsonElement.toString` hasta 2× más rápido. |
+| Paging | 3.5.2 | 3.5.3 | Arreglos al llegar al final de la lista y al soltar páginas (Biblioteca → Canciones). |
+| SQLCipher | 4.19.1 | 4.20.0 | SQLite 3.54.1 y arreglo al fallar `cipher_migrate`. |
+| Lifecycle | 2.11.0 | 2.11.1 | `currentStateFlow` devuelve siempre la misma instancia. |
+| Guava | 33.7.2 | 33.8.0 | Mantenimiento. |
+| AGP / KSP | 9.4.1 / 2.3.12 | 9.5.2 / 2.3.14 | Herramientas de compilación. |
+| Robolectric / Roborazzi / UIAutomator | 4.17 / 1.76.0 / 2.4.0 | 4.18.1 / 1.79.0 / 2.4.1 | Solo pruebas. |
+
+- Huellas nuevas en `gradle/verification-metadata.xml` (`--write-verification-metadata sha256`); solo entraron esas
+  librerías y lo que traen AGP y Robolectric.
+- El Lint de AGP 9.5 revisa los permisos por módulo: `engine/playback` y `engine/video` declaran ahora
+  `ACCESS_NETWORK_STATE` (la app ya lo tenía; el APK queda con los mismos permisos).
+- Control completo en verde: ktlint, Detekt, 670 pruebas (0 fallidas, 5 omitidas), Lint, `assembleExperimental` y
+  `assembleBenchmark` con R8. Firma `20546b8c…`.
+- **Falta probar en el Vivo** con sus datos (base cifrada con el SQLCipher nuevo): abrir, Biblioteca → Canciones hasta
+  el final, una de YouTube, respaldo de la carpeta.
 
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 

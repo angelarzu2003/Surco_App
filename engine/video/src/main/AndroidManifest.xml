@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Avisos de progreso y "Video descargado" (desde Android 13 se piden al descargar el primero). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Saber si la red es medida para elegir la calidad del video (la app ya lo tiene; Lint lo pide en el modulo). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
         <service
