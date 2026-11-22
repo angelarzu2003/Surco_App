@@ -139,3 +139,102 @@ Si una meta de la PC no se cumple, no se instala. Si en el teléfono empeora, se
 4. Canciones nuevas propuestas por la IA y buscadas en YouTube.
 
 Hasta la fase 2 todo pasa en la PC y la app no se toca.
+
+---
+
+# Plan B: lo mejor posible (más pesado)
+
+Se construye **encima** del Plan A, pieza por pieza, y cada pieza entra solo si mejora los números.
+
+## Las 4 piezas
+
+1. **Oído de verdad (destilación de audio).** En la PC, un modelo de audio grande preentrenado (MERT o MuQ) saca la
+   "huella" de cada canción; se entrena un modelo **chico** (2–5 M parámetros) que lo imita y aprende a ubicar
+   cualquier canción en el mapa musical **por cómo suena**. Va en la app y analiza cada canción nueva junto al motor
+   Rust. Resuelve nicho, covers y nombres raros (cobertura ~100 % en vez de ~70 %). Necesita canciones con audio:
+   **Music4All original** (109 000 fragmentos de 30 s, se pide a sus autores) + la biblioteca propia.
+2. **Dos etapas (buscar + ordenar).** Un modelo rápido saca 500 candidatas de un mapa de **1–2 millones** de canciones
+   (comprimido con cuantización de producto); un segundo modelo las ordena con mucho más contexto: racha de saltos,
+   hace cuánto no oyes al artista, popularidad/rareza, hora, auto, novedad.
+3. **Ajuste diario en el teléfono.** La última capa del modelo se afina mientras carga, con lo escuchado ese día. Se
+   adapta en días, no semanas, sin pasar datos a la PC.
+4. **Entrenar en la nube (opcional).** GPU rentada por horas (RTX 4090 o 5090): baja los datos en 1–2 h, entrena con
+   todo y prueba más combinaciones; solo se descarga el resultado (100–200 MB). El historial propio no sube nunca: el
+   ajuste personal sigue en la PC o el teléfono.
+
+## Sobrecarga en el teléfono (A contra B)
+
+| | Plan A | Plan B |
+|---|---|---|
+| Tiempo por recomendación | 2–10 ms | 10–40 ms |
+| Análisis de cada canción nueva | sin cambio | +50–200 ms por canción, en segundo plano |
+| Ajuste diario | — | minutos mientras carga |
+| RAM mientras calcula | 30–50 MB | 100–200 MB |
+| Batería | ~0.01 % al día | ~0.1–0.5 % al día |
+| Espacio (modelo + mapa) | 30–60 MB | 80–200 MB |
+| APK | +2–4 MB | +3–6 MB |
+
+## Mejora esperada sobre el Plan A (estimada, se mide igual)
+
+| | Plan A | Plan B |
+|---|---|---|
+| Canciones que puede ubicar | ~70 % | ~100 % (todo lo que tenga audio) |
+| Calidad del top 10 | +15 % o más sobre hoy | +5–15 % más que el A |
+| Saltos | −10 a −25 % | −20 a −35 % |
+| Adaptación a cambios de gusto | semanas | días |
+
+## Opción 1: todo en la PC propia
+
+Ryzen 5 4600G, 32 GB, RX 5700 XT 8 GB con DirectML. Horas de máquina estimadas (la 5700 XT con DirectML rinde una
+fracción de una tarjeta NVIDIA moderna; la VRAM de 8 GB obliga a lotes chicos y a limitar el mapa a ~1 M canciones):
+
+| Paso | Horas de máquina |
+|---|---|
+| Descargar ~580 GB + Music4All con audio (~1 noche más) | ~9 noches |
+| Limpiar y unir los datos (procesador) | 24–72 h |
+| Huellas del modelo grande para 109 000 fragmentos | 5–40 h (según MERT-95M o MERT-330M) |
+| Entrenar el modelo chico de audio | 5–10 h |
+| Mapa de 1–2 M + predictor: pruebas con recortes + entrenamiento final | 120–250 h |
+| Ordenador de la etapa 2 | 10–20 h |
+| **Total de cómputo** | **~200–350 h ≈ 9–15 días seguidos** |
+| **Calendario realista** | **6–10 semanas** (noches de descarga, ajustes, fallos de DirectML, PC ocupada) |
+
+Luz: ~0.3 kW × 200–350 h ≈ **60–105 kWh**. Riesgos: DirectML ya no recibe mejoras y algún modelo puede no correr en
+él (entonces va al procesador, mucho más lento); E: no se usa hasta arreglar su energía.
+
+## Opción 2: con PC rentada
+
+Precios consultados el 21/11/2026 (cambian a diario; Vast.ai es un mercado y cada anfitrión pone su precio):
+
+- RTX 4090 (24 GB): RunPod Community ~$0.34/h, Secure $0.69–0.89/h; Vast.ai desde ~$0.27/h, mediana ~$0.50/h.
+- RTX 5090 (32 GB): Vast.ai mediana ~$0.78/h (rango $0.49–1.12); RunPod $0.69–1.19/h.
+- Almacenamiento RunPod: volumen de red $0.07/GB al mes (1er TB); disco del pod $0.10/GB al mes encendido.
+- Facturación por segundo; sin mínimos.
+
+Con una RTX 4090 (unas 8–15 veces más rápida que la 5700 XT con DirectML para esto):
+
+| Paso | Horas de GPU | Costo aprox. (4090 a $0.34–0.50/h) |
+|---|---|---|
+| Descargar los datos (internet de centro de datos) y limpiarlos | 10–15 h | $3–8 |
+| Huellas del modelo grande (MERT-330M) | 1–3 h | ~$1 |
+| Modelo chico de audio | 2–4 h | $1–2 |
+| Mapa + predictor (con todos los datos y más pruebas) | 30–60 h | $10–30 |
+| Ordenador de la etapa 2 | 5–10 h | $2–5 |
+| Margen para fallos y tiempo encendido mientras se depura (+40 %) | 20–35 h | $7–17 |
+| Almacenamiento (~300–800 GB unas 2 semanas, luego ~150 GB) | — | $10–30 |
+| **Total** | **~70–125 h** | **~$35–90 (lo más probable ~$50–60)** |
+
+- **Calendario**: 2–4 semanas (lo que tarda es diseñar y revisar, no el cómputo).
+- La PC propia queda libre y E: no hace falta.
+- Lo que se baja a casa: el modelo final y el mapa (100–200 MB).
+- Hace falta que el dueño cree la cuenta y cargue saldo (RunPod o Vast.ai); los scripts se preparan aquí.
+
+Fuentes de precios: runpod.io/gpu-models/rtx-4090, runpod.io/gpu-models/rtx-5090, docs.runpod.io/storage/network-volumes,
+markaicode.com/pricing/vast-ai-pricing, thundercompute.com/blog/nvidia-rtx-5090-pricing,
+getdeploying.com/gpus/nvidia-rtx-5090, beam.cloud/blog/nvidia-rtx-4090-pricing.
+
+## Orden recomendado
+
+1. Pedir el Music4All original desde ya (la respuesta puede tardar).
+2. Plan A completo y medido (en la nube si se elige la opción 2).
+3. Sumar, midiendo después de cada una: dos etapas → oído → ajuste diario.
