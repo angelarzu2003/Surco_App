@@ -47,6 +47,31 @@ Variedad (MMR) y exploración de hoy
 
 Respaldo: sin modelo, con modelo sin firma válida, si falla o tarda más de lo permitido → el algoritmo de hoy.
 
+## Proveedores: los mismos de hoy
+
+La IA solo decide **qué** canciones y en qué orden. Quien las consigue y las reproduce no cambia, y no se agrega
+ningún servicio nuevo.
+
+| Paso | Quién | ¿Cambia? |
+|---|---|---|
+| Candidatas (tus artistas, "a continuación" de YouTube, tus géneros) | Proveedores de hoy | No |
+| Orden y cuáles entran | **La IA** (hoy, la fórmula de `MixBuilder`) | **Sí, lo único** |
+| Audio y reproducción | Proveedores de hoy: YouTube (planes A, B y C), Audius, Internet Archive, archivos del teléfono y descargas | No |
+| Filtros (no música, No me gusta, repetidas) | Los de hoy | No |
+
+**Canciones nuevas propuestas por la IA** (el mapa solo tiene nombres, no audio):
+
+1. Se buscan por "artista + título" en los mismos catálogos, empezando por YouTube, como una búsqueda normal.
+2. Se comprueba que sea la canción correcta con la revisión de título, artista y duración que ya usa Surco.
+3. Si ningún proveedor la tiene, se descarta y pasa a la siguiente.
+
+Cuidados:
+
+- **Límite de búsquedas**: solo se resuelven las mejores 10–20 propuestas de cada tanda, con caché de resultados para
+  no buscar dos veces la misma canción ni saturar YouTube.
+- **Privacidad igual que hoy**: la IA corre en el teléfono sin internet; a los proveedores solo les llega el nombre de
+  una canción, artista o género, nunca el historial.
+
 ## Datasets
 
 | Dataset | Tamaño | Qué aporta | Licencia |
