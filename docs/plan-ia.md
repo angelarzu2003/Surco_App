@@ -89,12 +89,113 @@ Enlaces, carpetas (`F:\IA\datasets\...`) y cómo bajar con reanudación (`curl.e
 ## La PC
 
 - Ryzen 5 4600G (6 núcleos, 12 hilos), 32 GB RAM, Radeon RX 5700 XT (8 GB).
-- La 5700 XT (RDNA1, gfx1010) no tiene ROCm oficial en Windows → **DirectML** (PyTorch o TensorFlow). Si va lento,
-  Linux con ROCm-RDNA1 (no oficial).
+- La 5700 XT (RDNA1, gfx1010) no tiene ROCm oficial en Windows → **PyTorch con DirectML** (ver "Herramientas").
+  Linux con ROCm no se usa: la 5700 XT no tiene soporte y con trucos falla seguido.
 - Internet ~26 Mbps medido (~94 GB por noche de 8 h). Todo junto ≈ 8 noches; con la tanda 1 ya se puede empezar.
 - **Disco**: todo en F: (459 GB libres). Se procesa por partes y se borran los originales; quedan ~100 GB limpios.
   E: (Seagate 2 TB) tiene cortes de energía (SMART: sin sectores dañados, CRC 0, 446 retractos de emergencia, llegó a
   63 °C): no usarlo hasta arreglar la alimentación. C: solo tiene 27 GB: `HF_HOME`, caché de pip y temporales a F:.
+
+## Herramientas: PyTorch, no TensorFlow
+
+Decidido el 21/11/2026. Para la app no cambia nada (carga un `.tflite` igual) y la precisión tampoco (son las mismas
+cuentas); cambia qué tarjetas trabajan y cómo se trabaja.
+
+| | PyTorch | TensorFlow |
+|---|---|---|
+| RX 5700 XT | Trabaja (torch-directml) | **No**: el complemento DirectML está descontinuado (solo Python 3.10) |
+| RTX 3050 | Directo en Windows | Solo en WSL2 (la 2.10 fue la última con GPU en Windows) |
+| Modelos de música listos (MERT, MuQ) | Están en PyTorch | Habría que traducirlos |
+| Recomendadores listos (SASRec, HSTU) | Versiones probadas | Menos; TensorFlow Recommenders casi parado |
+| Encontrar errores | Fácil (Python normal) | Más difícil cuando falla por dentro |
+| Llegar al teléfono | Un paso más: convertir a `.tflite` (LiteRT Torch) | Directo |
+| Entrenar dentro del teléfono | El convertidor solo pasa la parte que predice | LiteRT puede entrenar en el teléfono |
+
+Cómo se cubre lo que se pierde:
+
+- **Conversión**: en la fase 0, antes de entrenar en serio, se convierte un modelo de prueba del mismo tipo y se corre
+  en el Vivo. Si una pieza no se convierte, se cambia por una equivalente antes de gastar horas.
+- **Ajuste personal en el teléfono**: el modelo grande queda fijo; lo que aprende de ti es un ajuste chico encima (un
+  vector de gustos y unos pesos que se corrigen con cada salto o escucha completa), calculado en Kotlin como el bandido
+  de hoy. Gasta menos batería que reentrenar en el teléfono. Si hiciera falta más, la PC reentrena con el historial
+  exportado y manda el modelo nuevo.
+
+Apoyo: **Polars / DuckDB** para limpiar y unir los datasets sin llenar la RAM; **gensim** (procesador) para el mapa
+musical si DirectML falla. Descartados: JAX (sin GPU en Windows ni AMD), Keras 3 (una capa más sin ganancia), Linux con
+ROCm. En el teléfono se queda LiteRT (ONNX Runtime y ExecuTorch existen, pero LiteRT es el camino a la NPU del X300).
+
+### Instalación (la prepara un `instalar.bat`)
+
+Con **uv** (entornos aparte, sin ensuciar el sistema):
+
+| | Laptop (RTX 3050) | PC (RX 5700 XT) |
+|---|---|---|
+| Antes | Driver de NVIDIA al día | Driver de AMD (Adrenalin) al día |
+| Python | 3.12 | 3.11 |
+| PyTorch | El más reciente con CUDA (`--index-url https://download.pytorch.org/whl/cu1xx`, confirmar en pytorch.org); CUDA viene adentro, no se instala aparte | `torch-directml`, que trae PyTorch 2.3.1 (no se actualiza desde 2024; alcanza para estos modelos) |
+| Resto | `polars pyarrow numpy safetensors tqdm` | igual |
+| Comprobar | `torch.cuda.is_available()` → `True` y el nombre de la 3050 | `torch.ones(3, device=torch_directml.device()) * 2` → `device='privateuseone:0'` |
+| Espacio | ~5–6 GB | ~2 GB |
+
+- **Convertidor a `.tflite`**: WSL2 con Ubuntu 24.04 en la PC (`wsl --install -d Ubuntu-24.04`, reinicia una vez) y
+  `ai-edge-torch` en un entorno aparte. Solo usa el procesador. ~8–10 GB.
+- Los scripts son los mismos en los dos equipos y se escriben para que funcionen con PyTorch 2.3.1. Cada uno elige su
+  tarjeta: CUDA si hay, si no DirectML, si no el procesador.
+- Los modelos se guardan en **`.safetensors`** (se abren igual en los dos equipos y no ejecutan código al abrirlos).
+
+## La laptop y el reparto del trabajo
+
+Segunda computadora del dueño: **RTX 3050 de 4 GB** (CUDA). No se puede unir a la 5700 XT como una sola tarjeta (CUDA
+y DirectML no se mezclan, y sincronizar el entrenamiento por la red de casa es más lento que la 5700 XT sola): se
+**reparten tareas**. Todo se maneja desde la PC; la laptop solo se deja prendida con `trabajar.bat` abierto.
+
+| Trabajo | ¿Cabe en 4 GB? | Dónde va |
+|---|---|---|
+| Limpiar y unir los datasets | No usa tarjeta | PC (Ryzen y disco F:) |
+| Predictor de secuencias (tipo SASRec) | Sí, en tandas medianas | Repartido: la mitad de las pruebas en cada equipo |
+| Modelo chico de audio y destilación | Sí | Laptop o PC |
+| Huellas con MERT/MuQ (solo calcularlas) | Sí, en tandas chicas | Laptop (CUDA, sin riesgos de DirectML) |
+| Mapa musical de millones de canciones | No | PC (8 GB) |
+| Modelo grande "maestro" del Plan B | No | Nube o PC (lento) |
+
+### Carpetas y cómo viajan los archivos
+
+```
+PC  F:\IA\
+├── datasets\        crudo, solo la PC
+├── limpio\          datos preparados
+└── compartido\      ◀── la laptop la ve como Z:
+    ├── codigo\      scripts (los mismos para los dos)
+    ├── cola\        pendientes\  en-curso\  hechas\  fallidas\
+    └── resultados\  prueba-NNN\ (modelo.safetensors, calificaciones, registro) + tabla.csv
+
+LAPTOP  D:\IA\limpio\   copia local de los datos (una sola vez)
+```
+
+| Qué viaja | Peso | Cada cuándo |
+|---|---|---|
+| Datos limpios a la laptop | 50–100 GB | Una vez (USB o red, 15–90 min) |
+| Una tarea | Unos KB | Cada prueba |
+| Resultado de una prueba | 20–200 MB | Al terminar |
+| Scripts | Unos MB | Cuando cambian |
+
+- La laptop lee los datos de **su disco**, no de la red: funciona igual con Wi-Fi y, si la red se cae, la prueba sigue
+  y el resultado se sube al volver.
+- Cada equipo toma la siguiente tarea libre y la mueve a `en-curso` al tomarla (nunca la agarran los dos). Cada tarea
+  dice cuánta memoria necesita: si pide más de 4 GB, la laptop la deja para la PC.
+- El avance se guarda cada 30 min: si se apaga la laptop, sigue donde iba.
+- Cada mañana se lee `tabla.csv`, se descarta lo malo y se arma la siguiente tanda.
+
+### Preparación (una vez, 30–45 min)
+
+1. **PC**: compartir `F:\IA\compartido` solo con el usuario del dueño (no "Todos"), red de casa como **Privada**, sin
+   suspensión mientras trabaja la laptop.
+2. **Laptop**: conectar `\\NOMBRE-DE-LA-PC\compartido` como **Z:**, correr `Z:\codigo\instalar.bat`, copiar `limpio`
+   a `D:\IA\limpio`. Energía: conectada, Alto rendimiento, sin suspensión, cerrar la tapa no hace nada; sobre una
+   superficie dura (mejor con base con ventilador: en sesiones largas se calienta y baja su velocidad).
+3. Una **prueba de 10 minutos** antes de soltar las tandas grandes.
+
+Pendiente: espacio libre de la laptop y en qué disco (necesita 100–150 GB); si tiene cable de red.
 
 ## Metas y marcadores
 
@@ -131,7 +232,8 @@ Si una meta de la PC no se cumple, no se instala. Si en el teléfono empeora, se
 
 ## Fases
 
-0. Datos de la tanda 1, limpieza y comparación con métodos simples (la vara).
+0. Instalación en la PC y la laptop; un modelo de prueba convertido a `.tflite` y corrido en el Vivo. Datos de la
+   tanda 1, limpieza y comparación con métodos simples (la vara).
 1. Mapa musical y predictor, entrenados en la PC; tabla de resultados.
 2. Puente para canciones desconocidas y ajuste con el historial propio (la app exporta el archivo).
 3. IA dentro de la app (LiteRT), detrás del recomendador, firmada, con el algoritmo de hoy de respaldo; pruebas en el
@@ -156,8 +258,9 @@ Se construye **encima** del Plan A, pieza por pieza, y cada pieza entra solo si 
 2. **Dos etapas (buscar + ordenar).** Un modelo rápido saca 500 candidatas de un mapa de **1–2 millones** de canciones
    (comprimido con cuantización de producto); un segundo modelo las ordena con mucho más contexto: racha de saltos,
    hace cuánto no oyes al artista, popularidad/rareza, hora, auto, novedad.
-3. **Ajuste diario en el teléfono.** La última capa del modelo se afina mientras carga, con lo escuchado ese día. Se
-   adapta en días, no semanas, sin pasar datos a la PC.
+3. **Ajuste diario en el teléfono.** Con lo escuchado ese día se corrige el ajuste personal (vector de gustos y pesos
+   chicos, en Kotlin: el convertidor de PyTorch no pasa la parte que aprende). Se adapta en días, no semanas, sin pasar
+   datos a la PC.
 4. **Entrenar en la nube (opcional).** GPU rentada por horas (RTX 4090 o 5090): baja los datos en 1–2 h, entrena con
    todo y prueba más combinaciones; solo se descarga el resultado (100–200 MB). El historial propio no sube nunca: el
    ajuste personal sigue en la PC o el teléfono.
@@ -200,7 +303,10 @@ fracción de una tarjeta NVIDIA moderna; la VRAM de 8 GB obliga a lotes chicos y
 | **Calendario realista** | **6–10 semanas** (noches de descarga, ajustes, fallos de DirectML, PC ocupada) |
 
 Luz: ~0.3 kW × 200–350 h ≈ **60–105 kWh**. Riesgos: DirectML ya no recibe mejoras y algún modelo puede no correr en
-él (entonces va al procesador, mucho más lento); E: no se usa hasta arreglar su energía.
+él (entonces va a la laptop con CUDA, o al procesador); E: no se usa hasta arreglar su energía.
+
+**Con la laptop (RTX 3050) repartiendo las pruebas**: ~120–220 h de cómputo, **~4–7 semanas**, sin gastar nada. Una
+mezcla: los dos equipos para las pruebas y la nube solo para el entrenamiento final (~$10–30, ~3–5 semanas).
 
 ## Opción 2: con PC rentada
 
@@ -255,7 +361,7 @@ Android 12+ y arm64). Eso permite usar en este teléfono modelos más grandes qu
 | Oído | Modelo chico (2–5 M) o Discogs-EffNet | Modelo grande directo (MERT o MuQ, ~95–300 M), sin destilar |
 | Buscar por descripción | — | MuQ-MuLan (~700 M): "algo tranquilo para cuando llueve" → canciones por cómo suenan |
 | Recomendador | Chico, mapa de 1–2 M canciones | ~10× más grande, mapa de 3–5 M canciones |
-| Ajuste diario | Última capa | Modelo completo, de noche mientras carga |
+| Ajuste diario | Ajuste personal chico (Kotlin) | Ajuste personal más grande; el modelo completo lo reentrena la PC con el historial exportado |
 | "DJ" (opcional, al final) | — | Modelo de lenguaje pequeño (tipo Gemma, 1–4 mil M, 4 bits) que convierte frases en consultas al recomendador |
 
 ## Sobrecarga estimada
