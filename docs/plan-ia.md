@@ -1,0 +1,116 @@
+# IA de recomendaciones para Surco: plan (no empezado)
+
+Estado: **plan guardado, sin empezar** (21 de noviembre de 2026). Uso personal: la app no se publica.
+
+## Qué se quiere
+
+Una IA general de predicción de canciones y gustos, entrenada en la PC con datasets públicos, que reemplace el orden y
+la elección de canciones del recomendador actual. Decide entre las canciones del teléfono y las de internet, y además
+propone canciones nuevas. No se ve en la interfaz: solo cambia qué se recomienda.
+
+## El recomendador de hoy (contra qué se compara)
+
+`engine/recommender`:
+
+- **Candidatas**: tus artistas y sus parientes, "a continuación" de la plataforma (YouTube) después de tus canciones y
+  tus géneros. Se fusionan por puntos en común (`CandidateFusion`, Reciprocal Rank Fusion).
+- **Puntaje** (`MixBuilder`): `w_largo · sim_largo + w_sesión · sim_sesión + w_pop · evidencia + w_nov · novedad −
+  penalizaciones`. Las similitudes son de **cómo suena** (vector de audio de 64 dimensiones del motor Rust).
+- **Pesos**: los elige un bandido con Thompson sampling (`Bandit`); el premio es que la canción no se salte.
+- **Señales** (`Signals`): escuchas, saltos, Me gusta, listas y descargas, con vida media de 30 días.
+- **Orden final**: MMR (variedad), sin el mismo artista seguido y transiciones suaves en radios (`Ordering`).
+
+Su límite: no sabe qué escucha la gente junta. "Suena parecido" lo mide él; "a quien le gusta X también le gusta Y" se
+lo pide a YouTube, y la mezcla final es una fórmula escrita a mano.
+
+## Diseño de la IA
+
+```
+Candidatas: biblioteca + descargas + internet (lo de hoy) + propuestas de la IA (nuevo)
+        ↓
+Filtros de hoy: no música, No me gusta, repetidas            (la IA no los puede saltar)
+        ↓
+IA: puntaje por candidata según tu sesión, tu historial y el momento
+        ↓
+Variedad (MMR) y exploración de hoy
+```
+
+1. **Mapa musical**: puntos para ~300 000 canciones y ~200 000 artistas, aprendidos de qué se escucha junto y en qué
+   orden (ListenBrainz, MLHD+). Cerca = suenan bien juntos para la gente, no solo parecido.
+2. **Predictor de "qué sigue"**: transformer pequeño (tipo SASRec) sobre las últimas 50 canciones + contexto (hora, día,
+   saltos recientes, audífonos/bocina/auto). Puntúa cada candidata.
+3. **Puente para canciones desconocidas**: sin la canción en el mapa, por su artista; sin el artista, por cómo suena
+   (características del motor Rust).
+4. **Ajuste personal**: afinado en la PC con el historial propio (la app lo deja en un archivo en la carpeta Surco).
+5. **Descubrimiento**: canciones del mapa cercanas al gusto que no tienes; la app las busca en YouTube por
+   "artista + título".
+
+Respaldo: sin modelo, con modelo sin firma válida, si falla o tarda más de lo permitido → el algoritmo de hoy.
+
+## Datasets
+
+| Dataset | Tamaño | Qué aporta | Licencia |
+|---|---|---|---|
+| Yambda 500M (`flat/500m`) + `embeddings.parquet` + mapeos | ~22 GB | Saltos y Me gusta reales, huellas de audio (ids anónimos) | Apache 2.0 |
+| Music4All-Onion (Zenodo 6609677) | 15 GB | Audio, géneros, ánimo, letras de 109 000 canciones | CC BY 4.0 |
+| ListenBrainz `listens-dump` completo | 246 GB | Escuchas 2005–hoy con nombres reales | CC0 |
+| Yambda 5B (`flat/5b`, sin `multi_event`) | ~38 GB | Lo mismo que 500M, 10 veces más | Apache 2.0 |
+| MLHD+ (`mlhdplus-complete-*` y `-partial-*`) | 272 GB | 27 000 millones de escuchas, época Last.fm | Libre |
+| LFM-1b / LFM-2b | — | Ya no se pueden descargar | — |
+
+Enlaces, carpetas (`F:\IA\datasets\...`) y cómo bajar con reanudación (`curl.exe -L -C -`): ver la conversación del
+21/11 o pedirlos de nuevo. Comprobar cada archivo con su `.sha256`.
+
+## La PC
+
+- Ryzen 5 4600G (6 núcleos, 12 hilos), 32 GB RAM, Radeon RX 5700 XT (8 GB).
+- La 5700 XT (RDNA1, gfx1010) no tiene ROCm oficial en Windows → **DirectML** (PyTorch o TensorFlow). Si va lento,
+  Linux con ROCm-RDNA1 (no oficial).
+- Internet ~26 Mbps medido (~94 GB por noche de 8 h). Todo junto ≈ 8 noches; con la tanda 1 ya se puede empezar.
+- **Disco**: todo en F: (459 GB libres). Se procesa por partes y se borran los originales; quedan ~100 GB limpios.
+  E: (Seagate 2 TB) tiene cortes de energía (SMART: sin sectores dañados, CRC 0, 446 retractos de emergencia, llegó a
+  63 °C): no usarlo hasta arreglar la alimentación. C: solo tiene 27 GB: `HF_HOME`, caché de pip y temporales a F:.
+
+## Metas y marcadores
+
+### En la PC (antes de tocar la app)
+
+| Marcador | Cómo se mide | Meta para pasar a la app |
+|---|---|---|
+| Hit@10 / NDCG@10 en usuarios de ListenBrainz no vistos | Siguiente canción real entre las 10 primeras | Ganarle a popularidad, a item-kNN y a SASRec sin preentrenar |
+| AUC "terminada vs. saltada" con el historial propio | Replay del historial: ¿pone antes lo que terminaste? | ≥ 0.65 y al menos +0.05 sobre el algoritmo de hoy |
+| NDCG@10 personal | Replay de sesiones propias | Al menos +15 % relativo sobre el algoritmo de hoy |
+| Cobertura de nombres | % de canciones propias e internet que encuentran su punto en el mapa | ≥ 70 % por canción o artista |
+
+### En el teléfono (Vivo)
+
+| Marcador | Meta |
+|---|---|
+| Tiempo de puntaje (500 candidatas + búsqueda en el mapa) | < 50 ms (estimado 2–10 ms) |
+| RAM mientras calcula | < 60 MB, se suelta al terminar |
+| Batería | < 0.1 % al día |
+| Espacio | modelo 1–3 MB + mapa 30–60 MB en la carpeta Surco; APK +2–4 MB |
+| Arranque de la app | Sin cambio (la IA no corre al abrir) |
+
+### Con uso real (1–2 semanas, sin pantalla nueva)
+
+| Marcador | Meta |
+|---|---|
+| Tasa de saltos en recomendaciones | −10 a −25 % relativo |
+| Escuchas completas (≥ 50 %) | +10 % relativo |
+| Me gusta por cada 100 recomendaciones | Subir |
+| Artistas nuevos que vuelves a escuchar en 2 semanas | Subir |
+| Repetición (misma canción o artista en 24 h) | No subir |
+
+Si una meta de la PC no se cumple, no se instala. Si en el teléfono empeora, se apaga y vuelve el algoritmo de hoy.
+
+## Fases
+
+0. Datos de la tanda 1, limpieza y comparación con métodos simples (la vara).
+1. Mapa musical y predictor, entrenados en la PC; tabla de resultados.
+2. Puente para canciones desconocidas y ajuste con el historial propio (la app exporta el archivo).
+3. IA dentro de la app (LiteRT), detrás del recomendador, firmada, con el algoritmo de hoy de respaldo; pruebas en el
+   Vivo.
+4. Canciones nuevas propuestas por la IA y buscadas en YouTube.
+
+Hasta la fase 2 todo pasa en la PC y la app no se toca.
