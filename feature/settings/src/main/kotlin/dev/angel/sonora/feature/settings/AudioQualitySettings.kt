@@ -34,6 +34,7 @@ internal fun AudioQualitySettings(
     audio: AudioEffectsSettings,
     onUpdateAudio: ((AudioEffectsSettings) -> AudioEffectsSettings) -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenHeadphones: () -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = streaming, false = descargas
 
@@ -54,6 +55,12 @@ internal fun AudioQualitySettings(
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onOpenEqualizer),
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.headphones_title)) },
+        supportingContent = { Text(stringResource(SettingsR.string.headphones_entry_desc)) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onOpenHeadphones),
     )
     SwitchItem(
         stringResource(SettingsR.string.settings_normalize),

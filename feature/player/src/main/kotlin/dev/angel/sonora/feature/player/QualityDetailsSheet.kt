@@ -86,6 +86,15 @@ internal fun QualityDetailsSheet(
             }
             DetailRow(stringResource(PlayerR.string.quality_source), source(track, stream))
             DetailRow(stringResource(PlayerR.string.quality_output), output(route))
+            route.headphones?.inUse?.let { codec ->
+                val best = route.headphones?.best?.takeIf { it.kind != codec.kind }
+                val value = if (best != null) {
+                    stringResource(PlayerR.string.quality_bt_codec_below, codec.kind.displayName, best.kind.displayName)
+                } else {
+                    codec.kind.displayName
+                }
+                DetailRow(stringResource(PlayerR.string.quality_bt_codec), value)
+            }
             HorizontalDivider()
 
             if (route.output == AudioOutput.BLUETOOTH) {

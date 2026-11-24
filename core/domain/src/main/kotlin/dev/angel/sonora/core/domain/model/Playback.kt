@@ -81,6 +81,8 @@ data class AudioRoute(
     /** La lista de codecs necesita el permiso de Bluetooth (se puede pedir). */
     val codecsNeedPermission: Boolean = false,
     val bitPerfect: Boolean = false,
+    /** Los audífonos Bluetooth conectados, con lo que se sabe de su códec (null si la salida no es Bluetooth). */
+    val headphones: Headphones? = null,
 ) {
     /** El teléfono soporta un codec de alta resolución (LDAC, LHDC, aptX HD/Adaptive). */
     val supportsHighResCodec: Boolean get() = supportedCodecs.any { codec -> HIGH_RES_CODECS.any { codec.contains(it, ignoreCase = true) } }

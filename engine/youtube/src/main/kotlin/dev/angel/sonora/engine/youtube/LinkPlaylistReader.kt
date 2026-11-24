@@ -4,6 +4,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LinkedPlaylist
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
+import dev.angel.sonora.core.domain.repository.SongFinder
 import dev.angel.sonora.engine.streaming.chain.TrackMatcher
 import dev.angel.sonora.engine.streaming.net.get
 import java.io.IOException
@@ -33,7 +34,9 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
  *   coinciden; las que no, se omiten.
  */
 @Singleton
-class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, private val newPipe: NewPipeProvider) : PlaylistLinkReader {
+class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, private val newPipe: NewPipeProvider) :
+    PlaylistLinkReader,
+    SongFinder {
 
     override fun supports(link: String): Boolean = youtubeListId(link) != null || spotifyPlaylistId(link) != null
 
@@ -80,6 +83,37 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         return LinkedPlaylist(name = name, found = found, total = wanted.size)
     }
 
+    /** Para "Importar de YouTube Music o Spotify": la misma búsqueda que con las listas de Spotify. */
+    override suspend fun find(title: String, artist: String, durationMs: Long): RemoteTrack? =
+        findOnYouTubeMusic(RemoteTrack(TrackSource.YOUTUBE, "", title, artist, durationMs = durationMs))
+
+    /**
+     * Título y canal de un video por su ID, con el oEmbed público de YouTube (una petición liviana, sin clave). El canal
+     * automático de YouTube Music ("Artista - Topic") queda como "Artista".
+     */
+    override suspend fun describe(youtubeId: String): RemoteTrack? {
+        if (!YOUTUBE_VIDEO_ID.matches(youtubeId)) return null
+        val url = OEMBED.toHttpUrl().newBuilder()
+            .addQueryParameter("url", "https://www.youtube.com/watch?v=$youtubeId")
+            .addQueryParameter("format", "json")
+            .build()
+        val body = try {
+            client.get(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            // Video borrado o privado (oEmbed responde 401/404), o sin red: esa canción queda fuera.
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        ) {
+            return null
+        }
+        val o = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
+        val title = o["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val channel = o["author_name"]?.jsonPrimitive?.contentOrNull.orEmpty().removeSuffix(" - Topic").trim()
+        val artwork = o["thumbnail_url"]?.jsonPrimitive?.contentOrNull
+        return RemoteTrack(TrackSource.YOUTUBE, youtubeId, title, channel, durationMs = 0, artworkUrl = artwork)
+    }
+
     /**
      * La misma canción en YouTube Music: título, artista y duración parecidos; si no, título y duración casi exacta. Si
      * no aparece, se busca otra vez con el título simplificado ("Canción (feat. X) - Remastered 2011" → "Canción").
@@ -112,6 +146,8 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
     companion object {
         private const val YOUTUBE_PLAYLIST = "https://www.youtube.com/playlist?list="
         private const val SPOTIFY_EMBED = "https://open.spotify.com/embed/playlist/"
+        private const val OEMBED = "https://www.youtube.com/oembed"
+        private val YOUTUBE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
         private const val BROWSER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
         private val NEXT_DATA = Regex("""<script id="__NEXT_DATA__" type="application/json">(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)

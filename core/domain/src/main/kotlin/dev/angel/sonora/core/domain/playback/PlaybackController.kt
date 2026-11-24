@@ -1,6 +1,7 @@
 package dev.angel.sonora.core.domain.playback
 
 import dev.angel.sonora.core.domain.model.AudioRoute
+import dev.angel.sonora.core.domain.model.Headphones
 import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
@@ -53,6 +54,9 @@ interface PlaybackController {
 /** Salida de audio actual (altavoz, cable, USB, Bluetooth con su codec). La implementación vive en :engine:playback. */
 interface AudioRouteMonitor {
     val route: StateFlow<AudioRoute>
+
+    /** Los audífonos Bluetooth que Surco vio, los conectados primero y luego los más recientes. */
+    val knownHeadphones: StateFlow<List<Headphones>>
 
     /** Vuelve a leer la ruta (p. ej. tras conceder el permiso de Bluetooth). */
     fun refresh()

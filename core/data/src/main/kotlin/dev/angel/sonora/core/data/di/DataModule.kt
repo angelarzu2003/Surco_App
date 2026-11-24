@@ -10,6 +10,7 @@ import dev.angel.sonora.core.data.backup.FileLibraryBackup
 import dev.angel.sonora.core.data.backup.SonoraDataFolder
 import dev.angel.sonora.core.data.history.RoomPlaybackHistoryRepository
 import dev.angel.sonora.core.data.history.RoomRecapRepository
+import dev.angel.sonora.core.data.importer.DefaultServiceExportImporter
 import dev.angel.sonora.core.data.library.MediaStoreLibraryScanner
 import dev.angel.sonora.core.data.library.RoomLibraryRepository
 import dev.angel.sonora.core.data.library.RoomQuickAccessRepository
@@ -51,6 +52,7 @@ import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.repository.RecapRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.repository.ServiceExportImporter
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.domain.repository.VideoHistory
@@ -148,6 +150,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindPlaylistLinkImporter(impl: DefaultPlaylistLinkImporter): PlaylistLinkImporter
+
+    @Binds
+    abstract fun bindServiceExportImporter(impl: DefaultServiceExportImporter): ServiceExportImporter
 
     @Binds
     abstract fun bindLibraryBackup(impl: FileLibraryBackup): LibraryBackup

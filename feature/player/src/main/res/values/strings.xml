@@ -96,4 +96,6 @@
     <string name="cast_error_none">No se encontró ningún aparato. Revisa que la Xbox esté encendida, en la misma red y con "Permitir Play To" activado.</string>
     <string name="cast_error_not_playing">Pon una canción primero.</string>
     <string name="cast_error_device">El aparato no respondió o no pudo reproducir las canciones.</string>
+    <string name="quality_bt_codec">Códec Bluetooth</string>
+    <string name="quality_bt_codec_below">%1$s (tus audífonos pueden %2$s)</string>
 </resources>

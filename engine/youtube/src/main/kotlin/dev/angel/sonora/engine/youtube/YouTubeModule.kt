@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
+import dev.angel.sonora.core.domain.repository.SongFinder
 import dev.angel.sonora.core.domain.repository.VideoSource
 import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.core.domain.streaming.SourceProvider
@@ -22,6 +23,10 @@ abstract class YouTubeModule {
     @Binds
     @IntoSet
     abstract fun linkReader(impl: LinkPlaylistReader): PlaylistLinkReader
+
+    /** Encontrar canciones de otras apps al importar su exportación (Takeout, Spotify). */
+    @Binds
+    abstract fun songFinder(impl: LinkPlaylistReader): SongFinder
 
     /** Videos de YouTube (función oculta). */
     @Binds

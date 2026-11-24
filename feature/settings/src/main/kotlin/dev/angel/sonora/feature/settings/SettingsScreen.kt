@@ -85,6 +85,7 @@ fun SettingsRoute(
     onBack: () -> Unit,
     onOpenServiceStatus: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenHeadphones: () -> Unit,
     onOpenYourData: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenFolders: () -> Unit,
@@ -214,6 +215,7 @@ fun SettingsRoute(
                         audio = state.settings.audio,
                         onUpdateAudio = viewModel::updateAudio,
                         onOpenEqualizer = onOpenEqualizer,
+                        onOpenHeadphones = onOpenHeadphones,
                     )
                 }
             }

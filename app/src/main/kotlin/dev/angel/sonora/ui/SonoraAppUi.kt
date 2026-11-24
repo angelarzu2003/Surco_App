@@ -150,6 +150,7 @@ import dev.angel.sonora.feature.search.searchScreen
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
 import dev.angel.sonora.feature.settings.navigateToEqualizer
 import dev.angel.sonora.feature.settings.navigateToFoldersSettings
+import dev.angel.sonora.feature.settings.navigateToHeadphones
 import dev.angel.sonora.feature.settings.navigateToLicenses
 import dev.angel.sonora.feature.settings.navigateToPrivacy
 import dev.angel.sonora.feature.settings.navigateToServiceStatus
@@ -587,6 +588,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onBack = back,
             onOpenServiceStatus = navController::navigateToServiceStatus,
             onOpenEqualizer = navController::navigateToEqualizer,
+            onOpenHeadphones = navController::navigateToHeadphones,
             onOpenYourData = navController::navigateToYourData,
             onOpenLicenses = navController::navigateToLicenses,
             onChangeTaste = navController::navigateToTasteOnboarding,

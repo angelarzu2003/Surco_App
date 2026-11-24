@@ -1,0 +1,133 @@
+package dev.angel.sonora.core.data.importer
+
+import dev.angel.sonora.core.domain.repository.ExportService
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ServiceExportParserTest {
+
+    private fun zip(vararg files: Pair<String, String>): ByteArrayInputStream {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            files.forEach { (name, text) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return ByteArrayInputStream(bytes.toByteArray())
+    }
+
+    private val base = "Takeout/YouTube y YouTube Music"
+
+    @Test
+    fun `takeout in spanish with the new playlist format, library and liked music`() {
+        val export = ServiceExportParser.read(
+            zip(
+                "$base/listas de reproducción/Para correr-videos.csv" to
+                    "ID del video,Marca de tiempo de creación\r\nAAAAAAAAAAA,2024-01-01\r\nBBBBBBBBBBB,2024-01-02\r\n",
+                "$base/listas de reproducción/Música que me gusta-videos.csv" to "Video ID,Time\nCCCCCCCCCCC,2024\n",
+                "$base/música (biblioteca y subidas)/canciones de la biblioteca de música.csv" to
+                    "Video ID,Song Title,Album Title,Artist Name 1,Artist Name 2\n" +
+                    "AAAAAAAAAAA,\"Hips Don't Lie, en vivo\",Oral Fixation,Shakira,Wyclef Jean\n",
+                "$base/comentarios/comentarios.csv" to "Video ID,Comment\nDDDDDDDDDDD,hola\n",
+                "Takeout/Fotos/foto.jpg" to "no se lee",
+            ),
+            "takeout-20261124.zip",
+        )!!
+        assertEquals(ExportService.YOUTUBE_MUSIC, export.service)
+        val names = export.playlists.map { it.name }
+        assertTrue("Para correr" in names)
+        assertTrue(ServiceExportParser.LIBRARY_NAME in names)
+        // Los comentarios no son una lista.
+        assertEquals(2, export.playlists.size)
+        assertEquals(listOf("AAAAAAAAAAA", "BBBBBBBBBBB"), export.playlists.first { it.name == "Para correr" }.songs.map { it.youtubeId })
+        assertEquals(listOf("CCCCCCCCCCC"), export.liked.map { it.youtubeId })
+        val known = export.known.getValue("AAAAAAAAAAA")
+        assertEquals("Hips Don't Lie, en vivo", known.title)
+        assertEquals("Shakira, Wyclef Jean", known.artist)
+    }
+
+    @Test
+    fun `the old takeout format names the playlist from its first block`() {
+        val csv = "Playlist Id,Channel Id,Time Created,Time Updated,Title,Description,Visibility\n" +
+            "PL123,UC1,2020,2021,Viaje 2019,,Private\n" +
+            "\n" +
+            "Video Id,Time Added\n" +
+            "EEEEEEEEEEE,2020\n" +
+            "basura,2020\n"
+        val export = ServiceExportParser.read(zip("Takeout/YouTube and YouTube Music/playlists/viaje.csv" to csv), "t.zip")!!
+        val list = export.playlists.single()
+        assertEquals("Viaje 2019", list.name)
+        assertEquals(listOf("EEEEEEEEEEE"), list.songs.map { it.youtubeId })
+    }
+
+    @Test
+    fun `youtube music history gives titles and artists without the channel suffix`() {
+        val history = """
+            [{"header":"YouTube Music","title":"Watched Levitating","titleUrl":"https://music.youtube.com/watch?v=FFFFFFFFFFF",
+              "subtitles":[{"name":"Dua Lipa - Topic"}]},
+             {"header":"YouTube","title":"Watched un video","titleUrl":"https://www.youtube.com/watch?v=GGGGGGGGGGG"}]
+        """.trimIndent()
+        val export = ServiceExportParser.read(
+            zip(
+                "$base/historial/historial de reproducciones.json" to history,
+                "$base/listas de reproducción/x-videos.csv" to "Video ID\nFFFFFFFFFFF\n",
+            ),
+            "t.zip",
+        )!!
+        val song = export.known.getValue("FFFFFFFFFFF")
+        assertEquals("Levitating", song.title)
+        assertEquals("Dua Lipa", song.artist)
+        assertNull(export.known["GGGGGGGGGGG"])
+    }
+
+    @Test
+    fun `spotify playlists and saved songs`() {
+        val playlists = """
+            {"playlists":[{"name":"Gym","items":[
+              {"track":{"trackName":"Titi Me Pregunto","artistName":"Bad Bunny","albumName":"Un Verano Sin Ti"}},
+              {"track":null,"episode":{"episodeName":"Un pódcast"}}]}]}
+        """.trimIndent()
+        val library = """{"tracks":[{"artist":"Rosalía","album":"Motomami","track":"Despechá"}]}"""
+        val export = ServiceExportParser.read(
+            zip("Spotify Account Data/Playlist1.json" to playlists, "Spotify Account Data/YourLibrary.json" to library),
+            "my_spotify_data.zip",
+        )!!
+        assertEquals(ExportService.SPOTIFY, export.service)
+        val gym = export.playlists.single()
+        assertEquals("Gym", gym.name)
+        // El pódcast no es una canción.
+        assertEquals(listOf("Titi Me Pregunto"), gym.songs.map { it.title })
+        assertEquals("Bad Bunny", gym.songs.single().artist)
+        assertEquals(listOf("Despechá"), export.liked.map { it.title })
+    }
+
+    @Test
+    fun `a zip that is not an export is not taken as one`() {
+        assertNull(ServiceExportParser.read(zip("fotos/a.json" to """{"x":1}""", "notas.csv" to "a,b\n1,2\n"), "otra.zip"))
+    }
+
+    @Test
+    fun `a single playlist csv can be picked without the zip`() {
+        val export = ServiceExportParser.read(
+            ByteArrayInputStream("Video ID\nHHHHHHHHHHH\n".toByteArray()),
+            "playlists/Fiesta-videos.csv",
+        )!!
+        assertEquals("Fiesta", export.playlists.single().name)
+    }
+
+    @Test
+    fun `csv fields keep commas, quotes and line breaks`() {
+        val rows = ServiceExportParser.Csv.parse("a,\"b, \"\"c\"\"\nd\",e\r\n\r\nf\n")
+        assertEquals(listOf("a", "b, \"c\"\nd", "e"), rows[0])
+        assertEquals(emptyList<String>(), rows[1])
+        assertEquals(listOf("f"), rows[2])
+    }
+}

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.26-exp` (versionCode 226). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.27-exp` (versionCode 227). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -628,6 +628,52 @@ Misma versión (se prueba en vivo). Compose va aparte en una segunda tanda porqu
   `assembleBenchmark` con R8. Firma `20546b8c…`.
 - **Falta probar en el Vivo** con sus datos (base cifrada con el SQLCipher nuevo): abrir, Biblioteca → Canciones hasta
   el final, una de YouTube, respaldo de la carpeta.
+
+### 2.0.27 (experimental): "Tus audífonos" y la calidad que baja de golpe (24/11)
+
+El dueño nota que a veces la calidad baja de golpe en sus audífonos y pidió un apartado con sus audífonos Bluetooth y
+su calidad máxima.
+
+**Pruebas en el emulador (estable 2.0.26, root, proxy `proxy_lento.py` que corta hosts; script `corte.sh`):**
+- Hipótesis: tras un corte de red a mitad de canción el reproductor reabre, `resolve()` da otro plan (StreamRecovery
+  salta el que falló) o el Plan D (otra grabación en Audius/Archive) y sigue en el mismo segundo con otra calidad.
+- Control sin corte, corte de **todo** googlevideo 80 s a los 21 s y corte **solo del servidor en uso** 120 s a los
+  23 s (como al pasar de Wi-Fi a datos: la URL ligada a la IP muere). En los tres: siempre `PLAYING`, ni una traba, y la
+  caché de Media3 (`exoplayer_internal.db`, clave `uri|plan|tipo|kbps`) con **un solo archivo por canción** (NewPipe,
+  Opus 127–171 kbps). Ni un intento de reconexión durante el corte: con buena red el reproductor baja 3–4 MB (varios
+  minutos) en los primeros segundos. **Descartado** como causa con buena red.
+- Revisado en el código: la calidad elegida no baja sola (Opus 50 nunca le gana a AAC 128); el ahorro de batería
+  (offload) viene apagado y se desactiva con EQ o normalización.
+- Quedan dos sospechosos que el emulador no puede reproducir: **el Bluetooth** (códecs adaptativos que bajan con mala
+  señal; modo llamada/SCO cuando otra app usa el micrófono) y **el limitador** de `AudioEffectsController` (−1 dB,
+  10:1) cuando la normalización sube hasta +6 dB una canción bajita o el EQ sube bandas: en un coro fuerte "aplasta".
+
+**Lo nuevo:**
+- **Ajustes → Calidad de audio → Tus audífonos** (`HeadphonesScreen`): los conectados con el códec en uso, lo máximo
+  que pueden con el teléfono ("LDAC · 24 bits / 96 kHz · hasta 990 kbps"), los otros que soportan, aviso si usan menos
+  de lo que pueden, y los que ya se conectaron. El detalle de calidad del reproductor muestra el códec en uso.
+- Cómo se sabe: `getCodecStatus` es solo del sistema; se escucha el aviso `CODEC_CONFIG_CHANGED` (llega al conectar y
+  al cambiar de códec; permiso "Dispositivos cercanos", Android 13+) y se guarda por audífonos (`HeadphonesStore`, una
+  huella de la dirección, 10 como mucho). Además se intenta `getCodecStatus` por reflexión (algunos teléfonos lo
+  responden; si no, queda lo guardado o el próximo aviso).
+- **Una bajada de códec con la música sonando se anota en el registro de fallos** (`audifonos`: "LDAC → SBC"), que va
+  en el archivo técnico del reporte: así se sabrá si la bajada de calidad es del Bluetooth.
+- Pruebas: `HeadphonesTest` (6), `HeadphonesStoreTest` (4).
+- **Falta en el Vivo con sus audífonos:** que aparezcan nombre y códec (conectar con Surco abierta), el permiso, y si la
+  reflexión responde en Android 17.
+
+**Importar de YouTube Music o Spotify (pedido el 24/11):** Ajustes → Tus datos → "Importar de YouTube Music o Spotify".
+- Lee el .zip de **Google Takeout** (YouTube y YouTube Music; carpetas en el idioma de la cuenta) o el de **"Descargar
+  tus datos" de Spotify**, o un CSV/JSON suelto (`ServiceExportParser`, solo CSV/JSON, 20 MB por archivo y 200 MB en total).
+- Takeout: cada lista es un CSV con el ID de video (formato nuevo `Video ID, …` y el viejo con un bloque de título); la
+  biblioteca de YouTube Music da título, artista y álbum (y se importa como "Tu biblioteca de YouTube Music"); el
+  historial en JSON da títulos por ID. Lo que quede sin título se pide al oEmbed público de YouTube.
+  "Música que me gusta" pasa a Me gusta.
+- Spotify: `Playlist*.json` y `YourLibrary.json` (las guardadas → Me gusta); cada canción se busca en YouTube Music con el
+  mismo emparejado de las listas por enlace (`SongFinder`, en `LinkPlaylistReader`).
+- `DefaultServiceExportImporter`: 4 a la vez, hasta 5 000 canciones, cada una una sola vez aunque esté en varias listas;
+  corre en el alcance de la app (se puede salir). Pruebas: `ServiceExportParserTest` (7).
+- **Falta probar con un Takeout real** del dueño (los nombres de columnas pueden variar) y uno de Spotify.
 
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 

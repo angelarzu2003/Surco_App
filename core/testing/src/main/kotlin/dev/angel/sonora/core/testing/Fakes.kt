@@ -427,6 +427,7 @@ class FakeStreamResolver : StreamResolver {
 
 class FakeAudioRouteMonitor(initial: AudioRoute = AudioRoute(output = AudioOutput.SPEAKER)) : AudioRouteMonitor {
     override val route = MutableStateFlow(initial)
+    override val knownHeadphones = MutableStateFlow<List<dev.angel.sonora.core.domain.model.Headphones>>(emptyList())
     var refreshes = 0
 
     override fun refresh() {
