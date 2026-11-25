@@ -40,6 +40,11 @@ object ServiceExportParser {
     /** "Música que me gusta" en los idiomas de Takeout: pasa a "Me gusta" de Surco. */
     private val LIKED_MUSIC = setOf("liked music", "musica que me gusta", "musica que te gusta", "music you liked")
 
+    /** "Ver más tarde" de YouTube: no se importa como lista. */
+    private val WATCH_LATER = setOf("watch later", "ver mas tarde")
+    private val NOT_ALPHANUMERIC = Regex("[^a-z0-9]+")
+    private val VIDEOS_SUFFIX = Regex("[\\s_-]+v[ií]deos?$", RegexOption.IGNORE_CASE)
+
     /** "Watched X" / "Has visto X": el historial pone un verbo delante del título. */
     private val HISTORY_PREFIXES = listOf("Watched ", "Listened to ", "Has visto ", "Viste ", "Has escuchado ", "Escuchaste ")
 
@@ -56,17 +61,19 @@ object ServiceExportParser {
         return parse(files)
     }
 
+    /**
+     * Solo los CSV/JSON de la carpeta de YouTube (Takeout) y los de Spotify: un Takeout de todo Google (fotos, videos,
+     * miles de JSON de Fotos) puede pesar decenas de GB; todo lo demás se salta sin guardarlo. Los topes cuentan solo
+     * lo que se guarda.
+     */
     private fun unzip(input: InputStream): List<Pair<String, String>> {
         val files = mutableListOf<Pair<String, String>>()
         var total = 0L
         ZipInputStream(input).use { zip ->
             var entry = zip.nextEntry
-            var seen = 0
-            while (entry != null && seen < MAX_FILES) {
-                seen++
+            while (entry != null && files.size < MAX_FILES && total < MAX_TOTAL_BYTES) {
                 val path = entry.name.replace('\\', '/')
-                val wanted = !entry.isDirectory && (path.endsWith(".csv", true) || path.endsWith(".json", true))
-                if (wanted && total < MAX_TOTAL_BYTES) {
+                if (!entry.isDirectory && isRelevant(path)) {
                     val text = readText(zip)
                     total += text.length
                     files += path to text
@@ -75,6 +82,17 @@ object ServiceExportParser {
             }
         }
         return files
+    }
+
+    /** Lo que puede traer canciones: la carpeta de YouTube de Takeout o los archivos de la cuenta de Spotify. */
+    internal fun isRelevant(path: String): Boolean {
+        val lower = path.lowercase()
+        if (!lower.endsWith(".csv") && !lower.endsWith(".json")) return false
+        val file = lower.substringAfterLast('/')
+        val spotify = file.startsWith("playlist") || file.startsWith("yourlibrary") || "spotify" in lower
+        // Fuera de un Takeout (un .zip propio con las listas) también vale, salvo que sea otra cosa de Google.
+        val takeout = lower.startsWith("takeout/")
+        return spotify || "youtube" in lower || !takeout
     }
 
     /** Hasta [MAX_FILE_BYTES]; si el archivo es más grande, se lee solo el principio (y se ignora si queda roto). */
@@ -142,17 +160,27 @@ object ServiceExportParser {
         if (!isPlaylistPath(path.lowercase())) return
         playlistOf(path, rows)?.let {
             parts.recognized = true
-            parts.playlists += it
+            // "Ver más tarde" de YouTube son videos para después, no una lista de música.
+            if (normalize(it.name) !in WATCH_LATER) parts.playlists += it
         }
     }
 
     /** En Takeout las listas van en "playlists" ("listas de reproducción" en español). */
     private fun isPlaylistPath(path: String): Boolean = "playlist" in path || "lista" in path
 
+    /**
+     * La columna del ID de video ("ID de video", "Video ID", "Video Id"): por palabras enteras. En playlists.csv,
+     * "Agregar los videos nuevos a la parte superior" lleva "vi-d-eos" y no es un ID.
+     */
+    private fun isVideoIdColumn(header: String): Boolean {
+        val words = header.split(NOT_ALPHANUMERIC).filter { it.isNotEmpty() }
+        return "id" in words && words.any { it.startsWith("video") }
+    }
+
     /** La biblioteca de YouTube Music: ID de video y título de la canción en la misma fila. */
     private fun librarySongs(rows: List<List<String>>): List<ExportedSong>? {
         val header = rows.firstOrNull()?.map(::normalize) ?: return null
-        val id = header.indexOfFirst { "video" in it && "id" in it }
+        val id = header.indexOfFirst(::isVideoIdColumn)
         val title = header.indexOfFirst { ("song" in it || "cancion" in it) && ("title" in it || "titulo" in it) }
         if (id < 0 || title < 0) return null
         val album = header.indexOfFirst { "album" in it }
@@ -173,9 +201,9 @@ object ServiceExportParser {
      * lista; si no, el nombre sale del archivo ("Mi lista-videos.csv" → "Mi lista").
      */
     private fun playlistOf(path: String, rows: List<List<String>>): ExportedPlaylist? {
-        val headerAt = rows.indexOfFirst { row -> row.map(::normalize).any { "video" in it && "id" in it } }
+        val headerAt = rows.indexOfFirst { row -> row.map(::normalize).any(::isVideoIdColumn) }
         if (headerAt < 0) return null
-        val idColumn = rows[headerAt].map(::normalize).indexOfFirst { "video" in it && "id" in it }
+        val idColumn = rows[headerAt].map(::normalize).indexOfFirst(::isVideoIdColumn)
         val songs = rows.drop(headerAt + 1)
             .mapNotNull { row -> row.getOrNull(idColumn)?.trim()?.takeIf { YOUTUBE_ID.matches(it) } }
             .map { ExportedSong(youtubeId = it) }
@@ -184,8 +212,8 @@ object ServiceExportParser {
             val column = head.indexOfFirst { it == "title" || it == "titulo" }
             block.getOrNull(1)?.getOrNull(column)?.trim()?.ifBlank { null }
         }
-        val fileName = path.substringAfterLast('/').substringBeforeLast('.')
-            .removeSuffix("-videos").removeSuffix("-vídeos").removeSuffix("-video").trim()
+        // "Mi lista-videos.csv" o "Mi lista videos.csv" (Takeout en español) → "Mi lista".
+        val fileName = path.substringAfterLast('/').substringBeforeLast('.').replace(VIDEOS_SUFFIX, "").trim()
         return ExportedPlaylist(oldTitle ?: fileName.ifBlank { DEFAULT_NAME }, songs)
     }
 

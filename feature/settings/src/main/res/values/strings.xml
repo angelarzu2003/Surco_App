@@ -273,7 +273,7 @@
     <string name="headphones_up_to_kbps">hasta %d kbps</string>
     <string name="service_import">Importar de YouTube Music o Spotify</string>
     <string name="service_import_desc">Elige el .zip de Google Takeout (YouTube y YouTube Music) o el de \"Descargar tus datos\" de Spotify: crea tus listas y pasa tus Me gusta</string>
-    <string name="service_import_reading">Leyendo el archivo…</string>
+    <string name="service_import_reading">Leyendo el archivo… (uno de varios GB tarda unos minutos)</string>
     <string name="service_import_matching">Buscando tus canciones: %1$d de %2$d (puedes salir, sigue sola)</string>
     <string name="service_import_done">Listo: %1$d de %2$d canciones, %3$d listas y %4$d Me gusta. Toca para importar otro</string>
     <string name="service_import_not_export">Ese archivo no es una exportación de YouTube Music ni de Spotify</string>

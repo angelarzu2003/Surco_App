@@ -128,22 +128,7 @@ class DefaultServiceExportImporter @Inject constructor(
     private suspend fun resolve(song: ExportedSong, export: ServiceExport): RemoteTrack? = try {
         val id = song.youtubeId
         if (id != null) {
-            val info = export.known[id]
-            val title = song.title ?: info?.title
-            val artist = song.artist ?: info?.artist
-            if (title != null) {
-                RemoteTrack(
-                    TrackSource.YOUTUBE,
-                    id,
-                    title,
-                    artist.orEmpty(),
-                    album = song.album ?: info?.album.orEmpty(),
-                    durationMs = song.durationMs,
-                    artworkUrl = thumbnail(id),
-                )
-            } else {
-                finder.describe(id)
-            }
+            fromYouTube(id, song, export.known[id])
         } else {
             val title = song.title ?: return null
             finder.find(title, song.artist.orEmpty(), song.durationMs)
@@ -155,6 +140,41 @@ class DefaultServiceExportImporter @Inject constructor(
         @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
     ) {
         null
+    }
+
+    /**
+     * Un video de YouTube por su ID. Con título y artista conocidos no se pregunta nada; si falta alguno (la biblioteca de
+     * YouTube Music de Takeout trae solo el título), se completa con el oEmbed de YouTube, quedándose con el título que
+     * ya se tenía.
+     */
+    private suspend fun fromYouTube(id: String, song: ExportedSong, info: ExportedSong?): RemoteTrack? {
+        val title = song.title ?: info?.title
+        val artist = (song.artist ?: info?.artist)?.takeIf { it.isNotBlank() }
+        val album = song.album ?: info?.album.orEmpty()
+        if (title != null && artist != null) {
+            return RemoteTrack(TrackSource.YOUTUBE, id, title, artist, album, durationMs = song.durationMs, artworkUrl = thumbnail(id))
+        }
+        val described = finder.describe(id)
+        return when {
+            described != null -> described.copy(
+                title = title ?: described.title,
+                artist = artist ?: described.artist,
+                album = album,
+                artworkUrl = described.artworkUrl ?: thumbnail(id),
+            )
+
+            title != null -> RemoteTrack(
+                TrackSource.YOUTUBE,
+                id,
+                title,
+                "",
+                album,
+                durationMs = song.durationMs,
+                artworkUrl = thumbnail(id),
+            )
+
+            else -> null
+        }
     }
 
     /** La misma canción en varias listas se busca una sola vez. */

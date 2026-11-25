@@ -16,8 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -74,6 +76,7 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.CollectionRow
+import dev.angel.sonora.core.ui.component.FastScrollbar
 import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.PlaylistDialog
 import dev.angel.sonora.core.ui.component.SelectedCount
@@ -432,26 +435,44 @@ private fun SongsTab(
     val actions = LocalTrackActions.current
     val scope = rememberCoroutineScope()
     val selecting = selection.isNotEmpty()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
-        item(key = "sort") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SortRow(sort, onSort)
-                GlassChip(selected = hiResOnly, onClick = onToggleHiRes, label = stringResource(LibraryR.string.filter_hi_res))
+    val listState = rememberLazyListState()
+    val letter: ((Int) -> String?)? = if (sort == TrackSort.TITLE) {
+        { row ->
+            (row - 1).takeIf { it in 0 until songs.itemCount }?.let { songs.peek(it)?.title?.firstOrNull()?.uppercaseChar()?.toString() }
+        }
+    } else {
+        null
+    }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(
+                bottom =
+                    LocalFloatingBarsPadding.current + 24.dp,
+            ),
+        ) {
+            item(key = "sort") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SortRow(sort, onSort)
+                    GlassChip(selected = hiResOnly, onClick = onToggleHiRes, label = stringResource(LibraryR.string.filter_hi_res))
+                }
+            }
+            items(count = songs.itemCount, key = songs.itemKey { it.id.value }) { index ->
+                // Con la página aún sin cargar, la fila se ve como esqueleto un instante.
+                val track = songs[index] ?: return@items SkeletonTrackRow()
+                TrackRow(
+                    track = track,
+                    selected = track.id in selection,
+                    onClick = {
+                        if (selecting) onToggleSelection(track.id) else scope.launch { actions.play(allSongs(), index) }
+                    },
+                    onLongClick = { onToggleSelection(track.id) },
+                    onMoreClick = if (selecting) null else ({ actions.openMenu(track) }),
+                )
             }
         }
-        items(count = songs.itemCount, key = songs.itemKey { it.id.value }) { index ->
-            // Con la página aún sin cargar, la fila se ve como esqueleto un instante.
-            val track = songs[index] ?: return@items SkeletonTrackRow()
-            TrackRow(
-                track = track,
-                selected = track.id in selection,
-                onClick = {
-                    if (selecting) onToggleSelection(track.id) else scope.launch { actions.play(allSongs(), index) }
-                },
-                onLongClick = { onToggleSelection(track.id) },
-                onMoreClick = if (selecting) null else ({ actions.openMenu(track) }),
-            )
-        }
+        FastScrollbar(listState, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalFloatingBarsPadding.current), label = letter)
     }
 }
 
@@ -513,36 +534,52 @@ private fun GroupArtwork(item: GroupItem, modifier: Modifier) {
 
 @Composable
 private fun GroupList(items: List<GroupItem>?, grid: Boolean, onClick: (String) -> Unit) {
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     when {
         items == null -> Loading()
 
         items.isEmpty() -> EmptyTab()
 
-        grid -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(GRID_CELL_MIN),
-            contentPadding = PaddingValues(
-                start = Dimens.ScreenPadding,
-                top = Dimens.ScreenPadding,
-                end = Dimens.ScreenPadding,
-                bottom = Dimens.ScreenPadding + LocalFloatingBarsPadding.current,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
-            verticalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            items(items, key = { it.key }) { item ->
-                MediaCard(item.title, item.subtitle, onClick = { onClick(item.key) }, width = null) {
-                    GroupArtwork(item, it)
+        grid -> Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(GRID_CELL_MIN),
+                state = gridState,
+                contentPadding = PaddingValues(
+                    start = Dimens.ScreenPadding,
+                    top = Dimens.ScreenPadding,
+                    end = Dimens.ScreenPadding,
+                    bottom = Dimens.ScreenPadding + LocalFloatingBarsPadding.current,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
+                verticalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(items, key = { it.key }) { item ->
+                    MediaCard(item.title, item.subtitle, onClick = { onClick(item.key) }, width = null) {
+                        GroupArtwork(item, it)
+                    }
                 }
             }
+            FastScrollbar(gridState, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalFloatingBarsPadding.current))
         }
 
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp)) {
-            items(items, key = { it.key }) { item ->
-                CollectionRow(item.title, item.subtitle, onClick = { onClick(item.key) }) {
-                    GroupArtwork(item, it)
+        else -> Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = PaddingValues(
+                    bottom =
+                        LocalFloatingBarsPadding.current + 24.dp,
+                ),
+            ) {
+                items(items, key = { it.key }) { item ->
+                    CollectionRow(item.title, item.subtitle, onClick = { onClick(item.key) }) {
+                        GroupArtwork(item, it)
+                    }
                 }
             }
+            FastScrollbar(listState, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalFloatingBarsPadding.current))
         }
     }
 }

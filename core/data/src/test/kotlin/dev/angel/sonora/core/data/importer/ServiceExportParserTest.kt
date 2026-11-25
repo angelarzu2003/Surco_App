@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +53,31 @@ class ServiceExportParserTest {
         val known = export.known.getValue("AAAAAAAAAAA")
         assertEquals("Hips Don't Lie, en vivo", known.title)
         assertEquals("Shakira, Wyclef Jean", known.artist)
+    }
+
+    @Test
+    fun `the shape of a real spanish takeout of november 2026`() {
+        // Carpeta con espacio duro, listas "Nombre videos.csv", índice playlists.csv, Ver más tarde y la biblioteca de
+        // YouTube Music con solo ID y título (sin artista). Datos inventados; la forma es la del Takeout del dueño.
+        val dir = "Takeout/YouTube y YouTube Music"
+        val export = ServiceExportParser.read(
+            zip(
+                "$dir/playlists/Musica videos.csv" to
+                    "ID de video,Marca de tiempo de creación del video de la playlist\nJJJJJJJJJJJ,2025-01-01T00:00:00+00:00\n",
+                "$dir/playlists/playlists.csv" to
+                    "ID de playlist,Agregar los videos nuevos a la parte superior,Título de la playlist (original)\nPLabc,Sí,Musica\n",
+                "$dir/playlists/Watch later videos.csv" to
+                    "ID de video,Marca de tiempo de creación del video de la playlist\nKKKKKKKKKKK,2025\n",
+                "$dir/music (library and uploads)/music library songs.csv" to "ID de video,Song Title\nJJJJJJJJJJJ,Angel's Fake\n",
+                "$dir/historial de videos/historial de reproducciones.html" to "<html>no se lee</html>",
+            ),
+            "takeout-20261125T165449Z-1-001.zip",
+        )!!
+        assertEquals(listOf("Musica", ServiceExportParser.LIBRARY_NAME), export.playlists.map { it.name })
+        assertEquals(listOf("JJJJJJJJJJJ"), export.playlists.first().songs.map { it.youtubeId })
+        val known = export.known.getValue("JJJJJJJJJJJ")
+        assertEquals("Angel's Fake", known.title)
+        assertNull(known.artist)
     }
 
     @Test
@@ -107,6 +133,24 @@ class ServiceExportParserTest {
         assertEquals(listOf("Titi Me Pregunto"), gym.songs.map { it.title })
         assertEquals("Bad Bunny", gym.songs.single().artist)
         assertEquals(listOf("Despechá"), export.liked.map { it.title })
+    }
+
+    @Test
+    fun `a takeout of all of google still finds youtube after thousands of other files`() {
+        // Como un Takeout de 25 GB: miles de JSON de Fotos y otros productos antes de la carpeta de YouTube.
+        val photos = (1..4_000).map { "Takeout/Google Fotos/Álbum/IMG_$it.jpg.json" to """{"title":"IMG_$it"}""" }
+        val youtube = "$base/listas de reproducción/Viaje-videos.csv" to "Video ID\nIIIIIIIIIII\n"
+        val export = ServiceExportParser.read(zip(*(photos + youtube).toTypedArray()), "takeout-001.zip")!!
+        assertEquals(listOf("IIIIIIIIIII"), export.playlists.single().songs.map { it.youtubeId })
+    }
+
+    @Test
+    fun `only youtube and spotify files are read from a takeout`() {
+        assertTrue(ServiceExportParser.isRelevant("Takeout/YouTube y YouTube Music/listas de reproducción/a.csv"))
+        assertTrue(ServiceExportParser.isRelevant("Spotify Account Data/Playlist1.json"))
+        assertTrue(ServiceExportParser.isRelevant("mis listas/fiesta.csv"))
+        assertFalse(ServiceExportParser.isRelevant("Takeout/Google Fotos/IMG_1.jpg.json"))
+        assertFalse(ServiceExportParser.isRelevant("Takeout/YouTube y YouTube Music/videos/mi video.mp4"))
     }
 
     @Test

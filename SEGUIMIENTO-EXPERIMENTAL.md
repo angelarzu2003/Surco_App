@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.27-exp` (versionCode 227). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.28-exp` (versionCode 228). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -674,6 +674,25 @@ su calidad máxima.
 - `DefaultServiceExportImporter`: 4 a la vez, hasta 5 000 canciones, cada una una sola vez aunque esté en varias listas;
   corre en el alcance de la app (se puede salir). Pruebas: `ServiceExportParserTest` (7).
 - **Falta probar con un Takeout real** del dueño (los nombres de columnas pueden variar) y uno de Spotify.
+
+### 2.0.28 (experimental): un Takeout de 25 GB (25/11)
+
+El Takeout del dueño pesa 25 GB (videos subidos o todo Google). La 2.0.27 cortaba en las primeras 3 000 entradas o
+200 MB de CSV/JSON y podía no llegar nunca a la carpeta de YouTube. Ahora `ServiceExportParser.isRelevant` solo guarda
+los CSV/JSON de la carpeta de YouTube (o los de Spotify, o de un .zip propio) y salta lo demás; los topes cuentan solo
+lo guardado. Sigue leyendo el .zip de principio a fin (unos minutos con varios GB). Prueba: 4 000 JSON de Fotos antes de
+YouTube. Recomendado al dueño: un Takeout solo de "YouTube y YouTube Music", sin "videos" y con el historial en JSON.
+
+**Con el Takeout real del dueño (3.7 MB, español, 25/11):** listas "Nombre videos.csv" (con espacio), carpeta con
+espacio duro, `playlists.csv` (índice) y "Watch later videos.csv"; la biblioteca de YouTube Music trae solo
+`ID de video, Song Title` (sin artista); el historial vino en HTML (60 MB, se salta). Cambios: la columna del ID se
+reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se quita " videos"/"-videos" del nombre,
+"Ver más tarde" no se importa, y sin artista se completa con el oEmbed manteniendo el título. Prueba con la misma forma.
+
+**Barra para bajar rápido** (`FastScrollbar`, core/ui): aparece al desplazar listas de 30 o más, se arrastra para
+saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
+Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
+letra en una burbuja.
 
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 

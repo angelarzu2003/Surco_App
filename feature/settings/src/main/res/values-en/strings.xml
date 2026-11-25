@@ -272,7 +272,7 @@
     <string name="headphones_up_to_kbps">up to %d kbps</string>
     <string name="service_import">Import from YouTube Music or Spotify</string>
     <string name="service_import_desc">Pick the Google Takeout .zip (YouTube and YouTube Music) or Spotify\'s \"Download your data\" one: creates your playlists and brings your likes</string>
-    <string name="service_import_reading">Reading the file…</string>
+    <string name="service_import_reading">Reading the file… (one of several GB takes a few minutes)</string>
     <string name="service_import_matching">Finding your songs: %1$d of %2$d (you can leave, it keeps going)</string>
     <string name="service_import_done">Done: %1$d of %2$d songs, %3$d playlists and %4$d likes. Tap to import another</string>
     <string name="service_import_not_export">That file isn\'t a YouTube Music or Spotify export</string>

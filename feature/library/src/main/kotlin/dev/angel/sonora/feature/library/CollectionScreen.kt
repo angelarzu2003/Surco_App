@@ -71,6 +71,7 @@ import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.FastScrollbar
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
@@ -138,106 +139,109 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
         }
         val locked = LocalReorderLocked.current
         val moves = moveActions()
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            state = listState,
-            contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
-        ) {
-            item(key = "header") {
-                Header(
-                    title = title,
-                    subtitle = joinSubtitle(
-                        state.subtitle?.let { if (isAlbum) artistOrUnknown(it) else it },
-                        songCount(state.tracks.size),
-                        formatDuration(state.tracks.sumOf { it.durationMs }),
-                    ),
-                    artworkUri = state.artworkUri,
-                    type = state.type,
-                    onPlay = { actions.play(state.tracks) },
-                    onShuffle = { actions.play(state.tracks, shuffle = true) },
-                    enabled = state.tracks.isNotEmpty(),
-                )
-            }
-            if (state.type == CollectionType.ARTIST) {
-                val onlineSongs = albums.sumOf { it.onlineTracks.size }
-                val pendingInLibrary = state.tracks.count { it.isRemote && !it.downloaded }
-                if (onlineSongs + pendingInLibrary > 0 || downloadAll != DownloadAllState.Idle) {
-                    item(key = "download_all") {
-                        DownloadAllButton(
-                            albumCount = albums.size,
-                            songCount = onlineSongs + pendingInLibrary,
-                            state = downloadAll,
-                            onClick = viewModel::downloadAllAlbums,
-                            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding).padding(bottom = 8.dp),
-                        )
-                    }
-                }
-                if (albums.isNotEmpty()) {
-                    item(key = "albums_header") { SectionHeader(stringResource(R.string.library_albums)) }
-                    // Cuadrícula de 3 columnas dentro de la misma lista (una cuadrícula perezosa anidada no se puede).
-                    // itemsIndexed: en esta pantalla "items" es la copia local de las canciones.
-                    itemsIndexed(albums.chunked(ALBUM_COLUMNS), key = { _, row -> "albums_${row.first().key}" }) { _, row ->
-                        AlbumGridRow(
-                            row = row,
-                            onOpen = { album ->
-                                val id = album.albumId
-                                if (id != null) onOpenAlbum(id) else actions.playRemote(album.onlineTracks)
-                            },
-                        )
-                    }
-                    item(key = "songs_header") { SectionHeader(stringResource(R.string.library_songs)) }
-                }
-            }
-            itemsIndexed(items, key = { _, track -> track.id.value }) { index, track ->
-                if (!viewModel.reorderable) {
-                    TrackRow(
-                        track = track,
-                        showArtwork = !isAlbum,
-                        onClick = { actions.play(items, index) },
-                        onMoreClick = { actions.openMenu(track) },
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
+            ) {
+                item(key = "header") {
+                    Header(
+                        title = title,
+                        subtitle = joinSubtitle(
+                            state.subtitle?.let { if (isAlbum) artistOrUnknown(it) else it },
+                            songCount(state.tracks.size),
+                            formatDuration(state.tracks.sumOf { it.durationMs }),
+                        ),
+                        artworkUri = state.artworkUri,
+                        type = state.type,
+                        onPlay = { actions.play(state.tracks) },
+                        onShuffle = { actions.play(state.tracks, shuffle = true) },
+                        enabled = state.tracks.isNotEmpty(),
                     )
-                    return@itemsIndexed
                 }
-                // "Me gusta": mantener pulsada la fila (o arrastrar el asa) la sube o la baja.
-                ReorderableItem(reorderState, key = track.id.value) { isDragging ->
-                    val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
-                    Surface(
-                        shadowElevation = elevation,
-                        color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-                    ) {
-                        val openMenu = {
-                            actions.openMenu(track, moves.forPosition(index, items.lastIndex) { viewModel.moveLiked(track, it) })
+                if (state.type == CollectionType.ARTIST) {
+                    val onlineSongs = albums.sumOf { it.onlineTracks.size }
+                    val pendingInLibrary = state.tracks.count { it.isRemote && !it.downloaded }
+                    if (onlineSongs + pendingInLibrary > 0 || downloadAll != DownloadAllState.Idle) {
+                        item(key = "download_all") {
+                            DownloadAllButton(
+                                albumCount = albums.size,
+                                songCount = onlineSongs + pendingInLibrary,
+                                state = downloadAll,
+                                onClick = viewModel::downloadAllAlbums,
+                                modifier = Modifier.padding(horizontal = Dimens.ScreenPadding).padding(bottom = 8.dp),
+                            )
                         }
+                    }
+                    if (albums.isNotEmpty()) {
+                        item(key = "albums_header") { SectionHeader(stringResource(R.string.library_albums)) }
+                        // Cuadrícula de 3 columnas dentro de la misma lista (una cuadrícula perezosa anidada no se puede).
+                        // itemsIndexed: en esta pantalla "items" es la copia local de las canciones.
+                        itemsIndexed(albums.chunked(ALBUM_COLUMNS), key = { _, row -> "albums_${row.first().key}" }) { _, row ->
+                            AlbumGridRow(
+                                row = row,
+                                onOpen = { album ->
+                                    val id = album.albumId
+                                    if (id != null) onOpenAlbum(id) else actions.playRemote(album.onlineTracks)
+                                },
+                            )
+                        }
+                        item(key = "songs_header") { SectionHeader(stringResource(R.string.library_songs)) }
+                    }
+                }
+                itemsIndexed(items, key = { _, track -> track.id.value }) { index, track ->
+                    if (!viewModel.reorderable) {
                         TrackRow(
                             track = track,
+                            showArtwork = !isAlbum,
                             onClick = { actions.play(items, index) },
-                            onMoreClick = openMenu,
-                            // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
-                            onLongClick = if (locked) openMenu else null,
-                            modifier = Modifier.longPressDraggableHandle(
-                                enabled = !locked,
-                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                onDragStopped = { commit(track) },
-                            ),
-                            trailing = if (locked) {
-                                null
-                            } else {
-                                {
-                                    IconButton(
-                                        onClick = {},
-                                        modifier = Modifier.draggableHandle(
-                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                            onDragStopped = { commit(track) },
-                                        ),
-                                    ) {
-                                        Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
-                                    }
-                                }
-                            },
+                            onMoreClick = { actions.openMenu(track) },
                         )
+                        return@itemsIndexed
+                    }
+                    // "Me gusta": mantener pulsada la fila (o arrastrar el asa) la sube o la baja.
+                    ReorderableItem(reorderState, key = track.id.value) { isDragging ->
+                        val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
+                        Surface(
+                            shadowElevation = elevation,
+                            color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                        ) {
+                            val openMenu = {
+                                actions.openMenu(track, moves.forPosition(index, items.lastIndex) { viewModel.moveLiked(track, it) })
+                            }
+                            TrackRow(
+                                track = track,
+                                onClick = { actions.play(items, index) },
+                                onMoreClick = openMenu,
+                                // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
+                                onLongClick = if (locked) openMenu else null,
+                                modifier = Modifier.longPressDraggableHandle(
+                                    enabled = !locked,
+                                    onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragStopped = { commit(track) },
+                                ),
+                                trailing = if (locked) {
+                                    null
+                                } else {
+                                    {
+                                        IconButton(
+                                            onClick = {},
+                                            modifier = Modifier.draggableHandle(
+                                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                                onDragStopped = { commit(track) },
+                                            ),
+                                        ) {
+                                            Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
+            FastScrollbar(listState, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalFloatingBarsPadding.current))
         }
     }
 }
