@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.30-exp` (versionCode 230). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.31-exp` (versionCode 231). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,22 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.31 (experimental): Acceso rápido con mix de artista y letras traducidas (26/11)
+
+- **Acceso rápido:** tocar un artista ya no abre su pantalla: suena su **mix** (sus canciones que tienes o escuchaste,
+  intercaladas con la radio de su canción más escuchada; sigue solo). "Ver artista" quedó en el menú (mantener
+  presionado). `QuickAccessViewModel.artistMix`.
+- **Deslizar para actualizar Inicio también renueva el Acceso rápido** (`QuickAccessRepository.reshuffle`): lo fijado y
+  tus 3 más escuchados se quedan; el resto se sortea según cuánto lo escuchas (solo entra lo que ya escuchas) y los
+  mixes cambian de orden y portada. Prueba nueva en `QuickAccessRankingTest`.
+- **Traducir la letra** (botón junto a "Cerrar"): la traducción va debajo de cada línea, más tenue, y se traduce sola
+  al cambiar de canción mientras esté encendida. Usa el traductor web de Google (`OnlineLyricsTranslator`, sin clave):
+  la letra se manda a Google solo al tocar "Traducir". Se probó también ML Kit en el teléfono, pero sumaba ~35 MB al
+  APK (17 → 52 MB), traduce peor y manda estadísticas de uso a Google; el dueño eligió solo "por internet". Si el
+  traductor junta o parte renglones, no se muestra nada desfasado. Pruebas: `OnlineLyricsTranslatorTest` (3).
+- `EncryptedSettingsTest` (2 pruebas de core:data) falla en esta PC con IOException de DataStore al escribir en
+  Windows; no se tocó ese código. Se deja fuera de la revisión.
 
 ### 2.0.30 (experimental): mix desde la búsqueda, radios parecidas y la Xbox que no arrancaba (26/11)
 

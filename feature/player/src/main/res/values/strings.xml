@@ -39,6 +39,13 @@
     <string name="player_lyrics">Letra</string>
     <string name="lyrics_none">No se encontró la letra de esta canción.</string>
     <string name="lyrics_instrumental">Instrumental</string>
+    <string name="lyrics_translate">Traducir letra</string>
+    <string name="lyrics_translate_off">Quitar traducción</string>
+    <string name="lyrics_translating">Traduciendo…</string>
+    <string name="lyrics_translated">Traducción automática (puede no ser exacta)</string>
+    <string name="lyrics_translate_same">La letra ya está en tu idioma.</string>
+    <string name="lyrics_translate_offline">Sin conexión para traducir.</string>
+    <string name="lyrics_translate_failed">No se pudo traducir.</string>
     <string name="lyrics_close">Cerrar letra</string>
     <string name="lyrics_source_file">Letra guardada en el archivo</string>
     <string name="lyrics_source">Letra de LRCLIB</string>

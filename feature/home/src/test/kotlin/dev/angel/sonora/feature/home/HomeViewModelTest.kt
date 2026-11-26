@@ -5,11 +5,14 @@ import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
+import dev.angel.sonora.core.domain.model.QuickAccessItem
+import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.testing.FakeAudioPreloader
 import dev.angel.sonora.core.testing.FakeLibraryRepository
@@ -18,6 +21,7 @@ import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakeRecommender
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +38,17 @@ class HomeViewModelTest {
     private val scanner = FakeLibraryScanner()
     private val recommender = FakeRecommender()
     private val resolver = FakeAudioPreloader()
-    private val viewModel by lazy { HomeViewModel(library, FakePlaylistRepository(), scanner, recommender, LibraryConfig(), resolver) }
+    private val quickAccess = object : QuickAccessRepository {
+        var reshuffles = 0
+        override fun observe() = flowOf(emptyList<QuickAccessItem>())
+        override suspend fun setPinned(target: QuickAccessTarget, pinned: Boolean) = Unit
+        override fun reshuffle() {
+            reshuffles++
+        }
+    }
+    private val viewModel by lazy {
+        HomeViewModel(library, FakePlaylistRepository(), scanner, recommender, LibraryConfig(), resolver, quickAccess)
+    }
 
     @Test
     fun `the first online songs of each section get their address ahead of time, once`() = runTest {

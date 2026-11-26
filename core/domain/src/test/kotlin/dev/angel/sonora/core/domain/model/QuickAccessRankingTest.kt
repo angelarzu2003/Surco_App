@@ -32,6 +32,27 @@ class QuickAccessRankingTest {
     ) = QuickAccessRanking.rank(QuickAccessSources(plays, playlists, inLists, liked, pins, now))
 
     @Test
+    fun `refreshing home rotates the rest but keeps pins, your top three and only your own artists`() {
+        // 10 artistas: el n.º 1 el que más escuchas (10 canciones distintas, 2 escuchas cada una), el 10 el que menos.
+        val plays = (1..10).flatMap { a ->
+            (1..(12 - a)).flatMap { song -> List(2) { play(a * 100L + song, 0, albumId = null, artist = "Artista $a") } }
+        }
+        val lists = listOf(playlist(7, "fija"))
+        fun keys(round: Int) =
+            QuickAccessRanking.rank(QuickAccessSources(plays, lists, emptyMap(), emptySet(), listOf("playlist:7"), now, round = round))
+                .map { it.target.key }
+
+        val before = keys(0)
+        val rounds = (1..5).map(::keys)
+        rounds.forEach { after ->
+            assertEquals("lo fijado y tus 3 más escuchados no se mueven", before.take(4), after.take(4))
+            assertEquals("no entra nada que no escuches", before.toSet(), after.toSet())
+        }
+        assertTrue("algo cambia al deslizar", rounds.any { it != before })
+        assertEquals("la misma vuelta da lo mismo", keys(3), keys(3))
+    }
+
+    @Test
     fun `what is played more lately comes first`() {
         val album1 = (11L..13L).map { play(it, 0, albumId = 1) }
         val album2 = (21L..23L).flatMap { listOf(play(it, 0, albumId = 2), play(it, 1, albumId = 2)) }

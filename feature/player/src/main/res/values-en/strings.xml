@@ -39,6 +39,13 @@
     <string name="player_lyrics">Lyrics</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_instrumental">Instrumental</string>
+    <string name="lyrics_translate">Translate lyrics</string>
+    <string name="lyrics_translate_off">Hide translation</string>
+    <string name="lyrics_translating">Translating…</string>
+    <string name="lyrics_translated">Machine translation (may not be exact)</string>
+    <string name="lyrics_translate_same">The lyrics are already in your language.</string>
+    <string name="lyrics_translate_offline">No connection to translate.</string>
+    <string name="lyrics_translate_failed">Couldn\'t translate.</string>
     <string name="lyrics_close">Close lyrics</string>
     <string name="lyrics_source_file">Lyrics stored in the file</string>
     <string name="lyrics_source">Lyrics from LRCLIB</string>

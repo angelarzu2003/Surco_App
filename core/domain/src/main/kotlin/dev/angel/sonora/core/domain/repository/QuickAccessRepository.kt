@@ -9,4 +9,10 @@ interface QuickAccessRepository {
     fun observe(): Flow<List<QuickAccessItem>>
 
     suspend fun setPinned(target: QuickAccessTarget, pinned: Boolean)
+
+    /**
+     * Deslizar para actualizar en Inicio: otra selección de tus artistas y mixes (lo fijado y lo que más escuchas se
+     * quedan; el resto rota entre lo que también es de tu gusto).
+     */
+    fun reshuffle()
 }

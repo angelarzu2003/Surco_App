@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.LyricLine
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.LyricsSource
+import dev.angel.sonora.core.domain.model.TranslationResult
 import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.feature.player.R
@@ -57,17 +59,30 @@ internal fun LyricsView(
     onSeek: (Long) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    translation: TranslationUi = TranslationUi.Off,
+    onTranslate: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.player_lyrics), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (state is LyricsUiState.Ready && !state.lyrics.instrumental) {
+                val on = translation != TranslationUi.Off
+                LiquidIconButton(
+                    Icons.Rounded.Translate,
+                    stringResource(if (on) R.string.lyrics_translate_off else R.string.lyrics_translate),
+                    onClick = onTranslate,
+                    tint = if (on) MaterialTheme.colorScheme.primary else null,
+                )
+            }
             LiquidIconButton(Icons.Rounded.Close, stringResource(R.string.lyrics_close), onClick = onClose)
         }
+        if (state is LyricsUiState.Ready) TranslationStatus(translation)
+        val lines = (translation as? TranslationUi.Ready)?.lines
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (state) {
                 LyricsUiState.Hidden, LyricsUiState.Loading -> SkeletonLines(Modifier.padding(horizontal = 24.dp))
                 LyricsUiState.NotFound -> Note(stringResource(R.string.lyrics_none))
-                is LyricsUiState.Ready -> LyricsContent(state.lyrics, positionMs, onSeek)
+                is LyricsUiState.Ready -> LyricsContent(state.lyrics, positionMs, onSeek, lines)
             }
         }
         val fromFile = (state as? LyricsUiState.Ready)?.lyrics?.source == LyricsSource.EMBEDDED
@@ -75,12 +90,39 @@ internal fun LyricsView(
     }
 }
 
+/** Qué pasa con la traducción (traduciendo, lista, sin red); nada mientras está apagada. */
 @Composable
-private fun LyricsContent(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit) {
+private fun TranslationStatus(translation: TranslationUi) {
+    val text = when (translation) {
+        TranslationUi.Off -> return
+
+        TranslationUi.Working -> R.string.lyrics_translating
+
+        is TranslationUi.Ready -> R.string.lyrics_translated
+
+        TranslationUi.SameLanguage -> R.string.lyrics_translate_same
+
+        is TranslationUi.Failed -> when (translation.reason) {
+            TranslationResult.Reason.OFFLINE -> R.string.lyrics_translate_offline
+            TranslationResult.Reason.ERROR -> R.string.lyrics_translate_failed
+        }
+    }
+    Note(stringResource(text))
+}
+
+@Composable
+private fun LyricsContent(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, translations: List<String?>?) {
     when {
         lyrics.instrumental && !lyrics.isSynced -> Note(stringResource(R.string.lyrics_instrumental))
 
-        lyrics.isSynced -> SyncedLyrics(lyrics, positionMs, onSeek)
+        lyrics.isSynced -> SyncedLyrics(lyrics, positionMs, onSeek, translations)
+
+        translations != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+            lyrics.plain.orEmpty().lines().forEachIndexed { index, line ->
+                Text(line, style = MaterialTheme.typography.titleMedium)
+                translations.getOrNull(index)?.let { Translated(it) }
+            }
+        }
 
         else -> Text(
             text = lyrics.plain.orEmpty(),
@@ -90,8 +132,19 @@ private fun LyricsContent(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Un
     }
 }
 
+/** La línea traducida, debajo de la original, más chica y tenue. */
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit) {
+private fun Translated(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = TRANSLATION_ALPHA),
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, translations: List<String?>?) {
     val current = lyrics.lineAt(positionMs)
     val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -107,9 +160,12 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(lyrics.synced, key = { index, _ -> index }) { index, line ->
-                LyricLineText(line, active = index == current, past = index < current, positionMs = positionMs, onClick = {
-                    onSeek(line.timeMs)
-                })
+                Column {
+                    LyricLineText(line, active = index == current, past = index < current, positionMs = positionMs, onClick = {
+                        onSeek(line.timeMs)
+                    })
+                    translations?.getOrNull(index)?.let { Translated(it) }
+                }
             }
         }
     }
@@ -183,3 +239,4 @@ private const val FADE = 0.12f
 private const val CENTER_FRACTION = 3
 private const val PAST_ALPHA = 0.35f
 private const val UPCOMING_ALPHA = 0.55f
+private const val TRANSLATION_ALPHA = 0.85f

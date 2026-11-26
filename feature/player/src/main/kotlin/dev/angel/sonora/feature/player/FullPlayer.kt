@@ -64,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -227,11 +228,17 @@ fun FullPlayer(
                             // La letra ocupa el lugar de la portada; título y controles siguen abajo. El avance se lee
                             // solo aquí y en la barra: el resto del reproductor no se recompone a cada instante.
                             val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
+                            // Solo con la letra abierta: las pruebas del reproductor no la abren.
+                            val translator: LyricsTranslationViewModel = hiltViewModel()
+                            val translation by translator.state.collectAsStateWithLifecycle()
+                            LaunchedEffect(lyrics) { translator.show((lyrics as? LyricsUiState.Ready)?.lyrics) }
                             LyricsView(
                                 state = lyrics,
                                 positionMs = progress.positionMs,
                                 onSeek = viewModel::seekTo,
                                 onClose = { lyricsOpen = false },
+                                translation = translation,
+                                onTranslate = translator::toggle,
                             )
                         } else {
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)

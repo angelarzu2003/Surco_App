@@ -17,6 +17,7 @@ import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
+import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -61,6 +62,7 @@ class HomeViewModel @Inject constructor(
     private val recommender: Recommender,
     config: LibraryConfig,
     private val preloader: AudioPreloader,
+    private val quickAccess: QuickAccessRepository,
 ) : ViewModel() {
 
     private val size = config.homeSectionSize
@@ -136,6 +138,8 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         if (_refreshing.value) return
         _refreshing.value = true
+        // El Acceso rápido también cambia (sin salirse de lo que escuchas).
+        quickAccess.reshuffle()
         viewModelScope.launch {
             try {
                 recommender.refresh()

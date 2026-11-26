@@ -3,6 +3,7 @@ package dev.angel.sonora.core.domain.model
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.pow
+import kotlin.random.Random
 
 /** A dónde lleva un elemento de "Acceso rápido". */
 sealed interface QuickAccessTarget {
@@ -137,8 +138,10 @@ object QuickAccessRanking {
         val pinned = pins.mapNotNull { key -> candidates[key]?.first?.copy(pinned = true) }
         val pinnedKeys = pins.toSet()
         val rest = candidates.values.filter { it.first.target.key !in pinnedKeys }
-        val used = rest.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
-        val allMixes = QuickMixes.build(weights, sources)
+        val used = rotate(rest.filter { it.second > 0 }.sortedByDescending { it.second }, sources.round)
+        val allMixes = QuickMixes.build(weights, sources).let { mixes ->
+            if (sources.round == 0) mixes else mixes.map { it.reshuffled(sources.round) }.shuffled(Random(sources.round.toLong()))
+        }
         // Los huecos de la primera página: mixes hechos de lo que más escuchas (siempre tienen canciones).
         val mixes = if (pinned.size + used.size >= MIN_ITEMS) {
             emptyList()
@@ -158,12 +161,42 @@ object QuickAccessRanking {
 
     private const val MIX_PREFIX = "mix:"
 
+    /** Al deslizar para actualizar, lo que más escuchas se queda arriba; el resto rota. */
+    private const val FIXED_TOP = 3
+
+    /**
+     * Con [round] > 0 (se deslizó para actualizar), los [FIXED_TOP] que más escuchas se quedan y los demás salen en otro
+     * orden, sorteados según cuánto los escuchas: rota sin salirse de tu gusto (solo entra lo que ya escuchas).
+     */
+    private fun rotate(ranked: List<Pair<QuickAccessItem, Double>>, round: Int): List<QuickAccessItem> {
+        if (round == 0 || ranked.size <= FIXED_TOP) return ranked.map { it.first }
+        val random = Random(round.toLong())
+        val pool = ranked.drop(FIXED_TOP).toMutableList()
+        val drawn = ArrayList<QuickAccessItem>(pool.size)
+        while (pool.isNotEmpty()) {
+            var ticket = random.nextDouble() * pool.sumOf { it.second }
+            var index = 0
+            while (index < pool.lastIndex && ticket > pool[index].second) {
+                ticket -= pool[index].second
+                index++
+            }
+            drawn += pool.removeAt(index).first
+        }
+        return ranked.take(FIXED_TOP).map { it.first } + drawn
+    }
+
     /** Claves de las listas más recientes con canciones suficientes que todavía no salen. */
     private fun newestLists(playlists: List<Playlist>, pinned: Set<String>, used: List<QuickAccessItem>): List<String> = playlists
         .filter { it.trackCount >= MIN_LIST_TRACKS }
         .sortedByDescending { it.updatedAtMs }
         .map { QuickAccessTarget.PlaylistTarget(it.id).key }
         .filter { key -> key !in pinned && used.none { it.target.key == key } }
+
+    /** Las mismas canciones en otro orden (y la portada acomodada distinto): el mix se siente nuevo y sigue siendo tuyo. */
+    private fun QuickAccessItem.reshuffled(round: Int): QuickAccessItem {
+        val random = Random(round.toLong() + target.key.hashCode())
+        return copy(tracks = tracks.shuffled(random), artwork = artwork.shuffled(random))
+    }
 
     private fun bigEnoughAlbum(albumId: Long, played: List<TrackId>, pins: List<String>): Boolean =
         played.distinct().size >= MIN_ALBUM_SONGS || QuickAccessTarget.AlbumTarget(albumId).key in pins
@@ -231,4 +264,6 @@ data class QuickAccessSources(
     val nowMs: Long,
     /** Para saber qué es "de noche" o "de mañana" para ti. */
     val zone: ZoneId = ZoneId.systemDefault(),
+    /** Veces que se deslizó para actualizar Inicio: cambia la selección sin salirse de tu gusto. */
+    val round: Int = 0,
 )
