@@ -127,7 +127,6 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
         val haptics = LocalHapticFeedback.current
         // Copia local para que el arrastre se vea fluido; al soltar se guarda el orden en Room.
         var items by remember { mutableStateOf(state.tracks) }
-        LaunchedEffect(state.tracks) { items = state.tracks }
         val listState = rememberLazyListState()
         val reorderState = rememberReorderableLazyListState(listState) { from, to ->
             val fromIndex = items.indexOfFirst { it.id.value == from.key }
@@ -137,6 +136,9 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
             }
         }
+        // Lo que llega de la base mientras se arrastra (al sonar música se actualizan las canciones) no reemplaza el
+        // orden a medio arrastre: la fila volvía de golpe a su lugar y se veía saltar hasta la portada.
+        LaunchedEffect(state.tracks) { if (!reorderState.isAnyItemDragging) items = state.tracks }
         fun commit(track: Track) {
             val index = items.indexOfFirst { it.id == track.id }
             if (index >= 0) viewModel.moveLiked(track, index)

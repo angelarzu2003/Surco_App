@@ -42,6 +42,7 @@ class HomeViewModelTest {
         var reshuffles = 0
         override fun observe() = flowOf(emptyList<QuickAccessItem>())
         override suspend fun setPinned(target: QuickAccessTarget, pinned: Boolean) = Unit
+        override suspend fun hide(target: QuickAccessTarget) = Unit
         override fun reshuffle() {
             reshuffles++
         }

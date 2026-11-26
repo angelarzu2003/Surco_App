@@ -312,7 +312,6 @@ private fun ReorderableEntries(
 
     // Copia local para que el arrastre se vea fluido; al soltar se guarda una sola posición en Room.
     var items by remember { mutableStateOf(entries) }
-    LaunchedEffect(entries) { items = entries }
 
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
@@ -323,6 +322,9 @@ private fun ReorderableEntries(
             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
     }
+    // Lo que llega de la base mientras se arrastra (al sonar música se actualizan las canciones) no reemplaza el
+    // orden a medio arrastre: la fila volvía de golpe a su lugar y se veía saltar hasta la portada.
+    LaunchedEffect(entries) { if (!reorderState.isAnyItemDragging) items = entries }
 
     fun commit(entryId: Long) {
         val index = items.indexOfFirst { it.entryId == entryId }

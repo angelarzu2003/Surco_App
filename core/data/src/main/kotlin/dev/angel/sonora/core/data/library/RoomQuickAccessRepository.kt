@@ -2,6 +2,7 @@ package dev.angel.sonora.core.data.library
 
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.QuickAccessDao
+import dev.angel.sonora.core.database.entity.PlayContextRow
 import dev.angel.sonora.core.database.entity.QuickAccessPinEntity
 import dev.angel.sonora.core.domain.model.PlayContext
 import dev.angel.sonora.core.domain.model.Playlist
@@ -48,10 +49,12 @@ class RoomQuickAccessRepository @Inject constructor(
         combine(dao.observePins(), playlists.observePlaylists(), library.observeTracks(TrackFilter.Liked), round) { pins, lists, liked, r ->
             Inputs(pins, lists, liked, r)
         }.mapLatest { inputs ->
-            val (pins, lists, liked) = inputs
+            val (allPins, lists, liked) = inputs
+            // Lo quitado a mano se guarda en la misma tabla con el prefijo HIDDEN (sin migrar la base).
+            val (hiddenRows, pins) = allPins.partition { it.key.startsWith(HIDDEN) }
             val now = System.currentTimeMillis()
             val plays = dao.recentPlays(since = now - WINDOW_MS, limit = MAX_PLAYS).map {
-                PlayContext(TrackId(it.trackId), it.startedAt, it.albumId, it.album, it.artist, it.artworkUri)
+                PlayContext(TrackId(it.trackId), it.startedAt, it.albumId, it.album, it.artist, it.artworkUri, weightOf(it))
             }
             val inLists = dao.playlistTracks().groupBy({ PlaylistId(it.playlistId) }, { TrackId(it.trackId) })
                 .mapValues { (_, ids) -> ids.toHashSet() }
@@ -62,11 +65,17 @@ class RoomQuickAccessRepository @Inject constructor(
                     playlistTracks = inLists,
                     liked = liked.mapTo(HashSet()) { it.id },
                     pins = pins.map { it.key },
+                    hidden = hiddenRows.mapTo(HashSet()) { it.key.removePrefix(HIDDEN) },
                     nowMs = now,
                     round = inputs.round,
                 ),
             )
         }.flowOn(io)
+
+    override suspend fun hide(target: QuickAccessTarget) = withContext(io) {
+        dao.unpin(target.key)
+        dao.pin(QuickAccessPinEntity(HIDDEN + target.key, System.currentTimeMillis()))
+    }
 
     override suspend fun setPinned(target: QuickAccessTarget, pinned: Boolean) = withContext(io) {
         if (pinned) dao.pin(QuickAccessPinEntity(target.key, System.currentTimeMillis())) else dao.unpin(target.key)
@@ -74,7 +83,23 @@ class RoomQuickAccessRepository @Inject constructor(
 
     private data class Inputs(val pins: List<QuickAccessPinEntity>, val lists: List<Playlist>, val liked: List<Track>, val round: Int)
 
+    /**
+     * Cuánto dice de tu gusto una escucha: saltada antes de la mitad no cuenta, y lo que puso solo un mix o el
+     * autoplay cuenta poco (así no sale en Acceso rápido algo que sonó sin elegirlo, como un noticiero de la radio).
+     */
+    private fun weightOf(row: PlayContextRow): Double = when {
+        row.endReason == SKIPPED && row.fraction < HALF -> 0.0
+        row.origin == RECOMMENDED -> AUTOPLAY_WEIGHT
+        else -> 1.0
+    }
+
     private companion object {
+        const val HIDDEN = "hidden:"
+        const val SKIPPED = "SKIPPED"
+        const val RECOMMENDED = "RECOMMENDATION"
+        const val HALF = 0.5f
+        const val AUTOPLAY_WEIGHT = 0.25
+
         /** Más de 8 semanas atrás pesa menos de 1/256: no cambia el orden. */
         const val WINDOW_MS = 8L * QuickAccessRanking.HALF_LIFE_MS
         const val MAX_PLAYS = 3_000

@@ -27,7 +27,8 @@ private const val ONLINE_ALBUM_ROUTE = "$ONLINE_ALBUM_BASE?" +
 private const val ONLINE_ARTIST_BASE = "online-artist"
 private const val ONLINE_ARTIST_ROUTE = "$ONLINE_ARTIST_BASE?" +
     "${OnlineArtistViewModel.ARG_NAME}={${OnlineArtistViewModel.ARG_NAME}}&" +
-    "${OnlineArtistViewModel.ARG_ARTWORK}={${OnlineArtistViewModel.ARG_ARTWORK}}"
+    "${OnlineArtistViewModel.ARG_ARTWORK}={${OnlineArtistViewModel.ARG_ARTWORK}}&" +
+    "${OnlineArtistViewModel.ARG_MIX}={${OnlineArtistViewModel.ARG_MIX}}"
 
 /** Pantallas de búsqueda; [online] abre los álbumes y artistas de YouTube Music. */
 class OnlineNavigation(val openAlbum: (OnlineAlbum) -> Unit, val openArtist: (OnlineArtist) -> Unit)
@@ -72,7 +73,7 @@ private val ONLINE_ALBUM_ARGS = listOf(
     OnlineAlbumViewModel.ARG_ARTIST,
     OnlineAlbumViewModel.ARG_ARTWORK,
 )
-private val ONLINE_ARTIST_ARGS = listOf(OnlineArtistViewModel.ARG_NAME, OnlineArtistViewModel.ARG_ARTWORK)
+private val ONLINE_ARTIST_ARGS = listOf(OnlineArtistViewModel.ARG_NAME, OnlineArtistViewModel.ARG_ARTWORK, OnlineArtistViewModel.ARG_MIX)
 
 private fun stringArgs(names: List<String>) = names.map { name ->
     navArgument(name) {
@@ -88,7 +89,9 @@ fun NavController.navigateToOnlineAlbum(album: OnlineAlbum) = navigate(
         "${OnlineAlbumViewModel.ARG_ARTWORK}=${Uri.encode(album.artworkUrl.orEmpty())}",
 )
 
-fun NavController.navigateToOnlineArtist(artist: OnlineArtist) = navigate(
+/** [mix]: desde Acceso rápido, sus canciones con alguna de otro grupo parecido intercalada. */
+fun NavController.navigateToOnlineArtist(artist: OnlineArtist, mix: Boolean = false) = navigate(
     "$ONLINE_ARTIST_BASE?${OnlineArtistViewModel.ARG_NAME}=${Uri.encode(artist.name)}&" +
-        "${OnlineArtistViewModel.ARG_ARTWORK}=${Uri.encode(artist.artworkUrl.orEmpty())}",
+        "${OnlineArtistViewModel.ARG_ARTWORK}=${Uri.encode(artist.artworkUrl.orEmpty())}&" +
+        "${OnlineArtistViewModel.ARG_MIX}=${if (mix) OnlineArtistViewModel.MIX_ON else ""}",
 )

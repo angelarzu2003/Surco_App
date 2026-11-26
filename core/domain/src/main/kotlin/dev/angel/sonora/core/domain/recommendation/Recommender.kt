@@ -124,6 +124,12 @@ interface Recommender {
     /** Recalcula grupos de gusto e Inicio (tras analizar, o cuando el usuario lo pide). */
     suspend fun refresh()
 
+    /**
+     * Deslizar para actualizar en Inicio: como [refresh], pero sin el cambio "poco a poco" de Selecciones rápidas: lo que
+     * no se había mostrado va primero, así se ve algo distinto.
+     */
+    suspend fun refreshNow() = refresh()
+
     /** Radio a partir de una canción: parecidas, con transiciones suaves de tempo y tonalidad. */
     suspend fun radio(seed: Track): Mix
     suspend fun mood(mood: Mood): Mix

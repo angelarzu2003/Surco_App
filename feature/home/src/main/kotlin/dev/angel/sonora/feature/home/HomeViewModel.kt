@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class HomeUiState(
     val loading: Boolean = true,
@@ -140,9 +141,11 @@ class HomeViewModel @Inject constructor(
         _refreshing.value = true
         // El Acceso rápido también cambia (sin salirse de lo que escuchas).
         quickAccess.reshuffle()
-        viewModelScope.launch {
+        // Los catálogos en línea pueden tardar mucho: la ruedita espera unos segundos y, si aún no terminan, lo nuevo
+        // aparece cuando llegue (otra vuelta acepta el orden nuevo).
+        val work = viewModelScope.launch {
             try {
-                recommender.refresh()
+                recommender.refreshNow()
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -150,11 +153,14 @@ class HomeViewModel @Inject constructor(
                 @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
             ) {
                 Unit
-            } finally {
-                prefetched.clear()
-                refreshes.value++
-                _refreshing.value = false
             }
+            prefetched.clear()
+            refreshes.value++
+        }
+        viewModelScope.launch {
+            withTimeoutOrNull(SPINNER_MAX_MS) { work.join() }
+            refreshes.value++
+            _refreshing.value = false
         }
     }
 
@@ -234,6 +240,9 @@ class HomeViewModel @Inject constructor(
 
         const val MIN_QUICK_PICKS = 4
         const val STOP_TIMEOUT_MS = 5_000L
+
+        /** Lo más que se ve la ruedita al deslizar para actualizar. */
+        const val SPINNER_MAX_MS = 3_000L
 
         /** Primeras canciones de cada sección que se dejan listas, y cuántas como máximo cada vez que cambia Inicio. */
         const val PREFETCH_PER_SECTION = 2

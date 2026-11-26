@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.31-exp` (versionCode 231). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.32-exp` (versionCode 232). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,25 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.32 (experimental): Inicio que sí cambia, Acceso rápido de tu gusto y arrastrar sin saltos (26/11)
+
+Lo que reportó el dueño con la 2.0.31:
+- **Deslizar para actualizar tardaba y no cambiaba nada.** Selecciones rápidas cambian "poco a poco" (`GradualMix`
+  conserva lo no escuchado) y la ruedita esperaba a todos los catálogos. Ahora `Recommender.refreshNow` (lo pide
+  Inicio) no usa el cambio gradual: lo que no se había mostrado va primero. La ruedita espera como mucho 3 s
+  (`HomeViewModel.SPINNER_MAX_MS`); si el recomendador termina después, lo nuevo entra solo (otra vuelta).
+- **Acceso rápido con cosas que no son de su gusto ("Grupo Fórmula").** Las escuchas pesan según cómo se escucharon
+  (`PlayContext.weight`): saltada antes de la mitad no cuenta y lo que puso un mix o el autoplay pesa 0.25. Nuevo
+  "Quitar de Acceso rápido" (mantener presionado): se guarda en `quick_access_pins` con el prefijo `hidden:` (sin
+  migrar la base) y también quita su "Mix de <artista>".
+- **Tocar un artista ya no reproduce directo:** abre su página en línea con sus canciones y, cada 4, una de un artista
+  parecido (Last.fm/ListenBrainz, 2 de cada uno de 4). `OnlineArtistViewModel` con `mix=1`; la página desde la
+  búsqueda sigue igual. Se quitó "Ver artista" del menú.
+- **Al arrastrar una canción hacia arriba se iba de golpe a la portada y volvía a su lugar.** La lista se vuelve a
+  leer de la base cada vez que cambia una canción (al sonar música se actualizan sus datos), y eso reemplazaba el
+  orden a medio arrastre. Ahora no se reemplaza mientras se arrastra, en listas, Me gusta/álbum/artista y la cola.
+  Causa probable (no se reprodujo en el teléfono: no estaba conectado).
 
 ### 2.0.31 (experimental): Acceso rápido con mix de artista y letras traducidas (26/11)
 

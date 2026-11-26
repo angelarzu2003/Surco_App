@@ -294,4 +294,7 @@ data class PlayContextRow(
     val album: String,
     val artist: String,
     val artworkUri: String?,
+    val fraction: Float = 1f,
+    val endReason: String = "",
+    val origin: String = "",
 )

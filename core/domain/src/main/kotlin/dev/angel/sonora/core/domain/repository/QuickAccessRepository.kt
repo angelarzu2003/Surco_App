@@ -10,6 +10,9 @@ interface QuickAccessRepository {
 
     suspend fun setPinned(target: QuickAccessTarget, pinned: Boolean)
 
+    /** No vuelve a salir en Acceso rápido (se fija o se escucha y sigue sin salir; quitarlo es para siempre). */
+    suspend fun hide(target: QuickAccessTarget)
+
     /**
      * Deslizar para actualizar en Inicio: otra selección de tus artistas y mixes (lo fijado y lo que más escuchas se
      * quedan; el resto rota entre lo que también es de tu gusto).

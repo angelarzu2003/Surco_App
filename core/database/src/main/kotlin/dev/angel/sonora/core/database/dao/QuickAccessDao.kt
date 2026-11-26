@@ -22,7 +22,8 @@ interface QuickAccessDao {
     @Query(
         """
         SELECT pe.trackId AS trackId, pe.startedAt AS startedAt, t.albumId AS albumId, t.album AS album,
-            t.artist AS artist, t.artworkUri AS artworkUri
+            t.artist AS artist, t.artworkUri AS artworkUri, pe.fraction AS fraction, pe.endReason AS endReason,
+            pe.origin AS origin
         FROM play_events pe JOIN tracks t ON t.id = pe.trackId
         WHERE pe.startedAt >= :since ORDER BY pe.startedAt DESC LIMIT :limit
         """,

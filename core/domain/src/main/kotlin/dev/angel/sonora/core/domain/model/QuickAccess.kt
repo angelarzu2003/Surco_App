@@ -70,6 +70,8 @@ data class PlayContext(
     val album: String,
     val artist: String,
     val artworkUri: String?,
+    /** 1 = la elegiste y la escuchaste; menos si la puso el autoplay; 0 si la saltaste enseguida. */
+    val weight: Double = 1.0,
 )
 
 /**
@@ -93,7 +95,8 @@ object QuickAccessRanking {
     fun rank(sources: QuickAccessSources): List<QuickAccessItem> {
         val playlists = sources.playlists
         val pins = sources.pins
-        val weights = sources.plays.map { it to 0.5.pow((sources.nowMs - it.atMs).coerceAtLeast(0).toDouble() / HALF_LIFE_MS) }
+        val weights = sources.plays.filter { it.weight > 0 }
+            .map { it to it.weight * 0.5.pow((sources.nowMs - it.atMs).coerceAtLeast(0).toDouble() / HALF_LIFE_MS) }
         val candidates = mutableMapOf<String, Pair<QuickAccessItem, Double>>()
         fun add(item: QuickAccessItem, score: Double) {
             val current = candidates[item.target.key]
@@ -135,6 +138,17 @@ object QuickAccessRanking {
             add(QuickAccessItem(QuickAccessTarget.LikedTarget, ""), likedScore)
         }
 
+        return assemble(candidates - sources.hidden, weights, sources)
+    }
+
+    /** El orden final: lo fijado, lo más escuchado (rotado si se deslizó en Inicio), mixes y listas para llenar. */
+    private fun assemble(
+        candidates: Map<String, Pair<QuickAccessItem, Double>>,
+        weights: List<Pair<PlayContext, Double>>,
+        sources: QuickAccessSources,
+    ): List<QuickAccessItem> {
+        val pins = sources.pins
+        val playlists = sources.playlists
         val pinned = pins.mapNotNull { key -> candidates[key]?.first?.copy(pinned = true) }
         val pinnedKeys = pins.toSet()
         val rest = candidates.values.filter { it.first.target.key !in pinnedKeys }
@@ -156,10 +170,18 @@ object QuickAccessRanking {
         }
         val pinnedMixes = pins.filter { it.startsWith(MIX_PREFIX) }
             .mapNotNull { key -> allMixes.firstOrNull { it.target.key == key }?.copy(pinned = true) }
-        return (pinned + pinnedMixes + used + mixes + filler).distinctBy { it.target.key }.take(MAX_ITEMS)
+        return (pinned + pinnedMixes + used + mixes + filler).distinctBy { it.target.key }
+            .filterNot { it.target.key in sources.hidden || it.isMixOfHiddenArtist(sources.hidden) }
+            .take(MAX_ITEMS)
     }
 
     private const val MIX_PREFIX = "mix:"
+
+    /** Quitar a un artista también quita su "Mix de <artista>". */
+    private fun QuickAccessItem.isMixOfHiddenArtist(hidden: Set<String>): Boolean {
+        val mix = target as? QuickAccessTarget.MixTarget ?: return false
+        return mix.kind == QuickMixKind.ARTIST && QuickAccessTarget.ArtistTarget(mix.artist).key in hidden
+    }
 
     /** Al deslizar para actualizar, lo que más escuchas se queda arriba; el resto rota. */
     private const val FIXED_TOP = 3
@@ -266,4 +288,6 @@ data class QuickAccessSources(
     val zone: ZoneId = ZoneId.systemDefault(),
     /** Veces que se deslizó para actualizar Inicio: cambia la selección sin salirse de tu gusto. */
     val round: Int = 0,
+    /** Claves que el usuario quitó ("Quitar de Acceso rápido"). */
+    val hidden: Set<String> = emptySet(),
 )

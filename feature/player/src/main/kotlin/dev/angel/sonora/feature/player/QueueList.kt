@@ -283,7 +283,6 @@ internal fun QueueRows(
 ) {
     val haptics = LocalHapticFeedback.current
     var items by remember { mutableStateOf(state.queue) }
-    LaunchedEffect(state.queue) { items = state.queue }
     var dragStart by remember { mutableIntStateOf(-1) }
 
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.currentIndex.coerceAtLeast(0))
@@ -295,6 +294,9 @@ internal fun QueueRows(
             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
     }
+    // Lo que llega de la base mientras se arrastra (al sonar música se actualizan las canciones) no reemplaza el
+    // orden a medio arrastre: la fila volvía de golpe a su lugar y se veía saltar hasta la portada.
+    LaunchedEffect(state.queue) { if (!reorderState.isAnyItemDragging) items = state.queue }
     val moveUp = stringResource(R.string.action_move_up)
     val moveDown = stringResource(R.string.action_move_down)
     // Con un filtro no se reordena arrastrando: el menú sigue moviendo dentro de la cola completa.

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -46,10 +47,7 @@ import dev.angel.sonora.core.domain.model.QuickAccessItem
 import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.QuickMixKind
 import dev.angel.sonora.core.domain.model.Track
-import dev.angel.sonora.core.domain.model.TrackFilter
-import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.recommendation.GenreDiscovery
-import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.ui.R
@@ -60,10 +58,8 @@ import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -73,7 +69,6 @@ class QuickAccessViewModel @Inject constructor(
     private val repository: QuickAccessRepository,
     private val library: LibraryRepository,
     private val discovery: GenreDiscovery,
-    private val recommender: Recommender,
 ) : ViewModel() {
 
     val items: StateFlow<List<QuickAccessItem>?> = repository.observe()
@@ -81,6 +76,11 @@ class QuickAccessViewModel @Inject constructor(
 
     fun setPinned(target: QuickAccessTarget, pinned: Boolean) {
         viewModelScope.launch { repository.setPinned(target, pinned) }
+    }
+
+    /** "Quitar de Acceso rápido": no vuelve a salir (algo que no es de tu gusto, como un noticiero). */
+    fun hide(target: QuickAccessTarget) {
+        viewModelScope.launch { repository.hide(target) }
     }
 
     /**
@@ -97,33 +97,9 @@ class QuickAccessViewModel @Inject constructor(
         }
     }
 
-    /**
-     * "Mix de <artista>" al tocar un artista: sus canciones que tienes o ya escuchaste (las más escuchadas primero) con la
-     * radio de su canción más escuchada intercalada (parecidas, la mayoría de él o de su estilo). Sigue solo al acabarse.
-     */
-    fun artistMix(name: String, onReady: (List<Track>) -> Unit) {
-        viewModelScope.launch {
-            val mine = library.observeTracks(TrackFilter.Artist(name), TrackSort.MOST_PLAYED).first().take(ARTIST_OWN)
-            val seed = mine.firstOrNull() ?: return@launch
-            val radio = try {
-                recommender.radio(seed).tracks.filterNot { track -> mine.any { it.id == track.id } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                // Sin red o sin respuesta: el mix queda con sus canciones.
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
-            ) {
-                emptyList()
-            }
-            onReady(blend(mine.shuffled(), radio.take(MIX_SIZE)))
-        }
-    }
-
     internal companion object {
         const val STOP_TIMEOUT_MS = 5_000L
 
-        /** Canciones del propio artista en su mix. */
-        const val ARTIST_OWN = 15
         const val MIX_SIZE = 30
         const val NEW_EVERY = 2
 
@@ -148,17 +124,13 @@ internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: 
     val items by viewModel.items.collectAsStateWithLifecycle()
     val list = items.orEmpty()
     val actions = LocalTrackActions.current
-    // Un mix se reproduce (y sigue solo con música parecida); lo demás abre su pantalla.
+    // Un mix se reproduce (y sigue solo con música parecida); lo demás abre su pantalla (un artista, sus canciones con
+    // alguna de otro grupo parecido).
     val open: (QuickAccessItem, String) -> Unit = { item, title ->
-        when (val target = item.target) {
-            is QuickAccessTarget.MixTarget -> viewModel.mixTracks(item) { tracks -> actions.playRecommended(tracks, 0, title) }
-
-            // Un artista suena como su mix; su pantalla queda en el menú (mantener presionado).
-            is QuickAccessTarget.ArtistTarget -> viewModel.artistMix(target.name) { tracks ->
-                actions.playRecommended(tracks, 0, title)
-            }
-
-            else -> onOpen(item.target)
+        if (item.target is QuickAccessTarget.MixTarget) {
+            viewModel.mixTracks(item) { tracks -> actions.playRecommended(tracks, 0, title) }
+        } else {
+            onOpen(item.target)
         }
     }
     val shown = visibleCells(list)
@@ -171,7 +143,7 @@ internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: 
         ) {
             shown.chunked(COLUMNS).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
-                    row.forEach { item -> QuickAccessCell(item, open, viewModel::setPinned, onOpen, Modifier.weight(1f)) }
+                    row.forEach { item -> QuickAccessCell(item, open, viewModel::setPinned, viewModel::hide, Modifier.weight(1f)) }
                     // Con menos de 3 (pocas en total) las celdas conservan su tamaño.
                     repeat(COLUMNS - row.size) { Box(Modifier.weight(1f)) }
                 }
@@ -192,7 +164,7 @@ private fun QuickAccessCell(
     item: QuickAccessItem,
     onOpen: (QuickAccessItem, String) -> Unit,
     onPin: (QuickAccessTarget, Boolean) -> Unit,
-    onShow: (QuickAccessTarget) -> Unit,
+    onHide: (QuickAccessTarget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -245,16 +217,14 @@ private fun QuickAccessCell(
                         onPin(item.target, !item.pinned)
                     },
                 )
-                if (item.target is QuickAccessTarget.ArtistTarget) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(HomeR.string.home_quick_access_show_artist)) },
-                        leadingIcon = { Icon(Icons.Rounded.Person, null) },
-                        onClick = {
-                            menu = false
-                            onShow(item.target)
-                        },
-                    )
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(HomeR.string.home_quick_access_hide)) },
+                    leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null) },
+                    onClick = {
+                        menu = false
+                        onHide(item.target)
+                    },
+                )
             }
         }
         Text(

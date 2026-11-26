@@ -100,7 +100,17 @@ class DefaultRecommender @Inject internal constructor(
         }
         .filterNotNull()
 
+    /** La próxima [refresh] la pidió el usuario deslizando en Inicio. */
+    @Volatile private var manualNext = false
+
+    override suspend fun refreshNow() {
+        manualNext = true
+        refresh()
+    }
+
     override suspend fun refresh() = refreshLock.withLock {
+        val manual = manualNext.also { manualNext = false }
+        val showing = home.value?.forYou
         val now = environment.nowMs()
         loader.load(now, rebuildClusters = true).use { model ->
             topArtists.value = model.topArtists(TOP_ARTISTS)
@@ -123,7 +133,7 @@ class DefaultRecommender @Inject internal constructor(
                 phoneHome(MixBuilder(model, weights, config), needsOnboarding)
             } else {
                 val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
-                fresh.copy(forYou = gradual(model, previous, fresh.forYou))
+                fresh.copy(forYou = nextForYou(model, manual, showing, previous, fresh.forYou))
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
             home.value = result
@@ -135,6 +145,19 @@ class DefaultRecommender @Inject internal constructor(
             if (untagged.isNotEmpty()) scope.launch { learnGenresSafely(untagged) }
         }
     }
+
+    /**
+     * Selecciones rápidas nuevas. Si se deslizó para actualizar ([manual]), lo que no se estaba viendo ([showing]) va
+     * primero, para ver algo distinto; si no, cambian poco a poco desde [previous].
+     */
+    private fun nextForYou(model: TasteModel, manual: Boolean, showing: Mix?, previous: Mix?, fresh: Mix?): Mix? = if (manual) {
+        fresh?.unshownFirst(showing?.tracks?.mapTo(HashSet()) { it.id }.orEmpty())
+    } else {
+        gradual(model, previous, fresh)
+    }
+
+    /** Las que no se habían mostrado primero, en su orden; las ya vistas al final. */
+    private fun Mix.unshownFirst(shown: Set<TrackId>): Mix = copy(items = items.sortedBy { it.track.id in shown })
 
     /** Poco a poco: cambian 1 o 2 canciones y las demás se quedan en su lugar (GradualMix). */
     private fun gradual(model: TasteModel, previous: Mix?, fresh: Mix?): Mix? {

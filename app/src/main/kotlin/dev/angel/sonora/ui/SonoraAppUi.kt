@@ -91,6 +91,7 @@ import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
 import dev.angel.sonora.core.domain.repository.UpdateProgress
+import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
 import dev.angel.sonora.core.ui.actions.LocalMessenger
@@ -549,7 +550,8 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
 
                     is QuickAccessTarget.AlbumTarget -> navController.navigateToAlbum(target.albumId)
 
-                    is QuickAccessTarget.ArtistTarget -> navController.navigateToArtist(target.name)
+                    // Sus canciones en línea (muchas suyas y alguna de otro grupo parecido), no solo las que ya escuchaste.
+                    is QuickAccessTarget.ArtistTarget -> navController.navigateToOnlineArtist(OnlineArtist("", target.name), mix = true)
 
                     QuickAccessTarget.LikedTarget -> navController.navigateToCollection(CollectionType.LIKED)
 

@@ -50,7 +50,7 @@
     <string name="recap_empty_message">Escucha unas canciones completas y aquí verás tu mes y tu año.</string>
     <string name="recap_period_empty">En este periodo no hay escuchas completas.</string>
     <string name="home_quick_access">Acceso rápido</string>
-    <string name="home_quick_access_show_artist">Ver artista</string>
+    <string name="home_quick_access_hide">Quitar de Acceso rápido</string>
     <string name="home_quick_access_pin">Fijar en Acceso rápido</string>
     <string name="home_quick_access_unpin">Quitar de Acceso rápido</string>
     <string name="home_quick_access_pinned">Fijado</string>

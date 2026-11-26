@@ -53,6 +53,23 @@ class QuickAccessRankingTest {
     }
 
     @Test
+    fun `a removed artist and what only autoplay or a quick skip brought do not show up`() {
+        val mine = (1L..4L).flatMap { listOf(play(it, 0, albumId = null, artist = "Mía")) }
+        // Sonó sola (autoplay) muchas veces: pesa poco. Saltada enseguida: no cuenta.
+        val autoplay = (11L..14L).flatMap { t -> List(2) { play(t, 0, albumId = null, artist = "Noticiero").copy(weight = 0.25) } }
+        val skipped = (21L..24L).flatMap { t -> List(5) { play(t, 0, albumId = null, artist = "Saltado").copy(weight = 0.0) } }
+        val keys = rank(mine + autoplay + skipped).map { it.target.key }
+        assertTrue(keys.indexOf("artist:Mía") < keys.indexOf("artist:Noticiero"))
+        assertTrue("artist:Saltado" !in keys)
+
+        val hidden = QuickAccessRanking.rank(
+            QuickAccessSources(mine + autoplay, emptyList(), emptyMap(), emptySet(), emptyList(), now, hidden = setOf("artist:Noticiero")),
+        ).map { it.target.key }
+        assertTrue("artist:Noticiero" !in hidden)
+        assertTrue(hidden.none { it == "mix:artist:Noticiero" })
+    }
+
+    @Test
     fun `what is played more lately comes first`() {
         val album1 = (11L..13L).map { play(it, 0, albumId = 1) }
         val album2 = (21L..23L).flatMap { listOf(play(it, 0, albumId = 2), play(it, 1, albumId = 2)) }
