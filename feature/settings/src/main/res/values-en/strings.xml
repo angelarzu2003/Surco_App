@@ -279,4 +279,21 @@
     <string name="service_import_unreadable">The file couldn\'t be read. Try downloading it again</string>
     <string name="service_import_offline">Internet is needed to find your songs</string>
     <string name="service_import_empty">The file has no songs that could be found</string>
+    <string name="service_import_choosing">Choose which playlists to import</string>
+    <string name="import_choice_title">Playlists in your %1$s file</string>
+    <string name="import_choice_youtube">YouTube Music</string>
+    <string name="import_choice_spotify">Spotify</string>
+    <string name="import_choice_desc">Check the ones you want in Surco. Tap the arrow to see their songs.</string>
+    <string name="import_choice_all">All</string>
+    <string name="import_choice_none">None</string>
+    <string name="import_choice_show">See songs in %1$s</string>
+    <string name="import_choice_liked">Add to Liked songs</string>
+    <string name="import_choice_cancel">Cancel</string>
+    <string name="import_choice_confirm">Import (%1$d)</string>
+    <string name="import_choice_loading">Finding the songs…</string>
+    <string name="import_choice_missing">No longer on YouTube</string>
+    <plurals name="import_choice_songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
 </resources>

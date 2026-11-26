@@ -103,7 +103,7 @@ private fun FastScrollbar(target: ScrollTarget, modifier: Modifier, label: ((Int
         }
     }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, label = "barra")
-    val thumbWidth by animateDpAsState(if (dragging) 8.dp else 5.dp, label = "grosor")
+    val thumbWidth by animateDpAsState(if (dragging) THUMB_DRAGGING else THUMB_IDLE, label = "grosor")
     val progress by remember {
         derivedStateOf {
             val range = (target.total() - target.visible()).coerceAtLeast(1)
@@ -152,7 +152,7 @@ private fun FastScrollbar(target: ScrollTarget, modifier: Modifier, label: ((Int
             Box(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp)
+                    .padding(end = 6.dp)
                     .size(thumbWidth, THUMB_HEIGHT)
                     .background(color, RoundedCornerShape(percent = 50)),
             )
@@ -182,8 +182,14 @@ private fun FastScrollbar(target: ScrollTarget, modifier: Modifier, label: ((Int
 
 /** Con menos que esto la lista se recorre bien deslizando. */
 private const val MIN_ITEMS = 30
-private const val HIDE_AFTER_MS = 1_500L
-private val TOUCH_WIDTH = 32.dp
-private val THUMB_HEIGHT = 56.dp
+
+/** Tiempo para alcanzar a agarrarla después de soltar la lista. */
+private const val HIDE_AFTER_MS = 2_500L
+
+/** 48 dp de ancho: lo mínimo que Android recomienda para tocar con el dedo. */
+private val TOUCH_WIDTH = 48.dp
+private val THUMB_HEIGHT = 72.dp
+private val THUMB_IDLE = 8.dp
+private val THUMB_DRAGGING = 12.dp
 private val BUBBLE = 56.dp
-private val BUBBLE_GAP = 40.dp
+private val BUBBLE_GAP = 56.dp

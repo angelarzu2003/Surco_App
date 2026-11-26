@@ -44,6 +44,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
@@ -196,6 +197,9 @@ class SonoraDataFolder @Inject constructor(
                     .drop(1)
                     .onEach { dirty = true }
                     .debounce(CHANGE_DELAY_MS)
+                    // Si la base no se puede leer (dañada, sin espacio), se anota y queda el guardado periódico: un
+                    // error aquí no debe cerrar la app.
+                    .catch { e -> problems.record(WATCH_PROBLEM, e) }
                     .collect { saveQuietly() }
             }
             while (true) {
@@ -403,6 +407,7 @@ class SonoraDataFolder @Inject constructor(
         private const val INSERT_CHUNK = 500
         private const val KEEP_PREVIOUS = 3
         private const val CHANGE_DELAY_MS = 5_000L
+        const val WATCH_PROBLEM = "vigilar-datos"
         private const val PERIODIC_MS = 15 * 60 * 1000L
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val MAX_FILE_BYTES = 20L * 1024 * 1024

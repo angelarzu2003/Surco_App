@@ -23,4 +23,16 @@
         <item quantity="one">%d subfolder</item>
         <item quantity="other">%d subfolders</item>
     </plurals>
+    <string name="playlists_select_all">Select all</string>
+    <string name="playlists_delete_confirm">Delete</string>
+    <string name="playlists_delete_text">The songs stay in your library. You can undo it right after.</string>
+    <string name="playlists_undo">Undo</string>
+    <plurals name="playlists_delete_title">
+        <item quantity="one">Delete %d playlist?</item>
+        <item quantity="other">Delete %d playlists?</item>
+    </plurals>
+    <plurals name="playlists_deleted">
+        <item quantity="one">%d playlist deleted</item>
+        <item quantity="other">%d playlists deleted</item>
+    </plurals>
 </resources>

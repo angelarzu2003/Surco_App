@@ -1,7 +1,9 @@
 package dev.angel.sonora.core.ui.component
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,12 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -79,19 +84,25 @@ fun EmptyState(
     }
 }
 
-/** Fila de lista para álbumes, artistas, géneros, carpetas y listas. */
+/**
+ * Fila de lista para álbumes, artistas, géneros, carpetas y listas. Con [onLongClick] se puede mantener presionada (para
+ * elegir varias); [selected] la resalta con una palomita.
+ */
 @Composable
 fun CollectionRow(
     title: String,
     subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean = false,
     artwork: @Composable (Modifier) -> Unit,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = SELECTED_ALPHA) else Color.Transparent)
             .padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -109,6 +120,7 @@ fun CollectionRow(
                 )
             }
         }
+        if (selected) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -120,15 +132,28 @@ fun MediaCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp? = Dimens.CardArtwork,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean = false,
     artwork: @Composable (Modifier) -> Unit,
 ) {
     Column(
         modifier = modifier
             .then(if (width != null) Modifier.width(width) else Modifier)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = SELECTED_ALPHA) else Color.Transparent)
             .padding(bottom = 8.dp),
     ) {
-        artwork(Modifier.fillMaxWidth().aspectRatio(1f))
+        Box {
+            artwork(Modifier.fillMaxWidth().aspectRatio(1f))
+            if (selected) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             text = title,
@@ -147,3 +172,6 @@ fun MediaCard(
         }
     }
 }
+
+/** Fondo de lo que está elegido: el color principal, apenas. */
+private const val SELECTED_ALPHA = 0.16f

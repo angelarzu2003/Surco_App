@@ -193,6 +193,10 @@ fun YourDataRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val serviceImport by services.state.collectAsStateWithLifecycle()
+    val previews by services.previews.collectAsStateWithLifecycle()
+    (serviceImport as? ExportImportState.Choosing)?.let { choosing ->
+        ImportChoiceSheet(choosing, previews, onPreview = services::preview, onConfirm = services::confirm, onCancel = services::dismiss)
+    }
     val pickExport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { services.start(it.toString()) }
     }
@@ -461,6 +465,8 @@ private fun ServiceImportItem(state: ExportImportState, onPick: () -> Unit, onDi
         ExportImportState.Idle -> null
 
         ExportImportState.Reading -> stringResource(SettingsR.string.service_import_reading)
+
+        is ExportImportState.Choosing -> stringResource(SettingsR.string.service_import_choosing)
 
         is ExportImportState.Matching -> stringResource(SettingsR.string.service_import_matching, state.done, state.total)
 

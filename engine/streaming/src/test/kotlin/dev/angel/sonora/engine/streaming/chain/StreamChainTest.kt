@@ -197,6 +197,40 @@ class StreamChainTest {
     }
 
     @Test
+    fun `after a plan runs out of time the next song gives it the long margin`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolveCandidates(song)
+        // Red lenta: 5 s no caben en los 3 s y responde el siguiente plan...
+        newPipe.delayMs = 5_000
+        assertEquals(ProviderId.YTDLP, chain.resolveCandidates(song).first().provider)
+        // ...pero la próxima vez se le espera con el margen largo y vuelve a responder NewPipe.
+        ytDlp.fail = true
+        piped.fail = true
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+    }
+
+    @Test
+    fun `a slow network blocks a plan only briefly, not for 15 minutes`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolveCandidates(song)
+        // Todos fallan (NewPipe por tiempo), así NewPipe se intenta en cada vuelta hasta abrir su interruptor.
+        newPipe.delayMs = 60_000
+        ytDlp.fail = true
+        piped.fail = true
+        repeat(config.failuresToOpenCircuit) { runCatching { chain.resolveCandidates(song) } }
+        val callsWhenOpened = newPipe.calls
+        runCatching { chain.resolveCandidates(song) }
+        assertEquals("abierto: no se le pide nada", callsWhenOpened, newPipe.calls)
+
+        // Con la red de vuelta se le pregunta a los 30 s, no a los 15 min.
+        now += config.networkCooldown.inWholeMilliseconds
+        newPipe.delayMs = 0
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+    }
+
+    @Test
     fun `the provider with the best recent history goes first`() = runTest {
         saveSong()
         val chain = chain()

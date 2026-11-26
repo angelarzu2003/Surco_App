@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
+import dev.angel.sonora.core.domain.model.ArtworkUrls
 
 /**
  * Portada. Mientras se carga late como esqueleto; si no hay imagen o falla, se ve el ícono [placeholder]. Las que ya
@@ -37,6 +39,10 @@ fun Artwork(
     shape: Shape = MaterialTheme.shapes.small,
     placeholder: ImageVector = Icons.Rounded.MusicNote,
 ) {
+    // En línea se pide la versión HD; si no existe, la siguiente (ver ArtworkUrls).
+    val candidates = remember(model) { ArtworkUrls.candidates(model).ifEmpty { listOfNotNull(model) } }
+    var attempt by remember(model) { mutableIntStateOf(0) }
+    val current = candidates.getOrNull(attempt)
     var status by remember(model) { mutableStateOf(if (model == null) ArtworkStatus.MISSING else ArtworkStatus.LOADING) }
     Box(
         modifier = modifier
@@ -52,15 +58,18 @@ fun Artwork(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (model != null) {
+        if (current != null) {
             AsyncImage(
-                model = model,
+                model = current,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
                 onLoading = { status = ArtworkStatus.LOADING },
                 onSuccess = { status = ArtworkStatus.SHOWN },
-                onError = { status = ArtworkStatus.MISSING },
+                onError = {
+                    // La HD no existe para esta canción: se prueba la siguiente; sin más, el ícono.
+                    if (attempt < candidates.lastIndex) attempt++ else status = ArtworkStatus.MISSING
+                },
             )
         }
     }

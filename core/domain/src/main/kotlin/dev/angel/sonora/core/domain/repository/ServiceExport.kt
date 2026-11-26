@@ -18,7 +18,8 @@ data class ExportedSong(
     val durationMs: Long = 0,
 )
 
-data class ExportedPlaylist(val name: String, val songs: List<ExportedSong>)
+/** [suggested]: marcada de entrada al elegir qué importar ("Ver más tarde" no: son videos para después). */
+data class ExportedPlaylist(val name: String, val songs: List<ExportedSong>, val suggested: Boolean = true)
 
 /**
  * Lo que trae el archivo: listas, los "Me gusta" (en YouTube Music, la lista "Música que me gusta"; en Spotify, las
@@ -49,6 +50,12 @@ sealed interface ExportImportState {
 
     data object Reading : ExportImportState
 
+    /**
+     * El archivo se leyó: la persona elige qué listas importar ([ServiceExportImporter.confirm]). [playlists] en el
+     * orden del archivo; [liked], cuántas canciones irían a "Me gusta".
+     */
+    data class Choosing(val service: ExportService, val playlists: List<PlaylistChoice>, val liked: Int) : ExportImportState
+
     data class Matching(val service: ExportService, val done: Int, val total: Int) : ExportImportState
 
     /** [songs] de [total] encontradas; [playlists] listas creadas; [liked] pasadas a "Me gusta". */
@@ -56,6 +63,12 @@ sealed interface ExportImportState {
 
     data class Failed(val reason: ExportImportError) : ExportImportState
 }
+
+/** Una lista del archivo para elegir: [index] la identifica al confirmar y al ver su contenido. */
+data class PlaylistChoice(val index: Int, val name: String, val songs: Int, val suggested: Boolean)
+
+/** Una canción para ver antes de importar: título y artista si se saben; null si ya no existe en YouTube. */
+data class SongPreview(val title: String, val artist: String)
 
 enum class ExportImportError {
     /** No es una exportación de Google Takeout (YouTube) ni de Spotify. */
@@ -78,9 +91,15 @@ enum class ExportImportError {
 interface ServiceExportImporter {
     val state: StateFlow<ExportImportState>
 
-    /** [uri]: el archivo elegido (content://). */
+    /** [uri]: el archivo elegido (content://). Lo lee y pasa a [ExportImportState.Choosing]; todavía no crea nada. */
     fun start(uri: String)
 
-    /** Vuelve a [ExportImportState.Idle] al cerrar el aviso (no corta una importación en curso). */
+    /** Las canciones de la lista [index] para verlas antes de importar (lo que no se encuentre, como null). */
+    suspend fun preview(index: Int): List<SongPreview?>
+
+    /** Importa solo las listas [playlists] (y los "Me gusta" si [liked]). */
+    fun confirm(playlists: Set<Int>, liked: Boolean)
+
+    /** Vuelve a [ExportImportState.Idle] al cerrar el aviso o al cancelar la elección (no corta una importación en curso). */
     fun reset()
 }

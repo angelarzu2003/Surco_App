@@ -73,7 +73,9 @@ class ServiceExportParserTest {
             ),
             "takeout-20261125T165449Z-1-001.zip",
         )!!
-        assertEquals(listOf("Musica", ServiceExportParser.LIBRARY_NAME), export.playlists.map { it.name })
+        assertEquals(listOf("Musica", "Watch later", ServiceExportParser.LIBRARY_NAME), export.playlists.map { it.name })
+        // "Ver más tarde" se ofrece, pero desmarcada.
+        assertEquals(listOf(true, false, true), export.playlists.map { it.suggested })
         assertEquals(listOf("JJJJJJJJJJJ"), export.playlists.first().songs.map { it.youtubeId })
         val known = export.known.getValue("JJJJJJJJJJJ")
         assertEquals("Angel's Fake", known.title)

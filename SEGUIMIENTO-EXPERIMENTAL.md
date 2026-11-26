@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.28-exp` (versionCode 228). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.29-exp` (versionCode 229). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,42 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.29 (experimental): elegir qué listas importar y reordenar sin tapar la portada (25/11)
+
+Pedido por el dueño con la 2.0.27 instalada (importó "Watch later videos", 171 canciones, sin poder elegir).
+- **Importar con elección:** leer el archivo ya no crea nada; pasa a `ExportImportState.Choosing` y `ImportChoiceSheet`
+  muestra cada lista con casilla (sugeridas marcadas; "Ver más tarde" desmarcada), Todas/Ninguna, su contenido al tocar
+  la flecha (`ServiceExportImporter.preview`, hasta 200, con caché para no volver a preguntar al importar) y "Me gusta"
+  aparte. `confirm` importa solo lo marcado.
+- **Reordenar:** al arrastrar una canción en una lista o en Me gusta/álbum/artista se podía subir encima de la portada.
+  `StayBelowWhileDragging` (core/ui) mide en cada cuadro dónde dibujó la biblioteca la fila y, si pasa el final de la
+  fila "header", la dibuja justo ahí (la biblioteca 3.1.0 no admite límites).
+- **"Aleatorio"** ya no se parte en dos líneas: Reproducir y Aleatorio se reparten el ancho, en una línea.
+- **Barra rápida más fácil de tocar:** zona de 48×72 dp, 8 dp de grosor (12 al arrastrar) y 2.5 s visible.
+- **Borrar listas sin entrar:** en Biblioteca → Listas, mantener presionada una lista empieza a elegir (fila o tarjeta
+  resaltada con palomita; "Me gusta" no se elige); la barra de arriba trae "Elegir todas" y borrar, con confirmación
+  y "Deshacer" (`PlaylistRepository.restore`). `CollectionRow` y `MediaCard` aceptan `onLongClick` y `selected`.
+- **Portadas en HD:** `ArtworkUrls` (core/domain) al mostrarlas: miniaturas de video de YouTube → maxresdefault, hq720,
+  sddefault y la original (las HD no tienen franjas negras; `Artwork` prueba la siguiente si una no existe), YouTube Music
+  y canales `=w…-h…`/`=s…` → 1200 px, Audius 480 → 1000 px. La notificación, la pantalla de bloqueo y el widget usan
+  `best` (hq720). Sirve también para lo ya guardado. Pruebas: `ArtworkUrlsTest` (5).
+- **Acceso rápido sin pantallas vacías:** los artistas salían con nombre pero al entrar no había canciones (solo se
+  contaban las guardadas). `TrackQueries.ARTIST` acepta ahora las de la biblioteca **o** las ya escuchadas
+  (`HEARD`, de `play_events`).
+- **Acceso rápido sin deslizar de lado:** se quitó el carrusel por páginas; es una cuadrícula fija de hasta 3×3 que
+  solo muestra filas completas (con menos de 3, todas), así no quedan huecos (`visibleCells`, `QuickAccessCellsTest`).
+- **Deslizar hacia abajo en Inicio** recalcula las recomendaciones (`HomeViewModel.refresh` → `Recommender.refresh`);
+  en esa vuelta sí se acepta el orden nuevo de Selecciones rápidas (normalmente cambian poco a poco). Indicador debajo
+  de la barra de arriba (`PullToRefreshBox`).
+- **Canciones que no sonaban con la red lenta** (video de otro teléfono): cada plan tenía 3 s para resolver; con la red
+  lenta se agotaban, 3 seguidos abrían el interruptor **15 min** y en ese rato ninguna canción en línea sonaba. Ahora un
+  plan que se pasó de tiempo tiene el margen largo (10 s) en el siguiente intento (`StreamChain.slow`), y los fallos de
+  la red (tiempo agotado, sin conexión, socket) abren el interruptor solo 30 s (`ResilienceConfig.networkCooldown`,
+  `ProviderHealth.recordFailure(network = true)`); los errores del proveedor siguen con 15 min. Pruebas: 2 nuevas en
+  `StreamChainTest`.
+- **El guardado automático de la carpeta de datos** ya no puede cerrar la app si la base no se puede leer: el error se
+  anota (`vigilar-datos`) y queda el guardado periódico (`SonoraDataFolder.startAutoSave`).
 
 ### 2.0.24 (experimental): el reporte por correo sí abre la app de correo (rama `arranque-rapido`)
 

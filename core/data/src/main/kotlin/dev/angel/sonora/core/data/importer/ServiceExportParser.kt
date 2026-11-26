@@ -160,8 +160,8 @@ object ServiceExportParser {
         if (!isPlaylistPath(path.lowercase())) return
         playlistOf(path, rows)?.let {
             parts.recognized = true
-            // "Ver más tarde" de YouTube son videos para después, no una lista de música.
-            if (normalize(it.name) !in WATCH_LATER) parts.playlists += it
+            // "Ver más tarde" de YouTube son videos para después: se ofrece, pero desmarcada.
+            parts.playlists += if (normalize(it.name) in WATCH_LATER) it.copy(suggested = false) else it
         }
     }
 

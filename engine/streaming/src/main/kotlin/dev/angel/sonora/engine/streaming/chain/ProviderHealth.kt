@@ -22,7 +22,8 @@ fun interface Clock {
 
 /**
  * Interruptor (circuit breaker) y puntaje de cada proveedor.
- * - 3 fallos seguidos abren el interruptor 15 min; luego pasa una sola petición de prueba (medio abierto).
+ * - 3 fallos seguidos abren el interruptor 15 min (30 s si el último fue de la red); luego pasa una sola petición de
+ *   prueba (medio abierto).
  * - Puntaje = 0.6·éxito_24h + 0.3·(1 − latencia_norm) + 0.1·calidad_norm; el mejor va primero en la cadena.
  */
 @Singleton
@@ -31,7 +32,12 @@ class ProviderHealth @Inject constructor(
     private val config: ResilienceConfig,
     private val clock: Clock,
 ) {
-    private data class Circuit(val consecutiveFailures: Int = 0, val openedAtMs: Long? = null, val trialInFlight: Boolean = false)
+    private data class Circuit(
+        val consecutiveFailures: Int = 0,
+        val openedAtMs: Long? = null,
+        val trialInFlight: Boolean = false,
+        val cooldownMs: Long = 0,
+    )
 
     private val mutex = Mutex()
     private val circuits = mutableMapOf<ProviderId, Circuit>()
@@ -48,7 +54,7 @@ class ProviderHealth @Inject constructor(
     suspend fun tryAcquire(provider: ProviderId): Boolean = mutex.withLock {
         val circuit = circuits[provider] ?: return@withLock true
         val openedAt = circuit.openedAtMs ?: return@withLock true
-        val cooledDown = clock.nowMs() - openedAt >= config.circuitCooldown.inWholeMilliseconds
+        val cooledDown = clock.nowMs() - openedAt >= circuit.cooldownMs
         if (!cooledDown || circuit.trialInFlight) return@withLock false
         circuits[provider] = circuit.copy(trialInFlight = true)
         publish()
@@ -64,12 +70,18 @@ class ProviderHealth @Inject constructor(
         append(ProviderEvent(provider, clock.nowMs(), success = true, latencyMs = latencyMs))
     }
 
-    suspend fun recordFailure(provider: ProviderId, latencyMs: Long, error: String?) {
+    /** [network]: falló la red (tiempo agotado, sin conexión), no el proveedor; el bloqueo dura poco. */
+    suspend fun recordFailure(provider: ProviderId, latencyMs: Long, error: String?, network: Boolean = false) {
         mutex.withLock {
             val previous = circuits[provider] ?: Circuit()
             val failures = previous.consecutiveFailures + 1
             val reopen = previous.openedAtMs != null || failures >= config.failuresToOpenCircuit
-            circuits[provider] = Circuit(consecutiveFailures = failures, openedAtMs = if (reopen) clock.nowMs() else null)
+            val cooldown = if (network) config.networkCooldown else config.circuitCooldown
+            circuits[provider] = Circuit(
+                consecutiveFailures = failures,
+                openedAtMs = if (reopen) clock.nowMs() else null,
+                cooldownMs = cooldown.inWholeMilliseconds,
+            )
             error?.let { lastError[provider] = it }
             publish()
         }
@@ -135,7 +147,7 @@ class ProviderHealth @Inject constructor(
 
     private fun stateOf(circuit: Circuit, now: Long): CircuitState {
         val openedAt = circuit.openedAtMs ?: return CircuitState.CLOSED
-        val cooledDown = now - openedAt >= config.circuitCooldown.inWholeMilliseconds
+        val cooledDown = now - openedAt >= circuit.cooldownMs
         return if (circuit.trialInFlight || cooledDown) CircuitState.HALF_OPEN else CircuitState.OPEN
     }
 

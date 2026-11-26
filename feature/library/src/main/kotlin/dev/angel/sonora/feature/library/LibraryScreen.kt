@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileOpen
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -82,6 +85,7 @@ import dev.angel.sonora.core.ui.component.PlaylistDialog
 import dev.angel.sonora.core.ui.component.SelectedCount
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
+import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -135,12 +139,42 @@ fun LibraryRoute(
     }
 
     BackHandler(enabled = selection.isNotEmpty()) { viewModel.clearSelection() }
+    val playlistSelection by viewModel.playlistPicker.selection.collectAsStateWithLifecycle()
+    BackHandler(enabled = playlistSelection.isNotEmpty()) { viewModel.playlistPicker.clear() }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmDelete) {
+        val count = playlistSelection.size
+        val deletedText = pluralStringResource(LibraryR.plurals.playlists_deleted, count, count)
+        val undoText = stringResource(LibraryR.string.playlists_undo)
+        SonoraDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(pluralStringResource(LibraryR.plurals.playlists_delete_title, count, count)) },
+            text = { Text(stringResource(LibraryR.string.playlists_delete_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    scope.launch {
+                        val removed = viewModel.playlistPicker.deleteSelected()
+                        if (removed.isNotEmpty()) messenger.show(deletedText, undoText) { viewModel.playlistPicker.restore(removed) }
+                    }
+                }) { Text(stringResource(LibraryR.string.playlists_delete_confirm), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
-            if (selection.isNotEmpty()) {
+            if (playlistSelection.isNotEmpty()) {
+                PlaylistSelectionTopBar(
+                    count = playlistSelection.size,
+                    onClear = viewModel.playlistPicker::clear,
+                    onSelectAll = viewModel.playlistPicker::selectAll,
+                    onDelete = { confirmDelete = true },
+                )
+            } else if (selection.isNotEmpty()) {
                 val songs by viewModel.songs.collectAsStateWithLifecycle()
                 SelectionTopBar(
                     selected = songs.orEmpty().filter { it.id in selection },
@@ -173,6 +207,8 @@ fun LibraryRoute(
                             PlaylistsTab(
                                 playlists = playlists,
                                 grid = grid,
+                                selection = playlistSelection,
+                                onToggle = viewModel.playlistPicker::toggle,
                                 onCreate = { creating = true },
                                 onImport = { importFile.launch(PLAYLIST_FILE_TYPES) },
                                 onImportLink = onImportLink,
@@ -238,7 +274,7 @@ fun LibraryRoute(
                                 viewModel = viewModel,
                                 onOpenFolder = { onOpenCollection(CollectionType.FOLDER, it) },
                                 onChooseFolders = onChooseFolders,
-                            ) { items, onClick -> GroupList(items, grid, onClick) }
+                            ) { items, onClick -> GroupList(items, grid, onClick = onClick) }
                         }
                     }
                 }
@@ -280,6 +316,19 @@ private fun LibraryTopBar(
             }
             LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
             LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
+        },
+    )
+}
+
+/** Elegir listas: cuántas, "Todas" y borrar (con confirmación y "Deshacer"). */
+@Composable
+private fun PlaylistSelectionTopBar(count: Int, onClear: () -> Unit, onSelectAll: () -> Unit, onDelete: () -> Unit) {
+    SonoraTopBar(
+        navigationIcon = { LiquidIconButton(Icons.Rounded.Close, stringResource(R.string.action_close), onClick = onClear) },
+        title = { SelectedCount(count) },
+        actions = {
+            LiquidIconButton(Icons.Rounded.SelectAll, stringResource(LibraryR.string.playlists_select_all), onClick = onSelectAll)
+            LiquidIconButton(Icons.Rounded.Delete, stringResource(LibraryR.string.playlists_delete_confirm), onClick = onDelete)
         },
     )
 }
@@ -370,6 +419,8 @@ private fun EmptyTab() {
 private fun PlaylistsTab(
     playlists: List<Playlist>?,
     grid: Boolean,
+    selection: Set<PlaylistId>,
+    onToggle: (PlaylistId) -> Unit,
     onCreate: () -> Unit,
     onImport: () -> Unit,
     onImportLink: () -> Unit,
@@ -414,8 +465,21 @@ private fun PlaylistsTab(
         val items = listOf(liked) + playlists.map {
             GroupItem(it.id.value.toString(), it.name, playlistSubtitle(it), it.artwork.firstOrNull(), collage = it.artwork)
         }
-        GroupList(items = items, grid = grid) { key ->
-            if (key == LIKED_KEY) onOpenLiked() else key.toLongOrNull()?.let { onOpen(PlaylistId(it)) }
+        // Mantener presionada una lista empieza a elegir (para borrar varias sin entrar); "Me gusta" no se elige.
+        val selecting = selection.isNotEmpty()
+        GroupList(
+            items = items,
+            grid = grid,
+            selectedKeys = selection.mapTo(HashSet()) { it.value.toString() },
+            onLongClick = { key -> key.toLongOrNull()?.let { onToggle(PlaylistId(it)) } },
+        ) { key ->
+            val id = key.toLongOrNull()?.let(::PlaylistId)
+            when {
+                selecting && id != null -> onToggle(id)
+                selecting -> Unit
+                key == LIKED_KEY -> onOpenLiked()
+                id != null -> onOpen(id)
+            }
         }
     }
 }
@@ -533,7 +597,13 @@ private fun GroupArtwork(item: GroupItem, modifier: Modifier) {
 }
 
 @Composable
-private fun GroupList(items: List<GroupItem>?, grid: Boolean, onClick: (String) -> Unit) {
+private fun GroupList(
+    items: List<GroupItem>?,
+    grid: Boolean,
+    selectedKeys: Set<String> = emptySet(),
+    onLongClick: ((String) -> Unit)? = null,
+    onClick: (String) -> Unit,
+) {
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     when {
@@ -556,7 +626,14 @@ private fun GroupList(items: List<GroupItem>?, grid: Boolean, onClick: (String) 
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(items, key = { it.key }) { item ->
-                    MediaCard(item.title, item.subtitle, onClick = { onClick(item.key) }, width = null) {
+                    MediaCard(
+                        item.title,
+                        item.subtitle,
+                        onClick = { onClick(item.key) },
+                        width = null,
+                        onLongClick = onLongClick?.takeIf { item.key != LIKED_KEY }?.let { { it(item.key) } },
+                        selected = item.key in selectedKeys,
+                    ) {
                         GroupArtwork(item, it)
                     }
                 }
@@ -574,7 +651,13 @@ private fun GroupList(items: List<GroupItem>?, grid: Boolean, onClick: (String) 
                 ),
             ) {
                 items(items, key = { it.key }) { item ->
-                    CollectionRow(item.title, item.subtitle, onClick = { onClick(item.key) }) {
+                    CollectionRow(
+                        item.title,
+                        item.subtitle,
+                        onClick = { onClick(item.key) },
+                        onLongClick = onLongClick?.takeIf { item.key != LIKED_KEY }?.let { { it(item.key) } },
+                        selected = item.key in selectedKeys,
+                    ) {
                         GroupArtwork(item, it)
                     }
                 }

@@ -50,6 +50,11 @@ data class ResilienceConfig(
     val firstByteTimeout: Duration = 2.seconds,
     val failuresToOpenCircuit: Int = 3,
     val circuitCooldown: Duration = 15.minutes,
+    /**
+     * Si los fallos fueron de la red (tiempo agotado, sin conexión), el proveedor no está roto: con la red lenta de otro
+     * teléfono, 15 min de bloqueo dejaban sin sonar todas las canciones en línea. Se vuelve a probar pronto.
+     */
+    val networkCooldown: Duration = 30.seconds,
     val prefetchAhead: Int = 2,
     /** La URL se renueva si le queda menos que esto antes de caducar. */
     val renewBeforeExpiry: Duration = 5.minutes,

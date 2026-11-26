@@ -12,13 +12,17 @@ import dev.angel.sonora.core.domain.repository.ExportImportError
 import dev.angel.sonora.core.domain.repository.ExportImportState
 import dev.angel.sonora.core.domain.repository.ExportedSong
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.PlaylistChoice
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.ServiceExport
 import dev.angel.sonora.core.domain.repository.ServiceExportImporter
 import dev.angel.sonora.core.domain.repository.SongFinder
+import dev.angel.sonora.core.domain.repository.SongPreview
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import java.io.IOException
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -57,24 +61,71 @@ class DefaultServiceExportImporter @Inject constructor(
 
     private var job: Job? = null
 
+    /** Lo leído del archivo mientras la persona elige; se suelta al importar o al cancelar. */
+    @Volatile private var pending: ServiceExport? = null
+
+    /** Cada canción ya buscada (para ver el contenido y luego importar sin preguntar dos veces). null = no está. */
+    private val resolved = ConcurrentHashMap<String, Optional<RemoteTrack>>()
+
     override fun start(uri: String) {
         if (job?.isActive == true) return
         _state.value = ExportImportState.Reading
-        job = scope.launch { _state.value = import(uri) }
+        job = scope.launch { _state.value = read(uri) }
     }
 
     override fun reset() {
-        if (job?.isActive != true) _state.value = ExportImportState.Idle
+        if (job?.isActive == true) return
+        pending = null
+        resolved.clear()
+        _state.value = ExportImportState.Idle
     }
 
-    private suspend fun import(uri: String): ExportImportState = try {
+    override suspend fun preview(index: Int): List<SongPreview?> {
+        val export = pending ?: return emptyList()
+        val songs = export.playlists.getOrNull(index)?.songs.orEmpty().take(MAX_PREVIEW)
+        return songs.chunked(PARALLEL).flatMap { batch ->
+            coroutineScope { batch.map { song -> async { cached(song, export) } }.awaitAll() }
+        }.map { track -> track?.let { SongPreview(it.title, it.artist) } }
+    }
+
+    override fun confirm(playlists: Set<Int>, liked: Boolean) {
+        val export = pending ?: return
+        if (job?.isActive == true) return
+        val chosen = export.copy(
+            playlists = export.playlists.filterIndexed { index, _ -> index in playlists },
+            liked = if (liked) export.liked else emptyList(),
+        )
+        job = scope.launch {
+            _state.value = when {
+                chosen.isEmpty -> ExportImportState.Failed(ExportImportError.EMPTY)
+                !network.canStream.value -> ExportImportState.Failed(ExportImportError.OFFLINE)
+                else -> guarded { save(chosen) }
+            }
+            pending = null
+            resolved.clear()
+        }
+    }
+
+    private suspend fun read(uri: String): ExportImportState = guarded {
         val export = withContext(io) { read(Uri.parse(uri)) }
         when {
             export == null -> ExportImportState.Failed(ExportImportError.NOT_AN_EXPORT)
+
             export.isEmpty -> ExportImportState.Failed(ExportImportError.EMPTY)
-            !network.canStream.value -> ExportImportState.Failed(ExportImportError.OFFLINE)
-            else -> save(export)
+
+            else -> {
+                pending = export
+                resolved.clear()
+                val choices = export.playlists.mapIndexed { index, list ->
+                    PlaylistChoice(index, list.name, list.songs.size, list.suggested)
+                }
+                ExportImportState.Choosing(export.service, choices, export.liked.size)
+            }
         }
+    }
+
+    private suspend fun guarded(block: suspend () -> ExportImportState): ExportImportState = try {
+        block()
     } catch (e: CancellationException) {
         throw e
     } catch (
@@ -92,6 +143,15 @@ class DefaultServiceExportImporter @Inject constructor(
         return input.use { ServiceExportParser.read(it, name) }
     }
 
+    /** La canción buscada una sola vez: lo que ya se vio en el contenido no se vuelve a pedir al importar. */
+    private suspend fun cached(song: ExportedSong, export: ServiceExport): RemoteTrack? {
+        val k = key(song)
+        resolved[k]?.let { return it.orElse(null) }
+        val track = resolve(song, export)
+        resolved[k] = Optional.ofNullable(track)
+        return track
+    }
+
     private suspend fun save(export: ServiceExport): ExportImportState {
         val wanted = (export.playlists.flatMap { it.songs } + export.liked).distinctBy(::key).take(MAX_SONGS)
         val found = HashMap<String, RemoteTrack>()
@@ -100,7 +160,7 @@ class DefaultServiceExportImporter @Inject constructor(
         // De a poco y en paralelo: miles de canciones no deben tardar horas, pero tampoco saturar a YouTube.
         wanted.chunked(PARALLEL).forEach { batch ->
             coroutineScope {
-                batch.map { song -> async { song to resolve(song, export) } }.awaitAll()
+                batch.map { song -> async { song to cached(song, export) } }.awaitAll()
             }.forEach { (song, remote) -> remote?.let { found[key(song)] = it } }
             done += batch.size
             _state.value = ExportImportState.Matching(export.service, done, wanted.size)
@@ -186,6 +246,9 @@ class DefaultServiceExportImporter @Inject constructor(
         fun thumbnail(id: String) = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 
         const val MAX_SONGS = 5_000
+
+        /** Lo que se muestra al ver una lista antes de importarla. */
+        const val MAX_PREVIEW = 200
         const val PARALLEL = 4
         const val MAX_NAME = 100
     }

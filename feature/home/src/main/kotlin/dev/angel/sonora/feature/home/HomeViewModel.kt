@@ -24,8 +24,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
@@ -94,24 +96,62 @@ class HomeViewModel @Inject constructor(
      * reciente" y el recomendador se actualiza cada pocas escuchas). Al volver a Inicio (tras 5 s fuera) el flujo
      * se reinicia y todo se recalcula.
      */
-    val uiState: StateFlow<HomeUiState> = combine(sections, scanner.state, recommendations, mood) { state, scan, recs, mood ->
-        state.copy(scanning = scan is ScanState.Scanning, recommendations = recs, mood = mood)
-    }.scan(null as HomeUiState?) { previous, current ->
-        if (previous == null || previous.loading) {
-            current
+    private val refreshes = MutableStateFlow(0)
+    private val _refreshing = MutableStateFlow(false)
+
+    /** Mientras se recalculan las recomendaciones al deslizar hacia abajo en Inicio. */
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    val uiState: StateFlow<HomeUiState> = combine(sections, scanner.state, recommendations, mood, refreshes) {
+            state,
+            scan,
+            recs,
+            mood,
+            round,
+        ->
+        round to state.copy(scanning = scan is ScanState.Scanning, recommendations = recs, mood = mood)
+    }.scan(null as Pair<Int, HomeUiState>?) { previousPair, currentPair ->
+        val (round, current) = currentPair
+        // Al deslizar para actualizar (otra vuelta) sí se acepta el orden nuevo.
+        if (previousPair == null || previousPair.second.loading || previousPair.first != round) {
+            currentPair
         } else {
-            current.copy(
+            val previous = previousPair.second
+            round to current.copy(
                 quickPicks = stableOrder(previous.quickPicks, current.quickPicks),
                 listenAgain = stableOrder(previous.listenAgain, current.listenAgain),
                 recommendations = stableRecommendations(previous.recommendations, current.recommendations),
             )
         }
     }.filterNotNull()
+        .map { it.second }
         .onEach { prefetchFirst(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
     fun rescan() {
         viewModelScope.launch { scanner.scan() }
+    }
+
+    /** Deslizar hacia abajo en Inicio: recomendaciones nuevas (y lo de "Selección rápida" se reordena). */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            try {
+                recommender.refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                // Sin red o el recomendador falló: queda lo que ya se veía.
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+            ) {
+                Unit
+            } finally {
+                prefetched.clear()
+                refreshes.value++
+                _refreshing.value = false
+            }
+        }
     }
 
     /** Tocar el mismo estado de ánimo otra vez lo quita. */

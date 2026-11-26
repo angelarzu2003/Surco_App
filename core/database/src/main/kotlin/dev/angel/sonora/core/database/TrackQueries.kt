@@ -18,6 +18,9 @@ object TrackQueries {
      */
     const val IN_LIBRARY = "(t.source = 'local' OR t.id IN (SELECT trackId FROM downloads WHERE state = 'DONE'))"
 
+    /** Canción que se escuchó al menos una vez (también en línea). Requiere el alias `t`. */
+    const val HEARD = "EXISTS(SELECT 1 FROM play_events e WHERE e.trackId = t.id)"
+
     /** Formatos sin pérdida (mismos que AudioCodec.isLossless en el dominio). */
     const val LOSSLESS = "(t.mimeType LIKE '%flac%' OR t.mimeType LIKE '%alac%' OR t.mimeType LIKE '%wav%' OR t.mimeType LIKE '%pcm%')"
 
@@ -29,7 +32,10 @@ object TrackQueries {
         LIKED("f.type = 'LIKE'"),
         HI_RES("$LOSSLESS AND (t.bitDepth >= 24 OR t.sampleRateHz > 48000) AND $IN_LIBRARY"),
         ALBUM("t.albumId = ? AND $IN_LIBRARY"),
-        ARTIST("t.artist = ? AND $IN_LIBRARY"),
+
+        // Del artista también lo que se escuchó en línea: "Acceso rápido" lo propone por lo escuchado (casi todo en
+        // línea) y su página salía con 0 canciones.
+        ARTIST("t.artist = ? AND ($IN_LIBRARY OR $HEARD)"),
         GENRE("t.genre = ? AND $IN_LIBRARY"),
         FOLDER("t.folder = ? AND $IN_LIBRARY"),
     }

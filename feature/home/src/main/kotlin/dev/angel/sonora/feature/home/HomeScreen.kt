@@ -31,6 +31,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -87,8 +90,11 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     HomeScreen(
         state = state,
+        refreshing = refreshing,
+        onRefresh = viewModel::refresh,
         onOpenSearch = onOpenSearch,
         onOpenSettings = onOpenSettings,
         onOpenPlaylist = onOpenPlaylist,
@@ -114,6 +120,8 @@ fun HomeScreen(
     onOpenRecap: () -> Unit = {},
     onOpenVideos: () -> Unit = {},
     onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
 ) {
     val videos = LocalVideosEnabled.current
     val pendingUpdate = LocalPendingUpdate.current
@@ -157,15 +165,32 @@ fun HomeScreen(
                 },
             )
 
-            else -> HomeContent(
-                state,
-                onOpenPlaylist,
-                onSelectMood,
-                onOpenOnboarding,
-                onOpenRecap,
-                onOpenQuickAccess,
-                topPadding = padding.calculateTopPadding(),
-            )
+            // Deslizar hacia abajo: recomendaciones nuevas. El indicador baja bajo la barra (el contenido pasa por detrás).
+            else -> {
+                val pull = rememberPullToRefreshState()
+                PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = onRefresh,
+                    state = pull,
+                    indicator = {
+                        PullToRefreshDefaults.Indicator(
+                            state = pull,
+                            isRefreshing = refreshing,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
+                        )
+                    },
+                ) {
+                    HomeContent(
+                        state,
+                        onOpenPlaylist,
+                        onSelectMood,
+                        onOpenOnboarding,
+                        onOpenRecap,
+                        onOpenQuickAccess,
+                        topPadding = padding.calculateTopPadding(),
+                    )
+                }
+            }
         }
     }
 }

@@ -51,6 +51,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +61,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -85,6 +88,7 @@ import dev.angel.sonora.core.ui.component.PlaylistDialog
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SkeletonCollection
+import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -325,7 +329,13 @@ private fun ReorderableEntries(
         if (index >= 0) onMove(entryId, index)
     }
 
-    Box(modifier.fillMaxSize()) {
+    var listTop by remember { mutableFloatStateOf(0f) }
+    // La fila que se arrastra no pasa por encima de la portada ni del título (ni, sin ellos a la vista, de la lista).
+    val minTop = {
+        val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "header" }
+        listTop + (header?.let { it.offset + it.size } ?: 0).coerceAtLeast(0)
+    }
+    Box(modifier.fillMaxSize().onGloballyPositioned { listTop = it.positionInRoot().y }) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
@@ -346,84 +356,86 @@ private fun ReorderableEntries(
             }
             itemsIndexed(items, key = { _, entry -> entry.entryId }) { index, entry ->
                 ReorderableItem(reorderState, key = entry.entryId) { isDragging ->
-                    val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
-                    val dismissState = rememberSwipeToDismissBoxState()
-                    LaunchedEffect(dismissState.currentValue) {
-                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            // Primero se pide quitarla (no suspende); luego se devuelve la fila a su lugar.
-                            // La lista guarda el estado de cada fila por su clave: si quedara "deslizada",
-                            // al deshacer la fila volvería con ese estado y se quitaría otra vez.
-                            // (Al revés no funciona: devolverla reinicia este efecto y cancela la quita.)
-                            onRemove(entry)
-                            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                    StayBelowWhileDragging(isDragging, minTop) {
+                        val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
+                        val dismissState = rememberSwipeToDismissBoxState()
+                        LaunchedEffect(dismissState.currentValue) {
+                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                // Primero se pide quitarla (no suspende); luego se devuelve la fila a su lugar.
+                                // La lista guarda el estado de cada fila por su clave: si quedara "deslizada",
+                                // al deshacer la fila volvería con ese estado y se quitaría otra vez.
+                                // (Al revés no funciona: devolverla reinicia este efecto y cancela la quita.)
+                                onRemove(entry)
+                                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                            }
                         }
-                    }
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = false,
-                        // Solo mientras se desliza: en reposo la fila es transparente y deja ver el fondo de vidrio.
-                        backgroundContent = {
-                            if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) DismissBackground()
-                        },
-                    ) {
-                        Surface(
-                            shadowElevation = elevation,
-                            // Al arrastrar se levanta con fondo propio; en reposo es transparente.
-                            color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            // Solo mientras se desliza: en reposo la fila es transparente y deja ver el fondo de vidrio.
+                            backgroundContent = {
+                                if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) DismissBackground()
+                            },
                         ) {
-                            // Menú ⋮: también para mover la canción (así se cambia el orden con el arrastre bloqueado).
-                            val openMenu = {
-                                actions.openMenu(
-                                    entry.track,
-                                    moves.forPosition(index, items.lastIndex) { onMove(entry.entryId, it) } +
-                                        MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(entry) },
+                            Surface(
+                                shadowElevation = elevation,
+                                // Al arrastrar se levanta con fondo propio; en reposo es transparente.
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                            ) {
+                                // Menú ⋮: también para mover la canción (así se cambia el orden con el arrastre bloqueado).
+                                val openMenu = {
+                                    actions.openMenu(
+                                        entry.track,
+                                        moves.forPosition(index, items.lastIndex) { onMove(entry.entryId, it) } +
+                                            MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { onRemove(entry) },
+                                    )
+                                }
+                                TrackRow(
+                                    track = entry.track,
+                                    onClick = { onPlay(index) },
+                                    onMoreClick = openMenu,
+                                    // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
+                                    onLongClick = if (locked) openMenu else null,
+                                    modifier = Modifier
+                                        .longPressDraggableHandle(
+                                            enabled = !locked,
+                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStopped = { commit(entry.entryId) },
+                                        )
+                                        .semantics {
+                                            // Alternativa accesible al arrastre (TalkBack).
+                                            customActions = listOfNotNull(
+                                                CustomAccessibilityAction(moveUpLabel) {
+                                                    onMove(entry.entryId, index - 1)
+                                                    true
+                                                }.takeIf { index > 0 },
+                                                CustomAccessibilityAction(moveDownLabel) {
+                                                    onMove(entry.entryId, index + 1)
+                                                    true
+                                                }.takeIf { index < items.lastIndex },
+                                                CustomAccessibilityAction(removeLabel) {
+                                                    onRemove(entry)
+                                                    true
+                                                },
+                                            )
+                                        },
+                                    trailing = if (locked) {
+                                        null
+                                    } else {
+                                        {
+                                            IconButton(
+                                                onClick = {},
+                                                modifier = Modifier.draggableHandle(
+                                                    onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                                    onDragStopped = { commit(entry.entryId) },
+                                                ),
+                                            ) {
+                                                Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                                            }
+                                        }
+                                    },
                                 )
                             }
-                            TrackRow(
-                                track = entry.track,
-                                onClick = { onPlay(index) },
-                                onMoreClick = openMenu,
-                                // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
-                                onLongClick = if (locked) openMenu else null,
-                                modifier = Modifier
-                                    .longPressDraggableHandle(
-                                        enabled = !locked,
-                                        onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                        onDragStopped = { commit(entry.entryId) },
-                                    )
-                                    .semantics {
-                                        // Alternativa accesible al arrastre (TalkBack).
-                                        customActions = listOfNotNull(
-                                            CustomAccessibilityAction(moveUpLabel) {
-                                                onMove(entry.entryId, index - 1)
-                                                true
-                                            }.takeIf { index > 0 },
-                                            CustomAccessibilityAction(moveDownLabel) {
-                                                onMove(entry.entryId, index + 1)
-                                                true
-                                            }.takeIf { index < items.lastIndex },
-                                            CustomAccessibilityAction(removeLabel) {
-                                                onRemove(entry)
-                                                true
-                                            },
-                                        )
-                                    },
-                                trailing = if (locked) {
-                                    null
-                                } else {
-                                    {
-                                        IconButton(
-                                            onClick = {},
-                                            modifier = Modifier.draggableHandle(
-                                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                                onDragStopped = { commit(entry.entryId) },
-                                            ),
-                                        ) {
-                                            Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
-                                        }
-                                    }
-                                },
-                            )
                         }
                     }
                 }
@@ -480,14 +492,26 @@ private fun PlaylistHeader(playlist: Playlist, entries: List<PlaylistEntry>, onP
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(onClick = onPlay, enabled = entries.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrimaryButton(onClick = onPlay, modifier = Modifier.weight(1f), enabled = entries.isNotEmpty()) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Text(stringResource(R.string.action_play), modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.action_play),
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            SecondaryButton(onClick = onShuffle, enabled = entries.isNotEmpty()) {
+            SecondaryButton(onClick = onShuffle, modifier = Modifier.weight(1f), enabled = entries.isNotEmpty()) {
                 Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                Text(stringResource(R.string.action_shuffle), modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.action_shuffle),
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

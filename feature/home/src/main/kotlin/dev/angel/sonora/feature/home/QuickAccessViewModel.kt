@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -111,8 +109,8 @@ class QuickAccessViewModel @Inject constructor(
 }
 
 /**
- * Como en YouTube Music: páginas de 3×3 portadas con el nombre debajo que se deslizan a la derecha, con puntos de
- * página. Mantener presionado fija o quita.
+ * Una sola cuadrícula de hasta 3×3 portadas con el nombre debajo, sin deslizar a los lados (antes eran páginas y la
+ * última quedaba con huecos). Solo filas completas: con 7 se ven 6. Mantener presionado fija o quita.
  */
 @Composable
 internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: QuickAccessViewModel = hiltViewModel()) {
@@ -127,30 +125,29 @@ internal fun QuickAccessSection(onOpen: (QuickAccessTarget) -> Unit, viewModel: 
             onOpen(item.target)
         }
     }
-    if (list.isEmpty()) return
-    val pages = list.chunked(PER_PAGE)
-    val pager = rememberPagerState { pages.size }
+    val shown = visibleCells(list)
+    if (shown.isEmpty()) return
     Column {
         SectionHeader(stringResource(HomeR.string.home_quick_access))
-        HorizontalPager(
-            state = pager,
-            contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
-            pageSpacing = Dimens.ItemSpacing,
-        ) { page ->
-            Column(verticalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
-                pages[page].chunked(COLUMNS).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
-                        row.forEach { item ->
-                            QuickAccessCell(item, open, viewModel::setPinned, Modifier.weight(1f))
-                        }
-                        // La última fila incompleta conserva el tamaño de las celdas.
-                        repeat(COLUMNS - row.size) { Box(Modifier.weight(1f)) }
-                    }
+        Column(
+            Modifier.padding(horizontal = Dimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
+        ) {
+            shown.chunked(COLUMNS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
+                    row.forEach { item -> QuickAccessCell(item, open, viewModel::setPinned, Modifier.weight(1f)) }
+                    // Con menos de 3 (pocas en total) las celdas conservan su tamaño.
+                    repeat(COLUMNS - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
-        if (pages.size > 1) PageDots(pages.size, pager.currentPage)
     }
+}
+
+/** Hasta [MAX_CELLS] y solo filas completas; si hay menos de una fila, las que haya. */
+internal fun <T> visibleCells(items: List<T>): List<T> {
+    val capped = items.take(MAX_CELLS)
+    return if (capped.size < COLUMNS) capped else capped.take(capped.size / COLUMNS * COLUMNS)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -239,20 +236,8 @@ private fun placeholderFor(target: QuickAccessTarget) = when (target) {
     else -> Icons.AutoMirrored.Rounded.QueueMusic
 }
 
-@Composable
-private fun PageDots(count: Int, current: Int) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        repeat(count) { index ->
-            val color = if (index == current) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outlineVariant
-            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        }
-    }
-}
-
-private const val PER_PAGE = 9
+/** 3 filas de 3. */
+private const val MAX_CELLS = 9
 private const val COLUMNS = 3
 private const val PIN_BACKGROUND_ALPHA = 0.8f
 private val CELL_SPACING = 12.dp

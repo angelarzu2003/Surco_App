@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.playback
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import dev.angel.sonora.core.domain.model.ArtworkUrls
 import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.QueueItem
 import dev.angel.sonora.core.domain.model.Track
@@ -63,7 +64,8 @@ internal fun Track.toMediaItem(mediaId: String = MediaIds.queueInstance(id)): Me
                 .setTitle(title)
                 .setArtist(artist.ifEmpty { null })
                 .setAlbumTitle(album.ifEmpty { null })
-                .setArtworkUri(artworkUri?.toUri())
+                // Notificación, pantalla de bloqueo y widget: la portada en HD (no pueden probar varias).
+                .setArtworkUri(ArtworkUrls.best(artworkUri)?.toUri())
                 .setDurationMs(durationMs)
                 .setIsBrowsable(false)
                 .setIsPlayable(true)

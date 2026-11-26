@@ -86,6 +86,12 @@ class StreamChain @Inject constructor(
     /** Planes que ya respondieron en este proceso; los demás tienen el margen de arranque en frío. */
     private val warm: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
 
+    /**
+     * Planes cuyo último intento se pasó de tiempo (red lenta): el siguiente tiene el margen largo en vez de 3 s, si no,
+     * con la red lenta ninguna canción alcanzaba a resolverse.
+     */
+    private val slow: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
+
     /** Planes que ya se intentaron preparar en este proceso: se hace una sola vez, salga bien o mal. */
     private val prepared: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
 
@@ -323,17 +329,19 @@ class StreamChain @Inject constructor(
         val started = clock.nowMs()
         val timeout = when {
             background -> config.backgroundResolveTimeout
-            provider !in warm -> config.coldStartTimeout
+            provider !in warm || provider in slow -> config.coldStartTimeout
             else -> config.resolveTimeout
         }
         return try {
             withTimeout(timeout) { block() }.also { result ->
                 warm += provider
+                slow -= provider
                 val quality = (result as? List<*>)?.firstOrNull()?.let { (it as? StreamCandidate)?.quality }
                 health.recordSuccess(provider, clock.nowMs() - started, quality)
             }
         } catch (_: TimeoutCancellationException) {
-            health.recordFailure(provider, clock.nowMs() - started, TIMEOUT)
+            slow += provider
+            health.recordFailure(provider, clock.nowMs() - started, TIMEOUT, network = true)
             null
         } catch (e: CancellationException) {
             throw e
@@ -341,7 +349,8 @@ class StreamChain @Inject constructor(
             // Cualquier error del proveedor (red, formato, cambios de YouTube) solo lo descarta en este intento.
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            health.recordFailure(provider, clock.nowMs() - started, describe(e))
+            if (e is java.io.InterruptedIOException) slow += provider
+            health.recordFailure(provider, clock.nowMs() - started, describe(e), network = isNetwork(e))
             null
         }
     }
@@ -389,6 +398,10 @@ class StreamChain @Inject constructor(
 
         /** Cuánto se evita, para una canción, el plan cuyo audio no se pudo reproducir. */
         val PLAYBACK_FAILURE_MEMORY = 30.minutes
+
+        /** Errores de la conexión, no del proveedor: no merecen el bloqueo largo. */
+        fun isNetwork(e: Exception): Boolean =
+            e is java.io.InterruptedIOException || e is java.net.UnknownHostException || e is java.net.SocketException
 
         fun describe(e: Exception): String = when (e) {
             is HttpStatusException -> "HTTP ${e.code}"

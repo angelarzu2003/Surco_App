@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +79,7 @@ import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonCollection
+import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.formatDuration
@@ -139,7 +143,13 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
         }
         val locked = LocalReorderLocked.current
         val moves = moveActions()
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        var listTop by remember { mutableFloatStateOf(0f) }
+        // La fila que se arrastra no pasa por encima de la portada ni del título (ni, sin ellos a la vista, de la lista).
+        val minTop = {
+            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "header" }
+            listTop + (header?.let { it.offset + it.size } ?: 0).coerceAtLeast(0)
+        }
+        Box(Modifier.fillMaxSize().padding(padding).onGloballyPositioned { listTop = it.positionInRoot().y }) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
@@ -202,41 +212,43 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
                     }
                     // "Me gusta": mantener pulsada la fila (o arrastrar el asa) la sube o la baja.
                     ReorderableItem(reorderState, key = track.id.value) { isDragging ->
-                        val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
-                        Surface(
-                            shadowElevation = elevation,
-                            color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-                        ) {
-                            val openMenu = {
-                                actions.openMenu(track, moves.forPosition(index, items.lastIndex) { viewModel.moveLiked(track, it) })
-                            }
-                            TrackRow(
-                                track = track,
-                                onClick = { actions.play(items, index) },
-                                onMoreClick = openMenu,
-                                // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
-                                onLongClick = if (locked) openMenu else null,
-                                modifier = Modifier.longPressDraggableHandle(
-                                    enabled = !locked,
-                                    onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                    onDragStopped = { commit(track) },
-                                ),
-                                trailing = if (locked) {
-                                    null
-                                } else {
-                                    {
-                                        IconButton(
-                                            onClick = {},
-                                            modifier = Modifier.draggableHandle(
-                                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                                onDragStopped = { commit(track) },
-                                            ),
-                                        ) {
-                                            Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                        StayBelowWhileDragging(isDragging, minTop) {
+                            val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
+                            Surface(
+                                shadowElevation = elevation,
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                            ) {
+                                val openMenu = {
+                                    actions.openMenu(track, moves.forPosition(index, items.lastIndex) { viewModel.moveLiked(track, it) })
+                                }
+                                TrackRow(
+                                    track = track,
+                                    onClick = { actions.play(items, index) },
+                                    onMoreClick = openMenu,
+                                    // Con el orden bloqueado, mantenerla pulsada abre su menú en lugar de arrastrarla.
+                                    onLongClick = if (locked) openMenu else null,
+                                    modifier = Modifier.longPressDraggableHandle(
+                                        enabled = !locked,
+                                        onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                        onDragStopped = { commit(track) },
+                                    ),
+                                    trailing = if (locked) {
+                                        null
+                                    } else {
+                                        {
+                                            IconButton(
+                                                onClick = {},
+                                                modifier = Modifier.draggableHandle(
+                                                    onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                                    onDragStopped = { commit(track) },
+                                                ),
+                                            ) {
+                                                Icon(Icons.Rounded.DragHandle, stringResource(R.string.action_drag_handle))
+                                            }
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -282,14 +294,26 @@ private fun Header(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(onClick = onPlay, enabled = enabled) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrimaryButton(onClick = onPlay, modifier = Modifier.weight(1f), enabled = enabled) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Text(stringResource(R.string.action_play), modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.action_play),
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            SecondaryButton(onClick = onShuffle, enabled = enabled) {
+            SecondaryButton(onClick = onShuffle, modifier = Modifier.weight(1f), enabled = enabled) {
                 Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                Text(stringResource(R.string.action_shuffle), modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    stringResource(R.string.action_shuffle),
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

@@ -14,6 +14,7 @@ import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.PlaylistImportResult
+import dev.angel.sonora.core.domain.model.PlaylistSnapshot
 import dev.angel.sonora.core.domain.model.ScanProgress
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -25,6 +26,7 @@ import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +105,7 @@ class LibraryViewModel @Inject constructor(
     fun selectTab(tab: LibraryTab) {
         savedState[KEY_TAB] = tab
         clearSelection()
+        playlistPicker.clear()
     }
 
     fun setSort(sort: TrackSort) {
@@ -122,6 +125,9 @@ class LibraryViewModel @Inject constructor(
     fun clearSelection() {
         _selection.value = emptySet()
     }
+
+    /** Elegir listas en la pestaña Listas para borrarlas (mantener presionada una para empezar). */
+    val playlistPicker = PlaylistPicker(playlistRepository, { playlists.value.orEmpty() }, viewModelScope)
 
     fun createPlaylist(name: String, description: String, onCreated: (PlaylistId) -> Unit) {
         if (name.isBlank()) return
@@ -146,5 +152,36 @@ class LibraryViewModel @Inject constructor(
         const val KEY_GRID = "grid"
         const val KEY_HI_RES = "hiRes"
         const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
+/** Listas elegidas en Biblioteca → Listas: se pueden borrar varias de una vez (las canciones siguen en la biblioteca). */
+class PlaylistPicker(
+    private val repository: PlaylistRepository,
+    private val all: () -> List<Playlist>,
+    private val scope: CoroutineScope,
+) {
+    private val _selection = MutableStateFlow<Set<PlaylistId>>(emptySet())
+    val selection: StateFlow<Set<PlaylistId>> = _selection.asStateFlow()
+
+    fun toggle(id: PlaylistId) = _selection.update { if (id in it) it - id else it + id }
+
+    fun selectAll() {
+        _selection.value = all().mapTo(HashSet()) { it.id }
+    }
+
+    fun clear() {
+        _selection.value = emptySet()
+    }
+
+    /** Borra las elegidas y devuelve lo necesario para deshacer. */
+    suspend fun deleteSelected(): List<PlaylistSnapshot> {
+        val ids = _selection.value
+        _selection.value = emptySet()
+        return ids.mapNotNull { repository.delete(it) }
+    }
+
+    fun restore(snapshots: List<PlaylistSnapshot>) {
+        scope.launch { snapshots.forEach { repository.restore(it) } }
     }
 }

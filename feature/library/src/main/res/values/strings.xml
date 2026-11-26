@@ -24,4 +24,18 @@
         <item quantity="many">%d subcarpetas</item>
         <item quantity="other">%d subcarpetas</item>
     </plurals>
+    <string name="playlists_select_all">Elegir todas</string>
+    <string name="playlists_delete_confirm">Borrar</string>
+    <string name="playlists_delete_text">Las canciones siguen en tu biblioteca. Puedes deshacerlo justo después.</string>
+    <string name="playlists_undo">Deshacer</string>
+    <plurals name="playlists_delete_title">
+        <item quantity="one">¿Borrar %d lista?</item>
+        <item quantity="many">¿Borrar %d listas?</item>
+        <item quantity="other">¿Borrar %d listas?</item>
+    </plurals>
+    <plurals name="playlists_deleted">
+        <item quantity="one">%d lista borrada</item>
+        <item quantity="many">%d listas borradas</item>
+        <item quantity="other">%d listas borradas</item>
+    </plurals>
 </resources>
