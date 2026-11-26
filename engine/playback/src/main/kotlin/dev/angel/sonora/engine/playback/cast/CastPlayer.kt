@@ -252,7 +252,7 @@ internal class CastPlayer(
                     // Algunos aparatos no aceptan otra canción mientras suena la anterior.
                     quietly { renderer.stop() }
                     retryOnce { renderer.setUri(url, metadata) }
-                    if (play) retryOnce { renderer.play() }
+                    if (play) startWhenLoaded()
                     if (from > MIN_RESUME_MS) seekWhenReady(from)
                 }
                 if (prepared?.second === ready) prepared = null
@@ -302,6 +302,29 @@ internal class CastPlayer(
         prepared = next.mediaId to scope.async(Dispatchers.IO) { publish(next, true) }
     }
 
+    /**
+     * La Xbox (app Media Player, "playtoreceiversource") abre la canción unos instantes después de SetAVTransportURI, y
+     * un Play que llega antes se pierde: se quedaba en 0:00 con la duración puesta y el botón de reproducir. Se espera
+     * a que salga de TRANSITIONING y se insiste con Play hasta que de verdad suene (unos 9 s como mucho).
+     */
+    private suspend fun startWhenLoaded() {
+        retryOnce { renderer.play() }
+        repeat(START_CHECKS) {
+            delay(START_CHECK_MS)
+            if (!wantPlay) return
+            val transport = try {
+                renderer.transportState()
+            } catch (_: IOException) {
+                return@repeat
+            }
+            when (transport) {
+                "PLAYING" -> return
+                "TRANSITIONING" -> Unit
+                else -> quietly { renderer.play() }
+            }
+        }
+    }
+
     private suspend fun seekWhenReady(positionMs: Long) {
         repeat(SEEK_WAIT_STEPS) {
             if (renderer.transportState() == "PLAYING" || renderer.transportState() == "PAUSED_PLAYBACK") {
@@ -345,13 +368,7 @@ internal class CastPlayer(
                 update(position)
             }
 
-            "PAUSED_PLAYBACK" -> {
-                loading = false
-                remotePlaying = false
-                // Se pausó desde el control de la Xbox.
-                if (settled) wantPlay = false
-                update(position)
-            }
+            "PAUSED_PLAYBACK" -> onRemotePaused(settled, position)
 
             "TRANSITIONING" -> loading = true
 
@@ -364,6 +381,18 @@ internal class CastPlayer(
                 }
             }
         }
+    }
+
+    /**
+     * En pausa en el aparato. Si ya había sonado, se pausó desde el control de la Xbox; si nunca sonó, es que se cargó en
+     * pausa (Media Player de la Xbox) y se le vuelve a dar Play.
+     */
+    private fun onRemotePaused(settled: Boolean, position: DlnaRenderer.Position) {
+        loading = false
+        remotePlaying = false
+        if (settled && sawPlaying) wantPlay = false
+        if (!sawPlaying && wantPlay && settled) scope.launch(Dispatchers.IO) { quietly { renderer.play() } }
+        update(position)
     }
 
     /** Sin respuesta: se muestra cargando y se espera a que la Wi-Fi vuelva; solo tras ~20 s se da por perdido. */
@@ -441,6 +470,10 @@ internal class CastPlayer(
         // Margen para "terminó": entre dos consultas la canción avanza ~1 s (más si la red va lenta).
         const val END_MARGIN_MS = 8_000L
         const val SEEK_WAIT_STEPS = 15
+
+        /** Revisiones tras mandar la canción hasta que suene, y cada cuánto. */
+        const val START_CHECKS = 12
+        const val START_CHECK_MS = 750L
         const val MAX_FAILURES_IN_ROW = 3
 
         /** ~20 s sin respuesta (la Wi-Fi se cayó, la Xbox se apagó) antes de volver al teléfono. */

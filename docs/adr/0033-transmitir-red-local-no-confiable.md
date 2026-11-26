@@ -46,3 +46,31 @@ la canción desde un servidor dentro del teléfono. Una revisión de seguridad
   escucha, direcciones de confianza, `controlURL` hacia otro host y XML hostil (menos de 1 s con 256 KB).
 - **Pendiente:** la verificación manual con la Xbox o TV del dueño (buscar, conectar a la última usada, transmitir
   canción local, descargada y en línea, adelantar, cambiar de canción y 5 minutos con la pantalla apagada).
+
+## Notas de la prueba con la Xbox del dueño (26/11/2026, Surco Exp 2.0.29)
+
+Lo que reportó el dueño, con foto de la TV:
+- La Xbox **sí aparece** en la búsqueda y **sí recibe** la canción: se abre la app **Media Player** de la Xbox (en las
+  consolas actuales, Play To lo recibe esa app, no la vieja "Películas y TV"). La fuente aparece como
+  `playtoreceiversource:`.
+- Detecta la **duración** (4:00) pero se queda en **0:00 con el botón de reproducir**, como en pausa. No suena.
+- En otro intento, la Xbox mostró un aviso de que no se puede usar esa fuente de Play To y que se use otra configuración
+  de "source service" admitida (texto exacto pendiente).
+- El título de la canción no se ve: en vez del nombre sale `playtoreceiversource:` y no hay portada.
+
+Causa probable y cambio (2.0.30):
+- Surco mandaba `SetAVTransportURI` y enseguida `Play`. Media Player abre la canción unos instantes después, y un Play
+  que llega antes se pierde. Ahora `CastPlayer.startWhenLoaded` espera a que deje `TRANSITIONING` e insiste con Play
+  cada 0,75 s, durante unos 9 s como mucho, hasta que reporte `PLAYING`. Un `PAUSED_PLAYBACK` antes de haber sonado ya
+  no se toma como "el usuario pausó", sino como "se cargó en pausa": se le vuelve a dar Play.
+- El DIDL lleva ahora `duration` en el `res`.
+- El título que no aparece no se resolvió. Media Player parece no leer el DIDL, o leer las etiquetas del archivo: el
+  M4A de YouTube no trae etiquetas. Queda pendiente.
+
+Alternativa si Play To sigue fallando (investigado, sin documentación oficial de Microsoft):
+- Las guías actuales dicen que las Xbox reciben DLNA con la app **Media Player** (o VLC para Xbox) de la Microsoft
+  Store. Pero el camino que más se usa es el inverso: el teléfono funciona como **servidor de medios** (DLNA DMS) y,
+  en la Xbox, Media Player lo ve en su lista de servidores y reproduce desde ahí.
+- Plan: "Compartir con la Xbox" en Surco, un servidor DLNA con carpetas "Sonando ahora", "Me gusta", "Descargadas" y
+  "Listas". Se navega desde la Xbox y el control queda en el control de la Xbox, no en el teléfono. Solo se hace si la
+  2.0.30 sigue sin sonar.

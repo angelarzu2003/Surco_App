@@ -238,28 +238,37 @@ private fun Results(
         state = listState,
         contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
     ) {
-        if (local && show(SearchFilter.SONGS) && results.tracks.isNotEmpty()) {
-            item(key = "h_songs") { SectionHeader(stringResource(R.string.library_songs)) }
-            itemsIndexed(results.tracks.take(limit), key = { _, t -> "t${t.id.value}" }) { index, track ->
-                TrackRow(
-                    track = track,
-                    onClick = {
-                        onUsed()
-                        actions.play(results.tracks, index)
-                    },
-                    onMoreClick = { actions.openMenu(track) },
-                )
+        // Como una búsqueda normal: primero las canciones de internet, luego las tuyas que no salieron ahí, y después
+        // álbumes, artistas y listas. Tocar una canción arma un mix a partir de ella (no sigue con los demás resultados).
+        val shownOnline = if (withOnline(SearchFilter.SONGS)) {
+            onlineResults(online, actions, onUsed, onRetryOnline, if (filter == SearchFilter.ALL) SONGS_PREVIEW else Int.MAX_VALUE)
+        } else {
+            if (online.loading && (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS)) {
+                item(key = "online_loading") { DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } } }
+            }
+            emptySet()
+        }
+        if (local && show(SearchFilter.SONGS)) {
+            val mine = results.tracks.filterNot { sameSongKey(it.title, it.artist) in shownOnline }.take(limit)
+            if (mine.isNotEmpty()) {
+                item(key = "h_songs") {
+                    SectionHeader(stringResource(if (shownOnline.isEmpty()) R.string.library_songs else SearchR.string.search_in_library))
+                }
+                items(mine, key = { "t${it.id.value}" }) { track ->
+                    TrackRow(
+                        track = track,
+                        onClick = {
+                            onUsed()
+                            actions.playAsRadio(track)
+                        },
+                        onMoreClick = { actions.openMenu(track) },
+                    )
+                }
             }
         }
         albums(localAlbums, online.albumsIf(withOnline(SearchFilter.ALBUMS), limit), open)
         artists(localArtists, online.artistsIf(withOnline(SearchFilter.ARTISTS), limit), open)
         if (local && show(SearchFilter.PLAYLISTS)) playlists(results, limit, actions, open)
-        if (withOnline(SearchFilter.SONGS)) {
-            val shownLocal = if (local && show(SearchFilter.SONGS)) results.tracks.take(limit) else emptyList()
-            onlineResults(online, actions, onUsed, onRetryOnline, shownLocal)
-        } else if (online.loading && (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS)) {
-            item(key = "online_loading") { DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } } }
-        }
     }
 }
 
@@ -358,29 +367,26 @@ private fun PlaylistResult(playlist: Playlist, open: OpenActions) {
 private val NESTED_INDENT = 24.dp
 
 /**
- * Las canciones de internet, todas juntas y sin decir de qué catálogo vienen (antes, una sección "YouTube", otra
- * "Audius"…): a quien busca solo le importa lo que buscó. "Más canciones" si arriba ya están las del teléfono, y sin
- * repetir las que ya se ven ahí (sin la etiqueta de la fuente, la misma canción dos veces parecía un error).
+ * Las canciones de internet, arriba de todo, todas juntas y sin decir de qué catálogo vienen (antes, una sección
+ * "YouTube", otra "Audius"…): a quien busca solo le importa lo que buscó. Tocar una suena ya y detrás llega su mix
+ * (parecidas), no el resto de los resultados. Devuelve las que se ven, para no repetirlas en "En tu biblioteca".
  */
 private fun LazyListScope.onlineResults(
     online: OnlineState,
     actions: TrackActions,
     onUsed: () -> Unit,
     onRetry: () -> Unit,
-    shownLocal: List<Track>,
-) {
-    val seen = shownLocal.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
-    val tracks = online.results.bySource.values.flatten().filterNot { sameSongKey(it.title, it.artist) in seen }
+    limit: Int,
+): Set<String> {
+    val tracks = online.results.bySource.values.flatten().distinctBy { sameSongKey(it.title, it.artist) }.take(limit)
     if (tracks.isNotEmpty()) {
-        item(key = "h_online") {
-            SectionHeader(stringResource(if (shownLocal.isNotEmpty()) SearchR.string.search_more_songs else R.string.library_songs))
-        }
-        itemsIndexed(tracks, key = { _, t -> "o_${t.source.key}_${t.sourceId}" }) { index, track ->
+        item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
+        items(tracks, key = { t -> "o_${t.source.key}_${t.sourceId}" }) { track ->
             RemoteTrackRow(
                 track = track,
                 onClick = {
                     onUsed()
-                    actions.playRemote(tracks, index)
+                    actions.playRemoteAsRadio(track)
                 },
                 onMoreClick = { actions.openRemoteMenu(track) },
             )
@@ -397,6 +403,7 @@ private fun LazyListScope.onlineResults(
             OnlineNote(stringResource(SearchR.string.search_online_failed), onRetry)
         }
     }
+    return tracks.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
 }
 
 private const val ONLINE_SKELETON_ROWS = 3
@@ -425,3 +432,6 @@ private fun OnlineNote(text: String, onRetry: () -> Unit) {
 }
 
 private const val PREVIEW_PER_SECTION = 5
+
+/** En "Todo" las canciones van primero y con más lugar que las demás secciones. */
+private const val SONGS_PREVIEW = 8

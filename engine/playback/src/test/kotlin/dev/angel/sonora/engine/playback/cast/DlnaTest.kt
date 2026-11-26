@@ -143,6 +143,15 @@ class DlnaTest {
     }
 
     @Test
+    fun `the song data carries its duration so the xbox can show and start it`() {
+        val didl = DlnaRenderer.didl("http://h/1.m4a", "audio/mp4", "Canción", "Artista", null, null, durationMs = 240_000)
+        assertTrue(didl, "duration=\"0:04:00.000\"" in didl)
+        assertTrue("<dc:title>Canción</dc:title>" in didl)
+        // Sin duración conocida no se inventa una.
+        assertFalse("duration=" in DlnaRenderer.didl("http://h/1.m4a", "audio/mp4", "C", "A", null, null))
+    }
+
+    @Test
     fun `a malformed location is an IOException, not a crash`() {
         assertThrows(IOException::class.java) { LanHttp.request("http://192.168.1.9:80/desc xml") }
         assertThrows(IOException::class.java) { LanHttp.request("http://[bad/desc.xml") }

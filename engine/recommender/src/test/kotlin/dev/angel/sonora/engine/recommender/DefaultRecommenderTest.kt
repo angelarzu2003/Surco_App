@@ -311,6 +311,30 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `a radio from a new song follows the youtube music radio, not unrelated songs of your history`() = runTest {
+        listenToRock()
+        // Una canción de tu historial, analizada, sin nada que ver con la buscada.
+        val history = testTrack(50, title = "Otra cosa", artist = "Lejana")
+            .copy(source = TrackSource.AUDIUS, uri = "sonora://audius/otra", genre = "Lo-Fi")
+        library.extra.value = listOf(history)
+        features.put(testFeatures(50, floatArrayOf(0f, 0.5f, 1f), energy = 0.3f))
+        signals.events.value += event(50, 2 * day, 200_000, PlayEndReason.COMPLETED)
+        // La buscada: nueva, sin analizar.
+        val seed = testTrack(60, title = "Buscada", artist = "Nueva").copy(source = TrackSource.AUDIUS, uri = "sonora://audius/buscada")
+        related.related["Buscada"] = (1..12).map { remote("p$it", "Parecida $it", "Afín $it") }
+        similar.similar["Nueva"] = listOf("Lejana")
+        catalog.results[TrackSource.AUDIUS] = listOf(remote("l1", "Lejana en línea", "Lejana"))
+
+        val radio = recommender(online = true).radio(seed)
+
+        assertEquals(60L, radio.tracks.first().id.value)
+        assertEquals("Parecida 1", radio.tracks[1].title)
+        assertFalse("historial ajeno", 50L in radio.tracks.map { it.id.value })
+        // Con la radio completa no se rellena con artistas "similares".
+        assertFalse(radio.tracks.any { it.artist == "Lejana" })
+    }
+
+    @Test
     fun `artists similar to your favourites come in with their own reason`() = runTest {
         listenToRock()
         similar.similar["Faros"] = listOf("Ruta", "Soda Stereo")

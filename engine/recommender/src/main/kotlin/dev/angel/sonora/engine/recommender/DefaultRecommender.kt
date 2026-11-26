@@ -374,14 +374,22 @@ class DefaultRecommender @Inject internal constructor(
             names.map { name -> async { queries.artist(name) } }.awaitAll().flatten()
         }
         val seedKey = SongIdentity.key(seed)
-        CandidateFusion.fuse(
+        val following = next.await()
+        // Con la radio de YouTube Music completa, ella manda (es lo que suena "parecido"): se suman las del mismo artista
+        // con menos peso y no se rellena con artistas "similares" ni con el género, que traían canciones sin relación.
+        val lists = if (following.size >= RADIO_BACKBONE) {
+            byRelated.cancel()
+            byGenre.cancel()
+            listOf(SeedList(reason, FOLLOWING_WEIGHT, following), SeedList(reason, ARTIST_WITH_RADIO_WEIGHT, byArtist.await()))
+        } else {
             listOf(
-                SeedList(reason, FOLLOWING_WEIGHT, next.await()),
+                SeedList(reason, FOLLOWING_WEIGHT, following),
                 SeedList(reason, ARTIST_WEIGHT, byArtist.await()),
                 SeedList(reason, RELATED_WEIGHT, byRelated.await()),
                 SeedList(reason, GENRE_WEIGHT, byGenre.await()),
-            ),
-        ).filter { it.track.id != seed.id && SongIdentity.key(it.track) != seedKey }
+            )
+        }
+        CandidateFusion.fuse(lists).filter { it.track.id != seed.id && SongIdentity.key(it.track) != seedKey }
     }
 
     /**
@@ -407,7 +415,8 @@ class DefaultRecommender @Inject internal constructor(
         /** Resultados de una búsqueda por nombre de artista (todas las fuentes activas). */
         suspend fun artist(artist: String): List<Track> = once("artist:${artist.key()}") {
             val results = catalog.search(artist).bySource.values.flatten()
-            results.filter { it.artist.key().contains(artist.key()) || artist.key().contains(it.artist.key()) }.ifEmpty { results }
+            // Solo las de ese artista: si la búsqueda no trae ninguna suya, lo demás es de otros (no "parecido").
+            results.filter { it.artist.key().contains(artist.key()) || artist.key().contains(it.artist.key()) }
         }
 
         suspend fun genre(genre: ExploreGenre): List<Track> = once("genre:${genre.name}") {
@@ -482,6 +491,12 @@ class DefaultRecommender @Inject internal constructor(
 
         /** Cuánto se confía en cada tipo de consulta al fusionarlas. */
         const val FOLLOWING_WEIGHT = 1.2f
+
+        /** Canciones de la radio de YouTube Music con las que ella sola arma el mix. */
+        const val RADIO_BACKBONE = 10
+
+        /** Con la radio completa, las del mismo artista acompañan sin ganarle a lo que la radio pone primero. */
+        const val ARTIST_WITH_RADIO_WEIGHT = 0.5f
         const val ARTIST_WEIGHT = 1f
         const val RELATED_WEIGHT = 0.7f
         const val GENRE_WEIGHT = 0.35f

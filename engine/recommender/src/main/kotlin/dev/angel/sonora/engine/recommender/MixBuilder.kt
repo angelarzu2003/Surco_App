@@ -332,8 +332,12 @@ internal class MixBuilder(
         val reason = RecommendationReason.SimilarTo(seed.title, seed.artist)
         val position = model.position(seed.id)
         val scores = position?.let { space?.scores(space.vector(it)) }
-        val local = candidates.filter { it.id != seed.id && it.id !in model.disliked }.map { track ->
-            val sim = model.position(track.id)?.let { scores?.get(it) } ?: (model.metadataSimilarityTo(seed, track))
+        val local = candidates.filter { it.id != seed.id && it.id !in model.disliked }.mapNotNull { track ->
+            val byVector = model.position(track.id)?.let { scores?.get(it) }
+            // Sin el sonido de la semilla para comparar (una canción nueva de la búsqueda), lo de tu historial solo entra
+            // si es del mismo artista o género: si no, una canción tuya cualquiera se colaba entre las parecidas.
+            if (byVector == null && remote.isNotEmpty() && !model.sharesArtistOrGenre(seed, track)) return@mapNotNull null
+            val sim = byVector ?: model.metadataSimilarityTo(seed, track)
             Recommendation(track, reason, SEED_SIM * sim + SEED_NOVELTY * novelty(track.id) - penalty(track.id))
         }
         // Aquí manda la canción semilla, no tu gusto general: lo que más consultas sugieren después de ella va primero.
@@ -347,7 +351,14 @@ internal class MixBuilder(
         val items = similarToSeed(seed, remote)
         val first = Recommendation(seed, RecommendationReason.SimilarTo(seed.title, seed.artist), 1f)
         val features = model.features.mapKeys { it.key.value }
-        val ordered = Ordering.smoothTransitions(first, items, features, ::similarity, config.bpmTolerance)
+        // Las transiciones suaves solo se pueden medir desde una semilla analizada. Sin eso, ordenarlas ponía primero lo
+        // ya analizado de tu historial (sin parecido a la semilla) y la canción que seguía "no tenía nada que ver": manda
+        // el parecido con la semilla (la radio de YouTube Music va arriba).
+        val ordered = if (features.containsKey(seed.id.value)) {
+            Ordering.smoothTransitions(first, items, features, ::similarity, config.bpmTolerance)
+        } else {
+            listOf(first) + items
+        }
         return Mix("radio-${seed.id.value}", MixKind.RADIO, seed.title, ordered)
     }
 
@@ -400,9 +411,16 @@ internal class MixBuilder(
         return result
     }
 
+    private fun sameArtist(seed: Track, track: Track) = seed.artist.isNotBlank() && seed.artist.key() == track.artist.key()
+
+    private fun sameGenre(seed: Track, track: Track) = Genres.classify(seed.genre)?.let { it == Genres.classify(track.genre) } == true
+
+    @Suppress("UnusedReceiverParameter")
+    private fun TasteModel.sharesArtistOrGenre(seed: Track, track: Track) = sameArtist(seed, track) || sameGenre(seed, track)
+
     private fun TasteModel.metadataSimilarityTo(seed: Track, track: Track): Float {
-        val sameArtist = seed.artist.isNotBlank() && seed.artist.key() == track.artist.key()
-        val sameGenre = Genres.classify(seed.genre)?.let { it == Genres.classify(track.genre) } == true
+        val sameArtist = sameArtist(seed, track)
+        val sameGenre = sameGenre(seed, track)
         return (if (sameArtist) SAME_ARTIST else 0f) + (if (sameGenre) SAME_GENRE else 0f) + METADATA_SHARE * metadataSimilarity(track)
     }
 

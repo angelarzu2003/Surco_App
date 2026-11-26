@@ -251,6 +251,9 @@ fun SonoraAppUi(
             override fun playRemote(tracks: List<RemoteTrack>, startIndex: Int, from: String?) =
                 actionsViewModel.playRemote(tracks, startIndex, from)
 
+            override fun playRemoteAsRadio(track: RemoteTrack) =
+                actionsViewModel.withSavedTrack(track) { saved -> actionsViewModel.playAsRadio(saved, null) }
+
             override fun openRemoteMenu(track: RemoteTrack) = actionsViewModel.withSavedTrack(track) { saved ->
                 menuRequest.value = MenuRequest(saved, emptyList())
             }

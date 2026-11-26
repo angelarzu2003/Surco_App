@@ -40,6 +40,9 @@ interface TrackActions {
 
     /** Resultados en línea: se guardan en la base (para cola, historial y listas) y se reproducen. */
     fun playRemote(tracks: List<RemoteTrack>, startIndex: Int = 0, from: String? = null)
+
+    /** Un resultado en línea como [playAsRadio]: suena ya y su mix llega detrás. */
+    fun playRemoteAsRadio(track: RemoteTrack) = playRemote(listOf(track))
     fun openRemoteMenu(track: RemoteTrack)
     fun download(tracks: List<Track>)
     fun removeDownload(track: Track)

@@ -300,18 +300,27 @@ internal class DlnaRenderer(
         }
 
         /** Datos de la canción para la pantalla del aparato (DIDL-Lite). */
-        fun didl(url: String, mime: String, title: String, artist: String, album: String?, artworkUrl: String?): String {
+        fun didl(
+            url: String,
+            mime: String,
+            title: String,
+            artist: String,
+            album: String?,
+            artworkUrl: String?,
+            durationMs: Long? = null,
+        ): String {
             val art = artworkUrl?.takeIf { it.startsWith("http") }
                 ?.let { "<upnp:albumArtURI>${xmlEscape(it)}</upnp:albumArtURI>" }
                 .orEmpty()
             val albumTag = album?.let { "<upnp:album>${xmlEscape(it)}</upnp:album>" }.orEmpty()
+            val duration = durationMs?.takeIf { it > 0 }?.let { " duration=\"${formatTime(it)}.000\"" }.orEmpty()
             return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
                 "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
                 "<item id=\"1\" parentID=\"0\" restricted=\"1\">" +
                 "<dc:title>${xmlEscape(title)}</dc:title><dc:creator>${xmlEscape(artist)}</dc:creator>" +
                 "<upnp:artist>${xmlEscape(artist)}</upnp:artist>$albumTag$art" +
                 "<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:$mime:${CastServer.DLNA_FEATURES}\">${xmlEscape(url)}</res>" +
+                "<res protocolInfo=\"http-get:*:$mime:${CastServer.DLNA_FEATURES}\"$duration>${xmlEscape(url)}</res>" +
                 "</item></DIDL-Lite>"
         }
     }

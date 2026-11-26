@@ -250,6 +250,7 @@ class DlnaCastController @Inject constructor(
             artist = meta.artist?.toString().orEmpty(),
             album = meta.albumTitle?.toString(),
             artworkUrl = meta.artworkUri?.toString(),
+            durationMs = meta.durationMs,
         )
         return url to didl
     }
