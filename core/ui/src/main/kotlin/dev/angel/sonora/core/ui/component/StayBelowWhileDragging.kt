@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -16,18 +17,35 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 
 /**
- * Mientras se arrastra una fila para cambiarla de lugar ([dragging]), no sube por encima de [minTopInRoot] (en píxeles
- * de la ventana): no tapa la portada ni el título de la lista. La biblioteca de reordenar mueve la fila con una capa
- * gráfica y no deja ponerle límites; aquí se mide en cada cuadro dónde quedó y, si pasó el límite, se dibuja justo en
- * él. El orden no cambia: la biblioteca nunca la deja antes de la primera canción.
+ * Mientras se arrastra una fila para cambiarla de lugar ([dragging]) y mientras regresa a su lugar al soltarla, no sube
+ * por encima de [minTopInRoot] (en píxeles de la ventana): nunca pasa arriba de los botones Reproducir/Aleatorio ni tapa
+ * la portada. La biblioteca de reordenar mueve la fila con una capa gráfica y no deja ponerle límites; aquí se mide en
+ * cada cuadro dónde quedó y, si pasó el límite, se dibuja justo en él. El orden no cambia: la biblioteca nunca la deja
+ * antes de la primera canción.
+ *
+ * Al soltar, la biblioteca la anima desde donde estaba el dedo (aunque se viera más abajo) hasta su lugar: sin el límite
+ * en esa animación se veía saltar hasta la portada y volver (reporte del dueño, 2.0.32).
  */
 @Composable
 fun StayBelowWhileDragging(dragging: Boolean, minTopInRoot: () -> Float, content: @Composable () -> Unit) {
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var frame by remember { mutableLongStateOf(0L) }
-    // La capa de la biblioteca se mueve sin volver a dibujar la fila: se fuerza un dibujo por cuadro mientras dura.
+    var limited by remember { mutableStateOf(false) }
+    // La capa de la biblioteca se mueve sin volver a dibujar la fila: se fuerza un dibujo por cuadro mientras dura el
+    // arrastre y un poco después (lo que tarda en regresar a su lugar).
     LaunchedEffect(dragging) {
-        while (dragging) withFrameNanos { frame = it }
+        if (dragging) {
+            limited = true
+            while (true) withFrameNanos { frame = it }
+        } else if (limited) {
+            var now = withFrameNanos { it }
+            val until = now + SETTLE_NANOS
+            while (now < until) {
+                now = withFrameNanos { it }
+                frame = now
+            }
+            limited = false
+        }
     }
     Box(
         Modifier
@@ -35,7 +53,7 @@ fun StayBelowWhileDragging(dragging: Boolean, minTopInRoot: () -> Float, content
             .drawWithContent {
                 frame.let { } // se lee para redibujar en cada cuadro
                 val placed = coordinates[0]
-                val shift = if (dragging && placed != null && placed.isAttached) {
+                val shift = if (limited && placed != null && placed.isAttached) {
                     (minTopInRoot() - placed.positionInRoot().y).coerceAtLeast(0f)
                 } else {
                     0f
@@ -44,3 +62,6 @@ fun StayBelowWhileDragging(dragging: Boolean, minTopInRoot: () -> Float, content
             },
     ) { content() }
 }
+
+/** Lo que tarda la fila en volver a su lugar al soltarla, con margen. */
+private const val SETTLE_NANOS = 600_000_000L

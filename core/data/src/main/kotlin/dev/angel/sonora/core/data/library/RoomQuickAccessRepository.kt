@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 
@@ -55,7 +56,7 @@ class RoomQuickAccessRepository @Inject constructor(
             val now = System.currentTimeMillis()
             val plays = dao.recentPlays(since = now - WINDOW_MS, limit = MAX_PLAYS).map {
                 PlayContext(TrackId(it.trackId), it.startedAt, it.albumId, it.album, it.artist, it.artworkUri, weightOf(it))
-            }
+            } + likedAsPlays(liked, now)
             val inLists = dao.playlistTracks().groupBy({ PlaylistId(it.playlistId) }, { TrackId(it.trackId) })
                 .mapValues { (_, ids) -> ids.toHashSet() }
             QuickAccessRanking.rank(
@@ -70,7 +71,11 @@ class RoomQuickAccessRepository @Inject constructor(
                     round = inputs.round,
                 ),
             )
-        }.flowOn(io)
+        }
+            // Solo artistas de tu gusto (pedido del dueño, 26/11): ni tus listas, ni álbumes, ni Me gusta, ni mixes. Al
+            // tocar uno se abre su página (sus canciones con alguna de un artista parecido), nunca suena directo.
+            .map { items -> items.filter { it.target is QuickAccessTarget.ArtistTarget } }
+            .flowOn(io)
 
     override suspend fun hide(target: QuickAccessTarget) = withContext(io) {
         dao.unpin(target.key)
@@ -93,7 +98,16 @@ class RoomQuickAccessRepository @Inject constructor(
         else -> 1.0
     }
 
+    /**
+     * Tus "Me gusta" también dicen qué artistas te gustan: cada uno cuenta como media escucha de hace una semana (pesa
+     * menos que lo que escuchas seguido, pero alcanza para que un artista que te gusta salga aunque lo escuches poco).
+     */
+    private fun likedAsPlays(liked: List<Track>, now: Long): List<PlayContext> = liked.map {
+        PlayContext(it.id, now - QuickAccessRanking.HALF_LIFE_MS, null, "", it.artist, it.artworkUri, LIKED_WEIGHT)
+    }
+
     private companion object {
+        const val LIKED_WEIGHT = 0.5
         const val HIDDEN = "hidden:"
         const val SKIPPED = "SKIPPED"
         const val RECOMMENDED = "RECOMMENDATION"
