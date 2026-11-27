@@ -23,11 +23,13 @@ import dev.angel.sonora.core.domain.recommendation.ServedRecommendation
 import dev.angel.sonora.core.domain.recommendation.SignalStore
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
+import dev.angel.sonora.core.domain.repository.BlockedArtists
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
+import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -81,7 +83,24 @@ class DefaultRecommender @Inject internal constructor(
     private val config: RecommenderConfig,
     private val environment: RecommenderEnvironment,
     @RecommenderScope private val scope: CoroutineScope,
+    private val blockedArtists: BlockedArtists = BlockedArtists.NONE,
 ) : Recommender {
+
+    /** Claves de los artistas bloqueados; se leen al empezar cada recomendación. */
+    @Volatile private var blocked: Set<String> = emptySet()
+
+    private suspend fun loadBlocked() {
+        blocked = blockedArtists.all().mapTo(HashSet()) { it.key() }
+    }
+
+    override suspend fun blockArtist(artist: String) {
+        if (artist.isBlank()) return
+        blockedArtists.block(artist)
+        loadBlocked()
+        // Sin esperar a la próxima actualización: lo que se ve en Inicio ya no lo trae.
+        home.value?.let { home.value = it.musicOnly() }
+        scope.launch { refreshSafely() }
+    }
 
     private val bandit = Bandit(config.baseWeights, environment.random)
     private val home = MutableStateFlow<HomeRecommendations?>(null)
@@ -109,6 +128,7 @@ class DefaultRecommender @Inject internal constructor(
     }
 
     override suspend fun refresh() = refreshLock.withLock {
+        loadBlocked()
         val manual = manualNext.also { manualNext = false }
         val showing = home.value?.forYou
         val now = environment.nowMs()
@@ -197,7 +217,7 @@ class DefaultRecommender @Inject internal constructor(
     }
 
     private suspend fun <T> withModel(block: suspend (TasteModel, String, RankWeights) -> T): T =
-        loader.load(environment.nowMs(), rebuildClusters = false).use { model ->
+        loader.load(environment.nowMs(), rebuildClusters = false).also { loadBlocked() }.use { model ->
             val arm = bandit.choose(taste.banditArms())
             block(model, arm, bandit.arms.getValue(arm))
         }
@@ -260,7 +280,10 @@ class DefaultRecommender @Inject internal constructor(
     }
 
     /** Selecciones rápidas, mixes, radio y estados de ánimo: nada de pódcasts, entrevistas ni audios hablados. */
-    private fun Mix.musicOnly(): Mix = copy(items = items.filter { Recommendable.isMusic(it.track, config) })
+    private fun Mix.musicOnly(): Mix = copy(items = items.filter { Recommendable.isMusic(it.track, config) && !isBlocked(it.track.artist) })
+
+    /** "Bad Bunny, Jhay Cortez" está bloqueado si cualquiera de los dos lo está. */
+    private fun isBlocked(artist: String): Boolean = blocked.isNotEmpty() && artist.artistKeys().any { it in blocked }
 
     private fun HomeRecommendations.musicOnly(): HomeRecommendations = copy(
         forYou = forYou?.musicOnly(),
@@ -340,7 +363,7 @@ class DefaultRecommender @Inject internal constructor(
         val genres = (model.topGenres(TOP_GENRES)).ifEmpty { listOf(ExploreGenre.POP) }
         val neighbors = genres.flatMap(Genres::neighbors).distinct().filterNot { it in genres }
         val explore = (neighbors.ifEmpty { ExploreGenre.entries - genres.toSet() }).shuffled(environment.random).take(EXPLORE_GENRES)
-        val seedTracks = model.seedTracks(if (metered) 1 else config.seedTracks)
+        val seedTracks = model.seedTracks(if (metered) METERED_SEED_TRACKS else config.seedTracks)
         val similarSeed = model.similarSeed()
         val queries = Queries(model, this)
 
@@ -358,7 +381,16 @@ class DefaultRecommender @Inject internal constructor(
             async { SeedList(RecommendationReason.Discovery(genre.name), GENRE_WEIGHT, queries.genre(genre)) }
         }
         val forSimilar = async { similarSeed?.let { remoteForSeed(it, queries) }.orEmpty() }
-        val affinity = CandidateFusion.fuse(following.awaitAll() + byArtist.awaitAll() + related.awaitAll().flatten() + byGenre.awaitAll())
+        val radios = following.awaitAll()
+        // Con las radios de YouTube Music de tus favoritas llenas, ellas arman Selecciones rápidas: los "populares del
+        // género" (catálogos libres incluidos) traían canciones desconocidas sin relación y quedan solo de respaldo.
+        val genreLists = if (radios.sumOf { it.tracks.size } >= RADIO_POOL) {
+            byGenre.forEach { it.cancel() }
+            emptyList()
+        } else {
+            byGenre.awaitAll()
+        }
+        val affinity = CandidateFusion.fuse(radios + byArtist.awaitAll() + related.awaitAll().flatten() + genreLists)
         RemotePool(affinity, CandidateFusion.fuse(exploring.awaitAll()), similarSeed, forSimilar.await())
     }
 
@@ -514,6 +546,12 @@ class DefaultRecommender @Inject internal constructor(
 
         /** Cuánto se confía en cada tipo de consulta al fusionarlas. */
         const val FOLLOWING_WEIGHT = 1.2f
+
+        /** Canciones de las radios de tus favoritas con las que ya no hace falta rellenar con el género. */
+        const val RADIO_POOL = 40
+
+        /** Con datos móviles, menos radios (cada una es una consulta). */
+        const val METERED_SEED_TRACKS = 2
 
         /** Canciones de la radio de YouTube Music con las que ella sola arma el mix. */
         const val RADIO_BACKBONE = 10

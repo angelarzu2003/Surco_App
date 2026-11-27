@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
@@ -89,6 +90,8 @@ fun TrackMenuSheet(
     onDeleteFromDevice: (() -> Unit)? = null,
     /** Si la canción vino del recomendador, por qué (se muestra bajo el título). */
     reason: RecommendationReason? = null,
+    /** "No recomendar a <artista>": deja de salir en Inicio, mixes y radios. */
+    onBlockArtist: (() -> Unit)? = null,
 ) {
     SonoraSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
@@ -172,6 +175,9 @@ fun TrackMenuSheet(
             onEditInfo?.let { MenuRow(Icons.Rounded.Edit, stringResource(R.string.edit_track_title), close(it)) }
             onGoToAlbum?.let { MenuRow(Icons.Rounded.Album, stringResource(R.string.action_go_to_album), close(it)) }
             onGoToArtist?.let { MenuRow(Icons.Rounded.Person, stringResource(R.string.action_go_to_artist), close(it)) }
+            onBlockArtist?.let {
+                MenuRow(Icons.Rounded.Block, stringResource(R.string.action_block_artist, track.artist), close(it))
+            }
         }
     }
 }

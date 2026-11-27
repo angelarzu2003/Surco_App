@@ -58,6 +58,23 @@ class SignalsTest {
     }
 
     @Test
+    fun `a song the app put on by itself counts much less than one you chose`() {
+        val chosen = event(1, 0, 200_000)
+        // Empezó sola en cuanto terminó la anterior y venía de una recomendación: la puso el autoplay.
+        val auto = event(2, 200_000 + 1_000, 200_000).copy(origin = PlayOrigin.RECOMMENDATION)
+        // Una recomendación que tocaste (cortaste la anterior): cuenta completa.
+        val skipped = event(3, 500_000, 10_000, reason = PlayEndReason.SKIPPED)
+        val tapped = event(4, 510_000, 200_000).copy(origin = PlayOrigin.RECOMMENDATION)
+        val weights = Signals.weights(listOf(chosen, auto, skipped, tapped), emptyMap(), emptyMap(), emptyMap(), 600_000, 30.days)
+        assertEquals(Signals.COMPLETE * Signals.AUTOPLAY_SHARE, weights.getValue(TrackId(2)), 1e-3f)
+        assertEquals(Signals.COMPLETE, weights.getValue(TrackId(4)), 1e-2f)
+        // Saltar lo que puso el autoplay sí cuenta completo.
+        val autoSkipped = event(5, 200_000 + 1_000, 5_000, reason = PlayEndReason.SKIPPED).copy(origin = PlayOrigin.RECOMMENDATION)
+        val skipWeights = Signals.weights(listOf(chosen, autoSkipped), emptyMap(), emptyMap(), emptyMap(), 600_000, 30.days)
+        assertEquals(Signals.SKIP_EARLY, skipWeights.getValue(TrackId(5)), 1e-2f)
+    }
+
+    @Test
     fun `playing the same song again right away counts as a repeat`() {
         val weights = Signals.weights(
             listOf(event(1, now - 10 * 60_000, 190_000), event(1, now - 5 * 60_000, 190_000)),

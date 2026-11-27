@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.recommender
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.PlayEndReason
 import dev.angel.sonora.core.domain.model.PlayEvent
+import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.TrackId
 import kotlin.math.pow
 import kotlin.time.Duration
@@ -62,8 +63,11 @@ internal object Signals {
         }
         val sorted = events.sortedBy { it.startedAtMs }
         sorted.forEachIndexed { i, event ->
-            add(event.trackId, eventWeight(event), event.startedAtMs)
             val previous = sorted.getOrNull(i - 1)
+            val weight = eventWeight(event)
+            // Escucharla entera dice poco si nadie la eligió: el autoplay o un mix la puso al acabar la anterior. Saltarla
+            // sí cuenta completo (no te gustó lo que te pusieron).
+            add(event.trackId, if (weight > 0f && autoplayed(event, previous)) weight * AUTOPLAY_SHARE else weight, event.startedAtMs)
             val repeated = previous != null && previous.trackId == event.trackId &&
                 event.startedAtMs - previous.startedAtMs < REPEAT_WINDOW.inWholeMilliseconds
             if (repeated) add(event.trackId, REPEAT, event.startedAtMs)
@@ -86,4 +90,17 @@ internal object Signals {
     }
 
     private fun PlayEvent.endMs() = startedAtMs + listenedMs
+
+    /**
+     * La puso la app sola: vino de una recomendación (mix, radio, autoplay) y empezó en cuanto terminó la anterior, sin que
+     * se tocara nada. Una recomendación que tocaste tú (en Inicio o en la búsqueda) corta la anterior o empieza tras una
+     * pausa, así que cuenta completa.
+     */
+    fun autoplayed(event: PlayEvent, previous: PlayEvent?): Boolean = event.origin == PlayOrigin.RECOMMENDATION &&
+        previous != null && previous.endReason == PlayEndReason.COMPLETED &&
+        event.startedAtMs - previous.endMs() in 0..AUTOPLAY_GAP.inWholeMilliseconds
+
+    /** Cuánto vale escuchar entera una canción que puso el autoplay, frente a una que elegiste. */
+    const val AUTOPLAY_SHARE = 0.3f
+    private val AUTOPLAY_GAP = 15.seconds
 }

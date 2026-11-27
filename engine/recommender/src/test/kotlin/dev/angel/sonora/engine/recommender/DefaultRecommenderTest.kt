@@ -15,6 +15,7 @@ import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.BlockedArtists
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.testing.FakeArtistGenreSource
 import dev.angel.sonora.core.testing.FakeArtistGenreStore
@@ -141,7 +142,35 @@ class DefaultRecommenderTest {
         config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6),
         environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
         scope = scope,
+        blockedArtists = blocked,
     )
+
+    /** Artistas bloqueados en memoria (en la app van en la base). */
+    private val blocked = object : BlockedArtists {
+        val names = mutableSetOf<String>()
+
+        override suspend fun all(): Set<String> = names.toSet()
+
+        override suspend fun block(artist: String) {
+            names += artist
+        }
+    }
+
+    @Test
+    fun `a blocked artist leaves home, mixes and radios`() = runTest {
+        listenToRock()
+        onlineCatalog("Faros", "Ruta")
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        assertTrue(recommender.observeHome().first().forYou!!.tracks.any { it.artist == "Faros" })
+
+        recommender.blockArtist("Faros")
+        recommender.refresh()
+        val home = recommender.observeHome().first()
+        assertFalse(home.forYou!!.tracks.any { it.artist == "Faros" })
+        assertFalse(home.clusterMixes.any { mix -> mix.tracks.any { it.artist == "Faros" } })
+        assertFalse(recommender.radio(rock[0]).tracks.drop(1).any { it.artist == "Faros" })
+    }
 
     @Test
     fun `for you favours the rock the user listens to and never includes dislikes`() = runTest {

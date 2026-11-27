@@ -11,6 +11,8 @@
     <string name="action_like">Me gusta</string>
     <string name="action_unlike">Quitar Me gusta</string>
     <string name="action_go_to_album">Ir al álbum</string>
+    <string name="action_block_artist">No recomendar a %1$s</string>
+    <string name="artist_blocked">Ya no te recomendaremos a %1$s</string>
     <string name="action_go_to_artist">Ir al artista</string>
     <string name="action_more">Más opciones</string>
     <string name="action_search">Buscar</string>

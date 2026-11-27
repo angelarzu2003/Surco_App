@@ -130,6 +130,9 @@ interface Recommender {
      */
     suspend fun refreshNow() = refresh()
 
+    /** "No recomendar a este artista": deja de salir en Inicio, mixes y radios (y se rehace Inicio sin él). */
+    suspend fun blockArtist(artist: String) = Unit
+
     /** Radio a partir de una canción: parecidas, con transiciones suaves de tempo y tonalidad. */
     suspend fun radio(seed: Track): Mix
     suspend fun mood(mood: Mood): Mix

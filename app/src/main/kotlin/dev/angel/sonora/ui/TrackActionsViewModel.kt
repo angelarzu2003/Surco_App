@@ -38,6 +38,7 @@ sealed interface ActionEvent {
     data class Deleted(val count: Int) : ActionEvent
     data class Artwork(val track: Track, val result: ArtworkLookup) : ActionEvent
     data class MixDownloadQueued(val count: Int) : ActionEvent
+    data class ArtistBlocked(val artist: String) : ActionEvent
 }
 
 /**
@@ -119,6 +120,14 @@ class TrackActionsViewModel @Inject constructor(
             val rest = mix?.tracks?.filterNot { it.id == track.id }.orEmpty()
             val queue = playback.state.value.queue
             if (rest.isNotEmpty() && queue.size == 1 && queue.first().trackId == track.id) playback.appendRecommended(rest)
+        }
+    }
+
+    /** "No recomendar a este artista": el recomendador lo deja fuera y avisa. */
+    fun blockArtist(artist: String) {
+        viewModelScope.launch {
+            recommender.blockArtist(artist)
+            _events.send(ActionEvent.ArtistBlocked(artist))
         }
     }
 

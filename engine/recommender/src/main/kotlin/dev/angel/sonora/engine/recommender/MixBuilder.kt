@@ -181,10 +181,10 @@ internal class MixBuilder(
         val size = config.mixSize
         val exploreCount = if (exploration.isEmpty()) 0 else (size * config.explorationRate).roundToInt().coerceAtLeast(1)
         if (externalOnly) {
-            val heard = diversify(scoreLibrary(), (size * config.reheardShare).roundToInt())
+            val heard = diversify(scoreLibrary().filterNot { heardLately(it.track) }, (size * config.reheardShare).roundToInt())
             val heardIds = heard.mapTo(HashSet()) { it.track.id }
-            val fresh = remote.filterNot { it.track.id in heardIds }.map(::scoreRemote)
-            val online = diversify(fresh, size - exploreCount - heard.size)
+            val fresh = remote.filterNot { it.track.id in heardIds || heardLately(it.track) }.map(::scoreRemote)
+            val online = knownAndNew(fresh, size - exploreCount - heard.size)
             val chosen = heardIds + online.map { it.track.id }
             val explore = exploration.filterNot { it.track.id in chosen }.map(::scoreRemote)
                 .sortedByDescending { it.score }.distinctBy { it.track.artist.key() }.take(exploreCount)
@@ -197,6 +197,48 @@ internal class MixBuilder(
         val explore = exploration.map(::scoreRemote).sortedByDescending { it.score }.distinctBy { it.track.artist.key() }.take(exploreCount)
         val items = interleave(local, online + explore)
         return items.takeIf { it.isNotEmpty() }?.let { Mix(FOR_YOU, MixKind.FOR_YOU, "", finish(it)) }
+    }
+
+    /**
+     * Lo que sonó hace menos de [RECENT_REPEAT_DAYS] días no vuelve a Selecciones rápidas (cada vez que entras hay algo
+     * distinto), salvo lo que te gusta.
+     */
+    private fun heardLately(track: Track): Boolean {
+        if (track.liked) return false
+        val last = model.lastPlayed[track.id] ?: return false
+        return model.nowMs - last < RECENT_REPEAT_DAYS * DAY_MS
+    }
+
+    /**
+     * Dos tercios de artistas que ya escuchas (canciones suyas nuevas para ti) y un tercio de artistas parecidos o nuevos;
+     * si de unos no alcanza, se completa con los otros. Con la exploración (10 %) queda ~60/30/10.
+     */
+    private fun knownAndNew(candidates: List<Recommendation>, count: Int): List<Recommendation> {
+        val (known, others) = candidates.partition { model.artistAffinity(it.track.artist) > 0f }
+        val knownCount = (count * KNOWN_SHARE).roundToInt()
+        val fromKnown = roundRobinByArtist(known, knownCount)
+        val fromOthers = diversify(others, count - fromKnown.size)
+        val missing = count - fromKnown.size - fromOthers.size
+        val extra = if (missing > 0) {
+            diversify(known.filterNot { rec -> fromKnown.any { it.track.id == rec.track.id } }, missing)
+        } else {
+            emptyList()
+        }
+        return (fromKnown + fromOthers + extra).sortedByDescending { it.score }
+    }
+
+    /**
+     * La mejor de cada uno de tus artistas, luego la segunda de cada uno…: con pocos lugares no se los lleva todos el
+     * artista con más canciones (o con la que mejor puntúa).
+     */
+    private fun roundRobinByArtist(candidates: List<Recommendation>, count: Int): List<Recommendation> {
+        val queues = candidates.distinctBy { it.track.id }.sortedByDescending { it.score }
+            .groupBy { it.track.artist.key() }.values.map { it.toMutableList() }
+        val picked = ArrayList<Recommendation>(count)
+        while (picked.size < count && queues.any { it.isNotEmpty() }) {
+            queues.forEach { queue -> if (picked.size < count && queue.isNotEmpty()) picked += queue.removeAt(0) }
+        }
+        return picked
     }
 
     /** Un mix por grupo de gusto, con lo que más se le parece. */
@@ -450,6 +492,9 @@ internal class MixBuilder(
         private const val CLUSTER_SIM = 0.85f
         private const val CLUSTER_NOVELTY = 0.15f
         private const val SEED_SIM = 0.85f
+        private const val KNOWN_SHARE = 2f / 3f
+        private const val RECENT_REPEAT_DAYS = 3L
+        private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val SEED_NOVELTY = 0.15f
         private const val RADIO_LAMBDA = 0.6f
         private const val SAME_ARTIST = 0.5f

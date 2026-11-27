@@ -12,6 +12,7 @@ import dev.angel.sonora.core.data.history.RoomPlaybackHistoryRepository
 import dev.angel.sonora.core.data.history.RoomRecapRepository
 import dev.angel.sonora.core.data.importer.DefaultServiceExportImporter
 import dev.angel.sonora.core.data.library.MediaStoreLibraryScanner
+import dev.angel.sonora.core.data.library.RoomBlockedArtists
 import dev.angel.sonora.core.data.library.RoomLibraryRepository
 import dev.angel.sonora.core.data.library.RoomQuickAccessRepository
 import dev.angel.sonora.core.data.online.RoomDownloadStore
@@ -36,6 +37,7 @@ import dev.angel.sonora.core.domain.recommendation.SignalStore
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.repository.AutoBackupControl
+import dev.angel.sonora.core.domain.repository.BlockedArtists
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.LibraryRepository
@@ -168,6 +170,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindQuickAccessRepository(impl: RoomQuickAccessRepository): QuickAccessRepository
+
+    @Binds
+    abstract fun bindBlockedArtists(impl: RoomBlockedArtists): BlockedArtists
 
     @Binds
     abstract fun bindSearchHistoryRepository(impl: DataStoreSettingsRepository): SearchHistoryRepository

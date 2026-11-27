@@ -166,7 +166,7 @@ data class RecommenderConfig(
     /** Artistas por los que se busca música en línea en cada actualización (la mitad con datos móviles). */
     val seedArtists: Int = 6,
     /** Canciones de tu historial de las que se piden "a continuación" (la plataforma sugiere qué sigue). */
-    val seedTracks: Int = 3,
+    val seedTracks: Int = 6,
     /** Tope por artista en una lista en línea; solo se rebasa si no alcanza para llenarla. */
     val maxPerArtist: Int = 3,
     /** Parte de "Para ti" que puede ser música en línea que ya sonó; lo demás es nuevo. */

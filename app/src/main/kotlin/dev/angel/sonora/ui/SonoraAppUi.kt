@@ -291,6 +291,8 @@ fun SonoraAppUi(
 
                 ActionEvent.RadioEmpty -> resources.getString(R.string.radio_empty)
 
+                is ActionEvent.ArtistBlocked -> resources.getString(R.string.artist_blocked, event.artist)
+
                 is ActionEvent.Deleted -> resources.getQuantityString(R.plurals.deleted_from_device, event.count, event.count)
 
                 is ActionEvent.MixDownloadQueued -> if (event.count == 0) {
@@ -443,6 +445,7 @@ fun SonoraAppUi(
                 onPickArtwork = if (track.isRemote) null else ({ artworkPicker = track }),
                 onEditInfo = if (track.isRemote) null else ({ editing = track }),
                 onDeleteFromDevice = if (track.isRemote) null else ({ trackActions.deleteFromDevice(listOf(track)) }),
+                onBlockArtist = track.artist.takeIf { it.isNotBlank() }?.let { artist -> { actionsViewModel.blockArtist(artist) } },
                 reason = reason,
             )
         }

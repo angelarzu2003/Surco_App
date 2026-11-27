@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.32-exp` (versionCode 232). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.34-exp` (versionCode 234). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,38 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.34 (experimental): mejoras del recomendador elegidas por el dueño (27/11)
+
+1. **Lo elegido pesa más que el autoplay** (`Signals.autoplayed`): una canción que vino de una recomendación y empezó
+   en cuanto terminó la anterior (≤ 15 s, sin tocar nada) vale 30 % al escucharse entera; saltarla cuenta completo. Una
+   recomendación que se toca en Inicio o en la búsqueda corta la anterior: cuenta completa.
+2. **Selecciones rápidas desde la radio de YouTube Music de tus favoritas:** `seedTracks` 3 → 6 (2 con datos
+   móviles). Si esas radios juntan 40 canciones o más, ya no se rellena con "populares del género" (Jamendo/Audius y
+   búsquedas por género), que traían canciones desconocidas sin relación.
+3. **"No recomendar a <artista>"** en el menú ⋮ de cualquier canción (`Recommender.blockArtist`, `BlockedArtists`):
+   sale de Inicio, mixes, radio y de lo que sigue solo (filtro en `musicOnly`, por cualquiera de los artistas de la
+   canción). Se guarda con lo quitado de Acceso rápido (`hidden:artist:`, `RoomBlockedArtists`): quitar un artista
+   del Acceso rápido también lo bloquea, y al revés.
+4. **Mezcla conocido/nuevo** (`MixBuilder.knownAndNew`): de lo nuevo en Selecciones rápidas, 2/3 de artistas que ya
+   escuchas y 1/3 parecidos o nuevos (se completa con unos si faltan los otros); con la exploración queda ~60/30/10.
+5. **No repetir lo de hace 3 días** (`MixBuilder.heardLately`): no vuelve a Selecciones rápidas salvo "Me gusta".
+
+Pruebas nuevas: `RecommenderPartsTest` (autoplay) y `DefaultRecommenderTest` (artista bloqueado).
+
+### 2.0.33 (experimental): Acceso rápido solo con artistas y la fila que ya no sube al soltarla (26/11)
+
+Reporte del dueño con la 2.0.32:
+- **Acceso rápido:** unas portadas abrían su lista, otras no hacían nada o sonaban directo, y salían sus listas de
+  YouTube. Ahora solo muestra **artistas de su gusto** (`RoomQuickAccessRepository` filtra `ArtistTarget`); tocar uno
+  abre su página (sus canciones y, cada 4, una de un artista parecido). Sus "Me gusta" también cuentan para el
+  artista (media escucha de hace una semana cada uno), para que haya suficientes.
+- **Reordenar:** la fila seguía viéndose saltar a la portada. Causa: al **soltarla**, la biblioteca la anima desde donde
+  estaba el dedo hasta su lugar, y el límite solo se aplicaba mientras se arrastraba. `StayBelowWhileDragging` ahora
+  también limita durante esos 0.6 s: nunca se dibuja arriba de los botones Reproducir/Aleatorio.
+- Propuestas para el recomendador entregadas al dueño (contar lo elegido y no el autoplay, Selecciones rápidas desde
+  la radio de YouTube Music de sus favoritas, "No recomendar a este artista", mezcla conocido/nuevo, no repetir lo de
+  hace 3 días); espera su elección.
 
 ### 2.0.32 (experimental): Inicio que sí cambia, Acceso rápido de tu gusto y arrastrar sin saltos (26/11)
 
