@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.domain.model
 
+import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.pow
@@ -111,15 +112,7 @@ object QuickAccessRanking {
                     QuickAccessItem(QuickAccessTarget.AlbumTarget(albumId), newest.album, newest.artist, listOfNotNull(newest.artworkUri))
                 add(item, group.sumOf { it.second })
             }
-        weights.filter { (play, _) -> play.artist.isNotBlank() }
-            .groupBy { (play, _) -> play.artist }
-            // Un canal que subió un solo video ("bayam400") no es un artista: hacen falta 2 canciones distintas.
-            .filterValues { group -> group.map { it.first.trackId }.distinct().size >= MIN_ARTIST_SONGS }
-            .forEach { (artist, group) ->
-                val item =
-                    QuickAccessItem(QuickAccessTarget.ArtistTarget(artist), artist, null, listOfNotNull(group.first().first.artworkUri))
-                add(item, group.sumOf { it.second })
-            }
+        artistItems(weights, sources.hidden).forEach { (item, score) -> add(item, score) }
         playlists.filter { bigEnoughList(it, pins) }.forEach { playlist ->
             val ids = sources.playlistTracks[playlist.id].orEmpty()
             val artwork = listOfNotNull(playlist.coverUri).ifEmpty { playlist.previewArtwork }
@@ -220,6 +213,32 @@ object QuickAccessRanking {
         return copy(tracks = tracks.shuffled(random), artwork = artwork.shuffled(random))
     }
 
+    /**
+     * Un artista por persona aunque YouTube lo escriba distinto: "OllyMursVEVO", "Olly Murs" y "Olly Murs feat. Flo Rida"
+     * suman juntos (antes cada nombre contaba aparte y casi ningún artista llegaba a 2 canciones). Cuenta con 2
+     * canciones distintas, o con una que elegiste y oíste [MIN_REPEATS] veces. Un canal que subió un solo video y
+     * sonó de pasada ("bayam400") no entra.
+     */
+    private fun artistItems(weights: List<Pair<PlayContext, Double>>, hidden: Set<String>): List<Pair<QuickAccessItem, Double>> {
+        val hiddenArtists = hidden.filter { it.startsWith(ARTIST_PREFIX) }
+            .mapTo(HashSet()) { ArtistNames.key(it.removePrefix(ARTIST_PREFIX)) }
+        return weights.filter { (play, _) -> ArtistNames.key(play.artist).isNotEmpty() }
+            .groupBy { (play, _) -> ArtistNames.key(play.artist) }
+            .filterKeys { it !in hiddenArtists }
+            .filterValues { group ->
+                group.map { it.first.trackId }.distinct().size >= MIN_ARTIST_SONGS ||
+                    group.count { it.first.weight >= 1.0 } >= MIN_REPEATS
+            }
+            .map { (_, group) ->
+                val name = ArtistNames.display(group.map { it.first.artist })
+                QuickAccessItem(QuickAccessTarget.ArtistTarget(name), name, null, listOfNotNull(group.first().first.artworkUri)) to
+                    group.sumOf { it.second }
+            }
+    }
+
+    private const val ARTIST_PREFIX = "artist:"
+    private const val MIN_REPEATS = 3
+
     private fun bigEnoughAlbum(albumId: Long, played: List<TrackId>, pins: List<String>): Boolean =
         played.distinct().size >= MIN_ALBUM_SONGS || QuickAccessTarget.AlbumTarget(albumId).key in pins
 
@@ -291,3 +310,24 @@ data class QuickAccessSources(
     /** Claves que el usuario quitó ("Quitar de Acceso rápido"). */
     val hidden: Set<String> = emptySet(),
 )
+
+/** Nombres de artista como los escribe YouTube ("OllyMursVEVO", "Bad Bunny - Topic", "Olly Murs ft. Flo Rida"). */
+internal object ArtistNames {
+    private val MARKS = Regex("\\p{Mn}+")
+    private val FEATURING = Regex("\\s*\\(?\\b(feat|ft|featuring)\\b\\.?.*$", RegexOption.IGNORE_CASE)
+    private val CHANNEL_SUFFIX = Regex("(\\s*-\\s*topic|\\s*-\\s*tema|vevo|\\s*official|\\s*oficial)$", RegexOption.IGNORE_CASE)
+    private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+
+    /** El artista principal, sin invitados ni el sufijo del canal. */
+    private fun main(artist: String): String = CHANNEL_SUFFIX.replace(FEATURING.replace(artist.trim(), ""), "").trim()
+
+    /** Clave para comparar: sin mayúsculas, acentos, espacios ni signos ("ollymurs"). */
+    fun key(artist: String): String =
+        NOT_WORD.replace(MARKS.replace(Normalizer.normalize(main(artist).lowercase(), Normalizer.Form.NFD), ""), "")
+
+    /** El nombre que se muestra: el que más aparece escrito como persona ("Olly Murs"), no como canal. */
+    fun display(names: List<String>): String {
+        val clean = names.filter { main(it) == it.trim() }
+        return (clean.ifEmpty { names }).groupingBy { main(it) }.eachCount().maxBy { it.value }.key
+    }
+}

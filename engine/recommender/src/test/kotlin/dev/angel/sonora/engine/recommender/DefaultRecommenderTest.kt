@@ -364,6 +364,22 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `with the online radio, a song of your history that only sounds alike does not come in`() = runTest {
+        listenToRock()
+        // Suena casi igual que "Rock 1" (mismo vector) pero es de otro artista y otro género: no tiene nada que ver.
+        val lookalike = testTrack(50, title = "Meditación", artist = "Lejana")
+            .copy(source = TrackSource.AUDIUS, uri = "sonora://audius/meditacion", genre = "New Age")
+        library.extra.value = listOf(lookalike)
+        features.put(testFeatures(50, floatArrayOf(1f, 0.1f, 0f), energy = 0.8f, bpm = 128f))
+        signals.events.value += event(50, 2 * day, 200_000, PlayEndReason.COMPLETED)
+        related.related["Rock 1"] = (1..12).map { remote("p$it", "Parecida $it", "Afín $it") }
+
+        val radio = recommender(online = true).radio(rock[0]).tracks
+        assertFalse(radio.any { it.id.value == 50L })
+        assertTrue("manda la radio en línea", radio.any { it.title.startsWith("Parecida") })
+    }
+
+    @Test
     fun `artists similar to your favourites come in with their own reason`() = runTest {
         listenToRock()
         similar.similar["Faros"] = listOf("Ruta", "Soda Stereo")

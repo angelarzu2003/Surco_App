@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -25,9 +26,19 @@ import androidx.compose.ui.layout.positionInRoot
  *
  * Al soltar, la biblioteca la anima desde donde estaba el dedo (aunque se viera más abajo) hasta su lugar: sin el límite
  * en esa animación se veía saltar hasta la portada y volver (reporte del dueño, 2.0.32).
+ *
+ * [onLimit] dice, en cada cuadro del arrastre, si la fila quedó topada en el límite (el dedo arriba de los botones): con
+ * un tirón rápido la fila no pasa por encima de las demás y la biblioteca no la mueve; quien la usa la manda de primera.
  */
 @Composable
-fun StayBelowWhileDragging(dragging: Boolean, minTopInRoot: () -> Float, content: @Composable () -> Unit) {
+fun StayBelowWhileDragging(
+    dragging: Boolean,
+    minTopInRoot: () -> Float,
+    onLimit: (Boolean) -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    val draggingNow by rememberUpdatedState(dragging)
+    val report by rememberUpdatedState(onLimit)
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var frame by remember { mutableLongStateOf(0L) }
     var limited by remember { mutableStateOf(false) }
@@ -58,6 +69,7 @@ fun StayBelowWhileDragging(dragging: Boolean, minTopInRoot: () -> Float, content
                 } else {
                     0f
                 }
+                if (draggingNow) report(shift > 0f)
                 if (shift == 0f) drawContent() else translate(top = shift) { this@drawWithContent.drawContent() }
             },
     ) { content() }

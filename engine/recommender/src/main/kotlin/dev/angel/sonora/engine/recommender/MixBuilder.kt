@@ -376,9 +376,10 @@ internal class MixBuilder(
         val scores = position?.let { space?.scores(space.vector(it)) }
         val local = candidates.filter { it.id != seed.id && it.id !in model.disliked }.mapNotNull { track ->
             val byVector = model.position(track.id)?.let { scores?.get(it) }
-            // Sin el sonido de la semilla para comparar (una canción nueva de la búsqueda), lo de tu historial solo entra
-            // si es del mismo artista o género: si no, una canción tuya cualquiera se colaba entre las parecidas.
-            if (byVector == null && remote.isNotEmpty() && !model.sharesArtistOrGenre(seed, track)) return@mapNotNull null
+            // Con la radio en línea, lo de tu historial solo entra si es del mismo artista o género. Parecerse "por el
+            // sonido" no basta: en la prueba del 28/11 la radio de Tame Impala traía electrónica de tu historial y hasta
+            // música de meditación ("Heart Chakra Association"). Sin red, el sonido sigue mandando.
+            if (remote.isNotEmpty() && !model.sharesArtistOrGenre(seed, track)) return@mapNotNull null
             val sim = byVector ?: model.metadataSimilarityTo(seed, track)
             Recommendation(track, reason, SEED_SIM * sim + SEED_NOVELTY * novelty(track.id) - penalty(track.id))
         }

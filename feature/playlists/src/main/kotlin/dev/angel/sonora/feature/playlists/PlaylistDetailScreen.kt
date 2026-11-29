@@ -326,7 +326,14 @@ private fun ReorderableEntries(
     // orden a medio arrastre: la fila volvía de golpe a su lugar y se veía saltar hasta la portada.
     LaunchedEffect(entries) { if (!reorderState.isAnyItemDragging) items = entries }
 
+    // Si al soltarla estaba topada arriba (el dedo sobre los botones), va de primera: ver StayBelowWhileDragging.
+    val atTop = remember { booleanArrayOf(false) }
+
     fun commit(entryId: Long) {
+        if (atTop[0] && listState.layoutInfo.visibleItemsInfo.any { it.key == "header" }) {
+            items = items.sortedBy { if (it.entryId == entryId) 0 else 1 }
+        }
+        atTop[0] = false
         val index = items.indexOfFirst { it.entryId == entryId }
         if (index >= 0) onMove(entryId, index)
     }
@@ -358,7 +365,7 @@ private fun ReorderableEntries(
             }
             itemsIndexed(items, key = { _, entry -> entry.entryId }) { index, entry ->
                 ReorderableItem(reorderState, key = entry.entryId) { isDragging ->
-                    StayBelowWhileDragging(isDragging, minTop) {
+                    StayBelowWhileDragging(isDragging, minTop, onLimit = { atTop[0] = it }) {
                         val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
                         val dismissState = rememberSwipeToDismissBoxState()
                         LaunchedEffect(dismissState.currentValue) {

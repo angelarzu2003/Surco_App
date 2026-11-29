@@ -158,4 +158,24 @@ class QuickAccessRankingTest {
         val artists = rank(plays).map { it.target }.filterIsInstance<QuickAccessTarget.ArtistTarget>().map { it.name }
         assertEquals(listOf("The Offspring"), artists)
     }
+
+    @Test
+    fun `the same artist written as a channel or with guests counts once, and one song played a lot also counts`() {
+        val plays = listOf(
+            play(1, 0, albumId = null, artist = "OllyMursVEVO"),
+            play(2, 0, albumId = null, artist = "Olly Murs feat. Flo Rida"),
+            play(3, 1, albumId = null, artist = "Olly Murs"),
+            play(4, 0, albumId = null, artist = "Tame Impala - Topic"),
+            play(5, 0, albumId = null, artist = "Brandy"),
+            play(5, 1, albumId = null, artist = "Brandy"),
+            play(5, 2, albumId = null, artist = "Brandy"),
+        )
+        val artists = rank(plays).map { it.target }.filterIsInstance<QuickAccessTarget.ArtistTarget>().map { it.name }
+        assertEquals(listOf("Olly Murs", "Brandy"), artists)
+
+        val hidden = QuickAccessRanking.rank(
+            QuickAccessSources(plays, emptyList(), emptyMap(), emptySet(), emptyList(), now, hidden = setOf("artist:OllyMursVEVO")),
+        ).map { it.target }.filterIsInstance<QuickAccessTarget.ArtistTarget>().map { it.name }
+        assertEquals(listOf("Brandy"), hidden)
+    }
 }

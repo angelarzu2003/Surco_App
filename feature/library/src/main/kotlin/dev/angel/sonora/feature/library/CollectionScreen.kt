@@ -139,7 +139,13 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
         // Lo que llega de la base mientras se arrastra (al sonar música se actualizan las canciones) no reemplaza el
         // orden a medio arrastre: la fila volvía de golpe a su lugar y se veía saltar hasta la portada.
         LaunchedEffect(state.tracks) { if (!reorderState.isAnyItemDragging) items = state.tracks }
+        // Si al soltarla estaba topada arriba (el dedo sobre los botones), va de primera: ver StayBelowWhileDragging.
+        val atTop = remember { booleanArrayOf(false) }
         fun commit(track: Track) {
+            if (atTop[0] && listState.layoutInfo.visibleItemsInfo.any { it.key == "header" }) {
+                items = items.sortedBy { if (it.id == track.id) 0 else 1 }
+            }
+            atTop[0] = false
             val index = items.indexOfFirst { it.id == track.id }
             if (index >= 0) viewModel.moveLiked(track, index)
         }
@@ -214,7 +220,7 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
                     }
                     // "Me gusta": mantener pulsada la fila (o arrastrar el asa) la sube o la baja.
                     ReorderableItem(reorderState, key = track.id.value) { isDragging ->
-                        StayBelowWhileDragging(isDragging, minTop) {
+                        StayBelowWhileDragging(isDragging, minTop, onLimit = { atTop[0] = it }) {
                             val elevation by animateDpAsState(if (isDragging) DRAG_ELEVATION else 0.dp, label = "drag")
                             Surface(
                                 shadowElevation = elevation,
