@@ -71,4 +71,33 @@ class SearchRelevanceTest {
         val found = listOf("Alejandro" to "Lady Gaga", "Judas" to "Lady Gaga", "Bad Romance" to "Lady Gaga")
         assertEquals(found, SearchRelevance.rank(found, "lady gaga", { it.first }, { it.second }))
     }
+
+    @Test
+    fun `all catalogs together, by relevance and with youtube first on a tie`() {
+        fun song(source: TrackSource, title: String, artist: String) =
+            RemoteTrack(source, "$artist-$title", title, artist, durationMs = 200_000)
+        val merged = SearchRelevance.merge(
+            "die with a smile",
+            mapOf(
+                TrackSource.AUDIUS to listOf(song(TrackSource.AUDIUS, "DIE WITH A SMILE", "San Turruido")),
+                TrackSource.YOUTUBE to listOf(
+                    song(TrackSource.YOUTUBE, "Lady Gaga, Bruno Mars - Die With A Smile", "LandsXScapes"),
+                    song(TrackSource.YOUTUBE, "Die With A Smile", "Lady Gaga feat. Bruno Mars"),
+                ),
+            ),
+        )
+        assertEquals(listOf("Lady Gaga feat. Bruno Mars", "San Turruido", "LandsXScapes"), merged.map { it.artist })
+    }
+
+    @Test
+    fun `a karaoke channel goes below the original unless karaoke is searched`() {
+        val original = SearchRelevance.score("save your tears", "Save Your Tears", "The Weeknd")
+        val karaoke = SearchRelevance.score("save your tears", "Save Your Tears", "ZZang KARAOKE")
+        assertTrue("$original > $karaoke", original > karaoke)
+        assertEquals(
+            SearchRelevance.score("save your tears karaoke", "Save Your Tears", "The Weeknd") <
+                SearchRelevance.score("save your tears karaoke", "Save Your Tears", "ZZang KARAOKE"),
+            true,
+        )
+    }
 }

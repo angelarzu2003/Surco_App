@@ -28,6 +28,7 @@ object SearchRelevance {
     const val TITLE_CONTAINS = 40
     const val ALL_WORDS = 30
     private const val REWORK_PENALTY = 15
+    private const val KARAOKE = "karaoke"
 
     fun score(query: String, title: String, artist: String): Int {
         val q = normalize(query)
@@ -46,9 +47,26 @@ object SearchRelevance {
             words.all { word -> word in artistWords || t.split(' ').any { it.startsWith(word) } } -> ALL_WORDS
             else -> 0
         }
-        val rework = base < ARTIST_CONTAINS && t.split(' ').any { it in REWORK_WORDS }
-        return if (rework) (base - REWORK_PENALTY).coerceAtLeast(0) else base
+        return if (isRework(base, t, artistWords, words)) (base - REWORK_PENALTY).coerceAtLeast(0) else base
     }
+
+    /** Versión de otra persona; también un canal de karaoke ("ZZang KARAOKE"), salvo que se busque karaoke. */
+    private fun isRework(base: Int, title: String, artistWords: Set<String>, words: List<String>): Boolean =
+        (base < ARTIST_CONTAINS && title.split(' ').any { it in REWORK_WORDS }) || (KARAOKE in artistWords && KARAOKE !in words)
+
+    /**
+     * Las canciones de todos los catálogos en una sola lista, de más a menos relevante. En un empate va primero YouTube
+     * (ahí están las originales) y luego el orden de cada catálogo. Antes se mostraba un catálogo detrás del otro y con
+     * "die with a smile" salían primero covers de Audius con el título exacto; la de Lady Gaga quedaba 11.ª (28/11).
+     */
+    fun merge(query: String, bySource: Map<TrackSource, List<RemoteTrack>>): List<RemoteTrack> = bySource.entries
+        .flatMap { (source, tracks) -> tracks.mapIndexed { index, track -> Triple(source, index, track) } }
+        .sortedWith(
+            compareByDescending<Triple<TrackSource, Int, RemoteTrack>> { score(query, it.third.title, it.third.artist) }
+                .thenBy { if (it.first == TrackSource.YOUTUBE) 0 else 1 }
+                .thenBy { it.second },
+        )
+        .map { it.third }
 
     /** Ordena de más a menos relevante; los empates conservan el orden del catálogo. */
     fun <T> rank(items: List<T>, query: String, title: (T) -> String, artist: (T) -> String): List<T> =

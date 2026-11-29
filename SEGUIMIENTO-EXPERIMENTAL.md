@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.41-exp` (versionCode 241). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.42-exp` (versionCode 242). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,30 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.42 (experimental): artistas por nombre completo, canciones con dos artistas y búsqueda sin covers arriba (28/11)
+
+Probada la 2.0.41 en el Vivo: 8 vueltas sin noticias ni cierres, pero la 3.ª trajo banda ("Grupo Genial", "Banda La
+Genial Zirahuen", "Grupo Genial Del Amor") y la 7.ª y 8.ª repetían las de la 0 y la 1.
+- `Queries.artist`: se comparaba con "contiene" y con "GENIAL" (de "GENIAL, Robin Schulz") entraba cualquiera con
+  "genial" en el nombre. Ahora por nombre completo de cada persona (`SongIdentity.artists`, sin espacios ni sufijo del
+  canal): "BrunoMarsVEVO" sí es Bruno Mars; "Grupo Genial Del Amor" no es GENIAL. Prueba nueva.
+- `SHOWN_ROUNDS` de 3 a 10.
+
+**Canciones con dos artistas** (pedido del dueño: "pongo una canción de The Weeknd con alguien más y solo sale The
+Weeknd"). Probado en el Vivo: "Starboy (feat. Daft Punk)" salía con artista "The Weeknd". YouTube pone en el artista solo
+el canal; el invitado va en el título.
+- `YouTubeCommon.creditedArtist`: suma los invitados del título ("(feat. X)", "[ft. X]", "(with X)", "(con X)", "… ft. X"
+  al final) como "The Weeknd feat. Daft Punk". Con "feat." el resto de la app ya cuenta a cada uno por separado (Acceso
+  rápido, recomendador, página del artista, la búsqueda de letra acepta "uno contiene al otro"); con coma se partirían
+  nombres como "Tyler, The Creator". No cuenta "(with lyrics)", "(con letra)". Prueba: `YouTubeCommonTest`.
+
+**Búsqueda con covers y karaokes antes que la original.** "die with a smile": la de Lady Gaga salía 11.ª, detrás de
+covers de Audius ("San Turruido", "Eric Brownson") y videos de letra; "save your tears ariana": solo karaokes.
+- La pantalla mostraba un catálogo detrás del otro. `SearchRelevance.merge` los junta por relevancia y, en empate,
+  YouTube primero (ahí están las originales).
+- Un canal de karaoke ("ZZang KARAOKE") baja como un cover, salvo que se busque karaoke. Pruebas en
+  `SearchRelevanceTest`.
 
 ### 2.0.41 (experimental): sin noticias en Inicio (28/11)
 

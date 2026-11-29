@@ -29,4 +29,36 @@ object YouTubeCommon {
 
     /** Quita " - Topic" de los canales automáticos de YouTube Music. */
     fun cleanArtist(channel: String): String = channel.removeSuffix(" - Topic").trim()
+
+    /**
+     * El artista con los invitados que YouTube solo pone en el título (pedido del dueño, 28/11: en "Starboy (feat. Daft
+     * Punk)" solo salía The Weeknd): "The Weeknd feat. Daft Punk". Con "feat." el resto de la app ya cuenta a cada uno
+     * por separado (Acceso rápido, recomendaciones, página del artista); con una coma se partirían nombres como
+     * "Tyler, The Creator".
+     */
+    fun creditedArtist(channel: String, title: String): String {
+        val artist = cleanArtist(channel)
+        if (artist.isBlank()) return artist
+        val known = artist.lowercase()
+        val guests = GUESTS.findAll(title)
+            .flatMap { match -> match.groupValues[1].ifBlank { match.groupValues[2] }.split(NAME_SEPARATORS) }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !known.contains(it.lowercase()) && !NOT_A_GUEST.containsMatchIn(it) }
+            .distinctBy { it.lowercase() }
+            .toList()
+        return if (guests.isEmpty()) artist else "$artist feat. ${guests.joinToString(", ")}"
+    }
+
+    /** "(feat. X)", "[ft. X]", "(with X)", "(con X)" o "… ft. X" al final del título. */
+    private val GUESTS = Regex(
+        "[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring|with|con)\\s+([^)\\]]+)[)\\]]|\\s(?:feat\\.?|ft\\.?|featuring)\\s+([^()\\[\\]]+)$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val NAME_SEPARATORS = Regex("\\s*(?:,|&|\\band\\b|\\by\\b|\\bx\\b)\\s*", RegexOption.IGNORE_CASE)
+
+    /** "(with lyrics)", "(con letra)": no son personas. */
+    private val NOT_A_GUEST = Regex(
+        "\\b(lyrics?|letra|subt[ií]tulos?|sub|audio|video|remix|version|versi[oó]n|edit|mix|instrumental)\\b",
+        RegexOption.IGNORE_CASE,
+    )
 }

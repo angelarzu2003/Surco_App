@@ -612,11 +612,17 @@ class DefaultRecommender @Inject internal constructor(
             }
         }
 
+        /** "Bruno Mars", "BrunoMarsVEVO" y "Bruno Mars - Topic" dan "brunomars"; "A, B feat. C" da cada uno. */
+        private fun personNames(artist: String): Set<String> = SongIdentity.artists(artist).mapTo(HashSet()) { it.replace(" ", "") }
+
         /** Resultados de una búsqueda por nombre de artista (todas las fuentes activas). */
         suspend fun artist(artist: String): List<Track> = once("artist:${artist.key()}") {
             val results = catalog.search(artist).bySource.values.flatten()
-            // Solo las de ese artista: si la búsqueda no trae ninguna suya, lo demás es de otros (no "parecido").
-            results.filter { it.artist.key().contains(artist.key()) || artist.key().contains(it.artist.key()) }
+            // Solo las de ese artista: si la búsqueda no trae ninguna suya, lo demás es de otros (no "parecido"). Por
+            // nombre completo de cada persona, no "contiene": con "GENIAL" entraban "Grupo Genial Del Amor" y "Banda La
+            // Genial" (prueba del 28/11).
+            val wanted = personNames(artist)
+            results.filter { track -> personNames(track.artist).any { it in wanted } }
         }
 
         suspend fun genre(genre: ExploreGenre): List<Track> = once("genre:${genre.name}") {
@@ -704,8 +710,8 @@ class DefaultRecommender @Inject internal constructor(
         /** Actualizaciones de Selecciones rápidas listas por delante (pedido del dueño: "mínimo 3"). */
         const val UPCOMING_ROUNDS = 3
 
-        /** Vueltas de "deslizar en Inicio" cuyas canciones no se repiten. */
-        const val SHOWN_ROUNDS = 3
+        /** Vueltas de "deslizar en Inicio" cuyas canciones no se repiten (con 3, a la 7.ª volvían las del principio). */
+        const val SHOWN_ROUNDS = 10
 
         /** Una tanda con menos canciones que esto (una columna de Selecciones rápidas) no vale: se piden más candidatas. */
         const val MIN_ROUND = 4

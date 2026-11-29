@@ -54,6 +54,7 @@ import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
@@ -378,7 +379,7 @@ private fun LazyListScope.onlineResults(
     onRetry: () -> Unit,
     limit: Int,
 ): Set<String> {
-    val tracks = online.results.bySource.values.flatten().distinctBy { sameSongKey(it.title, it.artist) }.take(limit)
+    val tracks = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }.take(limit)
     if (tracks.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
         items(tracks, key = { t -> "o_${t.source.key}_${t.sourceId}" }) { track ->

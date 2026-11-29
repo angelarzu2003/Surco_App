@@ -605,6 +605,24 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `an artist search keeps only that artist, not others whose name contains it`() = runTest {
+        listenToRock()
+        // Como resultados de búsqueda de YouTube (las tendencias del catálogo de prueba devuelven todo).
+        catalog.sources.value = setOf(TrackSource.YOUTUBE)
+        catalog.results[TrackSource.YOUTUBE] = listOf(
+            remote("f1", "Faros en línea", "FarosVEVO"),
+            remote("f2", "Faros y amigos", "Faros, Ruta"),
+            remote("x1", "Faros del norte", "Banda Los Faros del Norte"),
+        )
+        val recommender = recommender(online = true)
+        recommender.refresh()
+        val titles = recommender.observeHome().first().forYou!!.tracks.map { it.title }
+
+        assertTrue(titles.toString(), "Faros en línea" in titles && "Faros y amigos" in titles)
+        assertFalse(titles.toString(), "Faros del norte" in titles)
+    }
+
+    @Test
     fun `what was recommended and ignored makes room for something else`() = runTest {
         listenToRock()
         // Más canciones de tus artistas de las que caben en todas las listas: hay por cuál rotar.
