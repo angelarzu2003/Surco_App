@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.42-exp` (versionCode 242). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.43-exp` (versionCode 243). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,17 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.43 (experimental): karaokes debajo de la original (28/11)
+
+Probada la 2.0.42 en el Vivo: "Starboy (feat. Daft Punk)" ya sale con "The Weeknd feat. Daft Punk", "Price Tag" con
+"Jessie J feat. B.o.B" y "die with a smile" trae primero la de Lady Gaga (antes 11.ª). Pero "save your tears ariana"
+seguía con 4 karaokes arriba: la original es "Save Your Tears (Remix)" y el "remix" la penalizaba igual que a ellos.
+- `SearchRelevance.coverPenalty`: los títulos que se anuncian como karaoke ("Originally Perf(o)rmed By", "Made Popular
+  By", "As Popularized By", "In The Style Of", "Karaoke/Instrumental Version", "Tribute To") bajan 25 puntos, salvo que
+  se busque karaoke, instrumental o cover. Prueba en `SearchRelevanceTest`.
+- Pendiente: "Die With A Smile" sale solo con "Lady Gaga" (YouTube Music no pone a Bruno Mars en el título ni en el
+  canal).
 
 ### 2.0.42 (experimental): artistas por nombre completo, canciones con dos artistas y búsqueda sin covers arriba (28/11)
 

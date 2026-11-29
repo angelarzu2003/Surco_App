@@ -29,6 +29,13 @@ object SearchRelevance {
     const val ALL_WORDS = 30
     private const val REWORK_PENALTY = 15
     private const val KARAOKE = "karaoke"
+    private const val COVER_PENALTY = 25
+    private val WANTS_COVER = setOf(KARAOKE, "instrumental", "cover")
+    private val COVER_PHRASE = Regex(
+        // "perf\\w*": hay karaokes que escriben "Perfomed".
+        "\\b(originally perf\\w* by|made popular by|as popularized by|popularized by|in the style of|karaoke version|" +
+            "instrumental version|tribute to)\\b",
+    )
 
     fun score(query: String, title: String, artist: String): Int {
         val q = normalize(query)
@@ -47,8 +54,17 @@ object SearchRelevance {
             words.all { word -> word in artistWords || t.split(' ').any { it.startsWith(word) } } -> ALL_WORDS
             else -> 0
         }
-        return if (isRework(base, t, artistWords, words)) (base - REWORK_PENALTY).coerceAtLeast(0) else base
+        val rework = if (isRework(base, t, artistWords, words)) REWORK_PENALTY else 0
+        return (base - rework - coverPenalty(t, words)).coerceAtLeast(0)
     }
+
+    /**
+     * Las pistas de karaoke se anuncian como tales ("Originally Performed By The Weeknd", "Made Popular By…", "Karaoke
+     * Version"): bajan más que un remix, que también puede ser la original ("Save Your Tears (Remix)" con Ariana Grande
+     * empataba con los karaokes y salían arriba, 28/11). Salvo que se busque karaoke o instrumental.
+     */
+    private fun coverPenalty(title: String, words: List<String>): Int =
+        if (COVER_PHRASE.containsMatchIn(title) && words.none { it in WANTS_COVER }) COVER_PENALTY else 0
 
     /** Versión de otra persona; también un canal de karaoke ("ZZang KARAOKE"), salvo que se busque karaoke. */
     private fun isRework(base: Int, title: String, artistWords: Set<String>, words: List<String>): Boolean =

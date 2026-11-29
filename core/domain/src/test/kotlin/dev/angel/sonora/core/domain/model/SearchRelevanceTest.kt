@@ -100,4 +100,18 @@ class SearchRelevanceTest {
             true,
         )
     }
+
+    @Test
+    fun `karaoke tracks that say so go below the original remix`() {
+        val query = "save your tears ariana"
+        val original = SearchRelevance.score(query, "Save Your Tears (with Ariana Grande) (Remix)", "The Weeknd feat. Ariana Grande")
+        val karaoke = SearchRelevance.score(
+            query,
+            "Save Your Tears (Remix) (Originally Perfomed By The Weeknd, Ariana Grande)",
+            "karaoke SESH",
+        )
+        val popularized = SearchRelevance.score(query, "Save Your Tears (Remix) [Made Popular By The Weeknd & Ariana Grande]", "Party Tyme")
+        assertTrue("$original > $karaoke", original > karaoke)
+        assertTrue("$original > $popularized", original > popularized)
+    }
 }
