@@ -696,6 +696,12 @@ letra en una burbuja.
 
 ### 2.0.36 (experimental): no recomendar música hecha con IA (28/11)
 
+**Publicada como estable el 28/11** (`v2.0.36` en sonora-releases; APK en `v2.0.36-instalar`, sha256 `218e480b…52a2`,
+firma y motor con la huella `20546b8c…`). Notas en `D:\App-Sonara
+otas-2.0.36.md` (de la 2.0.27 a la 2.0.36; la Xbox
+no se menciona hasta que el dueño la confirme). La publicó el dueño desde su PowerShell con la credencial de git
+(`git credential fill` → `GH_TOKEN_PUBLISH`): a Claude se le bloquea leer esa credencial.
+
 Pedido del dueño: "que NO RECOMIENDE MUSICA HECHA CON IA". `Recommendable.madeWithAi` (en `SongIdentity.kt`) descarta lo
 que se anuncia como IA en el título o el canal: "AI Cover", "AI Version", "hecha/creada con IA", "inteligencia
 artificial", "(AI)", "[AI]", "Suno", "Udio". Como va dentro de `soundsLikeMusic`, aplica a Selecciones rápidas, mixes,
