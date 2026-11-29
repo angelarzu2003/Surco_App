@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.testing.FakeOnlineBrowser
 import dev.angel.sonora.core.testing.FakeOnlineCatalog
@@ -35,9 +36,9 @@ class OnlineArtistViewModelTest {
         }
     }
 
-    private fun viewModel(catalog: OnlineCatalog, name: String) = OnlineArtistViewModel(
+    private fun viewModel(catalog: OnlineCatalog, name: String, browser: FakeOnlineBrowser = FakeOnlineBrowser()) = OnlineArtistViewModel(
         SavedStateHandle(mapOf(OnlineArtistViewModel.ARG_NAME to name)),
-        FakeOnlineBrowser(),
+        browser,
         catalog,
         FakeSimilarArtists(),
     )
@@ -68,5 +69,23 @@ class OnlineArtistViewModelTest {
         val model = viewModel(FlakyCatalog(songs, emptyFirst = 0), "Axwell /\\ Ingrosso")
         advanceUntilIdle()
         assertEquals(listOf("More Than You Know", "Sun Is Shining"), model.state.value.songs.map { it.title })
+    }
+
+    /** Desde Acceso rápido o el nombre de una canción no llega foto: la página la busca y nunca queda en blanco. */
+    @Test
+    fun `without a photo the page uses the channel photo or the first cover`() = runTest(main.dispatcher.scheduler) {
+        val songs = listOf(song("t1", "Let It Happen", "Tame Impala").copy(artworkUrl = "https://img/cancion.jpg"))
+        val browser = FakeOnlineBrowser().apply {
+            artists = listOf(
+                OnlineArtist("u0", "Tame Impalas", "https://img/otro.jpg"),
+                OnlineArtist("u1", "Tame Impala", "https://img/canal.jpg"),
+            )
+        }
+        val withChannel = viewModel(FlakyCatalog(songs, emptyFirst = 0), "Tame Impala", browser)
+        advanceUntilIdle()
+        assertEquals("https://img/canal.jpg", withChannel.state.value.photo)
+        val withoutChannel = viewModel(FlakyCatalog(songs, emptyFirst = 0), "Tame Impala")
+        advanceUntilIdle()
+        assertEquals("https://img/cancion.jpg", withoutChannel.state.value.photo)
     }
 }

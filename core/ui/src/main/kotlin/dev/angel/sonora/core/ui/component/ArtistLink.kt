@@ -21,10 +21,19 @@ import dev.angel.sonora.core.ui.format.artistOrUnknown
  * El nombre del artista de una canción, que se puede tocar (pedido del dueño, 29/11: "en todas las canciones, picándole
  * al nombre"): abre su página con sus álbumes y todas sus canciones. Solo el nombre: tocar el resto de la fila sigue
  * reproduciendo. Con varios ("The Weeknd feat. Daft Punk", "A, B & C") primero se elige cuál. [onOpen] por defecto es
- * [LocalTrackActions] (la app lo conecta a la navegación).
+ * [LocalTrackActions] (la app lo conecta a la navegación). Con [enabled] en false es solo texto: las canciones que
+ * ya tenías en el teléfono traen el artista como venga en sus etiquetas, que a menudo no es el nombre exacto (pedido
+ * del dueño, 29/11); las descargadas desde la app sí lo tienen.
  */
 @Composable
-fun ArtistLink(artist: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, onOpen: ((String) -> Unit)? = null) {
+fun ArtistLink(
+    artist: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onOpen: ((String) -> Unit)? = null,
+) {
     val actions = LocalTrackActions.current
     val open = onOpen ?: actions::openArtist
     val names = remember(artist) { artistNames(artist) }
@@ -36,8 +45,11 @@ fun ArtistLink(artist: String, style: TextStyle, color: Color, modifier: Modifie
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable(enabled = names.isNotEmpty()) {
-                if (names.size == 1) open(names.first()) else choosing = true
+            // Sin enlace, sin toque propio: tocar el nombre hace lo mismo que el resto de la fila (reproducir).
+            modifier = if (enabled && names.isNotEmpty()) {
+                Modifier.clickable { if (names.size == 1) open(names.first()) else choosing = true }
+            } else {
+                Modifier
             },
         )
         DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {

@@ -97,5 +97,9 @@ internal fun MediaItem.toQueueItem(): QueueItem? {
         artworkUri = mediaMetadata.artworkUri?.toString(),
         durationMs = mediaMetadata.durationMs ?: 0,
         recommended = MediaIds.origin(mediaId) == PlayOrigin.RECOMMENDATION,
+        artistLinkable = (requestMetadata.mediaUri ?: localConfiguration?.uri)?.scheme !in PHONE_SCHEMES,
     )
 }
+
+/** Archivos del teléfono (MediaStore o ruta): lo en línea, también lo descargado desde la app, usa su propio esquema. */
+private val PHONE_SCHEMES = setOf("content", "file")

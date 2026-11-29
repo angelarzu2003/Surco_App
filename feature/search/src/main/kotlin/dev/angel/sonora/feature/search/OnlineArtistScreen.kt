@@ -69,7 +69,13 @@ fun OnlineArtistRoute(onBack: () -> Unit, onOpenAlbum: (OnlineAlbum) -> Unit, vi
                 Row(Modifier.fillMaxWidth().padding(8.dp)) {
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 }
-                Artwork(viewModel.artworkUrl, null, Modifier.size(ARTIST_PHOTO), shape = CircleShape, placeholder = Icons.Rounded.Person)
+                Artwork(
+                    viewModel.artworkUrl ?: state.photo,
+                    null,
+                    Modifier.size(ARTIST_PHOTO),
+                    shape = CircleShape,
+                    placeholder = Icons.Rounded.Person,
+                )
                 Text(
                     viewModel.name,
                     style = MaterialTheme.typography.headlineMedium,

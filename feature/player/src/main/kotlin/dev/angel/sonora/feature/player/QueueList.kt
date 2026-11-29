@@ -473,6 +473,7 @@ private fun QueueRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f, fill = false),
+                    enabled = item.artistLinkable,
                 )
                 songDuration(item.durationMs)?.let {
                     Text(

@@ -79,4 +79,10 @@ interface IaModels {
 
     /** La carpeta del modelo a usar ahora; null = el algoritmo de siempre. */
     fun activeDir(): File?
+
+    /**
+     * Artistas de música hecha con IA que nunca se recomiendan, con o sin modelo: los confirmados que trae la app y la
+     * lista publicada (se actualiza sola, sin sacar otra versión). Nombres tal cual; quien los usa los normaliza.
+     */
+    fun aiArtists(): Set<String> = emptySet()
 }

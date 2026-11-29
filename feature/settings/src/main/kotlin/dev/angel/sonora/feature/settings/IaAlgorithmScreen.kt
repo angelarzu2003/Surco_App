@@ -212,13 +212,14 @@ private fun ModelStatus(variant: IaVariant, state: IaModelsState, viewModel: IaA
                 Text(stringResource(SettingsR.string.ia_failed), color = MaterialTheme.colorScheme.error)
             }
 
-            else -> InstalledActions(variant, installed, update?.version, viewModel)
+            else -> InstalledActions(variant, installed, update?.version, size(state, variant), viewModel)
         }
     }
 }
 
 @Composable
-private fun InstalledActions(variant: IaVariant, installed: Int?, newer: Int?, viewModel: IaAlgorithmViewModel) {
+private fun InstalledActions(variant: IaVariant, installed: Int?, newer: Int?, size: String, viewModel: IaAlgorithmViewModel) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
     if (installed == null) {
         Text(stringResource(SettingsR.string.ia_not_installed), style = MaterialTheme.typography.labelMedium)
         TextButton(onClick = { viewModel.download(variant) }) { Text(stringResource(SettingsR.string.ia_download)) }
@@ -234,7 +235,26 @@ private fun InstalledActions(variant: IaVariant, installed: Int?, newer: Int?, v
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (newer != null) TextButton(onClick = { viewModel.download(variant) }) { Text(stringResource(SettingsR.string.ia_update)) }
-        TextButton(onClick = { viewModel.remove(variant) }) { Text(stringResource(SettingsR.string.ia_remove)) }
+        TextButton(onClick = { confirming = true }) {
+            Text(stringResource(SettingsR.string.ia_remove_size, size), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    if (confirming) {
+        val name = stringResource(if (variant == IaVariant.LIGHT) SettingsR.string.ia_light else SettingsR.string.ia_full)
+        SonoraDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(SettingsR.string.ia_remove_title, name)) },
+            text = { Text(stringResource(SettingsR.string.ia_remove_message, size)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        viewModel.remove(variant)
+                    },
+                ) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 }
 

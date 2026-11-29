@@ -44,6 +44,13 @@ class IaReleasesTest {
         assertFalse(IaReleases.isOfficial("https://example.com/angelarzu2003/sonora-releases/releases/download/ia-ligero-v1/mapa.bin"))
     }
 
+    @Test
+    fun `the published list of ai artists skips comments and blank lines`() {
+        val text = "# Artistas de música hecha con IA\n\nDrift & Dusk\n  The Velvet Sundown  \n# dudoso: Otro\n"
+        assertEquals(setOf("Drift & Dusk", "The Velvet Sundown"), IaReleases.parseAiList(text))
+        assertTrue("Breaking Rust" in IaReleases.BUILT_IN_AI_ARTISTS)
+    }
+
     /** El manifiesto no lista su propia suma: no por eso la descarga es inválida. */
     @Test
     fun `checksums come from the manifest, which does not list itself`() {

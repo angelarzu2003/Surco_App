@@ -52,6 +52,9 @@ class OnlineCandidatesTest {
             "Lost in Tokyo" to "Udio Music",
             "La canción perfecta creada con inteligencia artificial" to "",
             "Late Night Lofi (AI generated)" to "",
+            // Canales con el nombre de usuario automático de YouTube (canciones en serie hechas con IA).
+            "Where the Quiet Lands" to "sunilsarveya9906bg9",
+            "Midnight Rain" to "user48213",
         ).forEach { (title, artist) -> assertFalse(title, Recommendable.soundsLikeMusic(title, artist)) }
         listOf(
             "Story" to "AI",
@@ -60,6 +63,10 @@ class OnlineCandidatesTest {
             "Saturday Night (feat. AI)" to "Kimura",
             "Audio" to "LSD",
             "Mia" to "Bad Bunny",
+            "All the Small Things" to "blink-182",
+            "Strobe" to "deadmau5",
+            "In Too Deep" to "Sum 41",
+            "Lose Control" to "Missy Elliott",
         ).forEach { (title, artist) -> assertTrue(title, Recommendable.soundsLikeMusic(title, artist)) }
     }
 

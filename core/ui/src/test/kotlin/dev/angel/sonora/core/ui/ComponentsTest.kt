@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.StreamFormat
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.testTrack
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.NoOpTrackActions
@@ -66,7 +68,7 @@ class ComponentsTest {
         compose.setContent {
             SonoraTheme {
                 CompositionLocalProvider(LocalTrackActions provides actions) {
-                    TrackRow(track = testTrack(1, title = "Starboy", artist = "The Weeknd"), onClick = { plays++ })
+                    TrackRow(track = online(testTrack(1, title = "Starboy", artist = "The Weeknd")), onClick = { plays++ })
                 }
             }
         }
@@ -76,6 +78,30 @@ class ComponentsTest {
         compose.onNodeWithText("Starboy").performClick()
         assertEquals(1, plays)
     }
+
+    /** Lo que ya tenías en el teléfono: el artista viene de sus etiquetas y puede no ser el nombre exacto. */
+    @Test
+    fun `the artist of a song from the phone is not a link`() {
+        val opened = mutableListOf<String>()
+        var plays = 0
+        val actions = object : TrackActions by NoOpTrackActions {
+            override fun openArtist(name: String) {
+                opened += name
+            }
+        }
+        compose.setContent {
+            SonoraTheme {
+                CompositionLocalProvider(LocalTrackActions provides actions) {
+                    TrackRow(track = testTrack(1, title = "Starboy", artist = "The Weekend"), onClick = { plays++ })
+                }
+            }
+        }
+        compose.onNodeWithText("The Weekend").performClick()
+        assertEquals(emptyList<String>(), opened)
+        assertEquals("sin enlace, tocar el nombre reproduce como el resto de la fila", 1, plays)
+    }
+
+    private fun online(track: Track) = track.copy(source = TrackSource.YOUTUBE, uri = "youtube:abc${track.id.value}")
 
     @Test
     fun `with two artists the name asks which one`() {
@@ -88,7 +114,7 @@ class ComponentsTest {
         compose.setContent {
             SonoraTheme {
                 CompositionLocalProvider(LocalTrackActions provides actions) {
-                    TrackRow(track = testTrack(1, artist = "The Weeknd feat. Daft Punk"), onClick = {})
+                    TrackRow(track = online(testTrack(1, artist = "The Weeknd feat. Daft Punk")), onClick = {})
                 }
             }
         }

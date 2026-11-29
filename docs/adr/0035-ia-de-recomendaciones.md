@@ -68,6 +68,14 @@ pesa ~1.29 GB y conoce 4 millones (más canciones de nicho).
 - **Filtro duro de música hecha con IA**: se quita lo que tiene `es_ia = 1` o lo de un artista (completo o el
   principal) que está en `artista_ia`, esté o no en el mapa. Vale aunque la IA no ordene esa vez. La lista de artistas se
   guarda por si un día `canciones.db` no abre.
+- **Además del modelo** (su `artista_ia` es chica: 69 artistas), en 2.0.51:
+  - Los canales con el nombre de usuario automático de YouTube (4 cifras seguidas, sin espacios, como
+    "sunilsarveya9906bg9") cuentan como música hecha con IA.
+  - Vienen dentro de la app los artistas confirmados por la prensa: The Velvet Sundown, Breaking Rust y Xania Monet.
+  - Hay una lista publicada en el pre-release `ia-artistas` (`artistas-ia.txt`, `tools/publicar_lista_ia.py`). Se
+    baja una vez al día y vale con o sin modelo. Ahí va lo dudoso, que se corrige sin sacar otra versión.
+  - Sigue sin poder detectarse la música hecha con IA que no lo dice en ningún lado y no está en ninguna lista: para
+    eso queda "No recomendar a <artista>".
 - Si la IA ordenó, se quitan las versiones repetidas (artista principal + título base): remaster, radio edit, en vivo.
 - Corre en el teléfono, sin red: el historial no sale de él. Se carga al primer uso en `Dispatchers.Default`, con 2
   hilos de CPU, y se cierra a los 3 minutos sin usarse.

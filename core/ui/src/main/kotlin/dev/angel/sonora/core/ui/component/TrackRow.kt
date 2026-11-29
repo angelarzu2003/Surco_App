@@ -60,6 +60,8 @@ fun TrackRow(
     TrackRowLayout(
         title = track.title,
         artist = track.artist,
+        // Solo en línea (también lo descargado desde la app): las del teléfono traen el artista de sus etiquetas.
+        artistLinkable = track.isRemote,
         duration = songDuration(track.durationMs),
         artworkUri = track.artworkUri,
         quality = track.quality,
@@ -96,6 +98,7 @@ fun RemoteTrackRow(track: RemoteTrack, onClick: () -> Unit, modifier: Modifier =
 private fun TrackRowLayout(
     title: String,
     artist: String,
+    artistLinkable: Boolean = true,
     duration: String?,
     artworkUri: String?,
     quality: QualityLevel,
@@ -169,6 +172,7 @@ private fun TrackRowLayout(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f, fill = false),
+                    enabled = artistLinkable,
                 )
                 duration?.let {
                     Text(

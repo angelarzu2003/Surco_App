@@ -422,6 +422,7 @@ private fun PlayerDetails(
                     artist = current?.artist.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    enabled = current?.artistLinkable != false,
                     onOpen = onOpenArtist,
                 )
             }

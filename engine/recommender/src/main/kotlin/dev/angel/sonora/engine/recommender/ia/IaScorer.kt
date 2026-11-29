@@ -118,7 +118,8 @@ internal class LiteRtIaScorer @Inject constructor(
     override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> = withContext(Dispatchers.Default) {
         lock.withLock {
             val index = indexForFilter()
-            val artists = index?.aiArtists?.also(::rememberAiArtists) ?: cachedAiArtists()
+            val fromModel = index?.aiArtists?.also(::rememberAiArtists) ?: cachedAiArtists()
+            val artists = fromModel + models.aiArtists().mapTo(HashSet(), IaKeys::clave)
             if (index == null && artists.isEmpty()) return@withLock emptySet()
             try {
                 candidates.filter { index.isAiMade(it, artists) }.mapTo(HashSet()) { it.id }

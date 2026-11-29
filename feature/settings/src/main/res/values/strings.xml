@@ -329,7 +329,9 @@
     <string name="ia_installed">Instalado (versión %1$d)</string>
     <string name="ia_update_available">Hay una versión nueva (versión %1$d). Actualizarla es opcional.</string>
     <string name="ia_update">Actualizar modelo</string>
-    <string name="ia_remove">Borrar del teléfono</string>
+    <string name="ia_remove_size">Borrar del teléfono (%1$s)</string>
+    <string name="ia_remove_title">¿Borrar la %1$s del teléfono?</string>
+    <string name="ia_remove_message">Se liberan unos %1$s. Si la estabas usando, vuelve el algoritmo Actual. La puedes volver a bajar cuando quieras.</string>
     <string name="ia_downloading">Bajando… %1$s de %2$s</string>
     <string name="ia_waiting_wifi">Esperando Wi-Fi para bajar…</string>
     <string name="ia_waiting">Esperando conexión para bajar…</string>

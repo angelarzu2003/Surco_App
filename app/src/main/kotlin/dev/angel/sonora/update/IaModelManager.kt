@@ -64,9 +64,39 @@ class IaModelManager @Inject constructor(
 
     @Volatile private var lastRefreshMs = 0L
 
+    /** Los confirmados que trae la app más la última lista publicada que se bajó. */
+    @Volatile private var listedAiArtists: Set<String> = IaReleases.BUILT_IN_AI_ARTISTS
+
     init {
         scope.launch { work.getWorkInfosForUniqueWorkFlow(WORK_NAME).collect { infos -> onWork(infos.firstOrNull()) } }
+        scope.launch {
+            listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + readAiList()
+            refreshAiList()
+        }
     }
+
+    override fun aiArtists(): Set<String> = listedAiArtists
+
+    /** Una vez al día: la lista publicada de artistas de música hecha con IA (unos KB; sin ella sigue la guardada). */
+    internal suspend fun refreshAiList() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(KEY_LIST_CHECKED, 0) < LIST_EVERY_MS) return
+        val text = try {
+            client.newCall(Request.Builder().url(IaReleases.AI_LIST_URL).build()).await().use { response ->
+                if (response.isSuccessful) response.body.string() else null
+            }
+        } catch (e: IOException) {
+            diagnostics.event(AREA, "no se pudo bajar la lista de artistas IA: ${e.message}")
+            null
+        } ?: return
+        File(context.filesDir, AI_LIST_FILE).writeText(text)
+        prefs.edit().putLong(KEY_LIST_CHECKED, now).apply()
+        listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + IaReleases.parseAiList(text)
+        diagnostics.event(AREA, "lista de artistas IA: ${listedAiArtists.size}")
+    }
+
+    private fun readAiList(): Set<String> =
+        File(context.filesDir, AI_LIST_FILE).takeIf { it.isFile }?.readText()?.let(IaReleases::parseAiList).orEmpty()
 
     override fun refresh() {
         val now = System.currentTimeMillis()
@@ -247,6 +277,9 @@ class IaModelManager @Inject constructor(
         private const val KEY_OFFERED = "ofrecida"
         private const val RELEASES_PER_PAGE = 50
         private const val STOP_WAIT_MS = 3_000L
+        private const val KEY_LIST_CHECKED = "lista_ia_revisada"
+        private const val AI_LIST_FILE = "artistas-ia.txt"
+        private const val LIST_EVERY_MS = 24 * 60 * 60 * 1000L
     }
 }
 

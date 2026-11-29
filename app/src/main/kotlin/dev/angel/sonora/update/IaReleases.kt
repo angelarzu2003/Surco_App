@@ -65,6 +65,19 @@ internal object IaReleases {
         }.toMap()
     }
 
+    /** La lista publicada de artistas de música hecha con IA (`ia-artistas/artistas-ia.txt`). */
+    const val AI_LIST_URL = "https://github.com/${GitHubUpdateNotice.REPOSITORY}/releases/download/ia-artistas/artistas-ia.txt"
+
+    /**
+     * Artistas confirmados como hechos con IA (prensa, 2025): nunca se recomiendan, aunque no se haya bajado nada.
+     * Lo dudoso no va aquí sino en la lista publicada, que se puede corregir sin sacar otra versión.
+     */
+    val BUILT_IN_AI_ARTISTS = setOf("The Velvet Sundown", "Breaking Rust", "Xania Monet")
+
+    /** Un artista por línea; las vacías y las que empiezan con "#" (comentarios) no cuentan. */
+    fun parseAiList(text: String): Set<String> =
+        text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+
     /** La versión que escribe la PC en el manifiesto ("2026-11-29-paso596k"). */
     fun manifestVersion(manifest: String): String? = runCatching { JSONObject(manifest).optString("version") }.getOrNull()?.takeIf {
         it.isNotBlank()

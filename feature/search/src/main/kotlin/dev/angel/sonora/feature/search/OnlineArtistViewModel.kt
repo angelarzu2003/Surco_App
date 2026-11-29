@@ -32,6 +32,8 @@ data class OnlineArtistState(
     val allSongs: List<RemoteTrack> = emptyList(),
     /** Todavía se están leyendo sus álbumes para [allSongs]. */
     val loadingAll: Boolean = false,
+    /** Su foto cuando no llegó una al abrir (desde Acceso rápido o el nombre de una canción). */
+    val photo: String? = null,
 )
 
 /** Un artista de YouTube Music: sus canciones más buscadas y sus álbumes (solo los suyos, no los que lo mencionan). */
@@ -63,6 +65,7 @@ class OnlineArtistViewModel @Inject constructor(
                 coroutineScope {
                     val albums = async { browser.albums(name) }
                     val extras = async { if (mix) similarSongs() else emptyList() }
+                    val photo = async { if (artworkUrl == null) artistPhoto() else null }
                     val own = ownSongs()
                     val found = albums.await().filter { isBy(it.artist) }
                     // Sin canciones ni álbumes la pantalla quedaba en blanco: se avisa y se puede reintentar.
@@ -75,6 +78,9 @@ class OnlineArtistViewModel @Inject constructor(
                             albums = found,
                             allSongs = own,
                             loadingAll = !mix && found.isNotEmpty(),
+                            // La de su canal; si no hay, la de su primer álbum o su primera canción (nunca en blanco).
+                            photo = photo.await() ?: found.firstNotNullOfOrNull { it.artworkUrl }
+                                ?: own.firstNotNullOfOrNull { it.artworkUrl },
                         )
                     }
                 }
@@ -136,6 +142,11 @@ class OnlineArtistViewModel @Inject constructor(
         }
         return emptyList()
     }
+
+    /** La foto de su canal en YouTube Music; null si no se encuentra (o sin red). */
+    private suspend fun artistPhoto(): String? = runCatching { browser.artists(name).firstOrNull { isBy(it.name) }?.artworkUrl }
+        .onFailure { if (it is CancellationException) throw it }
+        .getOrNull()
 
     /**
      * Dos canciones de cada uno de los artistas más parecidos (Last.fm/ListenBrainz). Si falla o no hay red, ninguna:

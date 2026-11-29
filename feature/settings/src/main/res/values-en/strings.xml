@@ -327,7 +327,9 @@
     <string name="ia_installed">Installed (version %1$d)</string>
     <string name="ia_update_available">A new version is available (version %1$d). Updating is optional.</string>
     <string name="ia_update">Update model</string>
-    <string name="ia_remove">Remove from phone</string>
+    <string name="ia_remove_size">Remove from phone (%1$s)</string>
+    <string name="ia_remove_title">Remove the %1$s from your phone?</string>
+    <string name="ia_remove_message">This frees about %1$s. If you were using it, the Current algorithm comes back. You can download it again anytime.</string>
     <string name="ia_downloading">Downloading… %1$s of %2$s</string>
     <string name="ia_waiting_wifi">Waiting for Wi-Fi to download…</string>
     <string name="ia_waiting">Waiting for a connection to download…</string>

@@ -23,6 +23,8 @@ data class QueueItem(
     val durationMs: Long,
     /** La puso el recomendador (un mix): la cola se alarga sola con más canciones parecidas. */
     val recommended: Boolean = false,
+    /** false si es un archivo que ya estaba en el teléfono: su artista viene de las etiquetas y no se abre su página. */
+    val artistLinkable: Boolean = true,
 )
 
 data class PlaybackState(

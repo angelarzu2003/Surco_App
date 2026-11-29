@@ -118,7 +118,21 @@ internal object Recommendable {
     )
 
     fun madeWithAi(title: String, artist: String = ""): Boolean =
-        AI_MADE.containsMatchIn(SongIdentity.plain(title)) || AI_MADE.containsMatchIn(SongIdentity.plain(artist))
+        AI_MADE.containsMatchIn(SongIdentity.plain(title)) || AI_MADE.containsMatchIn(SongIdentity.plain(artist)) ||
+            autoHandle(artist)
+
+    /**
+     * Un canal que se sigue llamando como el usuario que YouTube le puso solo ("sunilsarveya9906bg9", "user48213"): de
+     * ahí salen las canciones en serie hechas con IA. Un artista de verdad no lleva 4 cifras seguidas pegadas al nombre
+     * ("blink-182", "deadmau5" y "Sum 41" siguen pasando).
+     */
+    private fun autoHandle(artist: String): Boolean {
+        val name = artist.trim().lowercase()
+        return name.length >= AUTO_HANDLE_MIN && ' ' !in name && AUTO_HANDLE.matches(name)
+    }
+
+    private val AUTO_HANDLE = Regex("[a-z][a-z._-]*\\d{4,}[a-z0-9._-]*")
+    private const val AUTO_HANDLE_MIN = 8
 
     /** Un nombre que es solo la forma legal ("LLC") es un artista que se llama así, no una empresa ("Fulano LLC"). */
     private val ONLY_LEGAL_FORM = Regex("(llc|inc|corp)")
