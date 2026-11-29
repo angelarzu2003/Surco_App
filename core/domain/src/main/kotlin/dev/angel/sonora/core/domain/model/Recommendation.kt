@@ -142,6 +142,11 @@ data class HomeRecommendations(
     val provisional: Boolean = false,
     /** Sin red o sin respuesta de los catálogos: se armaron con lo del teléfono en vez de música en línea. */
     val fromPhone: Boolean = false,
+    /**
+     * Las próximas Selecciones rápidas ya armadas (al deslizar en Inicio sale la primera al instante). Inicio deja
+     * listas sus portadas y sus primeras canciones.
+     */
+    val upcoming: List<Mix> = emptyList(),
 )
 
 /** Progreso del análisis de audio (Tus datos). */

@@ -104,7 +104,19 @@ internal class TasteModel(
     }
 
     /** Canciones de las que pedir "a continuación": lo último que te gustó y lo que más pesa, de artistas distintos. */
-    fun seedTracks(count: Int): List<Track> = recentLikes
+    fun seedTracks(count: Int): List<Track> = seedCandidates().take(count).toList()
+
+    /**
+     * Para las tandas que siguen en Inicio: la mitad son tus favoritas de siempre y la otra mitad se sortea entre las
+     * siguientes [SEED_ROTATION_POOL], así cada vez se piden radios de otras canciones tuyas (más canciones distintas).
+     */
+    fun seedTracks(count: Int, random: Random): List<Track> {
+        val ranked = seedCandidates().take(SEED_ROTATION_POOL).toList()
+        val fixed = ranked.take((count + 1) / 2)
+        return fixed + ranked.drop(fixed.size).shuffled(random).take(count - fixed.size)
+    }
+
+    private fun seedCandidates(): Sequence<Track> = recentLikes
         .plus(weights.entries.filter { it.value > 0f }.sortedByDescending { it.value }.map { it.key })
         .asSequence()
         .distinct()
@@ -112,8 +124,6 @@ internal class TasteModel(
         .mapNotNull(tracks::get)
         .filter { it.title.isNotBlank() }
         .distinctBy { it.artist.key() }
-        .take(count)
-        .toList()
 
     /** La canción para "Similar a…": la que más te gustó hace poco o, si no, la última que sonó. */
     fun similarSeed(): Track? = (recentLikes + lastPlayed.entries.sortedByDescending { it.value }.map { it.key })
@@ -193,6 +203,9 @@ internal class TasteModel(
 
         /** De cuántos artistas después de tus favoritos se sortean los demás. */
         private const val ARTIST_SAMPLE_POOL = 15
+
+        /** De cuántas de tus favoritas se sortean las semillas que rotan. */
+        private const val SEED_ROTATION_POOL = 20
 
         fun String.key() = trim().lowercase()
 

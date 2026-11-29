@@ -122,9 +122,117 @@ class DefaultRecommender @Inject internal constructor(
     /** La próxima [refresh] la pidió el usuario deslizando en Inicio. */
     @Volatile private var manualNext = false
 
+    /** Las candidatas en línea juntadas hasta ahora: de ellas salen las tandas que siguen sin esperar a internet. */
+    @Volatile private var lastPool: RemotePool? = null
+
+    /** Las próximas [UPCOMING_ROUNDS] Selecciones rápidas, ya armadas, con el brazo del bandido que las armó. */
+    private val upcoming = ArrayDeque<Pair<String, Mix>>()
+
+    /** Lo que mostró Selecciones rápidas en las últimas vueltas: no vuelve enseguida. */
+    private val recentlyShown = ArrayDeque<Set<TrackId>>()
+
+    private val upcomingLock = Mutex()
+
+    /**
+     * Deslizar en Inicio (pedido del dueño, 28/11): "más rápido y más canciones distintas", con al menos 3 actualizaciones
+     * precargadas por delante. Sale la siguiente tanda ya armada (al instante) y en segundo plano se arma otra para
+     * volver a tener [UPCOMING_ROUNDS]. Sin tandas listas (recién abierta, sin red), la actualización completa.
+     */
     override suspend fun refreshNow() {
-        manualNext = true
-        refresh()
+        if (!showNextRound()) {
+            manualNext = true
+            refresh()
+        }
+        scope.launch { refillUpcomingSafely() }
+    }
+
+    private suspend fun showNextRound(): Boolean = refreshLock.withLock {
+        val current = home.value?.takeUnless { it.needsOnboarding || it.fromPhone } ?: return@withLock false
+        loadBlocked()
+        val next = upcomingLock.withLock {
+            var found: Pair<String, Mix>? = null
+            while (found == null && upcoming.isNotEmpty()) {
+                val (arm, mix) = upcoming.removeFirst()
+                found = mix.musicOnly().takeIf { it.items.size >= MIN_ROUND }?.let { arm to it }
+            }
+            found
+        } ?: return@withLock false
+        rememberShown(current.forYou)
+        serve(next.first, listOf(next.second), environment.nowMs())
+        home.value = current.copy(forYou = next.second, provisional = false, upcoming = upcomingMixes())
+        true
+    }
+
+    private suspend fun refillUpcomingSafely() {
+        try {
+            refillUpcoming()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            // Sin tandas por delante, el próximo deslizar hace la actualización completa.
+        }
+    }
+
+    /**
+     * Completa las tandas por delante con las candidatas ya juntadas; si no alcanzan, pide más a internet con otras de
+     * tus canciones como semilla (cada vez otras) y las suma.
+     */
+    private suspend fun refillUpcoming() {
+        if (lastPool == null || upcomingLock.withLock { upcoming.size } >= UPCOMING_ROUNDS) return
+        loader.load(environment.nowMs(), rebuildClusters = false).use { model ->
+            repeat(MAX_POOL_FETCHES) {
+                if (fillFromPool(model)) return@use
+                if (!network.canStream.value) return@use
+                val more = coroutineScope { remotePool(model, rotateSeeds = true) }
+                if (more.isEmpty) return@use
+                lastPool = lastPool?.plus(more) ?: more
+            }
+            fillFromPool(model)
+        }
+        home.value?.let { home.value = it.copy(upcoming = upcomingMixes()) }
+    }
+
+    /** Arma tandas sin canciones repetidas entre ellas ni con lo que se ve o se vio hace poco. true si ya hay suficientes. */
+    private suspend fun fillFromPool(model: TasteModel): Boolean = upcomingLock.withLock {
+        val pool = lastPool ?: return@withLock upcoming.size >= UPCOMING_ROUNDS
+        val used = HashSet<TrackId>()
+        recentlyShown.forEach(used::addAll)
+        home.value?.forYou?.tracks?.mapTo(used) { it.id }
+        upcoming.forEach { (_, mix) -> mix.tracks.mapTo(used) { it.id } }
+        while (upcoming.size < UPCOMING_ROUNDS) {
+            val round = nextRound(model, pool, used) ?: break
+            upcoming.addLast(round)
+            round.second.tracks.mapTo(used) { it.id }
+        }
+        upcoming.size >= UPCOMING_ROUNDS
+    }
+
+    /** Una tanda con lo que no está en [used]; null si ya no quedan candidatas para una de verdad. */
+    private suspend fun nextRound(model: TasteModel, pool: RemotePool, used: Set<TrackId>): Pair<String, Mix>? {
+        val affinity = pool.affinity.filterNot { it.track.id in used }
+        if (affinity.size < config.mixSize / 2) return null
+        val arm = bandit.choose(taste.banditArms())
+        val builder = MixBuilder(model, bandit.arms.getValue(arm), config, externalOnly = true)
+        return builder.forYou(affinity, pool.exploration.filterNot { it.track.id in used })
+            ?.let { it.copy(items = it.items.filterNot { item -> item.track.id in used }) }
+            ?.musicOnly()
+            ?.takeIf { it.items.size >= MIN_ROUND }
+            ?.let { arm to it }
+    }
+
+    private fun keepPool(pool: RemotePool) {
+        if (!pool.isEmpty) lastPool = pool
+    }
+
+    private suspend fun upcomingMixes(): List<Mix> = upcomingLock.withLock { upcoming.map { it.second } }
+
+    /** Guarda lo que se estaba viendo y devuelve todo lo de las últimas [SHOWN_ROUNDS] vueltas. */
+    private fun rememberShown(showing: Mix?): Set<TrackId> {
+        showing?.let { recentlyShown.addLast(it.tracks.mapTo(HashSet()) { track -> track.id }) }
+        while (recentlyShown.size > SHOWN_ROUNDS) recentlyShown.removeFirst()
+        return recentlyShown.flatMapTo(HashSet()) { it }
     }
 
     override suspend fun refresh() = refreshLock.withLock {
@@ -145,7 +253,7 @@ class DefaultRecommender @Inject internal constructor(
                     home.value = HomeRecommendations(forYou = last, needsOnboarding = needsOnboarding, provisional = true)
                 }
             }
-            val pool = remotePool(model)
+            val pool = remotePool(model, rotateSeeds = manual).also(::keepPool)
             if (newSources) startOver = true
             val previous = home.value?.takeUnless { it.needsOnboarding || startOver }?.forYou
             startOver = false
@@ -156,12 +264,14 @@ class DefaultRecommender @Inject internal constructor(
                 fresh.copy(forYou = nextForYou(model, manual, showing, previous, fresh.forYou))
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
-            home.value = result
+            home.value = result.copy(upcoming = upcomingMixes())
             if (newSources && !pool.isEmpty) settings.updateRecommendations { it.copy(mixSources = MIX_SOURCES) }
             lastRefreshMs = now
             playsSinceRefresh = 0
             // En segundo plano: el género de tus artistas sin etiqueta, para la próxima actualización.
             val untagged = model.artistsWithoutGenre(UNTAGGED_ARTISTS)
+            // Las próximas actualizaciones, ya listas para cuando se deslice en Inicio.
+            scope.launch { refillUpcomingSafely() }
             if (untagged.isNotEmpty()) scope.launch { learnGenresSafely(untagged) }
         }
     }
@@ -171,7 +281,7 @@ class DefaultRecommender @Inject internal constructor(
      * primero, para ver algo distinto; si no, cambian poco a poco desde [previous].
      */
     private fun nextForYou(model: TasteModel, manual: Boolean, showing: Mix?, previous: Mix?, fresh: Mix?): Mix? = if (manual) {
-        fresh?.unshownFirst(showing?.tracks?.mapTo(HashSet()) { it.id }.orEmpty())
+        fresh?.unshownFirst(rememberShown(showing))
     } else {
         gradual(model, previous, fresh)
     }
@@ -240,6 +350,8 @@ class DefaultRecommender @Inject internal constructor(
         taste.setSeeds(seeds)
         settings.updateRecommendations { it.copy(onboardingDone = true) }
         startOver = true
+        upcoming.clear()
+        lastPool = null
         // Rehacer Inicio consulta varios catálogos en línea (segundos): va en segundo plano para que "Listo"
         // cierre la pantalla al instante en vez de quedarse cargando.
         scope.launch { refreshSafely() }
@@ -264,6 +376,8 @@ class DefaultRecommender @Inject internal constructor(
         settings.updateRecommendations { it.copy(onboardingDone = false) }
         topArtists.value = emptyList()
         startOver = true
+        upcoming.clear()
+        lastPool = null
         refreshSafely()
     }
 
@@ -338,6 +452,14 @@ class DefaultRecommender @Inject internal constructor(
     ) {
         val isEmpty: Boolean get() = affinity.isEmpty() && exploration.isEmpty() && similar.isEmpty()
 
+        /** Suma candidatas nuevas sin repetir ninguna. */
+        operator fun plus(other: RemotePool) = RemotePool(
+            (affinity + other.affinity).distinctBy { it.track.id },
+            (exploration + other.exploration).distinctBy { it.track.id },
+            similarSeed,
+            similar,
+        )
+
         companion object {
             val EMPTY = RemotePool(emptyList(), emptyList(), null, emptyList())
         }
@@ -346,9 +468,11 @@ class DefaultRecommender @Inject internal constructor(
     /**
      * En línea, de más a menos confianza: lo que la plataforma sugiere después de tus canciones, tus artistas (con los de
      * cada grupo de gusto), los parientes de tus favoritos y tus géneros; la exploración, de géneros vecinos. Cada
-     * consulta tiene tiempo límite y las que fallan se omiten. Con datos móviles se hacen menos.
+     * consulta tiene tiempo límite y las que fallan se omiten. Con datos móviles se hacen menos. Con [rotateSeeds], otras
+     * de tus favoritas como semilla (si no, siempre salían las mismas radios).
      */
-    private suspend fun remotePool(model: TasteModel): RemotePool = coroutineScope {
+
+    private suspend fun remotePool(model: TasteModel, rotateSeeds: Boolean = false): RemotePool = coroutineScope {
         if (!network.canStream.value) return@coroutineScope RemotePool.EMPTY
         val metered = network.isMetered.value
         val artistBudget = if (metered) (config.seedArtists / 2).coerceAtLeast(1) else config.seedArtists
@@ -363,7 +487,8 @@ class DefaultRecommender @Inject internal constructor(
         val genres = (model.topGenres(TOP_GENRES)).ifEmpty { listOf(ExploreGenre.POP) }
         val neighbors = genres.flatMap(Genres::neighbors).distinct().filterNot { it in genres }
         val explore = (neighbors.ifEmpty { ExploreGenre.entries - genres.toSet() }).shuffled(environment.random).take(EXPLORE_GENRES)
-        val seedTracks = model.seedTracks(if (metered) METERED_SEED_TRACKS else config.seedTracks)
+        val seedCount = if (metered) METERED_SEED_TRACKS else config.seedTracks
+        val seedTracks = if (rotateSeeds) model.seedTracks(seedCount, environment.random) else model.seedTracks(seedCount)
         val similarSeed = model.similarSeed()
         val queries = Queries(model, this)
 
@@ -555,6 +680,18 @@ class DefaultRecommender @Inject internal constructor(
 
         /** Canciones de la radio de YouTube Music con las que ella sola arma el mix. */
         const val RADIO_BACKBONE = 10
+
+        /** Actualizaciones de Selecciones rápidas listas por delante (pedido del dueño: "mínimo 3"). */
+        const val UPCOMING_ROUNDS = 3
+
+        /** Vueltas de "deslizar en Inicio" cuyas canciones no se repiten. */
+        const val SHOWN_ROUNDS = 3
+
+        /** Una tanda con menos canciones que esto (una columna de Selecciones rápidas) no vale: se piden más candidatas. */
+        const val MIN_ROUND = 4
+
+        /** Cuántas veces se piden candidatas nuevas a internet para completar las tandas. */
+        const val MAX_POOL_FETCHES = 2
 
         /** Con la radio completa, las del mismo artista acompañan sin ganarle a lo que la radio pone primero. */
         const val ARTIST_WITH_RADIO_WEIGHT = 0.5f

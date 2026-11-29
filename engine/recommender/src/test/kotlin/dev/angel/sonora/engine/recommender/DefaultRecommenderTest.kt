@@ -36,10 +36,12 @@ import java.time.ZoneOffset
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +53,7 @@ import org.junit.Test
  * Biblioteca de prueba: seis canciones de rock (artistas Faros y Ruta) que se parecen entre sí y seis de lo-fi
  * (Nube y Lluvia) que se parecen entre sí. El usuario escucha rock completo y salta lo-fi.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DefaultRecommenderTest {
     private val day = 1.days.inWholeMilliseconds
     private val now = 400 * day
@@ -573,6 +576,32 @@ class DefaultRecommenderTest {
         assertTrue(home.fromPhone)
         assertTrue(home.forYou!!.tracks.isNotEmpty())
         assertTrue(home.forYou!!.tracks.all { it.source == TrackSource.LOCAL })
+    }
+
+    @Test
+    fun `swiping home shows a round that was already ready, with other songs`() = runTest {
+        listenToRock()
+        // Radios de YouTube Music largas y variadas para tus favoritas: alcanza para varias tandas.
+        (1..6).forEach { seed ->
+            related.related["Rock $seed"] = (1..20).map { remote("r${seed}_$it", "Radio $seed-$it", "Afín ${(seed * 20 + it) % 30}") }
+        }
+        catalog.results[TrackSource.AUDIUS] = listOf("Faros", "Ruta").flatMap { artist ->
+            (1..30).map { remote("${artist}_$it", "$artist en línea $it", artist) }
+        }
+        // Las tandas se arman en segundo plano: con el alcance de la prueba, advanceUntilIdle las espera.
+        val recommender = recommender(online = true, scope = this)
+        recommender.refresh()
+        advanceUntilIdle()
+        val before = recommender.observeHome().first()
+        assertTrue("tandas listas: ${before.upcoming.size}", before.upcoming.isNotEmpty())
+        val ready = before.upcoming.first().tracks.map { it.id }
+
+        recommender.refreshNow()
+        val after = recommender.observeHome().first()
+
+        assertEquals("sale la tanda ya armada", ready, after.forYou!!.tracks.map { it.id })
+        val shownBefore = before.forYou!!.tracks.mapTo(HashSet()) { it.id }
+        assertTrue("ninguna se repite", after.forYou!!.tracks.none { it.id in shownBefore })
     }
 
     @Test

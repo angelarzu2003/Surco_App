@@ -194,7 +194,9 @@ class HomeViewModel @Inject constructor(
      */
     private fun prefetchFirst(state: HomeUiState) {
         val recs = state.recommendations
-        val quick = recs.forYou?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_QUICK_PICKS)
+        val quick = recs.forYou?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_QUICK_PICKS) +
+            // La próxima actualización (al deslizar) también suena al instante.
+            recs.upcoming.firstOrNull()?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_PER_SECTION)
         val mixes = listOfNotNull(state.mood?.mix, recs.similarTo, recs.discoveries) + recs.clusterMixes
         val pending = (quick + mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) })
             .mapNotNull { RemoteTrack.parseUri(it.uri) }

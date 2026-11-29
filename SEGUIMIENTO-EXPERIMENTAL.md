@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.37-exp` (versionCode 237). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.38-exp` (versionCode 238). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,24 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.38 (experimental): Inicio con 3 actualizaciones listas por delante (28/11)
+
+Pedido del dueño: "el actualizar del inicio sea más rápido y haya más canciones distintas" y "que se precarguen por
+delante mínimo 3 actualizaciones ... para cuando le dé de nuevo actualizar ya esté precargada". Antes, deslizar
+recalculaba el perfil y volvía a pedir a internet las radios de las mismas 6 favoritas (~2.6 s y casi las mismas
+candidatas); solo se ponía primero lo no visto.
+- `DefaultRecommender`: guarda las candidatas en línea (`lastPool`) y arma por delante `UPCOMING_ROUNDS` = 3 tandas de
+  Selecciones rápidas sin canciones repetidas entre ellas ni con lo visto en las últimas 3 vueltas (`recentlyShown`).
+  `refreshNow` muestra la primera al instante (`showNextRound`) y en segundo plano arma otra (`refillUpcoming`); si las
+  candidatas no alcanzan, pide más a internet con otras semillas (`remotePool(rotateSeeds = true)`, hasta 2 veces) y
+  las suma (`RemotePool.plus`). Sin tandas listas (recién abierta, sin red) hace la actualización completa de antes.
+  Olvidar datos o elegir gustos nuevos las descarta.
+- `TasteModel.seedTracks(count, random)`: la mitad son las favoritas de siempre y la otra mitad se sortea entre las 20
+  siguientes.
+- `HomeRecommendations.upcoming`: Inicio precarga la primera canción en línea de la próxima tanda y sus portadas
+  (`PreloadArtwork`, core/ui, a la caché de Coil): al deslizar ya están.
+- Prueba nueva en `DefaultRecommenderTest` (sale la tanda ya armada y sin repetir).
 
 ### 2.0.37 (experimental): Acceso rápido sin páginas vacías ni portadas en blanco (28/11)
 

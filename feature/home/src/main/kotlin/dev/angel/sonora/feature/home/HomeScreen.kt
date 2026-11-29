@@ -62,6 +62,7 @@ import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.MediaCard
+import dev.angel.sonora.core.ui.component.PreloadArtwork
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonFeed
@@ -210,6 +211,8 @@ private fun HomeContent(
     // Con red, "Selección rápida" (lo del teléfono) no ocupa el lugar de las recomendaciones mientras llegan.
     val canStream = LocalCanStream.current
     val recs = state.recommendations
+    // La próxima actualización (al deslizar) ya con sus portadas descargadas.
+    PreloadArtwork(recs.upcoming.firstOrNull()?.tracks.orEmpty().mapNotNull { it.artworkUri }.take(PRELOAD_NEXT_ARTWORK))
     // La lista pasa por debajo del encabezado y se desvanece al acercarse (sin el corte rectangular de antes).
     LazyColumn(
         modifier.fillMaxSize().fadeUnderTopBar(topPadding),
@@ -360,6 +363,9 @@ private fun PlaylistCarousel(playlists: List<Playlist>, onOpen: (PlaylistId) -> 
 }
 
 private const val QUICK_PICK_ROWS = 4
+
+/** Portadas de la próxima actualización de Inicio que se bajan por adelantado (unas 3 columnas). */
+private const val PRELOAD_NEXT_ARTWORK = 12
 private val QUICK_PICK_ROW_HEIGHT = 64.dp
 private const val MAX_ROW_GROWTH = 1.7f
 private const val QUICK_PICK_WIDTH_FRACTION = 0.88f
