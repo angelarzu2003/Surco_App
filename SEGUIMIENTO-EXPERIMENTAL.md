@@ -696,6 +696,8 @@ letra en una burbuja.
 
 ### 2.0.39 (experimental): las semillas que rotan son música (28/11)
 
+**Publicada como estable el 28/11** (`v2.0.39`; APK en `v2.0.39-instalar`, sha256 `e7511206…a669`, firma y motor con la huella `20546b8c…`). Probada antes en el Vivo: 6 vueltas de deslizar en Inicio sin repetir ni videos que no son música.
+
 Medido en el Vivo con la 2.0.38: 4 vueltas de deslizar en Inicio, **0 canciones repetidas** entre una y otra (las 4 a
 la vista cambiaron cada vez) y el cambio es casi inmediato (leer la pantalla por adb tarda 2.2 s y la vuelta completa
 medía ~2.5 s). Pero la 4.ª vuelta trajo videos que no son música ("Mexican Army Black Hawk…", "NFL Halftime Show",
