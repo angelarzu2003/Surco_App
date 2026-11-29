@@ -56,4 +56,23 @@ class WavFormatTest {
         assertTrue(DlnaCastController.playableMime("audio/mp4"))
         assertFalse(DlnaCastController.playableMime("audio/webm; codecs=opus"))
     }
+
+    @Test
+    fun `title, artist and album go inside the wav for the xbox screen`() {
+        val header = WavFormat.header(44_100, 2, dataBytes = 100, tags = WavFormat.Tags("Starboy", "The Weeknd", ""))
+        val text = String(header, Charsets.UTF_8)
+        assertTrue("LIST" in text && "INFO" in text && "INAM" in text && "Starboy" in text && "IART" in text)
+        assertFalse("sin álbum no va IPRD", "IPRD" in text)
+        assertEquals("data", String(header, header.size - 8, 4, Charsets.US_ASCII))
+        val riff = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(4)
+        assertEquals(header.size - 8 + 100, riff)
+        assertEquals("cada trozo de largo par", 0, (header.size - WavFormat.HEADER_BYTES) % 2)
+    }
+
+    @Test
+    fun `the device can ask for a moment of the video`() {
+        assertEquals(0L, CastServer.parseNpt(null))
+        assertEquals(12_500L, CastServer.parseNpt("npt=12.5-"))
+        assertEquals(62_500L, CastServer.parseNpt("npt=00:01:02.5-"))
+    }
 }

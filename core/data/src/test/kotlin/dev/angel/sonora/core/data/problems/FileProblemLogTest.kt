@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.problems
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.testing.FakeDiagnostics
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +23,7 @@ class FileProblemLogTest {
 
     /** Sin cambiar de hilo: lo anotado ya está en el archivo cuando `record` regresa. */
     private fun log(): FileProblemLog {
-        val log = FileProblemLog(context, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
+        val log = FileProblemLog(context, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, FakeDiagnostics())
         log.now = { clock }
         return log
     }

@@ -31,4 +31,18 @@ class YouTubeCommonTest {
         assertEquals("Shakira", YouTubeCommon.creditedArtist("Shakira", "Hips Don't Lie (con letra)"))
         assertEquals("", YouTubeCommon.creditedArtist("", "Starboy (feat. Daft Punk)"))
     }
+
+    @Test
+    fun `a channel that uploads other people's music gives the artist from the title`() {
+        assertEquals("PSYQUI", YouTubeCommon.creditedArtist("Ryuu Music", "PSYQUI - Vital Error"))
+        assertEquals("Mihka! X The End", YouTubeCommon.creditedArtist("Daily Earfood", "Mihka! X The End - Lights"))
+        assertEquals(
+            "Lady Gaga, Bruno Mars",
+            YouTubeCommon.creditedArtist("LandsXScapes", "Lady Gaga, Bruno Mars - Die With A Smile (Lyrics)"),
+        )
+        // El canal es el artista: no cambia.
+        assertEquals("Olly Murs feat. Flo Rida", YouTubeCommon.creditedArtist("OllyMursVEVO", "Olly Murs - Troublemaker ft. Flo Rida"))
+        assertEquals("Dua Lipa", YouTubeCommon.creditedArtist("Dua Lipa - Topic", "Levitating - Remix"))
+        assertEquals("Dua Lipa", YouTubeCommon.creditedArtist("Dua Lipa", "Levitating - Dua Lipa"))
+    }
 }

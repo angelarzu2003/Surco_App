@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
@@ -70,15 +71,18 @@ class ExploreViewModel @Inject constructor(
     }
 
     private fun load(sources: Set<TrackSource>) {
-        // YouTube no tiene una API de tendencias por género; se explora con Audius y Jamendo.
-        val browsable = sources.filter { it in BROWSABLE }
+        // En un género, primero lo popular de YouTube ("rock hits"): las tendencias de Audius y Jamendo son de artistas
+        // independientes que etiquetan a su gusto (en Rock salía anime y japonés, 28/11). YouTube no tiene tendencias por
+        // género: se busca.
+        val youtube = listOfNotNull(TrackSource.YOUTUBE.takeIf { genre != null && it in sources })
+        val browsable = youtube + sources.filter { it in BROWSABLE }
         _state.value = ExploreUiState(genre, sources, browsable.map { TrendingSection(it, SectionState.Loading) })
         loading?.cancel()
         loading = viewModelScope.launch {
             browsable.forEach { source ->
                 launch {
                     val result = try {
-                        SectionState.Ready(catalog.trending(source, genre))
+                        SectionState.Ready(if (source == TrackSource.YOUTUBE) popular() else catalog.trending(source, genre))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (
@@ -94,8 +98,30 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
+    /** Las canciones más conocidas del género en YouTube Music. */
+    private suspend fun popular(): List<RemoteTrack> {
+        val query = genre?.let(GENRE_QUERY::get) ?: return emptyList()
+        return SongFilter.remoteSongs(catalog.search(query).bySource[TrackSource.YOUTUBE].orEmpty())
+    }
+
     internal companion object {
         const val ARG_GENRE = "genre"
+
+        /** Lo que se busca en YouTube por género (lo mismo que usa el recomendador). */
+        private val GENRE_QUERY = mapOf(
+            ExploreGenre.ELECTRONIC to "electronic hits",
+            ExploreGenre.HIP_HOP to "hip hop hits",
+            ExploreGenre.LOFI to "lofi beats",
+            ExploreGenre.POP to "pop hits",
+            ExploreGenre.ROCK to "rock hits",
+            ExploreGenre.JAZZ to "jazz classics",
+            ExploreGenre.CLASSICAL to "classical masterpieces",
+            ExploreGenre.AMBIENT to "ambient music",
+            ExploreGenre.LATIN to "musica latina exitos",
+            ExploreGenre.RNB to "r&b soul hits",
+            ExploreGenre.CHILL to "chill vibes",
+            ExploreGenre.WORKOUT to "workout music",
+        )
         val BROWSABLE = setOf(TrackSource.AUDIUS, TrackSource.JAMENDO)
     }
 }

@@ -6,6 +6,7 @@ import dev.angel.sonora.core.domain.model.ProviderStatus
 import dev.angel.sonora.core.domain.repository.CrashLog
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.StartupEntry
+import dev.angel.sonora.core.testing.FakeDiagnostics
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakePlaybackController
 import dev.angel.sonora.core.testing.FakeProblemLog
@@ -67,6 +68,7 @@ class ReportViewModelTest {
         problems = problems,
         startups = startups,
         crashes = crashes,
+        log = FakeDiagnostics(),
     )
 
     @Test

@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.playback.cast
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.PowerManager
 import androidx.annotation.OptIn
@@ -20,6 +21,10 @@ import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
+import dev.angel.sonora.core.domain.playback.CastVideo
+import dev.angel.sonora.core.domain.playback.VideoCastSource
+import dev.angel.sonora.core.domain.playback.VideoCastStatus
+import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.playback.R
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
@@ -39,6 +44,7 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +62,8 @@ class DlnaCastController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val resolver: StreamResolver,
     private val media: StreamingMediaSource,
+    private val diagnostics: Diagnostics,
+    private val videoSource: VideoCastSource,
 ) : CastController {
 
     private val state = MutableStateFlow(CastStatus())
@@ -162,6 +170,7 @@ class DlnaCastController @Inject constructor(
             return
         }
         if (active != null) disconnect()
+        diagnostics.event(AREA, "conectando a ${device.model ?: "aparato"} (${if (needsWav(device)) "WAV" else "original"})")
         state.update { it.copy(connecting = device, error = null) }
         val castServer = CastServer(media::castDataSource)
         scope.launch {
@@ -175,6 +184,7 @@ class DlnaCastController @Inject constructor(
                 throw e
             } catch (_: IOException) {
                 castServer.stop()
+                diagnostics.event(AREA, "el aparato no respondió")
                 state.update { it.copy(connecting = null, error = CastError.DEVICE_FAILED) }
                 return@launch
             }
@@ -200,12 +210,140 @@ class DlnaCastController @Inject constructor(
 
     override fun disconnect() = disconnect(null)
 
+    private val videoState = MutableStateFlow<VideoCastStatus?>(null)
+    override val videoStatus: StateFlow<VideoCastStatus?> = videoState.asStateFlow()
+    private var videoServer: CastServer? = null
+    private var videoTarget: VideoTarget? = null
+    private var videoJob: Job? = null
+
+    /** Dónde se está viendo el video y desde qué momento se le mandó por última vez. */
+    private class VideoTarget(val renderer: DlnaRenderer, val host: String, val video: CastVideo, @Volatile var offsetMs: Long = 0)
+
+    /**
+     * Un video de YouTube a la Xbox o la TV (pedido del dueño, 29/11: "desde nuestro propio reproductor, en 1080p"). El
+     * teléfono junta imagen y sonido en MPEG-TS ([VideoCastSource]) y lo sirve; adelantar le vuelve a mandar el video
+     * desde ese momento (funciona en cualquier aparato, aunque no sepa adelantar un video en vivo).
+     */
+    override fun castVideo(device: CastDevice, video: CastVideo) {
+        val (renderer, host) = renderers[device.id] ?: return
+        if (active != null) disconnect()
+        stopVideo()
+        videoState.value = VideoCastStatus(device, video, positionMs = video.startMs)
+        diagnostics.event(AREA, "video ${video.height}p${video.fps} a ${device.model ?: "aparato"}")
+        videoJob = scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val server = CastServer(media::castDataSource).also { it.start(bindAddress(host)) }
+                    videoServer = server
+                    videoTarget = VideoTarget(renderer, host, video)
+                    sendVideo(video.startMs)
+                }
+                holdLocks()
+                pollVideo()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                diagnostics.event(AREA, "el aparato no aceptó el video")
+                videoState.update { it?.copy(failed = true, playing = false) }
+            }
+        }
+    }
+
+    /** Publica el video desde [startMs] y se lo manda al aparato (en el hilo de red). */
+    private fun sendVideo(startMs: Long) {
+        val target = videoTarget ?: return
+        val server = videoServer ?: return
+        val clip = target.video
+        val entry = CastServer.Entry(TS_MIME, live = { seekMs, out -> videoSource.stream(clip, startMs + seekMs, out) }) {
+            DataSpec.Builder().setUri(Uri.EMPTY).build()
+        }
+        val url = server.publish(target.host, entry, "ts")
+        val didl = DlnaRenderer.didl(
+            url = url,
+            mime = TS_MIME,
+            title = clip.title,
+            artist = clip.channel,
+            album = null,
+            artworkUrl = clip.thumbnailUrl,
+            durationMs = (clip.durationMs - startMs).coerceAtLeast(0),
+            video = true,
+        )
+        target.renderer.setUri(url, didl)
+        target.renderer.play()
+        target.offsetMs = startMs
+    }
+
+    /** Cada segundo: si se está reproduciendo y en qué momento va (lo que dice el aparato + desde dónde se mandó). */
+    private suspend fun pollVideo() {
+        var misses = 0
+        while (videoState.value != null) {
+            delay(VIDEO_POLL_MS)
+            val target = videoTarget ?: return
+            try {
+                val (transport, position) = withContext(Dispatchers.IO) { target.renderer.transportState() to target.renderer.position() }
+                misses = 0
+                val playing = transport == "PLAYING" || transport == "TRANSITIONING"
+                videoState.update { it?.copy(playing = playing, positionMs = target.offsetMs + position.positionMs, failed = false) }
+            } catch (_: IOException) {
+                if (++misses >= VIDEO_MAX_MISSES) videoState.update { it?.copy(failed = true, playing = false) }
+            }
+        }
+    }
+
+    override fun toggleVideo() {
+        val target = videoTarget ?: return
+        val playing = videoState.value?.playing == true
+        videoState.update { it?.copy(playing = !playing) }
+        scope.launch(Dispatchers.IO) {
+            try {
+                if (playing) target.renderer.pause() else target.renderer.play()
+            } catch (_: IOException) {
+                videoState.update { it?.copy(failed = true) }
+            }
+        }
+    }
+
+    override fun seekVideo(positionMs: Long) {
+        val target = videoTarget ?: return
+        val to = positionMs.coerceIn(0, target.video.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        videoState.update { it?.copy(positionMs = to) }
+        scope.launch(Dispatchers.IO) {
+            try {
+                sendVideo(to)
+            } catch (_: IOException) {
+                videoState.update { it?.copy(failed = true) }
+            }
+        }
+    }
+
+    override fun stopVideo() {
+        val target = videoTarget
+        val server = videoServer
+        videoJob?.cancel()
+        videoJob = null
+        videoTarget = null
+        videoServer = null
+        if (videoState.value == null && target == null) return
+        videoState.value = null
+        diagnostics.event(AREA, "video detenido")
+        scope.launch(Dispatchers.IO) {
+            try {
+                target?.renderer?.stop()
+            } catch (_: IOException) {
+                // El aparato ya no responde: igual se deja de servir.
+            }
+            server?.stop()
+        }
+        if (active == null) releaseLocks()
+    }
+
     private fun disconnect(error: CastError?) {
         val player = active ?: run {
             state.update { it.copy(connecting = null, error = error ?: it.error) }
             return
         }
         active = null
+        diagnostics.event(AREA, "desconectado${error?.let { " por $it" }.orEmpty()}")
         val (positionMs, _) = player.finish()
         val local = local
         if (local != null) {
@@ -245,6 +383,7 @@ class DlnaCastController @Inject constructor(
     ): Pair<String, String> {
         val original = original(item, ahead && !alwaysWav)
         val entry = if (alwaysWav || !playableMime(original.mime)) converted(original, item) else original
+        diagnostics.event(AREA, "canción ${original.mime} → ${entry.mime}${if (ahead) " (la siguiente)" else ""}")
         val url = server.publish(host, entry, extensionFor(entry.mime))
         val meta = item.mediaMetadata
         val didl = DlnaRenderer.didl(
@@ -253,10 +392,20 @@ class DlnaCastController @Inject constructor(
             title = meta.title?.toString().orEmpty(),
             artist = meta.artist?.toString().orEmpty(),
             album = meta.albumTitle?.toString(),
-            artworkUrl = meta.artworkUri?.toString(),
+            artworkUrl = artwork(server, host, meta.artworkUri?.toString()),
             durationMs = meta.durationMs,
         )
         return url to didl
+    }
+
+    /**
+     * La portada servida por el teléfono (por la red de la casa, en HTTP): la Xbox no carga imágenes de internet con
+     * HTTPS y se quedaba sin portada. Sin portada, nada.
+     */
+    private fun artwork(server: CastServer, host: String, artworkUri: String?): String? {
+        val uri = artworkUri?.takeIf { it.startsWith("http") || it.startsWith("content") || it.startsWith("file") } ?: return null
+        val entry = CastServer.Entry(ART_MIME) { position -> DataSpec.Builder().setUri(uri).setPosition(position).build() }
+        return server.publish(host, entry, "jpg")
     }
 
     /** La canción tal como está: en línea (la mejor versión que entienden casi todos los aparatos) o del teléfono. */
@@ -281,9 +430,15 @@ class DlnaCastController @Inject constructor(
     private fun converted(original: CastServer.Entry, item: MediaItem): CastServer.Entry {
         val dir = File(context.cacheDir, WAV_DIR).apply { mkdirs() }
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEEP_WAV)?.forEach { it.delete() }
-        val wav = WavTranscode(dir, item.mediaMetadata.durationMs ?: 0L) { target -> download(original, target) }
+        val meta = item.mediaMetadata
+        val tags = WavFormat.Tags(
+            title = meta.title?.toString().orEmpty(),
+            artist = meta.artist?.toString().orEmpty(),
+            album = meta.albumTitle?.toString().orEmpty(),
+        )
+        val wav = WavTranscode(dir, meta.durationMs ?: 0L, tags) { target -> download(original, target) }
         wav.start(Dispatchers.IO.asExecutor())
-        return CastServer.Entry(WAV_MIME, wav, original.spec)
+        return CastServer.Entry(WAV_MIME, converted = wav, spec = original.spec)
     }
 
     /** Baja la canción entera (con el mismo lector del reproductor: caché, planes de respaldo) para convertirla. */
@@ -325,6 +480,11 @@ class DlnaCastController @Inject constructor(
             }
         } catch (_: IOException) {
             // Si falla ahora, se baja cuando el aparato la pida.
+        } catch (
+            // Va en segundo plano: un error aquí no debe cerrar la app.
+            @Suppress("TooGenericExceptionCaught") _: RuntimeException,
+        ) {
+            // Igual: se baja cuando el aparato la pida.
         } finally {
             try {
                 source.close()
@@ -389,6 +549,11 @@ class DlnaCastController @Inject constructor(
         fun needsWav(device: CastDevice): Boolean =
             listOfNotNull(device.name, device.model).any { text -> WAV_DEVICES.any { text.contains(it, ignoreCase = true) } }
 
+        private const val AREA = "transmitir"
+        private const val TS_MIME = "video/mp2t"
+        private const val ART_MIME = "image/jpeg"
+        private const val VIDEO_POLL_MS = 1_000L
+        private const val VIDEO_MAX_MISSES = 5
         private val WAV_DEVICES = listOf("xbox", "windows media player", "windows media")
         private const val WAV_MIME = "audio/wav"
         private const val WAV_DIR = "cast-wav"

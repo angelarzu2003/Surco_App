@@ -65,6 +65,8 @@ internal fun VideoScreen(
     val vertical = size.height > size.width
     var verticalFullscreen by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(VideoSheet.NONE) }
+    val castDevices by viewModel.castDevices.collectAsStateWithLifecycle()
+    val casting by viewModel.casting.collectAsStateWithLifecycle()
     // Abierto desde la lista (búsqueda, historial, relacionados): atrás vuelve a ella. Desde un enlace: cierra.
     var cameFromList by rememberSaveable { mutableStateOf(false) }
     val opened = state.opened != null
@@ -158,6 +160,11 @@ internal fun VideoScreen(
                         onSearch = viewModel::close,
                         onSeek = viewModel::seekTo,
                         onDownload = { sheet = VideoSheet.DOWNLOAD },
+                        onCast = {
+                            if (casting == null) viewModel.searchCast()
+                            sheet = VideoSheet.CAST
+                        },
+                        casting = casting != null,
                         onFloatingWindow = onFloatingWindow,
                     ),
                 )
@@ -201,11 +208,25 @@ internal fun VideoScreen(
             )
         }
 
+        VideoSheet.CAST -> CastVideoSheet(
+            devices = castDevices,
+            casting = casting,
+            onSearch = viewModel::searchCast,
+            onCast = { device -> if (!viewModel.castTo(device)) sheet = VideoSheet.NONE },
+            onToggle = viewModel::toggleCast,
+            onSeek = viewModel::seekCast,
+            onStop = {
+                viewModel.stopCast()
+                sheet = VideoSheet.NONE
+            },
+            onDismiss = { sheet = VideoSheet.NONE },
+        )
+
         VideoSheet.NONE -> Unit
     }
 }
 
-private enum class VideoSheet { NONE, OPTIONS, DOWNLOAD }
+private enum class VideoSheet { NONE, OPTIONS, DOWNLOAD, CAST }
 
 /** Tamaño real del video (para saber si es vertical y para la ventana flotante). */
 @Composable

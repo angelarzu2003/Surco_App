@@ -298,4 +298,14 @@
         <item quantity="many">%d canciones</item>
         <item quantity="other">%d canciones</item>
     </plurals>
+    <string name="diagnostics_title">Registro de diagnóstico</string>
+    <string name="diagnostics_switch">Anotar cómo funciona la app</string>
+    <string name="diagnostics_desc">Pantallas, reproducción, transmisión, errores y cierres, para encontrar fallos. Nunca guarda tus canciones, búsquedas, listas ni cuentas. Ocupa como mucho 2 MB.</string>
+    <string name="diagnostics_share">Compartir registro</string>
+    <string name="diagnostics_share_desc">Mándalo a soporte por correo o por donde quieras</string>
+    <string name="diagnostics_save">Guardar en Descargas</string>
+    <string name="diagnostics_save_desc">Como archivo de texto en la carpeta Descargas del teléfono</string>
+    <string name="diagnostics_saved">Registro guardado en Descargas</string>
+    <string name="diagnostics_failed">No se pudo guardar el registro</string>
+    <string name="diagnostics_empty">Todavía no hay nada en el registro</string>
 </resources>

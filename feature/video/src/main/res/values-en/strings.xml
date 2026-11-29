@@ -47,4 +47,20 @@
     <string name="videos_download_where">Saved to Movies/Surco, with the audio you\'re listening to</string>
     <string name="videos_download_none">This video can\'t be downloaded</string>
     <string name="videos_download_size">≈ %d MB</string>
+    <string name="videos_cast">Cast</string>
+    <string name="videos_casting">Casting</string>
+    <string name="videos_cast_title">Cast to TV or Xbox</string>
+    <string name="videos_cast_intro">Pick a device on your Wi-Fi. The video goes in up to 1080p and the phone must stay on Wi-Fi while you watch.</string>
+    <string name="videos_cast_on">On %1$s</string>
+    <string name="videos_cast_playing">Playing in %1$s</string>
+    <string name="videos_cast_paused">Paused</string>
+    <string name="videos_cast_failed">The device couldn\'t play the video</string>
+    <string name="videos_cast_no_wifi">Connect to Wi-Fi to cast</string>
+    <string name="videos_cast_nothing">No devices found on your Wi-Fi</string>
+    <string name="videos_cast_search_again">Search again</string>
+    <string name="videos_cast_play">Play</string>
+    <string name="videos_cast_pause">Pause</string>
+    <string name="videos_cast_back">Back 10 seconds</string>
+    <string name="videos_cast_forward">Forward 10 seconds</string>
+    <string name="videos_cast_stop">Stop casting</string>
 </resources>

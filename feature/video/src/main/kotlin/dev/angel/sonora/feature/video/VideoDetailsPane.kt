@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -134,6 +135,11 @@ private fun ActionsRow(state: VideoUiState, actions: DetailsActions, onOpenYouTu
         if (state.resumedFromMs != null) {
             ActionButton(Icons.Rounded.Replay, stringResource(VideoR.string.videos_from_start)) { actions.onSeek(0) }
         }
+        ActionButton(
+            Icons.Rounded.Cast,
+            stringResource(if (actions.casting) VideoR.string.videos_casting else VideoR.string.videos_cast),
+            actions.onCast,
+        )
         ActionButton(Icons.Rounded.PictureInPictureAlt, stringResource(VideoR.string.videos_floating_window), actions.onFloatingWindow)
         if (state.details?.streams?.isNotEmpty() == true) {
             ActionButton(Icons.Rounded.Download, stringResource(VideoR.string.videos_download), actions.onDownload)

@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.domain.playback
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Un aparato de la red que reproduce lo que le mandan (DLNA/UPnP): una Xbox, una Smart TV, una bocina de red. */
@@ -31,4 +32,54 @@ interface CastController {
 
     /** Deja de transmitir; la música sigue en el teléfono donde iba. */
     fun disconnect()
+
+    /** El video que se está transmitiendo (null si no hay); la música va aparte, en [status]. */
+    val videoStatus: StateFlow<VideoCastStatus?> get() = NO_VIDEO
+
+    /** Transmite un video de YouTube: el teléfono junta imagen y sonido y el aparato lo reproduce. */
+    fun castVideo(device: CastDevice, video: CastVideo) = Unit
+
+    fun toggleVideo() = Unit
+
+    /** Adelanta o regresa: el teléfono le vuelve a mandar el video desde ahí (funciona en cualquier aparato). */
+    fun seekVideo(positionMs: Long) = Unit
+
+    fun stopVideo() = Unit
+}
+
+/** Sin video transmitiéndose (para quien no transmite videos). */
+private val NO_VIDEO: StateFlow<VideoCastStatus?> = MutableStateFlow(null)
+
+/**
+ * Un video de YouTube para transmitir: imagen H.264 (hasta 1080p) y sonido AAC por separado, como los da YouTube.
+ * [videoUrl] y [audioUrl] son las direcciones de la calidad elegida.
+ */
+data class CastVideo(
+    val id: String,
+    val title: String,
+    val channel: String,
+    val thumbnailUrl: String?,
+    val durationMs: Long,
+    val videoUrl: String,
+    val audioUrl: String,
+    val height: Int,
+    val fps: Int,
+    val startMs: Long = 0,
+)
+
+data class VideoCastStatus(
+    val device: CastDevice,
+    val video: CastVideo,
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    /** El aparato no pudo con el video (o se perdió la conexión). */
+    val failed: Boolean = false,
+)
+
+/**
+ * Junta imagen y sonido en un solo video MPEG-TS desde [startMs] (lo implementa el módulo de videos, que sabe pedirle
+ * los trozos a YouTube). Se escribe en [out] hasta terminar o hasta que el aparato cierre la conexión.
+ */
+interface VideoCastSource {
+    fun stream(video: CastVideo, startMs: Long, out: java.io.OutputStream)
 }

@@ -37,7 +37,7 @@ object YouTubeCommon {
      * "Tyler, The Creator".
      */
     fun creditedArtist(channel: String, title: String): String {
-        val artist = cleanArtist(channel)
+        val artist = uploaderArtist(channel, title)
         if (artist.isBlank()) return artist
         val known = artist.lowercase()
         val guests = GUESTS.findAll(title)
@@ -48,6 +48,34 @@ object YouTubeCommon {
             .toList()
         return if (guests.isEmpty()) artist else "$artist feat. ${guests.joinToString(", ")}"
     }
+
+    /**
+     * Quién canta según el canal que lo subió. Muchos canales suben música de otros ("Ryuu Music", "Daily Earfood",
+     * canales de letras): ahí el artista va antes del guion del título ("PSYQUI - Vital Error"). Si el canal no aparece
+     * en ninguna de las dos partes del título, se toma lo de antes del guion. Los canales automáticos de YouTube Music
+     * ("… - Topic") son siempre el artista, aunque el título tenga guion ("Song - Remix").
+     */
+    private fun uploaderArtist(channel: String, title: String): String {
+        val artist = cleanArtist(channel)
+        if (channel.trim().endsWith(TOPIC)) return artist
+        val parts = title.split(TITLE_DASH, limit = 2)
+        if (parts.size < 2) return artist
+        val left = parts[0].trim()
+        val key = plainKey(artist)
+        // El canal es el mismo artista escrito de otra forma ("OllyMursVEVO" y "Olly Murs - …"): el nombre del título.
+        if (key.isNotEmpty() && plainKey(left) == key) return left
+        val uploaderNamed = key.isNotEmpty() && (plainKey(left).contains(key) || plainKey(parts[1]).contains(key))
+        return if (left.isNotEmpty() && left.length <= MAX_ARTIST_CHARS && !uploaderNamed) left else artist
+    }
+
+    /** Sin mayúsculas, acentos, espacios ni signos, ni el sufijo de canal ("OllyMursVEVO" → "ollymurs"). */
+    private fun plainKey(text: String): String = text.lowercase().replace(CHANNEL_SUFFIX, "").replace(NOT_WORD, "")
+
+    private const val TOPIC = " - Topic"
+    private const val MAX_ARTIST_CHARS = 60
+    private val TITLE_DASH = Regex("\\s[-–—]\\s")
+    private val CHANNEL_SUFFIX = Regex("(vevo|official|oficial)$")
+    private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 
     /** "(feat. X)", "[ft. X]", "(with X)", "(con X)" o "… ft. X" al final del título. */
     private val GUESTS = Regex(

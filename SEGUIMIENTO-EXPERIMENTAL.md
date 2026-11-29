@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.45-exp` (versionCode 245). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.46-exp` (versionCode 246). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,41 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.46 (experimental): cierres por la Xbox, registro de diagnóstico, videos a la TV, artista tocable (29/11)
+
+Pedidos del dueño (29/11): la Xbox ya suena con la 2.0.45 pero "mejora la interfaz que se muestra"; "la app se está
+cerrando mucho" en otro teléfono, solo con la Exp y desde la 2.0.45; una opción que "esté recopilando la información
+de la experiencia del app" para mandarla a soporte o descargarla; transmitir videos "desde nuestro propio reproductor
+en 1080p al menos"; tocar el artista debajo de la canción para ver sus álbumes y todas sus canciones; y lo pendiente.
+
+- **Cierres (2.0.45):** al dejar de transmitir, `CastServer.stop()` interrumpe a los hilos que esperaban en
+  `WavTranscode` (`lock.wait`); el `InterruptedException` no se atrapaba y cerraba la app. Ahora es
+  `InterruptedIOException` (fin normal). `WavTranscode.run`, `CastServer.serve` y `warmUp` atrapan cualquier error de
+  su hilo (un decodificador raro ya no cierra la app). Sin el registro del otro teléfono: es la causa más probable.
+- **Registro de diagnóstico** (`Diagnostics`, `FileDiagnostics`, ADR pendiente): pantallas (`AppDiagnostics` en la
+  navegación), reproducción (`PlaybackDiagnostics`: errores con código, esperas de más de 2 s, por qué cambió la
+  canción, sin decir cuál), transmisión, problemas (`FileProblemLog` los reenvía), poca memoria, inicio y cierres.
+  Al abrir se leen las salidas de Android (`ExitReasons`, Android 11+: motor nativo, ANR con su traza, fallo al
+  iniciar) y se ofrecen para avisar a soporte. Dos archivos de 1 MB que rotan; todo pasa por `redact` (sin URLs, rutas
+  ni `content://`). Encendido de fábrica en la Exp, apagado en la estable. Ajustes → Acerca de → Estado del servicio:
+  interruptor, "Compartir registro" y "Guardar en Descargas" (MediaStore). "Reportar un problema" lo adjunta.
+  Cada cierre también va a `Surco[ Exp]/Fallos/` (últimos 10, con el permiso de todos los archivos).
+- **Pantalla de la Xbox:** el WAV lleva título, artista y álbum (`LIST INFO`: INAM, IART, IPRD) y la portada la sirve
+  el teléfono por HTTP (`artwork`, `JPEG_TN`); `CastServer.KEEP` de 4 a 8 (canción, siguiente y sus portadas).
+- **Videos a la TV/Xbox en 1080p** (`TsMuxer`, `TsVideoCastSource`, `CastServer.Entry.live`, `castVideo`):
+  YouTube da 1080p con imagen H.264 y sonido AAC aparte; el teléfono los junta al vuelo en MPEG-TS sin recomprimir
+  (DTS reconstruido de los PTS con 4 cuadros por delante, PCR en la imagen, SPS/PPS y tablas en cada cuadro clave,
+  ADTS del csd-0). Lee con el mismo lector del reproductor de videos (cabeceras de YouTube, por trozos). Adelantar le
+  vuelve a mandar el video desde ese momento (funciona aunque el aparato no sepa). Botón "Transmitir" en el video con
+  aparatos y controles (pausa, ±10 s, detener). Más de 1080p no (VP9/AV1). **Falta probarlo en la Xbox.**
+- **Artista tocable** en el reproductor (`ArtistLink`; con varios, se elige) → su página con pestañas "Álbumes" (de
+  dos en dos) y "Canciones" (las más buscadas y las de cada álbum, sin repetir, se van sumando).
+- **Canales como artistas:** si un canal sube música de otros ("Ryuu Music", "Daily Earfood", canales de letras), el
+  artista sale de "Artista - Canción" del título (`uploaderArtist`; los "- Topic" no cambian). Acceso rápido ya no
+  muestra sellos ("… Music", "… Records").
+- **Explorar → género:** primero lo popular de YouTube ("rock hits"); Audius/Jamendo después.
+- No se pudo: Bruno Mars en "Die With A Smile" (YouTube Music no lo da ni en el título ni en el canal).
 
 ### 2.0.45 (experimental): la Xbox recibe WAV y la traducción de letras por línea (29/11)
 

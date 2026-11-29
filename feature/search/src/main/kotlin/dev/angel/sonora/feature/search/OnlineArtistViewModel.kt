@@ -28,6 +28,10 @@ data class OnlineArtistState(
     val failed: Boolean = false,
     val songs: List<RemoteTrack> = emptyList(),
     val albums: List<OnlineAlbum> = emptyList(),
+    /** Todas sus canciones juntas: las más buscadas y las de cada álbum, sin repetir (pestaña "Canciones"). */
+    val allSongs: List<RemoteTrack> = emptyList(),
+    /** Todavía se están leyendo sus álbumes para [allSongs]. */
+    val loadingAll: Boolean = false,
 )
 
 /** Un artista de YouTube Music: sus canciones más buscadas y sus álbumes (solo los suyos, no los que lo mencionan). */
@@ -43,7 +47,7 @@ class OnlineArtistViewModel @Inject constructor(
     val artworkUrl: String? = savedState.get<String>(ARG_ARTWORK)?.takeIf { it.isNotBlank() }
 
     /** Abierto desde Acceso rápido: sus canciones con alguna de otro grupo parecido intercalada. */
-    private val mix: Boolean = savedState.get<String>(ARG_MIX) == MIX_ON
+    val mix: Boolean = savedState.get<String>(ARG_MIX) == MIX_ON
 
     private val _state = MutableStateFlow(OnlineArtistState())
     val state: StateFlow<OnlineArtistState> = _state.asStateFlow()
@@ -65,7 +69,13 @@ class OnlineArtistViewModel @Inject constructor(
                     if (own.isEmpty() && found.isEmpty()) {
                         OnlineArtistState(loading = false, failed = true)
                     } else {
-                        OnlineArtistState(loading = false, songs = interleave(own, extras.await()), albums = found)
+                        OnlineArtistState(
+                            loading = false,
+                            songs = interleave(own, extras.await()),
+                            albums = found,
+                            allSongs = own,
+                            loadingAll = !mix && found.isNotEmpty(),
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -75,7 +85,35 @@ class OnlineArtistViewModel @Inject constructor(
             ) {
                 OnlineArtistState(loading = false, failed = true)
             }
+            val loaded = _state.value
+            if (loaded.loadingAll) loadAllSongs(loaded.allSongs, loaded.albums)
         }
+    }
+
+    /**
+     * "Canciones": a las más buscadas se suman las de cada álbum (de [ALBUM_READS] en [ALBUM_READS]), en el orden de
+     * los álbumes y sin repetir. Se van mostrando mientras llegan; un álbum que no carga se salta.
+     */
+    private suspend fun loadAllSongs(own: List<RemoteTrack>, albums: List<OnlineAlbum>) {
+        val seen = own.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
+        var all = own
+        albums.take(MAX_ALBUMS).chunked(ALBUM_READS).forEach { group ->
+            val tracks = coroutineScope { group.map { album -> async { albumSongs(album) } }.awaitAll() }.flatten()
+            val fresh = tracks.filter { seen.add(sameSongKey(it.title, it.artist)) }
+            all = all + fresh
+            _state.value = _state.value.copy(allSongs = all)
+        }
+        _state.value = _state.value.copy(loadingAll = false)
+    }
+
+    private suspend fun albumSongs(album: OnlineAlbum): List<RemoteTrack> = try {
+        SongFilter.remoteSongs(browser.album(album.url).tracks)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+    ) {
+        emptyList()
     }
 
     /**
@@ -144,6 +182,8 @@ class OnlineArtistViewModel @Inject constructor(
         private const val SIMILAR_ARTISTS = 4
         private const val PER_SIMILAR = 2
         private const val ATTEMPTS = 3
+        private const val MAX_ALBUMS = 30
+        private const val ALBUM_READS = 4
         private const val RETRY_DELAY_MS = 1_500L
         private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 

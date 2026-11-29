@@ -308,19 +308,21 @@ internal class DlnaRenderer(
             album: String?,
             artworkUrl: String?,
             durationMs: Long? = null,
+            video: Boolean = false,
         ): String {
             val art = artworkUrl?.takeIf { it.startsWith("http") }
-                ?.let { "<upnp:albumArtURI>${xmlEscape(it)}</upnp:albumArtURI>" }
+                ?.let { "<upnp:albumArtURI dlna:profileID=\"JPEG_TN\">${xmlEscape(it)}</upnp:albumArtURI>" }
                 .orEmpty()
             val albumTag = album?.let { "<upnp:album>${xmlEscape(it)}</upnp:album>" }.orEmpty()
             val duration = durationMs?.takeIf { it > 0 }?.let { " duration=\"${formatTime(it)}.000\"" }.orEmpty()
             return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
-                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
+                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\" xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\">" +
                 "<item id=\"1\" parentID=\"0\" restricted=\"1\">" +
                 "<dc:title>${xmlEscape(title)}</dc:title><dc:creator>${xmlEscape(artist)}</dc:creator>" +
                 "<upnp:artist>${xmlEscape(artist)}</upnp:artist>$albumTag$art" +
-                "<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:$mime:${CastServer.DLNA_FEATURES}\"$duration>${xmlEscape(url)}</res>" +
+                "<upnp:class>${if (video) "object.item.videoItem" else "object.item.audioItem.musicTrack"}</upnp:class>" +
+                "<res protocolInfo=\"http-get:*:$mime:${if (video) CastServer.LIVE_FEATURES else CastServer.DLNA_FEATURES}\"$duration>" +
+                "${xmlEscape(url)}</res>" +
                 "</item></DIDL-Lite>"
         }
     }

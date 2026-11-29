@@ -607,3 +607,23 @@ class FakeCastController : dev.angel.sonora.core.domain.playback.CastController 
         status.value = status.value.copy(connected = null)
     }
 }
+
+/** Registro de diagnóstico en memoria: guarda los eventos para revisarlos en las pruebas. */
+class FakeDiagnostics(on: Boolean = true) : dev.angel.sonora.core.domain.repository.Diagnostics {
+    private val state = MutableStateFlow(on)
+    val events = mutableListOf<Pair<String, String>>()
+
+    override val enabled: kotlinx.coroutines.flow.StateFlow<Boolean> = state
+
+    override fun setEnabled(enabled: Boolean) {
+        state.value = enabled
+    }
+
+    override fun event(area: String, message: String) {
+        if (state.value) events += area to message
+    }
+
+    override suspend fun text(): String? = events.takeIf { it.isNotEmpty() }?.joinToString("\n") { "[${it.first}] ${it.second}" }
+
+    override suspend fun clear() = events.clear()
+}

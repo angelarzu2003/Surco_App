@@ -52,6 +52,8 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -133,6 +135,8 @@ fun FullPlayer(
     onCollapse: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
     onFindBetterVersion: (Track) -> Unit = {},
+    /** Tocar el artista debajo del título: su página (álbumes y todas sus canciones). */
+    onOpenArtist: (String) -> Unit = {},
     visualizer: VisualizerViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
     mixer: QueueMixViewModel = hiltViewModel(),
@@ -278,6 +282,7 @@ fun FullPlayer(
                         onToggleLyrics = { lyricsOpen = !lyricsOpen },
                         onOpenTimer = { timerOpen = true },
                         onOpenSpeed = { speedOpen = true },
+                        onOpenArtist = onOpenArtist,
                         queueInline = queueInline,
                     )
                 }
@@ -393,6 +398,45 @@ private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, 
     }
 }
 
+/**
+ * El artista debajo del título, que se puede tocar (pedido del dueño, 29/11): abre su página. Con varios ("The Weeknd
+ * feat. Daft Punk", "A, B & C") primero se elige cuál.
+ */
+@Composable
+private fun ArtistLink(artist: String, onOpen: (String) -> Unit) {
+    val names = remember(artist) { artistNames(artist) }
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        Text(
+            text = artistOrUnknown(artist),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clickable(enabled = names.isNotEmpty()) {
+                if (names.size == 1) onOpen(names.first()) else choosing = true
+            },
+        )
+        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+            names.forEach { name ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = {
+                        choosing = false
+                        onOpen(name)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Cada artista de "A feat. B", "A, B & C", "A x B" (sin repetir); vacío si no hay artista. */
+internal fun artistNames(artist: String): List<String> =
+    artist.split(ARTIST_SEPARATORS).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+private val ARTIST_SEPARATORS = Regex("\\s+(?:feat\\.?|ft\\.?|featuring|with|x)\\s+|\\s*[,&]\\s*", RegexOption.IGNORE_CASE)
+
 /** Título, calidad, barra de progreso, controles y botón de la cola (igual en vertical y horizontal). */
 @Composable
 private fun PlayerDetails(
@@ -406,6 +450,7 @@ private fun PlayerDetails(
     onToggleLyrics: () -> Unit,
     onOpenTimer: () -> Unit,
     onOpenSpeed: () -> Unit,
+    onOpenArtist: (String) -> Unit,
     /** En vertical la lista se abre con la rayita de abajo: no hace falta el botón de la cola. */
     queueInline: Boolean = false,
 ) {
@@ -419,13 +464,7 @@ private fun PlayerDetails(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = artistOrUnknown(current?.artist.orEmpty()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                ArtistLink(current?.artist.orEmpty(), onOpenArtist)
             }
             track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
             FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)

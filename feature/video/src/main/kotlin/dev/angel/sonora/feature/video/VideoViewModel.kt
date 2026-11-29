@@ -19,6 +19,11 @@ import dev.angel.sonora.core.domain.model.VideoDetails
 import dev.angel.sonora.core.domain.model.VideoDownloadRequest
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.VideoStream
+import dev.angel.sonora.core.domain.playback.CastController
+import dev.angel.sonora.core.domain.playback.CastDevice
+import dev.angel.sonora.core.domain.playback.CastStatus
+import dev.angel.sonora.core.domain.playback.CastVideo
+import dev.angel.sonora.core.domain.playback.VideoCastStatus
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.repository.VideoDownloads
@@ -101,7 +106,55 @@ class VideoViewModel @Inject constructor(
     private val history: VideoHistory,
     private val downloads: VideoDownloads,
     private val holder: VideoPlayerHolder,
+    private val cast: CastController,
 ) : ViewModel() {
+
+    /** Aparatos de la red para "Transmitir" y el video que se está transmitiendo (si hay). */
+    val castDevices: StateFlow<CastStatus> = cast.status
+    val casting: StateFlow<VideoCastStatus?> = cast.videoStatus
+
+    fun searchCast() = cast.search()
+
+    /**
+     * Manda el video al aparato en la mejor calidad que entienden la Xbox y las TV: imagen H.264 hasta 1080p (más arriba
+     * YouTube solo da VP9/AV1) y sonido AAC. En el teléfono se pausa. false si este video no tiene esas versiones.
+     */
+    fun castTo(device: CastDevice): Boolean {
+        val details = state.value.details ?: return false
+        val stream = details.streams.filter { it.codec.startsWith(H264) && it.height <= MAX_CAST_HEIGHT }
+            .maxWithOrNull(compareBy<VideoStream>({ it.height }, { it.fps }))
+        val sound = details.allAudio.filter { it.mimeType?.contains(MP4) == true }
+        val audio =
+            sound.filter { it.kind == AudioKind.ORIGINAL }.maxByOrNull { it.bitrateKbps ?: 0 } ?: sound.maxByOrNull { it.bitrateKbps ?: 0 }
+        if (stream == null || audio == null) return false
+        cast.castVideo(
+            device,
+            CastVideo(
+                id = details.id,
+                title = details.title,
+                channel = details.channel,
+                thumbnailUrl = details.thumbnailUrl,
+                durationMs = details.durationMs,
+                videoUrl = stream.url,
+                audioUrl = audio.url,
+                height = stream.height,
+                fps = stream.fps,
+                startMs = player.currentPosition,
+            ),
+        )
+        player.pause()
+        return true
+    }
+
+    fun toggleCast() = cast.toggleVideo()
+
+    fun seekCast(positionMs: Long) = cast.seekVideo(positionMs)
+
+    /** Deja de transmitir; el video sigue en el teléfono donde iba en el aparato (en pausa). */
+    fun stopCast() {
+        casting.value?.let { player.seekTo(it.positionMs) }
+        cast.stopVideo()
+    }
 
     private val _state = MutableStateFlow(VideoUiState())
     val state: StateFlow<VideoUiState> = _state.asStateFlow()
@@ -294,5 +347,10 @@ class VideoViewModel @Inject constructor(
 
     private companion object {
         const val SAVE_EVERY_MS = 5_000L
+
+        /** Lo que entienden la Xbox y las TV al transmitir: H.264 hasta 1080p y sonido AAC (en MP4). */
+        const val H264 = "avc1"
+        const val MP4 = "mp4"
+        const val MAX_CAST_HEIGHT = 1080
     }
 }

@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -21,7 +22,13 @@ import java.util.concurrent.Executor
  * puede empezar antes de que termine y, si pide un pedazo que todavía no está, espera. El tamaño final se calcula de la
  * duración, así que desde el principio se puede adelantar (Range).
  */
-internal class WavTranscode(dir: File, private val fallbackDurationMs: Long, private val download: (File) -> Unit) {
+internal class WavTranscode(
+    dir: File,
+    private val fallbackDurationMs: Long,
+    /** Título, artista y álbum dentro del WAV: el reproductor de la Xbox/Windows los muestra (antes salía "playtoreceiversource"). */
+    private val tags: WavFormat.Tags = WavFormat.Tags(),
+    private val download: (File) -> Unit,
+) {
 
     val file = File(dir, "cast-${System.nanoTime()}.wav")
     private val lock = Object()
@@ -43,6 +50,12 @@ internal class WavTranscode(dir: File, private val fallbackDurationMs: Long, pri
             // MediaCodec.CodecException es un IllegalStateException: el decodificador no pudo con el archivo.
             fail(IOException(e))
         } catch (e: IllegalArgumentException) {
+            fail(IOException(e))
+        } catch (
+            // Cualquier otra cosa del decodificador de algún teléfono: esa canción no suena en el aparato, pero un error
+            // en este hilo cerraba la app entera.
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
+        ) {
             fail(IOException(e))
         } finally {
             compressed.delete()
@@ -130,7 +143,7 @@ internal class WavTranscode(dir: File, private val fallbackDurationMs: Long, pri
         }
     }
 
-    private class Pcm(val float: Boolean, val dataBytes: Long)
+    private class Pcm(val float: Boolean, val dataBytes: Long, val headerBytes: Int)
 
     /** La cabecera, con el tamaño calculado de la duración (el aparato lo necesita para adelantar). */
     private fun begin(out: RandomAccessFile, format: MediaFormat, durationUs: Long): Pcm {
@@ -139,18 +152,19 @@ internal class WavTranscode(dir: File, private val fallbackDurationMs: Long, pri
         val float = format.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
             format.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
         val dataBytes = WavFormat.dataBytes(durationUs, rate, channels)
-        out.write(WavFormat.header(rate, channels, dataBytes))
+        val header = WavFormat.header(rate, channels, dataBytes, tags)
+        out.write(header)
         synchronized(lock) {
-            total = WavFormat.HEADER_BYTES + dataBytes
-            written = WavFormat.HEADER_BYTES.toLong()
+            total = header.size + dataBytes
+            written = header.size.toLong()
             lock.notifyAll()
         }
-        return Pcm(float, dataBytes)
+        return Pcm(float, dataBytes, header.size)
     }
 
     private fun append(out: RandomAccessFile, pcm: Pcm, buffer: ByteBuffer) {
         val bytes = if (pcm.float) WavFormat.floatTo16(buffer) else ByteArray(buffer.remaining()).also { buffer.get(it) }
-        val room = (WavFormat.HEADER_BYTES + pcm.dataBytes - written).coerceAtLeast(0)
+        val room = (pcm.headerBytes + pcm.dataBytes - written).coerceAtLeast(0)
         val count = minOf(bytes.size.toLong(), room).toInt()
         if (count == 0) return
         out.write(bytes, 0, count)
@@ -179,10 +193,24 @@ internal class WavTranscode(dir: File, private val fallbackDurationMs: Long, pri
     /** El tamaño final del WAV; espera a que el decodificador arranque. */
     fun awaitTotal(): Long = synchronized(lock) {
         val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
-        while (starting(deadline)) lock.wait(WAIT_MS)
+        while (starting(deadline)) waitQuietly()
         error?.let { throw it }
         if (total < 0) throw IOException("No se pudo convertir la canción")
         total
+    }
+
+    /**
+     * Espera más datos (con [lock] tomado). Al dejar de transmitir se apaga el servidor y Android interrumpe a quien
+     * espera: eso no es un error, el aparato ya no pide nada. Antes la interrupción no se atrapaba y la app se cerraba
+     * (cierres en otro teléfono con la 2.0.45, 29/11).
+     */
+    private fun waitQuietly() {
+        try {
+            lock.wait(WAIT_MS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("Transmisión detenida").apply { initCause(e) }
+        }
     }
 
     /** Todavía sin cabecera, sin error y a tiempo (se llama con [lock] tomado). */
@@ -210,7 +238,7 @@ internal class WavTranscode(dir: File, private val fallbackDurationMs: Long, pri
         var lastProgress = System.currentTimeMillis()
         var seen = written
         while (written <= position && error == null && !done) {
-            lock.wait(WAIT_MS)
+            waitQuietly()
             if (written != seen) {
                 seen = written
                 lastProgress = System.currentTimeMillis()
@@ -247,15 +275,28 @@ internal object WavFormat {
 
     /** "RIFF" y su tamaño: el resto del archivo cuenta desde ahí. */
     private const val RIFF_PREAMBLE = 8
+    private const val CHUNK_HEADER = 8
+    private const val LIST_TYPE = 4
+    private const val MAX_TAG_CHARS = 200
+    private const val ZERO: Byte = 0
 
     /** Bytes de audio para [durationUs] (por canal y muestra, 2 bytes). */
     fun dataBytes(durationUs: Long, rate: Int, channels: Int): Long =
         durationUs.coerceAtLeast(0) * rate / US_PER_SECOND * channels * BYTES_PER_SAMPLE
 
-    fun header(rate: Int, channels: Int, dataBytes: Long): ByteArray =
-        ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN).apply {
+    /** Lo que se muestra en el aparato. */
+    data class Tags(val title: String = "", val artist: String = "", val album: String = "")
+
+    /**
+     * La cabecera: formato, etiquetas (LIST INFO: INAM título, IART artista, IPRD álbum) y el comienzo del audio. Sin
+     * etiquetas mide [HEADER_BYTES].
+     */
+    fun header(rate: Int, channels: Int, dataBytes: Long, tags: Tags = Tags()): ByteArray {
+        val info = info(tags)
+        val size = HEADER_BYTES + info.size
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray(Charsets.US_ASCII))
-            putInt((HEADER_BYTES - RIFF_PREAMBLE + dataBytes).toInt())
+            putInt((size - RIFF_PREAMBLE + dataBytes).toInt())
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("fmt ".toByteArray(Charsets.US_ASCII))
             putInt(FMT_CHUNK)
@@ -265,9 +306,34 @@ internal object WavFormat {
             putInt(rate * channels * BYTES_PER_SAMPLE)
             putShort((channels * BYTES_PER_SAMPLE).toShort())
             putShort(BITS_PER_SAMPLE.toShort())
+            put(info)
             put("data".toByteArray(Charsets.US_ASCII))
             putInt(dataBytes.toInt())
         }.array()
+    }
+
+    /** "LIST" + tamaño + "INFO" y un trozo por etiqueta (texto terminado en 0, de largo par); vacío sin etiquetas. */
+    private fun info(tags: Tags): ByteArray {
+        val chunks = listOf("INAM" to tags.title, "IART" to tags.artist, "IPRD" to tags.album)
+            .filter { it.second.isNotBlank() }
+            .map { (id, text) ->
+                val bytes = text.take(MAX_TAG_CHARS).toByteArray(Charsets.UTF_8) + ZERO
+                val padded = if (bytes.size % 2 == 0) bytes else bytes + ZERO
+                ByteBuffer.allocate(CHUNK_HEADER + padded.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+                    put(id.toByteArray(Charsets.US_ASCII))
+                    putInt(bytes.size)
+                    put(padded)
+                }.array()
+            }
+        if (chunks.isEmpty()) return ByteArray(0)
+        val body = chunks.fold(ByteArray(0)) { all, chunk -> all + chunk }
+        return ByteBuffer.allocate(CHUNK_HEADER + LIST_TYPE + body.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("LIST".toByteArray(Charsets.US_ASCII))
+            putInt(LIST_TYPE + body.size)
+            put("INFO".toByteArray(Charsets.US_ASCII))
+            put(body)
+        }.array()
+    }
 
     /** Muestras flotantes (-1..1) del decodificador a 16 bits. */
     fun floatTo16(buffer: ByteBuffer): ByteArray {

@@ -110,6 +110,7 @@ import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.crash.AppDiagnostics
 import dev.angel.sonora.crash.CrashReportDialog
 import dev.angel.sonora.feature.downloads.DOWNLOADED_LIST_ROUTE
 import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
@@ -335,7 +336,11 @@ fun SonoraAppUi(
     LaunchedEffect(playerSheet.expanded) { playerExpanded = playerSheet.expanded }
     // "Reportar un problema" sabe por dónde anduviste (solo en memoria): cada pantalla y el reproductor abierto.
     DisposableEffect(navController) {
-        val listener = NavController.OnDestinationChangedListener { _, destination, _ -> ReportTrail.visit(destination.route) }
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            ReportTrail.visit(destination.route)
+            // Solo la ruta ("library", "playlist/{id}"): sin los datos de lo que se abrió.
+            AppDiagnostics.event("pantalla", destination.route.orEmpty())
+        }
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
@@ -404,6 +409,10 @@ fun SonoraAppUi(
                     onCollapse = { playerExpanded = false },
                     viewModel = playerViewModel,
                     onFindBetterVersion = openQualityOptions,
+                    onOpenArtist = { name ->
+                        playerExpanded = false
+                        navController.navigateToOnlineArtist(OnlineArtist("", name))
+                    },
                     sheet = playerSheet,
                 )
             }

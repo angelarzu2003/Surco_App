@@ -10,4 +10,7 @@ internal class DetailsActions(
     val onSeek: (Long) -> Unit,
     val onDownload: () -> Unit,
     val onFloatingWindow: () -> Unit,
+    val onCast: () -> Unit,
+    /** Se está transmitiendo este video: el botón lo dice. */
+    val casting: Boolean = false,
 )

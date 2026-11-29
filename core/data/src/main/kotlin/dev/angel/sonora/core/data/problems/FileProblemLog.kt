@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.ProblemEntry
 import dev.angel.sonora.core.domain.repository.ProblemLog
 import java.io.File
@@ -26,6 +27,7 @@ class FileProblemLog @Inject constructor(
     @ApplicationContext context: Context,
     @ApplicationScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
+    private val diagnostics: Diagnostics,
 ) : ProblemLog {
 
     /** Las pruebas lo reemplazan para fijar la hora. */
@@ -36,6 +38,7 @@ class FileProblemLog @Inject constructor(
 
     override fun record(where: String, error: Throwable) {
         val entry = ProblemEntry(now(), clean(where), describe(error))
+        diagnostics.event("problema", "${entry.where}: ${entry.error}")
         scope.launch(io) { writing.withLock { append(entry) } }
     }
 

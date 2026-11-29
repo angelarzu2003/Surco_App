@@ -1,8 +1,13 @@
 package dev.angel.sonora.crash
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
+import androidx.core.content.ContextCompat
 import dev.angel.sonora.BuildConfig
+import dev.angel.sonora.core.data.problems.FileDiagnostics
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -21,6 +26,7 @@ object CrashReports {
     private const val MAX_STACK_CHARS = 12_000
 
     fun install(context: Context) {
+        ContextHolder.context = context.applicationContext
         val file = File(context.filesDir, FILE)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -70,7 +76,56 @@ object CrashReports {
     private val STORAGE_PATH = Regex("""/(?:storage|sdcard)/\S+""")
 
     private fun save(file: File, thread: Thread, error: Throwable) {
+        val report = format(thread.name, error)
         file.parentFile?.mkdirs()
-        file.writeText(format(thread.name, error))
+        file.writeText(report)
+        // También al registro de diagnóstico y a la carpeta del teléfono: si la app no vuelve a abrir, igual se puede sacar.
+        ContextHolder.context?.let { context ->
+            runCatching { FileDiagnostics.appendNow(context, "cierre", report) }
+            runCatching { storeExternal(context, report) }
+        }
+    }
+
+    /** Versión, teléfono y hora (para los cierres que Android cuenta después, ver [ExitReasons]). */
+    internal fun header(at: String): String = buildString {
+        appendLine("Surco ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
+        appendLine(at)
+        appendLine()
+    }
+
+    /** Lo ofrece para avisar a soporte al abrir, si no hay ya otro cierre pendiente. */
+    fun offer(context: Context, report: String) {
+        val file = File(context.filesDir, FILE)
+        if (file.isFile) return
+        file.parentFile?.mkdirs()
+        file.writeText(report)
+    }
+
+    /**
+     * Una copia en `Surco/Fallos/` (o `Surco Exp/Fallos/`) del almacenamiento: se puede sacar con el administrador de
+     * archivos o conectando el teléfono a la PC aunque la app no llegue a abrir. Solo con el permiso de "todos los
+     * archivos" (el mismo de la carpeta de datos); se guardan los últimos [MAX_EXTERNAL].
+     */
+    fun storeExternal(context: Context, report: String) {
+        if (!canWriteStorage(context)) return
+        val app = if (context.packageName.endsWith(".experimental")) "Surco Exp" else "Surco"
+        val folder = File(Environment.getExternalStorageDirectory(), "$app/Fallos").apply { mkdirs() }
+        val name = "fallo-" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date()) + ".txt"
+        File(folder, name).writeText(report)
+        folder.listFiles()?.sortedByDescending { it.lastModified() }?.drop(MAX_EXTERNAL)?.forEach { it.delete() }
+    }
+
+    private fun canWriteStorage(context: Context): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private const val MAX_EXTERNAL = 10
+
+    /** El contexto de la app para el manejador de cierres (se guarda en [install]). */
+    private object ContextHolder {
+        @Volatile var context: Context? = null
     }
 }

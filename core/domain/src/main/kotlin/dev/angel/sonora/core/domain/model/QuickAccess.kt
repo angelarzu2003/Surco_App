@@ -225,6 +225,8 @@ object QuickAccessRanking {
         return weights.filter { (play, _) -> ArtistNames.key(play.artist).isNotEmpty() }
             .groupBy { (play, _) -> ArtistNames.key(play.artist) }
             .filterKeys { it !in hiddenArtists }
+            // Un sello o canal ("Ryuu Music", "… Records") no es un artista: su página no tenía canciones.
+            .filterValues { group -> group.none { ArtistNames.isLabel(it.first.artist) } }
             .filterValues { group ->
                 group.map { it.first.trackId }.distinct().size >= MIN_ARTIST_SONGS ||
                     group.count { it.first.weight >= 1.0 } >= MIN_REPEATS
@@ -319,6 +321,11 @@ internal object ArtistNames {
     private val FEATURING = Regex("\\s*\\(?\\b(feat|ft|featuring)\\b\\.?.*$", RegexOption.IGNORE_CASE)
     private val CHANNEL_SUFFIX = Regex("(\\s*-\\s*topic|\\s*-\\s*tema|vevo|\\s*official|\\s*oficial)$", RegexOption.IGNORE_CASE)
     private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+
+    /** Sellos y canales que suben música de otros: "Ryuu Music", "Spinnin' Records", "Lyrics Vault". */
+    private val LABEL = Regex("\\b(music|musica|records|recordings|entertainment|lyrics|letras|vibes|nation)$", RegexOption.IGNORE_CASE)
+
+    fun isLabel(artist: String): Boolean = LABEL.containsMatchIn(main(artist))
 
     /** El artista principal, sin invitados ni el sufijo del canal. */
     private fun main(artist: String): String = CHANNEL_SUFFIX.replace(FEATURING.replace(artist.trim(), ""), "").trim()

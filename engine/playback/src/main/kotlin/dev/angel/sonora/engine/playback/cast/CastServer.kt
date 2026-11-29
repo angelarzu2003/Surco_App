@@ -37,7 +37,13 @@ internal class CastServer(private val newSource: () -> DataSource) {
      * Una canción publicada: su formato y cómo leerla desde una posición. Con [converted], lo que se entrega es esa
      * conversión a WAV (aparatos que no abren AAC ni Opus, como la Xbox) y [spec] es de dónde se baja la original.
      */
-    class Entry(val mime: String, val converted: WavTranscode? = null, val spec: (Long) -> DataSpec)
+    class Entry(
+        val mime: String,
+        val converted: WavTranscode? = null,
+        /** Un video que se arma al vuelo desde un momento (ms); sin tamaño, se adelanta por tiempo. */
+        val live: ((Long, OutputStream) -> Unit)? = null,
+        val spec: (Long) -> DataSpec,
+    )
 
     private val token = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
     private val entries = ConcurrentHashMap<String, Entry>()
@@ -124,11 +130,17 @@ internal class CastServer(private val newSource: () -> DataSource) {
                     entry == null -> status(out, NOT_FOUND, "Not Found")
                     method != "GET" && method != "HEAD" -> status(out, BAD_METHOD, "Method Not Allowed")
                     entry.converted != null -> streamConverted(out, entry.mime, entry.converted, method == "HEAD", headers["range"])
+                    entry.live != null -> streamLive(out, entry.mime, entry.live, method == "HEAD", headers[TIME_SEEK])
                     else -> stream(out, entry, method == "HEAD", headers["range"])
                 }
             } catch (e: IOException) {
                 // El aparato cortó la conexión (adelantó, cambió de canción): es normal.
                 if (e !is SocketException) Log.w(TAG, "Transmisión cortada: ${e.message}")
+            } catch (
+                // Una conexión rara nunca debe cerrar la app: este hilo es del servidor, no de la pantalla.
+                @Suppress("TooGenericExceptionCaught") e: RuntimeException,
+            ) {
+                Log.w(TAG, "Transmisión con error: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -207,6 +219,25 @@ internal class CastServer(private val newSource: () -> DataSource) {
         out.flush()
     }
 
+    /**
+     * Un video armado al vuelo (MPEG-TS): no tiene tamaño, así que no admite Range; si el aparato pide un momento
+     * (TimeSeekRange.dlna.org: npt=…) se arma desde ahí.
+     */
+    private fun streamLive(out: OutputStream, mime: String, live: (Long, OutputStream) -> Unit, headOnly: Boolean, timeSeek: String?) {
+        val startMs = parseNpt(timeSeek)
+        val head = buildString {
+            append("HTTP/1.1 200 OK\r\n")
+            append("Content-Type: $mime\r\n")
+            if (timeSeek != null) append("TimeSeekRange.dlna.org: npt=${startMs / MS_PER_SECOND}-\r\n")
+            append("transferMode.dlna.org: Streaming\r\n")
+            append("contentFeatures.dlna.org: $LIVE_FEATURES\r\n")
+            append("Connection: close\r\n\r\n")
+        }
+        out.write(head.toByteArray(Charsets.ISO_8859_1))
+        if (!headOnly) live(startMs, out)
+        out.flush()
+    }
+
     private fun copy(source: DataSource, out: OutputStream, length: Long?) {
         val buffer = ByteArray(BUFFER)
         var remaining = length ?: Long.MAX_VALUE
@@ -226,7 +257,9 @@ internal class CastServer(private val newSource: () -> DataSource) {
     companion object {
         private const val TAG = "CastServer"
         private const val TOKEN_BYTES = 12
-        private const val KEEP = 4
+
+        /** Entradas que se guardan: la canción que suena, la siguiente y sus portadas, con margen. */
+        private const val KEEP = 8
         private const val BUFFER = 64 * 1024
         private const val READ_TIMEOUT_MS = 15_000
         private const val BACKLOG = 16
@@ -240,6 +273,22 @@ internal class CastServer(private val newSource: () -> DataSource) {
 
         /** Se puede adelantar por bytes y se transmite mientras se reproduce. */
         const val DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
+        /** Se adelanta por tiempo (no por bytes) y se convierte en el teléfono. */
+        const val LIVE_FEATURES = "DLNA.ORG_OP=10;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01100000000000000000000000000000"
+        private const val TIME_SEEK = "timeseekrange.dlna.org"
+        private const val MS_PER_SECOND = 1_000L
+
+        /** "npt=12.5-" o "npt=00:01:02.5-" → milisegundos; sin cabecera, 0. */
+        fun parseNpt(header: String?): Long {
+            val value = header?.substringAfter("npt=", "")?.substringBefore('-')?.trim().orEmpty()
+            if (value.isEmpty()) return 0
+            val parts = value.split(':')
+            val seconds = parts.fold(0.0) { total, part -> total * SECONDS_PER_MINUTE + (part.toDoubleOrNull() ?: 0.0) }
+            return (seconds * MS_PER_SECOND).toLong()
+        }
+
+        private const val SECONDS_PER_MINUTE = 60
 
         /** "bytes=100-" o "bytes=100-199" → (100, null) o (100, 199); sin Range, desde el inicio. */
         fun parseRange(range: String?): Pair<Long, Long?> {

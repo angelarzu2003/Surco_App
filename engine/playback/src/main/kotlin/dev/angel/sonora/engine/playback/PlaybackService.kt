@@ -36,6 +36,7 @@ import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
+import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
@@ -108,6 +109,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var castController: DlnaCastController
 
+    @Inject lateinit var diagnostics: Diagnostics
+
     /** Resultados de la última búsqueda de cada texto (Android Auto pide la búsqueda y luego sus páginas). */
     private val searchResults = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
 
@@ -124,6 +127,7 @@ class PlaybackService : MediaLibraryService() {
     private fun addStreamingListeners(player: Player) {
         player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader))
         player.addListener(StartupMeter(player, startupLog))
+        player.addListener(PlaybackDiagnostics(player, diagnostics))
     }
 
     @OptIn(UnstableApi::class)

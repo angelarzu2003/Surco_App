@@ -47,4 +47,20 @@
     <string name="videos_download_where">Se guarda en Películas/Surco, con el audio que estás escuchando</string>
     <string name="videos_download_none">Este video no se puede descargar</string>
     <string name="videos_download_size">≈ %d MB</string>
+    <string name="videos_cast">Transmitir</string>
+    <string name="videos_casting">Transmitiendo</string>
+    <string name="videos_cast_title">Transmitir a la TV o la Xbox</string>
+    <string name="videos_cast_intro">Elige un aparato de tu Wi-Fi. El video va en hasta 1080p y el teléfono debe seguir en el Wi-Fi mientras se ve.</string>
+    <string name="videos_cast_on">En %1$s</string>
+    <string name="videos_cast_playing">Reproduciendo en %1$s</string>
+    <string name="videos_cast_paused">En pausa</string>
+    <string name="videos_cast_failed">El aparato no pudo reproducir el video</string>
+    <string name="videos_cast_no_wifi">Conéctate a un Wi-Fi para transmitir</string>
+    <string name="videos_cast_nothing">No se encontró ningún aparato en tu Wi-Fi</string>
+    <string name="videos_cast_search_again">Buscar de nuevo</string>
+    <string name="videos_cast_play">Reproducir</string>
+    <string name="videos_cast_pause">Pausar</string>
+    <string name="videos_cast_back">Atrás 10 segundos</string>
+    <string name="videos_cast_forward">Adelante 10 segundos</string>
+    <string name="videos_cast_stop">Dejar de transmitir</string>
 </resources>

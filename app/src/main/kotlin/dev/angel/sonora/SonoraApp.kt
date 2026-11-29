@@ -10,9 +10,12 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.allowRgb565
 import dagger.hilt.android.HiltAndroidApp
+import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.crash.AppDiagnostics
 import dev.angel.sonora.crash.CrashReports
+import dev.angel.sonora.crash.ExitReasons
 import dev.angel.sonora.engine.streaming.download.OfflineKeeper
 import javax.inject.Inject
 
@@ -29,9 +32,15 @@ class SonoraApp :
 
     @Inject lateinit var offlineKeeper: OfflineKeeper
 
+    @Inject lateinit var diagnostics: Diagnostics
+
     override fun onCreate() {
         super.onCreate()
         CrashReports.install(this)
+        AppDiagnostics.log = diagnostics
+        diagnostics.event("inicio", "abre la app")
+        // Cómo se cerró las veces anteriores (motor nativo, congelada): Android lo cuenta; se pregunta en otro hilo.
+        Thread({ ExitReasons.collect(this, diagnostics) }, "salidas").apply { isDaemon = true }.start()
         // Reprograma las descargas pendientes (Android borra los trabajos al actualizar la app o al forzar
         // su cierre). WorkManager hace ese trabajo en su propio hilo; aquí solo se crea.
         WorkManager.getInstance(this)
@@ -42,6 +51,12 @@ class SonoraApp :
         // La preparación de YouTube ya no va aquí: Android también crea el proceso para la revisión diaria de versiones,
         // el widget o el aviso de "recién actualizada", y se bajaba el reproductor de YouTube sin que nadie abriera la
         // app (incluso con datos móviles). Ahora la hace MainViewModel al entrar.
+    }
+
+    /** Android pide liberar memoria: si después se cierra, el registro lo dice. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) diagnostics.event("memoria", "poca memoria (nivel $level)")
     }
 
     /** Portadas: menos memoria y menor profundidad de color en teléfonos modestos, donde cuesta más que la nitidez. */

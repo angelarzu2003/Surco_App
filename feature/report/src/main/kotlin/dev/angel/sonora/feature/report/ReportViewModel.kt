@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.repository.CrashLog
+import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -63,6 +64,7 @@ class ReportViewModel @Inject constructor(
     private val problems: ProblemLog,
     private val startups: StartupLog,
     private val crashes: CrashLog,
+    private val log: Diagnostics,
 ) : ViewModel() {
 
     private val trail = ReportTrail.recent()
@@ -134,7 +136,9 @@ class ReportViewModel @Inject constructor(
         val body = ReportText.body(draft, names.labels)
         // El cierre ya va en el correo: no se vuelve a ofrecer.
         if (state.crash != null) crashes.discard()
-        return ReportMail(code, ReportText.subject(draft), body, diagnostics, state.screenshot, state.marks, state.crash)
+        // Con los datos técnicos va también el registro de diagnóstico (si está encendido y tiene algo).
+        val appLog = if (state.includeTechnical) log.text() else null
+        return ReportMail(code, ReportText.subject(draft), body, diagnostics, state.screenshot, state.marks, state.crash, appLog)
     }
 
     private suspend fun currentSong(): ReportSong? {
