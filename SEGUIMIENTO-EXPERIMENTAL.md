@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.43-exp` (versionCode 243). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.44-exp` (versionCode 244). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,18 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.44 (experimental): la traducción de letras vuelve a funcionar (28/11)
+
+Prueba general en el Vivo con la 2.0.43 (pedido del dueño: "prueba TODO"): reproducir (~0.2 s), siguiente/anterior/
+pausa (botón y teclas), letra, cola, búsqueda ("save your tears ariana", "blinding lights", "despacito" con la original
+primero), página de artista, estados de ánimo, Explorar, Sin conexión y Biblioteca sin cierres. Encontrado:
+- **"No se pudo traducir"**: el traductor de siempre (`translate.googleapis.com … client=gtx`) responde con la página
+  "Sorry…" de Google (bloqueado; igual desde la PC). `OnlineLyricsTranslator` usa ahora el del traductor de Chrome
+  (`clients5.google.com/translate_a/t?client=dict-chrome-ex`, `[["texto","en"]]`, respeta renglones y vacíos) y deja
+  el otro de respaldo; el HTML de "Sorry…" ya no se toma como traducción. Prueba: `parseChrome`.
+- Pendiente (el dueño pidió subir así): canales que salen como artista ("Ryuu Music" en Acceso rápido, cuya página no
+  carga; "Daily Earfood" en Selecciones), y Explorar → Rock trae canciones que no son rock (tendencias de Audius).
 
 ### 2.0.43 (experimental): karaokes debajo de la original (28/11)
 

@@ -58,19 +58,53 @@ class OnlineLyricsTranslator @Inject constructor(private val client: OkHttpClien
         return result
     }
 
+    /**
+     * Primero el del traductor de Chrome (`dict-chrome-ex`): el 28/11 el de siempre (`gtx`) respondía con la página
+     * "Sorry…" de Google (bloqueado) y en el teléfono salía "No se pudo traducir". Ese queda de respaldo.
+     */
     private suspend fun request(lines: List<String>, target: String): TranslationResult = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url("$ENDPOINT?client=gtx&sl=auto&tl=$target&dt=t")
-            .post(FormBody.Builder().add("q", lines.joinToString("\n")).build())
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Traductor: HTTP ${response.code}")
-            parse(response.body.string(), lines, target)
+        val text = lines.joinToString("\n")
+        try {
+            post("$CHROME_ENDPOINT?client=dict-chrome-ex&sl=auto&tl=$target", text) { parseChrome(it, lines, target) }
+        } catch (e: IOException) {
+            post("$ENDPOINT?client=gtx&sl=auto&tl=$target&dt=t", text) { parse(it, lines, target) }.takeUnless {
+                it is TranslationResult.Failed
+            } ?: throw e
+        }
+    }
+
+    private fun post(url: String, text: String, read: (String) -> TranslationResult): TranslationResult {
+        val request = Request.Builder().url(url).post(FormBody.Builder().add("q", text).build()).build()
+        return client.newCall(request).execute().use { response ->
+            val body = response.body.string()
+            // La página "Sorry…" de Google llega como HTML (a veces con 200): no es una traducción.
+            if (!response.isSuccessful || body.trimStart().startsWith("<")) throw IOException("Traductor: HTTP ${response.code}")
+            read(body)
         }
     }
 
     internal companion object {
         const val ENDPOINT = "https://translate.googleapis.com/translate_a/single"
+        const val CHROME_ENDPOINT = "https://clients5.google.com/translate_a/t"
+
+        /** `[["traducción con \n por renglón","en"]]`. */
+        fun parseChrome(json: String, lines: List<String>, target: String): TranslationResult {
+            val first = Json.parseToJsonElement(json).jsonArray.getOrNull(0)
+            val pair = first as? JsonArray
+            val translated = (pair?.getOrNull(0) ?: first)?.jsonPrimitive?.contentOrNull ?: throw IOException("Traductor: sin texto")
+            val source = pair?.getOrNull(1)?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (source.substringBefore('-') == target) return TranslationResult.SameLanguage
+            return aligned(source, translated.split("\n"), lines)
+        }
+
+        /** Cada renglón con su traducción; si el traductor juntó o partió renglones, nada (mejor que desfasadas). */
+        private fun aligned(source: String, out: List<String>, lines: List<String>): TranslationResult {
+            val same = out.size == lines.size
+            return TranslationResult.Done(
+                source,
+                lines.indices.map { i -> if (lines[i].isBlank() || !same) null else out[i].trim().ifEmpty { null } },
+            ).takeIf { done -> done.lines.any { it != null } } ?: TranslationResult.Failed(Reason.ERROR)
+        }
         const val CACHE_SIZE = 30
 
         /**
@@ -83,12 +117,7 @@ class OnlineLyricsTranslator @Inject constructor(private val client: OkHttpClien
             if (source.substringBefore('-') == target) return TranslationResult.SameLanguage
             val joined = (root.getOrNull(0) as? JsonArray).orEmpty()
                 .joinToString("") { part -> (part as? JsonArray)?.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty() }
-            val out = joined.split("\n")
-            val aligned = out.size == lines.size
-            return TranslationResult.Done(
-                source,
-                lines.indices.map { i -> if (lines[i].isBlank() || !aligned) null else out[i].trim().ifEmpty { null } },
-            ).takeIf { done -> done.lines.any { it != null } } ?: TranslationResult.Failed(Reason.ERROR)
+            return aligned(source, joined.split("\n"), lines)
         }
     }
 }

@@ -30,4 +30,15 @@ class OnlineLyricsTranslatorTest {
             OnlineLyricsTranslator.parse(json, listOf("Line one", "Line two"), "es"),
         )
     }
+
+    @Test
+    fun `the chrome translator answer is read line by line too`() {
+        // Respuesta real de clients5.google.com (28/11).
+        val json = """[["en mis ojos
+
+indispuesto","en"]]"""
+        val result = OnlineLyricsTranslator.parseChrome(json, listOf("In my eyes", "", "Indisposed"), "es") as TranslationResult.Done
+        assertEquals(listOf("en mis ojos", null, "indispuesto"), result.lines)
+        assertEquals(TranslationResult.SameLanguage, OnlineLyricsTranslator.parseChrome("""[["Hola","es"]]""", listOf("Hola"), "es"))
+    }
 }
