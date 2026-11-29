@@ -38,9 +38,13 @@ fun Artwork(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.small,
     placeholder: ImageVector = Icons.Rounded.MusicNote,
+    fallbacks: List<String> = emptyList(),
 ) {
-    // En línea se pide la versión HD; si no existe, la siguiente (ver ArtworkUrls).
-    val candidates = remember(model) { ArtworkUrls.candidates(model).ifEmpty { listOfNotNull(model) } }
+    // En línea se pide la versión HD; si no existe, la siguiente (ver ArtworkUrls). Si ninguna carga, las de
+    // [fallbacks] (otra canción del mismo artista en Acceso rápido): así no queda el ícono por una imagen caída.
+    val candidates = remember(model, fallbacks) {
+        (listOfNotNull(model) + fallbacks).flatMap { url -> ArtworkUrls.candidates(url).ifEmpty { listOf(url) } }.distinct()
+    }
     var attempt by remember(model) { mutableIntStateOf(0) }
     val current = candidates.getOrNull(attempt)
     var status by remember(model) { mutableStateOf(if (model == null) ArtworkStatus.MISSING else ArtworkStatus.LOADING) }

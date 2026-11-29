@@ -190,9 +190,18 @@ private fun QuickAccessCell(
                     Icon(Icons.Rounded.Favorite, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
 
-                item.artwork.size > 1 -> CollageArtwork(item.artwork, null, cover.clip(shape))
+                // Un artista trae varias portadas: no es collage, son respaldos por si la primera no carga.
+                item.artwork.size > 1 && item.target !is QuickAccessTarget.ArtistTarget ->
+                    CollageArtwork(item.artwork, null, cover.clip(shape))
 
-                else -> Artwork(item.artwork.firstOrNull(), null, cover, shape = shape, placeholder = placeholderFor(item.target))
+                else -> Artwork(
+                    item.artwork.firstOrNull(),
+                    null,
+                    cover,
+                    shape = shape,
+                    placeholder = placeholderFor(item.target),
+                    fallbacks = item.artwork.drop(1),
+                )
             }
             if (item.pinned) {
                 Icon(

@@ -231,13 +231,15 @@ object QuickAccessRanking {
             }
             .map { (_, group) ->
                 val name = ArtistNames.display(group.map { it.first.artist })
-                QuickAccessItem(QuickAccessTarget.ArtistTarget(name), name, null, listOfNotNull(group.first().first.artworkUri)) to
-                    group.sumOf { it.second }
+                // Varias portadas de sus canciones (la más reciente primero): si una no carga, se muestra la siguiente.
+                val artwork = group.mapNotNull { it.first.artworkUri?.takeIf(String::isNotBlank) }.distinct().take(ARTIST_ARTWORK)
+                QuickAccessItem(QuickAccessTarget.ArtistTarget(name), name, null, artwork) to group.sumOf { it.second }
             }
     }
 
     private const val ARTIST_PREFIX = "artist:"
     private const val MIN_REPEATS = 3
+    private const val ARTIST_ARTWORK = 4
 
     private fun bigEnoughAlbum(albumId: Long, played: List<TrackId>, pins: List<String>): Boolean =
         played.distinct().size >= MIN_ALBUM_SONGS || QuickAccessTarget.AlbumTarget(albumId).key in pins

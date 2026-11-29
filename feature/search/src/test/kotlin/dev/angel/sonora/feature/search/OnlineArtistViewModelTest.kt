@@ -1,0 +1,72 @@
+package dev.angel.sonora.feature.search
+
+import androidx.lifecycle.SavedStateHandle
+import dev.angel.sonora.core.domain.model.OnlineSearchResults
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.testing.FakeOnlineBrowser
+import dev.angel.sonora.core.testing.FakeOnlineCatalog
+import dev.angel.sonora.core.testing.FakeSimilarArtists
+import dev.angel.sonora.core.testing.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class OnlineArtistViewModelTest {
+
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private fun song(id: String, title: String, artist: String) = RemoteTrack(TrackSource.YOUTUBE, id, title, artist, durationMs = 200_000)
+
+    /** YouTube que las primeras [emptyFirst] búsquedas no devuelve nada (como al abrir la app). */
+    private class FlakyCatalog(private val songs: List<RemoteTrack>, private var emptyFirst: Int) : OnlineCatalog by FakeOnlineCatalog() {
+        var calls = 0
+
+        override suspend fun search(query: String): OnlineSearchResults {
+            calls++
+            return OnlineSearchResults(query, mapOf(TrackSource.YOUTUBE to if (emptyFirst-- > 0) emptyList() else songs))
+        }
+    }
+
+    private fun viewModel(catalog: OnlineCatalog, name: String) = OnlineArtistViewModel(
+        SavedStateHandle(mapOf(OnlineArtistViewModel.ARG_NAME to name)),
+        FakeOnlineBrowser(),
+        catalog,
+        FakeSimilarArtists(),
+    )
+
+    @Test
+    fun `an empty first search is retried instead of leaving the page blank`() = runTest(main.dispatcher.scheduler) {
+        val catalog = FlakyCatalog(listOf(song("k1", "Never Going Home", "Kungs")), emptyFirst = 1)
+        val model = viewModel(catalog, "Kungs")
+        advanceUntilIdle()
+        assertEquals(listOf("Never Going Home"), model.state.value.songs.map { it.title })
+        assertEquals(2, catalog.calls)
+    }
+
+    @Test
+    fun `with nothing after the retries the page says so and offers to retry`() = runTest(main.dispatcher.scheduler) {
+        val model = viewModel(FlakyCatalog(emptyList(), emptyFirst = 0), "Kungs")
+        advanceUntilIdle()
+        assertTrue(model.state.value.failed)
+    }
+
+    @Test
+    fun `the artist counts although youtube writes the name with other signs`() = runTest(main.dispatcher.scheduler) {
+        val songs = listOf(
+            song("a1", "More Than You Know", "Axwell Λ Ingrosso"),
+            song("a2", "Sun Is Shining", "Axwell /\\ Ingrosso"),
+            song("a3", "Otra", "Axwell"),
+        )
+        val model = viewModel(FlakyCatalog(songs, emptyFirst = 0), "Axwell /\\ Ingrosso")
+        advanceUntilIdle()
+        assertEquals(listOf("More Than You Know", "Sun Is Shining"), model.state.value.songs.map { it.title })
+    }
+}

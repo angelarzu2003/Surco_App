@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,15 +57,16 @@ class OnlineArtistViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = try {
                 coroutineScope {
-                    val songs = async { catalog.search(name).bySource[TrackSource.YOUTUBE].orEmpty() }
                     val albums = async { browser.albums(name) }
                     val extras = async { if (mix) similarSongs() else emptyList() }
-                    val own = SongFilter.remoteSongs(songs.await()).filter { isBy(it.artist) }
-                    OnlineArtistState(
-                        loading = false,
-                        songs = interleave(own, extras.await()),
-                        albums = albums.await().filter { isBy(it.artist) },
-                    )
+                    val own = ownSongs()
+                    val found = albums.await().filter { isBy(it.artist) }
+                    // Sin canciones ni álbumes la pantalla quedaba en blanco: se avisa y se puede reintentar.
+                    if (own.isEmpty() && found.isEmpty()) {
+                        OnlineArtistState(loading = false, failed = true)
+                    } else {
+                        OnlineArtistState(loading = false, songs = interleave(own, extras.await()), albums = found)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -74,6 +76,27 @@ class OnlineArtistViewModel @Inject constructor(
                 OnlineArtistState(loading = false, failed = true)
             }
         }
+    }
+
+    /**
+     * Sus canciones en YouTube. La primera búsqueda al abrir la app a veces vuelve vacía (en la prueba del 28/11 Kungs,
+     * Two Feet y Swingrowers salieron en blanco y al volver a entrar sí cargaron): vacía o con error, se reintenta.
+     */
+    private suspend fun ownSongs(): List<RemoteTrack> {
+        repeat(ATTEMPTS) { attempt ->
+            if (attempt > 0) delay(RETRY_DELAY_MS * attempt)
+            val songs = try {
+                SongFilter.remoteSongs(catalog.search(name).bySource[TrackSource.YOUTUBE].orEmpty()).filter { isBy(it.artist) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+            ) {
+                emptyList()
+            }
+            if (songs.isNotEmpty()) return songs
+        }
+        return emptyList()
     }
 
     /**
@@ -98,11 +121,18 @@ class OnlineArtistViewModel @Inject constructor(
         emptyList()
     }
 
-    /** "Joji", "Joji, Diplo" y "JOJI" cuentan; "Jojina" no. */
+    /**
+     * "Joji", "Joji, Diplo" y "JOJI" cuentan; "Jojina" no. También cuenta si trae todas las palabras del nombre aunque
+     * YouTube lo escriba con otros signos: "Axwell /\ Ingrosso" es "Axwell Λ Ingrosso" (antes solo salía 1 canción).
+     */
     private fun isBy(artist: String): Boolean {
         val wanted = normalize(name)
-        return normalize(artist).split(SEPARATORS).any { it.trim() == wanted }
+        if (normalize(artist).split(SEPARATORS).any { it.trim() == wanted }) return true
+        val words = words(wanted)
+        return words.isNotEmpty() && words(normalize(artist)).containsAll(words)
     }
+
+    private fun words(text: String): Set<String> = text.split(NOT_WORD).filter { it.isNotEmpty() }.toSet()
 
     private fun normalize(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase().trim()
 
@@ -113,6 +143,9 @@ class OnlineArtistViewModel @Inject constructor(
         const val MIX_ON = "1"
         private const val SIMILAR_ARTISTS = 4
         private const val PER_SIMILAR = 2
+        private const val ATTEMPTS = 3
+        private const val RETRY_DELAY_MS = 1_500L
+        private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 
         /** Una de otro grupo cada tantas del artista. */
         private const val OWN_BETWEEN = 4
