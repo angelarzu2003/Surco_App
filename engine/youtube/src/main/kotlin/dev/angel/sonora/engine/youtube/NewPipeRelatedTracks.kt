@@ -62,12 +62,21 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
         StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$videoId").relatedItems
             .filterIsInstance<StreamInfoItem>()
             .filter(::looksLikeSong)
+            .filter(::looksLikeMusicVideo)
             .filter { it.viewCount < 0 || it.viewCount >= MIN_VIEWS }
 
     private fun looksLikeSong(item: StreamInfoItem): Boolean =
         (item.streamType == StreamType.VIDEO_STREAM || item.streamType == StreamType.AUDIO_STREAM) &&
             !item.isShortFormContent &&
             item.duration in 1..MAX_SONG_SECONDS
+
+    /**
+     * En "A continuación" se cuela de todo: en la prueba del 28/11 salió en Inicio "IS CASH DISAPPEARING IN MEXICO? …"
+     * (El Heraldo de México). Solo pasa lo que se ve como canción por el título ("Artista - Canción", "Official",
+     * "Lyrics", "feat.") o por el canal ("- Topic", "VEVO", "Records", "Music").
+     */
+    private fun looksLikeMusicVideo(item: StreamInfoItem): Boolean =
+        MUSIC_TITLE.containsMatchIn(item.name.orEmpty()) || MUSIC_CHANNEL.containsMatchIn(item.uploaderName.orEmpty().trim())
 
     private suspend fun videoIdOf(track: Track): String? {
         RemoteTrack.parseUri(track.uri)?.let { (source, id) -> if (source == TrackSource.YOUTUBE) return id }
@@ -86,6 +95,12 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
 
         /** 12 min: más que casi cualquier canción; los programas, podcasts y recopilaciones duran más. */
         const val MAX_SONG_SECONDS = 12L * 60
+
+        val MUSIC_TITLE = Regex(
+            "\\s[-–—]\\s|\\b(official|oficial|lyrics?|letra|audio|visualizer|feat|ft|remix|cover|acoustic)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+        val MUSIC_CHANNEL = Regex("(-\\s*topic|vevo|records|recordings|music|musica|official)$", RegexOption.IGNORE_CASE)
     }
 }
 

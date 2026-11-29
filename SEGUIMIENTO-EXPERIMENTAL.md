@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.40-exp` (versionCode 240). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.41-exp` (versionCode 241). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,17 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.41 (experimental): sin noticias en Inicio (28/11)
+
+Probada la 2.0.40 en el Vivo: 5 vueltas de deslizar sin repetir, sin "0:00" y sin cierres, pero la 5.ª trajo
+"IS CASH DISAPPEARING IN MEXICO? …" (El Heraldo de México). Venía del respaldo de la radio: cuando YouTube Music no
+tiene radio para una canción, `NewPipeRelatedTracks` usa "A continuación" de YouTube, donde se cuela de todo.
+- `NewPipeRelatedTracks.looksLikeMusicVideo`: en ese respaldo solo pasa lo que se ve como canción por el título
+  ("Artista - Canción", official, lyrics, audio, feat, remix, cover…) o por el canal (- Topic, VEVO, Records, Music).
+- `Recommendable.NOT_MUSIC`: nombres de canales de noticias (heraldo, milenio, televisa, tv azteca, latinus, cnn, bbc
+  news, el financiero, bloomberg, reuters). "news" sola no ("Huey Lewis and the News"). Prueba en
+  `OnlineCandidatesTest`.
 
 ### 2.0.40 (experimental): búsqueda de errores (28/11)
 

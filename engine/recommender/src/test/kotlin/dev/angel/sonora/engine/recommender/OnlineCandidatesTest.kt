@@ -77,6 +77,8 @@ class OnlineCandidatesTest {
         assertFalse(Recommendable.allows("Lo mejor de la semana", 300_000, config, "Nopal Podcast"))
         assertFalse(Recommendable.allows("Historia del rock | Análisis", 480_000, config))
         assertFalse(Recommendable.allows("Sonidos para dormir", 540_000, config))
+        assertFalse(Recommendable.allows("IS CASH DISAPPEARING IN MEXICO? The new law", 295_000, config, "El Heraldo de México"))
+        assertTrue(Recommendable.allows("The Power of Love", 230_000, config, "Huey Lewis and the News"))
         // Las canciones siguen pasando, aunque lleven palabras parecidas.
         assertTrue(Recommendable.allows("Historia de un Amor", 200_000, config))
         assertTrue(Recommendable.allows("Good News", 342_000, config, "Mac Miller"))

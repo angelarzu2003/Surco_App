@@ -78,7 +78,10 @@ internal object Recommendable {
             "audiolibros?|audiobooks?|asmr|guided meditation|meditacion guiada|sermon|predica|conferencia|ted ?x?talks?|tedx|" +
             "gameplay|walkthrough|lets play|official trailer|teaser|noticias|noticiero|" +
             "q ?& ?a|preguntas y respuestas|storytime|white noise|ruido blanco|rain sounds|sleep sounds|sonidos para dormir|" +
-            "leccion|clase de|curso de|analisis|shorts)\\b",
+            "leccion|clase de|curso de|analisis|shorts|" +
+            // Canales de noticias (salió "IS CASH DISAPPEARING IN MEXICO?" de El Heraldo de México). "news" sola no:
+            // hay bandas que la llevan ("Huey Lewis and the News").
+            "heraldo|milenio|televisa|tv azteca|latinus|cnn|bbc news|el financiero|bloomberg|reuters)\\b",
     )
 
     /**
