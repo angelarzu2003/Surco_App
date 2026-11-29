@@ -42,6 +42,28 @@ class OnlineCandidatesTest {
     }
 
     @Test
+    fun `music made with ai is not recommended, artists called ai still are`() {
+        listOf(
+            "Bad Bunny - Tití Me Preguntó (AI Cover)" to "",
+            "Canción de amor hecha con IA" to "",
+            "Frank Sinatra sings Bohemian Rhapsody | AI Version" to "",
+            "Midnight Drive [AI]" to "Synthwave Dreams",
+            "Corazón" to "Suno",
+            "Lost in Tokyo" to "Udio Music",
+            "La canción perfecta creada con inteligencia artificial" to "",
+            "Late Night Lofi (AI generated)" to "",
+        ).forEach { (title, artist) -> assertFalse(title, Recommendable.soundsLikeMusic(title, artist)) }
+        listOf(
+            "Story" to "AI",
+            "Planetarium" to "Ai Otsuka",
+            "Aitai" to "Kana Nishino",
+            "Saturday Night (feat. AI)" to "Kimura",
+            "Audio" to "LSD",
+            "Mia" to "Bad Bunny",
+        ).forEach { (title, artist) -> assertTrue(title, Recommendable.soundsLikeMusic(title, artist)) }
+    }
+
+    @Test
     fun `only real songs of a reasonable length are recommendable`() {
         val config = RecommenderConfig()
         assertTrue(Recommendable.allows("Canción", 200_000, config))

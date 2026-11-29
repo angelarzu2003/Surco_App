@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.35-exp` (versionCode 235). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.36-exp` (versionCode 236). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,14 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.36 (experimental): no recomendar música hecha con IA (28/11)
+
+Pedido del dueño: "que NO RECOMIENDE MUSICA HECHA CON IA". `Recommendable.madeWithAi` (en `SongIdentity.kt`) descarta lo
+que se anuncia como IA en el título o el canal: "AI Cover", "AI Version", "hecha/creada con IA", "inteligencia
+artificial", "(AI)", "[AI]", "Suno", "Udio". Como va dentro de `soundsLikeMusic`, aplica a Selecciones rápidas, mixes,
+radios, descubrimientos y al perfil de gusto. "AI" sola no basta (la cantante AI, Ai Otsuka, "feat. AI"). Lo que no lo
+dice no se puede detectar: para eso está "No recomendar a <artista>".
 
 ### 2.0.35 (experimental): primera prueba por ADB de la 2.0.34 y sus arreglos (28/11)
 

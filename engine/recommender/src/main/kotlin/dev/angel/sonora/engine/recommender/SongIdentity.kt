@@ -100,6 +100,23 @@ internal object Recommendable {
         "\\b(records|recordings|music|musica|entertainment|studios?|productions|producciones)\\b|\\bdj(\\b|_)",
     )
 
+    /**
+     * Música hecha con IA (pedido del dueño, 28/11): lo que se anuncia como tal en el título o el canal ("AI Cover",
+     * "hecha con IA", "Suno", "Udio", "(AI)", "inteligencia artificial"). "AI" sola no basta: hay artistas que se llaman
+     * así (la cantante AI, Ai Otsuka). Lo que no lo dice no se puede saber: para eso está "No recomendar a <artista>".
+     */
+    private val AI_MADE = Regex(
+        "\\b(ai|ia)[ -](covers?|versions?|versiones|songs?|music|musica|generated|generad[ao]s?|remix|mashup|voices?|voz|" +
+            "vocals?|artists?|band|singer|cancion(es)?)\\b|" +
+            "\\b(covers?|version|cancion|canciones|musica|remix|voz) (ai|ia)\\b|" +
+            "\\b(generated|made|created|produced) (by|with) (an )?(ai|artificial intelligence)\\b|" +
+            "\\b(hech|cread|generad|producid)[ao]s? (con|por) (ia|ai|inteligencia artificial)\\b|" +
+            "\\binteligencia artificial\\b|\\bartificial intelligence\\b|\\b(suno|udio|sunoai)\\b|[(\\[](ai|ia)[)\\]]",
+    )
+
+    fun madeWithAi(title: String, artist: String = ""): Boolean =
+        AI_MADE.containsMatchIn(SongIdentity.plain(title)) || AI_MADE.containsMatchIn(SongIdentity.plain(artist))
+
     /** Un nombre que es solo la forma legal ("LLC") es un artista que se llama así, no una empresa ("Fulano LLC"). */
     private val ONLY_LEGAL_FORM = Regex("(llc|inc|corp)")
 
@@ -107,14 +124,15 @@ internal object Recommendable {
         !ONLY_LEGAL_FORM.matches(text.trim())
 
     /**
-     * Sin importar la duración: el título y el canal no delatan un pódcast, entrevista, programa, audio hablado ni un
-     * anuncio.
+     * Sin importar la duración: el título y el canal no delatan un pódcast, entrevista, programa, audio hablado, un
+     * anuncio ni música hecha con IA.
      */
     fun soundsLikeMusic(title: String, artist: String = ""): Boolean {
         val plainTitle = SongIdentity.plain(title)
         val plainArtist = SongIdentity.plain(artist)
         return !NOISE.containsMatchIn(plainTitle) && !NOT_MUSIC.containsMatchIn(plainTitle) &&
-            !NOT_MUSIC.containsMatchIn(plainArtist) && !advertises(plainTitle) && !advertises(plainArtist)
+            !NOT_MUSIC.containsMatchIn(plainArtist) && !advertises(plainTitle) && !advertises(plainArtist) &&
+            !madeWithAi(title, artist)
     }
 
     /**
