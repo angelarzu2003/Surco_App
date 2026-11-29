@@ -111,10 +111,23 @@ internal class TasteModel(
      * siguientes [SEED_ROTATION_POOL], así cada vez se piden radios de otras canciones tuyas (más canciones distintas).
      */
     fun seedTracks(count: Int, random: Random): List<Track> {
-        val ranked = seedCandidates().take(SEED_ROTATION_POOL).toList()
+        val ranked = seedCandidates().filter(::isMusicSeed).take(SEED_ROTATION_POOL).toList()
         val fixed = ranked.take((count + 1) / 2)
         return fixed + ranked.drop(fixed.size).shuffled(random).take(count - fixed.size)
     }
+
+    /** Canciones distintas que escuchaste de cada artista (para saber si un "artista" es de verdad uno tuyo). */
+    private val songsByArtist: Map<String, Int> by lazy {
+        weights.filterValues { it > 0f }.keys.mapNotNull(tracks::get).groupingBy { it.artist.key() }.eachCount()
+    }
+
+    /**
+     * Semilla que rota: con Me gusta o de un artista del que escuchaste [MIN_SEED_ARTIST_SONGS] canciones, y que parezca
+     * música. En la prueba del 28/11 una semilla sorteada era un video suelto y su radio trajo noticias y videojuegos
+     * ("Mexican Army Black Hawk…", "Call of Duty has abandoned itself…").
+     */
+    private fun isMusicSeed(track: Track): Boolean = (track.liked || (songsByArtist[track.artist.key()] ?: 0) >= MIN_SEED_ARTIST_SONGS) &&
+        Recommendable.soundsLikeMusic(track.title, track.artist)
 
     private fun seedCandidates(): Sequence<Track> = recentLikes
         .plus(weights.entries.filter { it.value > 0f }.sortedByDescending { it.value }.map { it.key })
@@ -206,6 +219,7 @@ internal class TasteModel(
 
         /** De cuántas de tus favoritas se sortean las semillas que rotan. */
         private const val SEED_ROTATION_POOL = 20
+        private const val MIN_SEED_ARTIST_SONGS = 2
 
         fun String.key() = trim().lowercase()
 

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.38-exp` (versionCode 238). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.39-exp` (versionCode 239). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,15 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.39 (experimental): las semillas que rotan son música (28/11)
+
+Medido en el Vivo con la 2.0.38: 4 vueltas de deslizar en Inicio, **0 canciones repetidas** entre una y otra (las 4 a
+la vista cambiaron cada vez) y el cambio es casi inmediato (leer la pantalla por adb tarda 2.2 s y la vuelta completa
+medía ~2.5 s). Pero la 4.ª vuelta trajo videos que no son música ("Mexican Army Black Hawk…", "NFL Halftime Show",
+"Call of Duty has abandoned itself…"): una semilla sorteada era un video suelto del historial.
+- `TasteModel.isMusicSeed`: una semilla que rota necesita Me gusta o un artista con 2 canciones escuchadas, y parecer
+  música (`Recommendable.soundsLikeMusic`).
 
 ### 2.0.38 (experimental): Inicio con 3 actualizaciones listas por delante (28/11)
 
