@@ -58,6 +58,9 @@ interface TrackActions {
      * que está sonando ("A continuación").
      */
     fun downloadMix(tracks: List<Track>? = null)
+
+    /** La página del artista: sus álbumes y todas sus canciones (al tocar su nombre en una canción). */
+    fun openArtist(name: String) = Unit
 }
 
 /** Para vistas previas y pruebas de UI. */

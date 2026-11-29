@@ -236,6 +236,11 @@ fun SonoraAppUi(
 
             override fun startRadio(track: Track) = actionsViewModel.startRadio(track)
 
+            override fun openArtist(name: String) {
+                playerExpanded = false
+                navController.navigateToOnlineArtist(OnlineArtist("", name))
+            }
+
             override fun playAsRadio(track: Track, from: String?) = actionsViewModel.playAsRadio(track, from)
 
             override fun playNext(tracks: List<Track>) = actionsViewModel.playNext(tracks)

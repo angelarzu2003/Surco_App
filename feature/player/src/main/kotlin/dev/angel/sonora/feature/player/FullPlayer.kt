@@ -6,8 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -52,8 +50,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,7 +58,6 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -91,7 +86,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -109,8 +103,8 @@ import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.component.ArtistLink
 import dev.angel.sonora.core.ui.component.Artwork
-import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.errorMessage
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -120,7 +114,6 @@ import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
-import dev.angel.sonora.core.ui.glass.MinimalSlider
 import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -398,45 +391,6 @@ private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, 
     }
 }
 
-/**
- * El artista debajo del título, que se puede tocar (pedido del dueño, 29/11): abre su página. Con varios ("The Weeknd
- * feat. Daft Punk", "A, B & C") primero se elige cuál.
- */
-@Composable
-private fun ArtistLink(artist: String, onOpen: (String) -> Unit) {
-    val names = remember(artist) { artistNames(artist) }
-    var choosing by remember { mutableStateOf(false) }
-    Box {
-        Text(
-            text = artistOrUnknown(artist),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable(enabled = names.isNotEmpty()) {
-                if (names.size == 1) onOpen(names.first()) else choosing = true
-            },
-        )
-        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-            names.forEach { name ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    onClick = {
-                        choosing = false
-                        onOpen(name)
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Cada artista de "A feat. B", "A, B & C", "A x B" (sin repetir); vacío si no hay artista. */
-internal fun artistNames(artist: String): List<String> =
-    artist.split(ARTIST_SEPARATORS).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-
-private val ARTIST_SEPARATORS = Regex("\\s+(?:feat\\.?|ft\\.?|featuring|with|x)\\s+|\\s*[,&]\\s*", RegexOption.IGNORE_CASE)
-
 /** Título, calidad, barra de progreso, controles y botón de la cola (igual en vertical y horizontal). */
 @Composable
 private fun PlayerDetails(
@@ -464,7 +418,12 @@ private fun PlayerDetails(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                ArtistLink(current?.artist.orEmpty(), onOpenArtist)
+                ArtistLink(
+                    artist = current?.artist.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onOpen = onOpenArtist,
+                )
             }
             track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
             FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)

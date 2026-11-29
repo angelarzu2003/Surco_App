@@ -1,6 +1,7 @@
 package dev.angel.sonora.core.ui
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +13,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.StreamFormat
 import dev.angel.sonora.core.testing.testTrack
+import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.NoOpTrackActions
+import dev.angel.sonora.core.ui.actions.TrackActions
 import dev.angel.sonora.core.ui.component.PlaylistDialog
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.qualityDescription
@@ -42,10 +46,55 @@ class ComponentsTest {
             }
         }
         compose.onNodeWithText("Luz de neón").assertIsDisplayed()
-        compose.onNodeWithText("Faros · 3:45").assertIsDisplayed()
+        // El nombre va aparte de la duración: se puede tocar para abrir al artista.
+        compose.onNodeWithText("Faros").assertIsDisplayed()
+        compose.onNodeWithText(" · 3:45").assertIsDisplayed()
         compose.onNodeWithText("Sin pérdida").assertIsDisplayed()
         compose.onNodeWithContentDescription("Más opciones").performClick()
         assertEquals(1, moreClicks)
+    }
+
+    @Test
+    fun `tapping the artist name opens the artist, tapping the row plays`() {
+        val opened = mutableListOf<String>()
+        var plays = 0
+        val actions = object : TrackActions by NoOpTrackActions {
+            override fun openArtist(name: String) {
+                opened += name
+            }
+        }
+        compose.setContent {
+            SonoraTheme {
+                CompositionLocalProvider(LocalTrackActions provides actions) {
+                    TrackRow(track = testTrack(1, title = "Starboy", artist = "The Weeknd"), onClick = { plays++ })
+                }
+            }
+        }
+        compose.onNodeWithText("The Weeknd").performClick()
+        assertEquals(listOf("The Weeknd"), opened)
+        assertEquals("tocar el nombre no reproduce", 0, plays)
+        compose.onNodeWithText("Starboy").performClick()
+        assertEquals(1, plays)
+    }
+
+    @Test
+    fun `with two artists the name asks which one`() {
+        val opened = mutableListOf<String>()
+        val actions = object : TrackActions by NoOpTrackActions {
+            override fun openArtist(name: String) {
+                opened += name
+            }
+        }
+        compose.setContent {
+            SonoraTheme {
+                CompositionLocalProvider(LocalTrackActions provides actions) {
+                    TrackRow(track = testTrack(1, artist = "The Weeknd feat. Daft Punk"), onClick = {})
+                }
+            }
+        }
+        compose.onNodeWithText("The Weeknd feat. Daft Punk").performClick()
+        compose.onNodeWithText("Daft Punk").performClick()
+        assertEquals(listOf("Daft Punk"), opened)
     }
 
     @Test
@@ -58,7 +107,8 @@ class ComponentsTest {
                 )
             }
         }
-        compose.onNodeWithText("Artista desconocido · 3:20").assertIsDisplayed()
+        compose.onNodeWithText("Artista desconocido").assertIsDisplayed()
+        compose.onNodeWithText(" · 3:20").assertIsDisplayed()
         compose.onNodeWithText("Alta").assertDoesNotExist()
     }
 

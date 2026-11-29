@@ -36,8 +36,6 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
-import dev.angel.sonora.core.ui.format.artistOrUnknown
-import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityLevelLabel
 import dev.angel.sonora.core.ui.format.songDuration
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -57,12 +55,12 @@ fun TrackRow(
 ) {
     // Solo artista y duración: de dónde viene (YouTube, Audius…) no le importa a quien escucha. Está en "Detalles de
     // calidad" del reproductor para quien lo quiera ver.
-    val subtitle = joinSubtitle(artistOrUnknown(track.artist), songDuration(track.durationMs))
     // Sin red, lo que no está en el teléfono se ve atenuado (el plan: "las pistas no disponibles aparecen atenuadas").
     val available = LocalCanStream.current || track.playableOffline
     TrackRowLayout(
         title = track.title,
-        subtitle = subtitle,
+        artist = track.artist,
+        duration = songDuration(track.durationMs),
         artworkUri = track.artworkUri,
         quality = track.quality,
         onClick = onClick,
@@ -84,7 +82,8 @@ fun TrackRow(
 fun RemoteTrackRow(track: RemoteTrack, onClick: () -> Unit, modifier: Modifier = Modifier, onMoreClick: (() -> Unit)? = null) {
     TrackRowLayout(
         title = track.title,
-        subtitle = joinSubtitle(artistOrUnknown(track.artist), songDuration(track.durationMs)),
+        artist = track.artist,
+        duration = songDuration(track.durationMs),
         artworkUri = track.artworkUrl,
         quality = QualityLevel.UNKNOWN,
         onClick = onClick,
@@ -96,7 +95,8 @@ fun RemoteTrackRow(track: RemoteTrack, onClick: () -> Unit, modifier: Modifier =
 @Composable
 private fun TrackRowLayout(
     title: String,
-    subtitle: String,
+    artist: String,
+    duration: String?,
     artworkUri: String?,
     quality: QualityLevel,
     onClick: () -> Unit,
@@ -163,13 +163,21 @@ private fun TrackRowLayout(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 QualityBadge(quality)
-                Text(
-                    text = subtitle,
+                // Solo el nombre se toca (abre al artista); el resto de la fila reproduce.
+                ArtistLink(
+                    artist = artist,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                duration?.let {
+                    Text(
+                        text = " · $it",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         trailing?.invoke()

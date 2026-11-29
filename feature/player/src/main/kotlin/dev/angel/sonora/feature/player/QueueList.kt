@@ -3,7 +3,6 @@ package dev.angel.sonora.feature.player
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -82,10 +81,9 @@ import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.moveActions
+import dev.angel.sonora.core.ui.component.ArtistLink
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.TrackRow
-import dev.angel.sonora.core.ui.format.artistOrUnknown
-import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songDuration
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.player.R as PlayerR
@@ -468,13 +466,23 @@ private fun QueueRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = joinSubtitle(artistOrUnknown(item.artist), songDuration(item.durationMs)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row {
+                // Solo el nombre se toca (abre al artista); el resto de la fila salta a esa canción.
+                ArtistLink(
+                    artist = item.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                songDuration(item.durationMs)?.let {
+                    Text(
+                        " · $it",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         handle()
     }

@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.46-exp` (versionCode 246). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.47-exp` (versionCode 247). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,15 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.47 (experimental): el artista se puede tocar en todas las canciones (29/11)
+
+Pedido del dueño: "que se agregue en todas las canciones, que cuando salga el artista te redirija a lo del artista,
+menos de la barra pequeña del reproductor; solo picándole al nombre". `ArtistLink` (core/ui) en `TrackRow` y
+`RemoteTrackRow` (Inicio, Selecciones rápidas, búsqueda, Biblioteca, listas, álbumes, página del artista), la cola y
+el reproductor grande: tocar el nombre abre su página (pestañas Álbumes y Canciones); tocar el resto de la fila
+reproduce como siempre. Con varios artistas se elige cuál. `TrackActions.openArtist` lo conecta a la navegación (y
+cierra el reproductor). La barra pequeña y las tarjetas de los carruseles no cambian.
 
 ### 2.0.46 (experimental): cierres por la Xbox, registro de diagnóstico, videos a la TV, artista tocable (29/11)
 
