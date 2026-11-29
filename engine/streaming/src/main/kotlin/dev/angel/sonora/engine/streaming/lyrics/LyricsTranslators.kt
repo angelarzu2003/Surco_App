@@ -59,22 +59,27 @@ class OnlineLyricsTranslator @Inject constructor(private val client: OkHttpClien
     }
 
     /**
-     * Primero el del traductor de Chrome (`dict-chrome-ex`): el 28/11 el de siempre (`gtx`) respondía con la página
-     * "Sorry…" de Google (bloqueado) y en el teléfono salía "No se pudo traducir". Ese queda de respaldo.
+     * Primero el del traductor de Chrome (`dict-chrome-ex`), **una línea por texto** (varios `q` en cada pedido): el de
+     * siempre (`gtx`) responde con la página "Sorry…" de Google (bloqueado), y mandando la letra entera con saltos de
+     * línea Google quitaba el renglón vacío del final, los renglones no cuadraban y salía "No se pudo traducir" (29/11).
+     * Así cada traducción vuelve en su lugar. El de siempre queda de respaldo.
      */
     private suspend fun request(lines: List<String>, target: String): TranslationResult = withContext(Dispatchers.IO) {
-        val text = lines.joinToString("\n")
         try {
-            post("$CHROME_ENDPOINT?client=dict-chrome-ex&sl=auto&tl=$target", text) { parseChrome(it, lines, target) }
+            val texts = lines.filter { it.isNotBlank() }
+            val answers = texts.chunked(LINES_PER_REQUEST).flatMap { chunk ->
+                post("$CHROME_ENDPOINT?client=dict-chrome-ex&sl=auto&tl=$target", chunk) { parseChromeLines(it, chunk.size) }
+            }
+            byLine(answers, lines, target)
         } catch (e: IOException) {
-            post("$ENDPOINT?client=gtx&sl=auto&tl=$target&dt=t", text) { parse(it, lines, target) }.takeUnless {
-                it is TranslationResult.Failed
-            } ?: throw e
+            post("$ENDPOINT?client=gtx&sl=auto&tl=$target&dt=t", listOf(lines.joinToString("\n"))) { parse(it, lines, target) }
+                .takeUnless { it is TranslationResult.Failed } ?: throw e
         }
     }
 
-    private fun post(url: String, text: String, read: (String) -> TranslationResult): TranslationResult {
-        val request = Request.Builder().url(url).post(FormBody.Builder().add("q", text).build()).build()
+    private fun <T> post(url: String, texts: List<String>, read: (String) -> T): T {
+        val form = FormBody.Builder().apply { texts.forEach { add("q", it) } }.build()
+        val request = Request.Builder().url(url).post(form).build()
         return client.newCall(request).execute().use { response ->
             val body = response.body.string()
             // La página "Sorry…" de Google llega como HTML (a veces con 200): no es una traducción.
@@ -86,6 +91,37 @@ class OnlineLyricsTranslator @Inject constructor(private val client: OkHttpClien
     internal companion object {
         const val ENDPOINT = "https://translate.googleapis.com/translate_a/single"
         const val CHROME_ENDPOINT = "https://clients5.google.com/translate_a/t"
+
+        /** Líneas que se mandan en cada pedido (con 60 respondió bien). */
+        const val LINES_PER_REQUEST = 50
+
+        /**
+         * Una respuesta por línea mandada: `[["traducción","en"],…]` (idioma detectado) o `["traducción",…]`. Si no
+         * vienen tantas como se mandaron, no se usa nada.
+         */
+        fun parseChromeLines(json: String, expected: Int): List<Pair<String, String>> {
+            val answers = Json.parseToJsonElement(json).jsonArray.map { element ->
+                val pair = element as? JsonArray
+                val text = (pair?.getOrNull(0) ?: element).jsonPrimitive.contentOrNull.orEmpty()
+                text to pair?.getOrNull(1)?.jsonPrimitive?.contentOrNull.orEmpty()
+            }
+            if (answers.size != expected) throw IOException("Traductor: ${answers.size} de $expected líneas")
+            return answers
+        }
+
+        /**
+         * Cada línea con su traducción (las vacías quedan vacías). El idioma de la letra es el que más se detectó; si es
+         * el del teléfono, no hay nada que traducir.
+         */
+        fun byLine(answers: List<Pair<String, String>>, lines: List<String>, target: String): TranslationResult {
+            val source = answers.map { it.second.substringBefore('-') }.filter { it.isNotEmpty() }
+                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+            if (source == target) return TranslationResult.SameLanguage
+            val texts = answers.iterator()
+            val translated = lines.map { line -> if (line.isBlank()) null else texts.next().first.trim().ifEmpty { null } }
+            return TranslationResult.Done(source, translated).takeIf { done -> done.lines.any { it != null } }
+                ?: TranslationResult.Failed(Reason.ERROR)
+        }
 
         /** `[["traducción con \n por renglón","en"]]`. */
         fun parseChrome(json: String, lines: List<String>, target: String): TranslationResult {

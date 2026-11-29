@@ -41,4 +41,21 @@ indispuesto","en"]]"""
         assertEquals(listOf("en mis ojos", null, "indispuesto"), result.lines)
         assertEquals(TranslationResult.SameLanguage, OnlineLyricsTranslator.parseChrome("""[["Hola","es"]]""", listOf("Hola"), "es"))
     }
+
+    @Test
+    fun `one answer per line keeps every translation in its place, blank lines included`() {
+        // Respuesta real de clients5.google.com con un q por línea (29/11).
+        val json = """[["Voy a luchar contra todos","en"],["lo van a arrancar","en"]]"""
+        val answers = OnlineLyricsTranslator.parseChromeLines(json, expected = 2)
+        val result = OnlineLyricsTranslator.byLine(answers, listOf("I'm gonna fight 'em all", "", "They're gonna rip it off", ""), "es")
+            as TranslationResult.Done
+        assertEquals(listOf("Voy a luchar contra todos", null, "lo van a arrancar", null), result.lines)
+        assertEquals("en", result.sourceLanguage)
+    }
+
+    @Test
+    fun `lyrics mostly in the phone language are not translated`() {
+        val answers = listOf("Hola" to "es", "amigo" to "es", "ok" to "en")
+        assertEquals(TranslationResult.SameLanguage, OnlineLyricsTranslator.byLine(answers, listOf("Hola", "amigo", "ok"), "es"))
+    }
 }

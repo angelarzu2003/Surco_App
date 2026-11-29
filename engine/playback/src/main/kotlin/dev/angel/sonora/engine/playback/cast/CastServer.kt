@@ -33,8 +33,11 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(UnstableApi::class)
 internal class CastServer(private val newSource: () -> DataSource) {
 
-    /** Una canción publicada: su formato y cómo leerla desde una posición. */
-    class Entry(val mime: String, val spec: (Long) -> DataSpec)
+    /**
+     * Una canción publicada: su formato y cómo leerla desde una posición. Con [converted], lo que se entrega es esa
+     * conversión a WAV (aparatos que no abren AAC ni Opus, como la Xbox) y [spec] es de dónde se baja la original.
+     */
+    class Entry(val mime: String, val converted: WavTranscode? = null, val spec: (Long) -> DataSpec)
 
     private val token = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
     private val entries = ConcurrentHashMap<String, Entry>()
@@ -120,6 +123,7 @@ internal class CastServer(private val newSource: () -> DataSource) {
                 when {
                     entry == null -> status(out, NOT_FOUND, "Not Found")
                     method != "GET" && method != "HEAD" -> status(out, BAD_METHOD, "Method Not Allowed")
+                    entry.converted != null -> streamConverted(out, entry.mime, entry.converted, method == "HEAD", headers["range"])
                     else -> stream(out, entry, method == "HEAD", headers["range"])
                 }
             } catch (e: IOException) {
@@ -172,6 +176,35 @@ internal class CastServer(private val newSource: () -> DataSource) {
                 // Nada más que cerrar.
             }
         }
+    }
+
+    /** La conversión a WAV: su tamaño final se conoce al empezar, así que admite Range desde el principio. */
+    private fun streamConverted(out: OutputStream, mime: String, wav: WavTranscode, headOnly: Boolean, range: String?) {
+        val total = wav.awaitTotal()
+        val (start, end) = parseRange(range)
+        if (start >= total) {
+            status(out, RANGE_NOT_SATISFIABLE, "Range Not Satisfiable", "Content-Range: bytes */$total\r\n")
+            return
+        }
+        val last = minOf(end ?: (total - 1), total - 1)
+        val length = last - start + 1
+        val head = buildString {
+            if (range != null) {
+                append("HTTP/1.1 206 Partial Content\r\n")
+                append("Content-Range: bytes $start-$last/$total\r\n")
+            } else {
+                append("HTTP/1.1 200 OK\r\n")
+            }
+            append("Content-Type: $mime\r\n")
+            append("Content-Length: $length\r\n")
+            append("Accept-Ranges: bytes\r\n")
+            append("transferMode.dlna.org: Streaming\r\n")
+            append("contentFeatures.dlna.org: $DLNA_FEATURES\r\n")
+            append("Connection: close\r\n\r\n")
+        }
+        out.write(head.toByteArray(Charsets.ISO_8859_1))
+        if (!headOnly) wav.copyTo(out, start, length)
+        out.flush()
     }
 
     private fun copy(source: DataSource, out: OutputStream, length: Long?) {

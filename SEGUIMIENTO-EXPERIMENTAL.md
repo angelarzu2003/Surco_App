@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.44-exp` (versionCode 244). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.45-exp` (versionCode 245). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,27 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.45 (experimental): la Xbox recibe WAV y la traducción de letras por línea (29/11)
+
+Reporte del dueño: la Xbox dice "No se puede abrir playtoreceiversource: Usa una configuración de codificación no
+admitida. 0xC00D3E84". No hay documentación pública de ese código ni lista actual de formatos del Reproductor
+multimedia de la Xbox (las referencias hablan de MP3, AAC/M4A, WMA y WAV; nada de Opus/WebM). Ya se pedía AAC para
+transmitir (`playableOnDevice`), pero: (1) si no había AAC se mandaba Opus igual, y (2) el AAC de YouTube viene en MP4
+fragmentado (DASH), que muchos receptores rechazan.
+- `WavTranscode` (nuevo): baja la canción con el mismo lector del reproductor, la decodifica con MediaCodec y escribe
+  WAV PCM 16 bits; el tamaño sale de la duración, así que el aparato puede empezar y adelantar (Range) mientras se
+  convierte (si pide lo que aún no está, espera). Flotante → 16 bits si el decodificador da flotante.
+- `CastServer.Entry.converted`: sirve esa conversión con Content-Length/Range.
+- `DlnaCastController.needsWav`: Xbox y Windows ("Reproducir en") siempre WAV; cualquier otro aparato también si no hay
+  formato que entienda (ya no se manda Opus). Caché `cast-wav` (4 como mucho), se borra al dejar de transmitir.
+- Pruebas: `WavFormatTest` (cabecera, tamaño, flotante, qué aparatos). **Falta probarlo en la Xbox** (el dueño).
+
+**La traducción de letras, de verdad:** con la 2.0.44 seguía "No se pudo traducir" en el teléfono. Causa: mandando la
+letra entera con saltos de línea, Google quita el renglón vacío del final y los renglones ya no cuadran (la app no
+muestra traducciones desfasadas). Ahora cada línea va como un texto aparte (varios `q` por pedido, de 50 en 50) y
+vuelve una traducción por línea, en orden (`parseChromeLines`, `byLine`; el idioma es el más detectado). Pruebas en
+`OnlineLyricsTranslatorTest`.
 
 ### 2.0.44 (experimental): la traducción de letras vuelve a funcionar (28/11)
 

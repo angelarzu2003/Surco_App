@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -22,6 +23,7 @@ import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.playback.R
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
+import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -33,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -179,7 +182,7 @@ class DlnaCastController @Inject constructor(
             val player = CastPlayer(
                 local = local,
                 renderer = renderer,
-                publish = { item, ahead -> publish(castServer, host, item, ahead) },
+                publish = { item, ahead -> publish(castServer, host, item, ahead, alwaysWav = needsWav(device)) },
                 scope = scope,
                 deviceLabel = context.getString(R.string.cast_on_device, device.name),
                 onCompleted = { hooks?.onCompleted?.invoke() },
@@ -215,6 +218,7 @@ class DlnaCastController @Inject constructor(
         }
         server?.stop()
         server = null
+        File(context.cacheDir, WAV_DIR).deleteRecursively()
         releaseLocks()
         state.update { it.copy(connected = null, connecting = null, error = error) }
     }
@@ -228,19 +232,19 @@ class DlnaCastController @Inject constructor(
         return InetAddress.getByName(host) as? Inet4Address ?: throw IOException("Dirección local no IPv4: $host")
     }
 
-    /** Publica la canción y arma lo que se le manda al aparato (dirección y datos para su pantalla). */
-    private suspend fun publish(server: CastServer, host: String, item: MediaItem, ahead: Boolean): Pair<String, String> {
-        val uri = (item.localConfiguration?.uri ?: item.requestMetadata.mediaUri)?.toString() ?: throw IOException("Sin dirección")
-        val remote = RemoteTrack.parseUri(uri)
-        val entry = if (remote != null) {
-            val resolved = resolver.resolveFor(remote.first, remote.second, ::playableOnDevice)
-            CastServer.Entry(cleanMime(resolved.candidate.mimeType)) { position -> media.castSpec(uri, resolved, position) }
-                // En paralelo: si la red va lenta, el cambio de canción no espera a que termine de bajar.
-                .also { entry -> if (ahead && !resolved.isOffline) scope.launch(Dispatchers.IO) { warmUp(entry) } }
-        } else {
-            val mime = context.contentResolver.getType(uri.toUri()) ?: mimeFromName(uri)
-            CastServer.Entry(cleanMime(mime)) { position -> DataSpec.Builder().setUri(uri).setPosition(position).build() }
-        }
+    /**
+     * Publica la canción y arma lo que se le manda al aparato (dirección y datos para su pantalla). A la Xbox
+     * ([alwaysWav]) y a cualquiera cuando no hay un formato que entienda, va convertida a WAV en el teléfono.
+     */
+    private suspend fun publish(
+        server: CastServer,
+        host: String,
+        item: MediaItem,
+        ahead: Boolean,
+        alwaysWav: Boolean,
+    ): Pair<String, String> {
+        val original = original(item, ahead && !alwaysWav)
+        val entry = if (alwaysWav || !playableMime(original.mime)) converted(original, item) else original
         val url = server.publish(host, entry, extensionFor(entry.mime))
         val meta = item.mediaMetadata
         val didl = DlnaRenderer.didl(
@@ -253,6 +257,55 @@ class DlnaCastController @Inject constructor(
             durationMs = meta.durationMs,
         )
         return url to didl
+    }
+
+    /** La canción tal como está: en línea (la mejor versión que entienden casi todos los aparatos) o del teléfono. */
+    private suspend fun original(item: MediaItem, warm: Boolean): CastServer.Entry {
+        val uri = (item.localConfiguration?.uri ?: item.requestMetadata.mediaUri)?.toString() ?: throw IOException("Sin dirección")
+        val remote = RemoteTrack.parseUri(uri)
+        return if (remote != null) {
+            val resolved = resolver.resolveFor(remote.first, remote.second, ::playableOnDevice)
+            CastServer.Entry(cleanMime(resolved.candidate.mimeType)) { position -> media.castSpec(uri, resolved, position) }
+                // En paralelo: si la red va lenta, el cambio de canción no espera a que termine de bajar.
+                .also { entry -> if (warm && !resolved.isOffline) scope.launch(Dispatchers.IO) { warmUp(entry) } }
+        } else {
+            val mime = context.contentResolver.getType(uri.toUri()) ?: mimeFromName(uri)
+            CastServer.Entry(cleanMime(mime)) { position -> DataSpec.Builder().setUri(uri).setPosition(position).build() }
+        }
+    }
+
+    /**
+     * La canción convertida a WAV (ver [WavTranscode]); empieza a convertirse ya, también la siguiente. Se guardan las
+     * últimas en la caché y se borran al dejar de transmitir.
+     */
+    private fun converted(original: CastServer.Entry, item: MediaItem): CastServer.Entry {
+        val dir = File(context.cacheDir, WAV_DIR).apply { mkdirs() }
+        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEEP_WAV)?.forEach { it.delete() }
+        val wav = WavTranscode(dir, item.mediaMetadata.durationMs ?: 0L) { target -> download(original, target) }
+        wav.start(Dispatchers.IO.asExecutor())
+        return CastServer.Entry(WAV_MIME, wav, original.spec)
+    }
+
+    /** Baja la canción entera (con el mismo lector del reproductor: caché, planes de respaldo) para convertirla. */
+    private fun download(entry: CastServer.Entry, target: File) {
+        val source = media.castDataSource()
+        try {
+            source.open(entry.spec(0))
+            target.outputStream().use { out ->
+                val buffer = ByteArray(WARM_BUFFER)
+                var read = source.read(buffer, 0, buffer.size)
+                while (read != C.RESULT_END_OF_INPUT) {
+                    if (read > 0) out.write(buffer, 0, read)
+                    read = source.read(buffer, 0, buffer.size)
+                }
+            }
+        } finally {
+            try {
+                source.close()
+            } catch (_: IOException) {
+                // Nada más que cerrar.
+            }
+        }
     }
 
     /**
@@ -321,11 +374,27 @@ class DlnaCastController @Inject constructor(
         private const val WARM_BYTES = 1024L * 1024
         private const val WARM_BUFFER = 64 * 1024
 
-        /** Lo que reproducen la Xbox y casi todos los aparatos DLNA; Opus/WebM casi ninguno. */
-        fun playableOnDevice(candidate: StreamCandidate): Boolean {
-            val mime = candidate.mimeType?.lowercase() ?: return false
-            return listOf("mp4", "m4a", "aac", "mpeg", "mp3", "flac", "wav").any { it in mime } && "webm" !in mime && "opus" !in mime
+        /** Lo que reproducen casi todos los aparatos DLNA; Opus/WebM casi ninguno. */
+        fun playableOnDevice(candidate: StreamCandidate): Boolean = playableMime(candidate.mimeType)
+
+        fun playableMime(mime: String?): Boolean {
+            val type = mime?.lowercase() ?: return false
+            return listOf("mp4", "m4a", "aac", "mpeg", "mp3", "flac", "wav").any { it in type } && "webm" !in type && "opus" !in type
         }
+
+        /**
+         * La Xbox (y Windows como receptor "Reproducir en") no abre el AAC de YouTube (MP4 fragmentado) ni Opus: a esos se
+         * les manda WAV siempre. Se reconocen por el nombre o el modelo que anuncian.
+         */
+        fun needsWav(device: CastDevice): Boolean =
+            listOfNotNull(device.name, device.model).any { text -> WAV_DEVICES.any { text.contains(it, ignoreCase = true) } }
+
+        private val WAV_DEVICES = listOf("xbox", "windows media player", "windows media")
+        private const val WAV_MIME = "audio/wav"
+        private const val WAV_DIR = "cast-wav"
+
+        /** Conversiones que se guardan (la que suena, la siguiente y un par por si se regresa). */
+        private const val KEEP_WAV = 4
 
         fun cleanMime(mime: String?): String = mime?.substringBefore(';')?.trim()?.lowercase()?.ifEmpty { null } ?: "audio/mpeg"
 
