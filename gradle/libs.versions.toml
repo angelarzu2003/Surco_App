@@ -56,6 +56,8 @@ robolectric = "4.18.1"
 # Capturas de pantalla en las pruebas (Robolectric), para ver los componentes en los 4 temas.
 roborazzi = "1.79.0"
 turbine = "1.2.1"
+# IA de recomendaciones en el teléfono (ADR 0035)
+litert = "2.4.1"
 androidxTestCore = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 
@@ -142,6 +144,7 @@ androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref =
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestCore" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-benchmark-macro = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit-ktx", version.ref = "androidxTestExtJunit" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }

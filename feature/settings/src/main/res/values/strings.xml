@@ -308,4 +308,37 @@
     <string name="diagnostics_saved">Registro guardado en Descargas</string>
     <string name="diagnostics_failed">No se pudo guardar el registro</string>
     <string name="diagnostics_empty">Todavía no hay nada en el registro</string>
+
+    <!-- Algoritmo de recomendación (ADR 0035) -->
+    <string name="ia_title">Algoritmo de recomendación</string>
+    <string name="ia_intro">Elige con qué se arman tus recomendaciones. Todo se calcula en tu teléfono: tu historial nunca sale de él. Mientras un modelo se baja, se sigue usando el actual.</string>
+    <string name="ia_current">Actual</string>
+    <string name="ia_current_summary">El de siempre. No baja nada.</string>
+    <string name="ia_light">IA ligera</string>
+    <string name="ia_light_summary">~%1$s · aprende de lo que millones de personas escuchan juntas</string>
+    <string name="ia_full">IA completa</string>
+    <string name="ia_full_summary">~%1$s · lo mismo, conociendo el doble de canciones</string>
+    <string name="ia_more">Más información</string>
+    <string name="ia_more_current">Es el algoritmo con el que Surco recomienda hoy.\n\nCómo funciona: mira cómo suenan las canciones que escuchas (ritmo, energía, ánimo), qué artistas pones más, qué le das Me gusta y qué saltas, y lo junta con lo que YouTube sugiere después de tus canciones.\n\nVentajas: no baja nada ni ocupa espacio extra.\n\nLímite: solo conoce lo que tú escuchas, así que le cuesta descubrir artistas que nunca has oído.</string>
+    <string name="ia_more_light">Una IA entrenada con lo que millones de personas escuchan una tras otra.\n\nCómo funciona: lee tus últimas canciones (y cuánto tiempo pasó entre una y otra) y calcula qué canciones suelen gustarle a quien escucha así. Eso se suma a lo que ya hace el algoritmo actual: no lo reemplaza, lo mejora.\n\nQué mejora: recomendaciones que siguen mejor tu momento, descubre artistas parecidos a los tuyos que no conocías y quita versiones repetidas de la misma canción. La música hecha con IA nunca se recomienda.\n\nCorre en tu teléfono, sin internet. Tu historial no sale de él. Ocupa unos 645 MB y conoce unos 2 millones de canciones.</string>
+    <string name="ia_more_full">La misma IA que la ligera, con un mapa del doble de canciones (unos 4 millones).\n\nQué mejora: conoce más canciones poco conocidas, de nicho o de otros países, así que acierta más con gustos poco comunes.\n\nCorre en tu teléfono, sin internet, y tu historial no sale de él. Ocupa unos 1.3 GB: conviene si tienes espacio de sobra.</string>
+    <string name="ia_whats_new">Qué trae la última versión</string>
+    <string name="ia_close">Cerrar</string>
+    <string name="ia_not_installed">Sin bajar</string>
+    <string name="ia_download">Bajar</string>
+    <string name="ia_installed">Instalado (versión %1$d)</string>
+    <string name="ia_update_available">Hay una versión nueva (versión %1$d). Actualizarla es opcional.</string>
+    <string name="ia_update">Actualizar modelo</string>
+    <string name="ia_remove">Borrar del teléfono</string>
+    <string name="ia_downloading">Bajando… %1$s de %2$s</string>
+    <string name="ia_waiting_wifi">Esperando Wi-Fi para bajar…</string>
+    <string name="ia_waiting">Esperando conexión para bajar…</string>
+    <string name="ia_retrying">Algo falló al bajar; vuelve a intentarlo en un momento, sin perder lo ya bajado…</string>
+    <string name="ia_failed">No se pudo bajar. Toca para reintentar.</string>
+    <string name="ia_cancel">Cancelar descarga</string>
+    <string name="ia_wifi_only">Bajar solo con Wi-Fi</string>
+    <string name="ia_wifi_only_summary">Los modelos pesan cientos de MB: con datos móviles se gastarían rápido</string>
+    <string name="pending_update_title">Actualización pendiente</string>
+    <string name="pending_update_ia">%1$s: hay una versión nueva del modelo (versión %2$d)</string>
+    <string name="pending_update_ia_open">Ver mejoras del modelo</string>
 </resources>

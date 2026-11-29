@@ -23,4 +23,17 @@
     <string name="music_access_lost_message">Android removed the \"Music and audio\" permission from Surco (it can happen when updating). Without it, the songs on your phone cannot play. Your playlists and likes are safe.</string>
     <string name="music_access_lost_allow">Give access</string>
     <string name="music_access_lost_later">Not now</string>
+
+    <!-- Recommendations AI (ADR 0035) -->
+    <string name="ia_download_channel">AI model</string>
+    <string name="ia_download_title">Downloading the recommendations AI</string>
+    <string name="ia_download_running">%1$d%% downloaded</string>
+    <string name="update_without_ia">Download without AI model</string>
+    <string name="update_with_ia_light">Download with light model</string>
+    <string name="update_do_later">Do it later</string>
+    <string name="update_ia_hint">With the light model (~645 MB) an AI on your phone builds your recommendations. It downloads over Wi-Fi after updating. You can change it anytime in Settings → Recommendation algorithm.</string>
+    <string name="ia_offer_title">AI recommendations</string>
+    <string name="ia_offer_message">Surco can now recommend music with an AI that runs on your phone: no internet needed and your history never leaves it. It\'s optional. The light model is about 645 MB and only downloads over Wi-Fi. You can also pick it later in Settings → Recommendation algorithm.</string>
+    <string name="ia_offer_download">Get light model</string>
+    <string name="ia_offer_later">Not now</string>
 </resources>

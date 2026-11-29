@@ -187,8 +187,11 @@ data class RecommenderConfig(
     /** Canciones en línea ya escuchadas que se analizan por ejecución (bajando ~45 s de cada una, sin datos móviles). */
     val onlineAnalysisPerRun: Int = 20,
     /** Pesos base de la fórmula de ranking (los ajusta el bandido multibrazo). */
-    val baseWeights: RankWeights = RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f),
+    val baseWeights: RankWeights = RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f, ia = 0.35f),
 )
 
-/** score = largo·sim_largo + sesión·sim_sesión + popularidad·pop + novedad·nov − penalizaciones. */
-data class RankWeights(val longTerm: Float, val session: Float, val popularity: Float, val novelty: Float)
+/**
+ * score = largo·sim_largo + sesión·sim_sesión + popularidad·pop + novedad·nov + ia·sim_ia − penalizaciones. [ia] es el
+ * peso de la IA de recomendaciones (ADR 0035): solo cuenta cuando hay puntajes de la IA.
+ */
+data class RankWeights(val longTerm: Float, val session: Float, val popularity: Float, val novelty: Float, val ia: Float = 0f)

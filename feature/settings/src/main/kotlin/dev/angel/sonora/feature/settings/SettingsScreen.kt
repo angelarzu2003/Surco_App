@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,8 +63,8 @@ import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.RefreshRates
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
-import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.format.songCount
@@ -91,7 +91,9 @@ fun SettingsRoute(
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenReport: () -> Unit,
+    onOpenIa: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    iaViewModel: IaAlgorithmViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -118,27 +120,8 @@ fun SettingsRoute(
             item(key = "update") {
                 val update by viewModel.update.collectAsStateWithLifecycle()
                 val progress by viewModel.updateProgress.collectAsStateWithLifecycle()
-                update?.let { available ->
-                    GlassCard(Modifier.padding(bottom = 8.dp)) {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.update_available, available.version)) },
-                            supportingContent = {
-                                Text(
-                                    when (val current = progress) {
-                                        is UpdateProgress.Downloading -> stringResource(R.string.update_downloading, current.percent)
-                                        UpdateProgress.NeedsPermission -> stringResource(R.string.update_permission)
-                                        UpdateProgress.Installing -> stringResource(R.string.update_installing)
-                                        UpdateProgress.Failed -> stringResource(R.string.update_failed)
-                                        UpdateProgress.Idle -> stringResource(R.string.update_hint)
-                                    },
-                                )
-                            },
-                            leadingContent = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
-                            colors = TransparentItem,
-                            modifier = Modifier.clickable(onClick = viewModel::installUpdate),
-                        )
-                    }
-                }
+                val ia by iaViewModel.state.collectAsStateWithLifecycle()
+                PendingUpdateCard(update, progress, ia.updates, onInstall = viewModel::installUpdate, onOpenIa = onOpenIa)
             }
             item { SectionHeader(stringResource(SettingsR.string.settings_appearance)) }
             item(key = "appearance") {
@@ -223,6 +206,30 @@ fun SettingsRoute(
             item { SectionHeader(stringResource(R.string.nav_downloads)) }
             item(key = "downloads") {
                 GlassCard { DownloadSettings(state.settings.streaming, viewModel::updateStreaming) }
+            }
+
+            item { SectionHeader(stringResource(SettingsR.string.ia_title)) }
+            item(key = "ia") {
+                val ia by iaViewModel.state.collectAsStateWithLifecycle()
+                GlassCard {
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.ia_title)) },
+                        supportingContent = {
+                            Text(
+                                stringResource(
+                                    when (ia.algorithm) {
+                                        RecommendationAlgorithm.CURRENT -> SettingsR.string.ia_current
+                                        RecommendationAlgorithm.IA_LIGHT -> SettingsR.string.ia_light
+                                        RecommendationAlgorithm.IA_FULL -> SettingsR.string.ia_full
+                                    },
+                                ),
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenIa),
+                    )
+                }
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_data_section)) }

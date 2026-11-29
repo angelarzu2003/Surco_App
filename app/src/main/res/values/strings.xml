@@ -25,4 +25,17 @@
     <string name="music_access_lost_message">Android le quitó a Surco el permiso de \"Música y audio\" (puede pasar al actualizar). Sin él, tus canciones del teléfono no suenan. Tus listas y Me gusta siguen intactos.</string>
     <string name="music_access_lost_allow">Dar acceso</string>
     <string name="music_access_lost_later">Ahora no</string>
+
+    <!-- IA de recomendaciones (ADR 0035) -->
+    <string name="ia_download_channel">Modelo de IA</string>
+    <string name="ia_download_title">Bajando la IA de recomendaciones</string>
+    <string name="ia_download_running">%1$d%% descargado</string>
+    <string name="update_without_ia">Descargar sin modelo IA</string>
+    <string name="update_with_ia_light">Descargar con modelo ligero</string>
+    <string name="update_do_later">Hacerlo después</string>
+    <string name="update_ia_hint">Con el modelo ligero (~645 MB) tus recomendaciones las arma una IA en tu teléfono. Se baja con Wi-Fi después de actualizar. Puedes cambiarlo cuando quieras en Ajustes → Algoritmo de recomendación.</string>
+    <string name="ia_offer_title">Recomendaciones con IA</string>
+    <string name="ia_offer_message">Surco ya puede recomendarte música con una IA que corre en tu teléfono: sin internet y sin que tu historial salga de él. Es opcional. El modelo ligero pesa unos 645 MB y se baja solo con Wi-Fi. También puedes elegirlo después en Ajustes → Algoritmo de recomendación.</string>
+    <string name="ia_offer_download">Bajar modelo ligero</string>
+    <string name="ia_offer_later">Ahora no</string>
 </resources>

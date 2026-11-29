@@ -133,5 +133,11 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+
+        <!-- La descarga de un modelo de IA (IaDownloadWorker, ADR 0035) corre en primer plano: pesa cientos de MB. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
     </application>
 </manifest>

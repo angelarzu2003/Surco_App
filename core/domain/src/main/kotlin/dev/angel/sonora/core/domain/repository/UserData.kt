@@ -17,6 +17,9 @@ interface UserDataFolder {
     /** El nombre de la carpeta como se ve en el administrador de archivos ("Surco", "Surco Exp"). Sin leer el disco. */
     val folderName: String
 
+    /** La carpeta en el almacenamiento ("Surco", "Surco Exp"); null sin permiso. La IA guarda sus modelos en `ia/`. */
+    val rootDir: File? get() = null
+
     /** Lo guardado en la carpeta; null si no hay datos (o no hay permiso). */
     suspend fun saved(): SavedUserData?
 

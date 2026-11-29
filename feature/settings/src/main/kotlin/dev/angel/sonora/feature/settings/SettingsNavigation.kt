@@ -12,6 +12,7 @@ private const val LICENSES_ROUTE = "settings/licenses"
 private const val FOLDERS_ROUTE = "settings/folders"
 private const val PRIVACY_ROUTE = "settings/privacy"
 private const val HEADPHONES_ROUTE = "settings/headphones"
+private const val IA_ROUTE = "settings/ia"
 
 fun NavGraphBuilder.settingsScreens(
     onBack: () -> Unit,
@@ -24,6 +25,7 @@ fun NavGraphBuilder.settingsScreens(
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenReport: () -> Unit,
+    onOpenIa: () -> Unit,
 ) {
     screen(SETTINGS_ROUTE) {
         SettingsRoute(
@@ -36,8 +38,10 @@ fun NavGraphBuilder.settingsScreens(
             onOpenFolders,
             onOpenPrivacy,
             onOpenReport,
+            onOpenIa,
         )
     }
+    screen(IA_ROUTE) { IaAlgorithmRoute(onBack) }
     screen(FOLDERS_ROUTE) { FoldersSettingsRoute(onBack) }
     screen(LICENSES_ROUTE) { LicensesRoute(onBack) }
     screen(PRIVACY_ROUTE) { PrivacyRoute(onBack) }
@@ -60,3 +64,5 @@ fun NavController.navigateToFoldersSettings() = navigate(FOLDERS_ROUTE) { launch
 fun NavController.navigateToLicenses() = navigate(LICENSES_ROUTE) { launchSingleTop = true }
 
 fun NavController.navigateToPrivacy() = navigate(PRIVACY_ROUTE) { launchSingleTop = true }
+
+fun NavController.navigateToIaAlgorithm() = navigate(IA_ROUTE) { launchSingleTop = true }

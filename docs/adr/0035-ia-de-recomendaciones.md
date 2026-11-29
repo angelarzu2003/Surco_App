@@ -1,0 +1,101 @@
+# ADR 0035: IA de recomendaciones en el teléfono (fase 3 del plan de IA)
+
+Estado: aceptada (versión 2.0.48, experimental). Pedida por el dueño (`prompt-agente-app-ia.md`), con sus añadidos:
+elegirla en Ajustes, bajarla solo si el usuario quiere y con Wi-Fi.
+
+## Contexto
+
+`docs/plan-ia.md` entrena en la PC un modelo de dos torres con historiales de escucha públicos (fases 1 y 2). La fase
+3 lo pone en la app. La PC entrega una carpeta `ia/`:
+
+- `usuario.tflite`: historial `[1, 50, 128]` + tiempo `[1, 50, 64]` → `[1, 50, 256]`.
+- `cancion.tflite`: `[500, 128]` → `[500, 256]`.
+- `mapa.bin`: el vector fijo de cada canción, int8 con escala por fila.
+- `canciones.db`: de canción a fila, y la marca `es_ia`.
+- `prueba.json`: casos calculados en la PC para comprobar el teléfono.
+- `manifiesto.json`: tamaños, entradas y salidas, y el sha256 de cada archivo.
+
+Hay dos modelos con las mismas torres. El **ligero** pesa ~645 MB y conoce 2 millones de canciones. El **completo**
+pesa ~1.29 GB y conoce 4 millones (más canciones de nicho).
+
+## Decisión
+
+### Elegir y bajar (lo decide el usuario)
+
+- **Ajustes → Algoritmo de recomendación**:
+  - Actual: el de siempre, y el de fábrica.
+  - IA ligera.
+  - IA completa.
+
+  Cada opción tiene "Más información", que explica en palabras simples cómo funciona y qué mejora. También muestra las
+  notas del Release ("Qué trae la última versión").
+- Elegir una IA que no está la empieza a bajar. Hasta que termina se sigue usando el algoritmo actual.
+- Una versión nueva de un modelo instalado **no se baja sola**: Ajustes la muestra (también en la tarjeta
+  "Actualización pendiente" de arriba, junto a la de Surco) y el usuario decide.
+- La descarga es **solo con Wi-Fi** de fábrica (interruptor en la misma pantalla). Se puede cancelar o borrar el modelo
+  del teléfono.
+- El cuadro de actualización de Surco ofrece, a quien todavía no tiene IA, tres opciones:
+  - "Descargar sin modelo IA".
+  - "Descargar con modelo ligero": al abrir la versión nueva, elige la IA ligera y la baja con Wi-Fi.
+  - "Hacerlo después".
+
+  La versión que trae la IA la instala una app que no conoce este cuadro. Por eso, la primera vez que se abre una
+  versión con IA tras actualizar se pregunta una sola vez: "Recomendaciones con IA". La versión que prepara la app
+  puede ser obligatoria (`<!-- minima -->` en sus notas), pero usar la IA nunca lo es.
+
+### Dónde se publica
+
+- En `sonora-releases`, como **pre-release** `ia-ligero-v<N>` / `ia-completo-v<N>`, con los seis archivos adjuntos. El
+  aviso de versiones de la app ignora los pre-release, así que nunca confunde un modelo con una versión de Surco.
+- `tools/publicar_ia.py` comprueba sha256 y tamaños contra el manifiesto antes de subir. Sube como borrador, sigue si se
+  corta y publica solo cuando están todos los archivos. Solo se baja lo adjunto a ese repositorio.
+
+### Descarga (`IaDownloadWorker`)
+
+- Usa WorkManager en primer plano (`dataSync`) y sigue con `Range` si se corta.
+- Antes de empezar comprueba que haya espacio, con 200 MB de margen.
+- Cada archivo se comprueba con su sha256. Solo entonces cambia la carpeta de golpe (`<modelo>.parcial` → `<modelo>`; la
+  vieja se borra después).
+- Se guarda en `Surco/ia/<modelo>` si hay permiso (así sobrevive a reinstalar) o en la carpeta propia de la app. Copiar
+  la carpeta a mano a `Surco/ia/ligero` también funciona.
+
+### En el recomendador
+
+- `IaRanking` pide puntajes para cada tanda de candidatas (Inicio, las próximas actualizaciones, radio y estados de
+  ánimo) y los pasa a `MixBuilder`, que suma `w_ia · sim_ia`. Cada brazo del bandido tiene su `ia` (base 0.35). **Sin
+  puntajes (null) el término no existe**, así que sin modelo el resultado es idéntico al de antes.
+- Las candidatas fuera del mapa reciben la mediana de la tanda: ni se castigan ni se premian.
+- **Filtro duro de música hecha con IA**: se quita lo que tiene `es_ia = 1` o lo de un artista (completo o el
+  principal) que está en `artista_ia`, esté o no en el mapa. Vale aunque la IA no ordene esa vez. La lista de artistas se
+  guarda por si un día `canciones.db` no abre.
+- Si la IA ordenó, se quitan las versiones repetidas (artista principal + título base): remaster, radio edit, en vivo.
+- Corre en el teléfono, sin red: el historial no sale de él. Se carga al primer uso en `Dispatchers.Default`, con 2
+  hilos de CPU, y se cierra a los 3 minutos sin usarse.
+- **Vuelve al algoritmo actual** si falta un archivo, si el formato no es el 1, si un sha256 no coincide (se comprueba
+  una vez por versión, en segundo plano), si las formas no son las del manifiesto, si hay un error, o si tarda más de
+  50 ms por cada 500 candidatas. Cada motivo se anota en el registro de diagnóstico (área "ia").
+
+### Comprobación interna
+
+Al abrir cada versión por primera vez se repiten los casos de `prueba.json`. El registro de diagnóstico anota el top
+10 contra el esperado, la diferencia de los primeros números del usuario (meta: 1e-3), el tiempo y la memoria.
+
+## Consecuencias
+
+- Dependencia nueva: LiteRT 2.4.1 (`com.google.ai.edge.litert:litert`), con sus sumas en
+  `gradle/verification-metadata.xml`. El APK crece unos 6 MB por la biblioteca nativa de arm64.
+- El manifiesto real pone cada modelo en la raíz (`"usuario.tflite": {"entradas": …}`). El lector también acepta
+  `modelos`, nombres en inglés y tamaños anidados, por si la PC cambia el formato.
+- **Pendiente**: la firma de los modelos. Hoy la confianza es el sha256 del manifiesto más que el archivo venga de un
+  Release del repositorio oficial. Si un día se publican desde otro lado, hará falta firmar el manifiesto.
+- Pruebas JVM en `engine/recommender/src/test/.../ia/IaTest.kt`:
+  - la normalización y los escalones, con los ejemplos de `prueba.json`;
+  - `mapa.bin`: lectura, otro archivo, formato desconocido y archivo cortado;
+  - el manifiesto real y uno sin tamaños;
+  - el motor: usuario, lotes con relleno, mediana y escalones;
+  - el filtro de IA, dentro y fuera del mapa y sin la base;
+  - que sin modelo nada cambia.
+
+  Las pruebas de siempre del recomendador corren con `IaScorer.NONE`. Las salidas a lo de siempre que dependen de
+  Android (`LiteRtIaScorer`: archivos, sha256, formas y tiempo) se comprueban en el teléfono con el registro de
+  diagnóstico.

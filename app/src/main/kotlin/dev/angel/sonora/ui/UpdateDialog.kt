@@ -13,9 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.angel.sonora.R as AppR
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R
@@ -26,11 +28,20 @@ import dev.angel.sonora.update.UpdateNotes
 private val NOTES_MAX_HEIGHT = 300.dp
 
 /**
- * Versión nueva publicada: sus mejoras y un solo botón. Al tocarlo, el mismo cuadro muestra la descarga y la
- * instalación; al terminar, Android cierra la app y vuelve a abrirla actualizada.
+ * Versión nueva publicada: sus mejoras y el botón para actualizar. Al tocarlo, el mismo cuadro muestra la descarga y la
+ * instalación; al terminar, Android cierra la app y vuelve a abrirla actualizada. A quien no tiene la IA de
+ * recomendaciones se le ofrecen 3 opciones (ADR 0035): sin modelo, con el modelo ligero (se baja con Wi-Fi al abrir la
+ * versión nueva) o hacerlo después.
  */
 @Composable
-internal fun UpdateDialog(update: AppUpdate, progress: UpdateProgress, onUpdate: () -> Unit, onDismiss: () -> Unit) {
+internal fun UpdateDialog(
+    update: AppUpdate,
+    progress: UpdateProgress,
+    onUpdate: () -> Unit,
+    onDismiss: () -> Unit,
+    offerIa: Boolean = false,
+    onUpdateWithIa: () -> Unit = onUpdate,
+) {
     val notes = remember(update.notes) { UpdateNotes.forDialog(update.notes) }
     val busy = progress is UpdateProgress.Downloading || progress == UpdateProgress.Installing
     SonoraDialog(
@@ -42,14 +53,23 @@ internal fun UpdateDialog(update: AppUpdate, progress: UpdateProgress, onUpdate:
                     Text(notes.ifEmpty { stringResource(R.string.update_hint) })
                 }
                 if (update.required) Text(stringResource(R.string.update_required), color = MaterialTheme.colorScheme.error)
+                if (offerIa && !busy) Text(stringResource(AppR.string.update_ia_hint), style = MaterialTheme.typography.bodySmall)
                 UpdateStatus(progress)
             }
         },
         confirmButton = {
-            TextButton(onClick = onUpdate, enabled = !busy) { Text(stringResource(R.string.update_open)) }
+            if (offerIa) {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = onUpdate, enabled = !busy) { Text(stringResource(AppR.string.update_without_ia)) }
+                    TextButton(onClick = onUpdateWithIa, enabled = !busy) { Text(stringResource(AppR.string.update_with_ia_light)) }
+                    if (!update.required) TextButton(onClick = onDismiss) { Text(stringResource(AppR.string.update_do_later)) }
+                }
+            } else {
+                TextButton(onClick = onUpdate, enabled = !busy) { Text(stringResource(R.string.update_open)) }
+            }
         },
         // Una obligatoria no se puede dejar para después; si no, "Más tarde" la deja en el botón de Inicio.
-        dismissButton = if (update.required) {
+        dismissButton = if (update.required || offerIa) {
             null
         } else {
             { TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) } }

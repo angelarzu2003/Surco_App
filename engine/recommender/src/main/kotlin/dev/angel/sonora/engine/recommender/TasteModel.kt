@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.recommender
 import dev.angel.sonora.core.domain.config.RecommenderConfig
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.TasteCluster
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.Track
@@ -63,6 +64,8 @@ internal class TasteModel(
     val clusterArtists: Map<Int, List<String>> = emptyMap(),
     /** Artistas (ya como claves) de la sesión en curso, para seguirla también con música sin analizar. */
     val sessionArtists: Set<String> = emptySet(),
+    /** Las últimas escuchas, de la más vieja a la más nueva (para la IA, ADR 0035). */
+    val history: List<PlayEvent> = emptyList(),
 ) : AutoCloseable {
 
     fun position(id: TrackId): Int? = positions[id]
@@ -326,6 +329,7 @@ internal class TasteModelLoader @Inject constructor(
             session = session,
             sessionFromTimeOfDay = live == null && timeOfDay != null,
             recentLikes = feedback.filterValues { it.first == Feedback.LIKE }.entries.sortedByDescending { it.value.second }.map { it.key },
+            history = events.sortedBy { it.startedAtMs }.takeLast(IA_HISTORY),
             seeds = seeds,
             nowMs = nowMs,
             phone = PhoneLibrary(library),
@@ -457,6 +461,9 @@ internal class TasteModelLoader @Inject constructor(
         /** Artistas sin género por los que se pregunta en cada actualización de Inicio (una consulta cada uno). */
         private const val GENRES_PER_REFRESH = 15
         private const val COUNTED_FRACTION = 0.5f
+
+        /** Escuchas que se guardan para la IA (usa las últimas 50 que estén en su mapa). */
+        private const val IA_HISTORY = 200
         private const val CLUSTER_SEED = 20_261_024L
         private const val LABEL_ARTISTS = 2
         private const val MIN_PER_CLUSTER = 4

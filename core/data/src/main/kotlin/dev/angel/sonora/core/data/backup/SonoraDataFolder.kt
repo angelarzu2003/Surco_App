@@ -96,6 +96,8 @@ class SonoraDataFolder @Inject constructor(
 
     override val hasAccess: Boolean get() = accessCheck()
 
+    override val rootDir: File? get() = if (hasAccess) root else null
+
     // La ya elegida (puede ser la vieja "Sonora" si guarda descargas); si no, la que se va a usar. Sin tocar el disco.
     override val folderName: String
         get() = chosenRoot?.name ?: if (isExperimental) EXPERIMENTAL_FOLDER else FOLDER

@@ -31,6 +31,7 @@ import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
+import dev.angel.sonora.engine.recommender.ia.IaScorer
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -84,7 +85,11 @@ class DefaultRecommender @Inject internal constructor(
     private val environment: RecommenderEnvironment,
     @RecommenderScope private val scope: CoroutineScope,
     private val blockedArtists: BlockedArtists = BlockedArtists.NONE,
+    ia: IaScorer = IaScorer.NONE,
 ) : Recommender {
+
+    /** La IA de recomendaciones si se eligió y está (ADR 0035); si no, todo sigue con el algoritmo de siempre. */
+    private val iaRanking = IaRanking(ia)
 
     /** Claves de los artistas bloqueados; se leen al empezar cada recomendación. */
     @Volatile private var blocked: Set<String> = emptySet()
@@ -230,13 +235,19 @@ class DefaultRecommender @Inject internal constructor(
         val affinity = pool.affinity.filterNot { it.track.id in used }
         if (affinity.size < config.mixSize / 2) return null
         val arm = bandit.choose(taste.banditArms())
-        val builder = MixBuilder(model, bandit.arms.getValue(arm), config, externalOnly = true)
-        return builder.forYou(affinity, pool.exploration.filterNot { it.track.id in used })
+        val exploration = pool.exploration.filterNot { it.track.id in used }
+        val scores = iaRanking.scores(model, IaRanking.tracksOf(affinity, exploration))
+        val builder = MixBuilder(model, bandit.arms.getValue(arm), config, externalOnly = true, ia = scores)
+        return builder.forYou(affinity, exploration)
             ?.let { it.copy(items = it.items.filterNot { item -> item.track.id in used }) }
             ?.musicOnly()
             ?.takeIf { it.items.size >= MIN_ROUND }
             ?.let { arm to it }
     }
+
+    /** Puntajes de la IA para la tanda: lo de internet o, sin nada en línea, lo del teléfono (null = sin IA). */
+    private suspend fun iaScores(model: TasteModel, pool: RemotePool) =
+        iaRanking.scores(model, if (pool.isEmpty) model.candidates else IaRanking.tracksOf(pool.affinity, pool.exploration, pool.similar))
 
     private fun keepPool(pool: RemotePool) {
         if (!pool.isEmpty) lastPool = pool
@@ -272,13 +283,14 @@ class DefaultRecommender @Inject internal constructor(
                 }
             }
             val pool = remotePool(model, rotateSeeds = manual).also(::keepPool)
+            val scores = iaScores(model, pool)
             if (newSources) startOver = true
             val previous = home.value?.takeUnless { it.needsOnboarding || startOver }?.forYou
             startOver = false
             val result = if (pool.isEmpty) {
-                phoneHome(MixBuilder(model, weights, config), needsOnboarding)
+                phoneHome(MixBuilder(model, weights, config, ia = scores), needsOnboarding)
             } else {
-                val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true), pool, needsOnboarding)
+                val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true, ia = scores), pool, needsOnboarding)
                 fresh.copy(forYou = nextForYou(model, manual, showing, previous, fresh.forYou))
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
@@ -324,7 +336,8 @@ class DefaultRecommender @Inject internal constructor(
     override suspend fun radio(seed: Track): Mix = withModel { model, arm, weights ->
         val remote = if (network.canStream.value) coroutineScope { remoteForSeed(seed, Queries(model, this)) } else emptyList()
         // Sin nada en línea (sin red o sin respuesta), el radio sigue con lo del teléfono.
-        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).radio(seed, remote).musicOnly()
+        val scores = iaRanking.scores(model, if (remote.isEmpty()) model.candidates else IaRanking.tracksOf(remote), extra = seed)
+        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty(), ia = scores).radio(seed, remote).musicOnly()
             .also { serve(arm, listOf(it), model.nowMs) }
     }
 
@@ -340,7 +353,8 @@ class DefaultRecommender @Inject internal constructor(
         } else {
             emptyList()
         }
-        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty()).mood(mood, remote).musicOnly()
+        val scores = iaRanking.scores(model, if (remote.isEmpty()) model.candidates else IaRanking.tracksOf(remote))
+        MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty(), ia = scores).mood(mood, remote).musicOnly()
             .also { serve(arm, listOf(it), model.nowMs) }
     }
 
@@ -414,7 +428,8 @@ class DefaultRecommender @Inject internal constructor(
     }
 
     /** Selecciones rápidas, mixes, radio y estados de ánimo: nada de pódcasts, entrevistas ni audios hablados. */
-    private fun Mix.musicOnly(): Mix = copy(items = items.filter { Recommendable.isMusic(it.track, config) && !isBlocked(it.track.artist) })
+    private fun Mix.musicOnly(): Mix =
+        iaRanking.filter(copy(items = items.filter { Recommendable.isMusic(it.track, config) && !isBlocked(it.track.artist) }))
 
     /** "Bad Bunny, Jhay Cortez" está bloqueado si cualquiera de los dos lo está. */
     private fun isBlocked(artist: String): Boolean = blocked.isNotEmpty() && artist.artistKeys().any { it in blocked }

@@ -1,0 +1,72 @@
+package dev.angel.sonora.update
+
+import dev.angel.sonora.core.domain.recommendation.IaRelease
+import dev.angel.sonora.core.domain.recommendation.IaVariant
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Los modelos de IA publicados en `sonora-releases` (ADR 0035): cada uno es un pre-release `ia-ligero-v<N>` o
+ * `ia-completo-v<N>` con sus archivos adjuntos. Son pre-release para que el aviso de versiones de la app no los vea.
+ */
+internal object IaReleases {
+
+    /** Un archivo adjunto del Release. */
+    data class Asset(val name: String, val url: String, val bytes: Long)
+
+    /** Un modelo publicado con lo que hay que bajar. */
+    data class Published(val release: IaRelease, val tag: String, val assets: List<Asset>)
+
+    /** Lo que forma un modelo; lo demás adjunto (si hubiera) no se baja. */
+    val FILES = listOf("manifiesto.json", "usuario.tflite", "cancion.tflite", "mapa.bin", "canciones.db", "prueba.json")
+
+    /** Los archivos sin los que no se usa: `prueba.json` es opcional (solo para la comprobación interna). */
+    val REQUIRED = FILES - "prueba.json"
+
+    private val TAG = Regex("""^ia-(ligero|completo)-v(\d+)$""")
+
+    /** El más nuevo de cada modelo en la lista de Releases (los que no son de IA se ignoran). */
+    fun parse(json: String): Map<IaVariant, Published> {
+        val releases = JSONArray(json)
+        return (0 until releases.length())
+            .mapNotNull { parseOne(releases.getJSONObject(it)) }
+            .groupBy { it.release.variant }
+            .mapValues { (_, list) -> list.maxBy { it.release.version } }
+    }
+
+    private fun parseOne(release: JSONObject): Published? {
+        if (release.optBoolean("draft")) return null
+        val tag = release.optString("tag_name")
+        val match = TAG.find(tag) ?: return null
+        val variant = IaVariant.entries.firstOrNull { it.key == match.groupValues[1] } ?: return null
+        val assets = release.optJSONArray("assets")?.let { list ->
+            (0 until list.length()).map { list.getJSONObject(it) }.mapNotNull { asset ->
+                val name = asset.optString("name")
+                val url = asset.optString("browser_download_url")
+                if (name in FILES && isOfficial(url)) Asset(name, url, asset.optLong("size")) else null
+            }
+        }.orEmpty()
+        if (!assets.map { it.name }.containsAll(REQUIRED)) return null
+        return Published(
+            IaRelease(variant, match.groupValues[2].toInt(), assets.sumOf { it.bytes }, release.optString("body").trim()),
+            tag,
+            assets,
+        )
+    }
+
+    /** Solo se baja lo adjunto a un Release del repositorio público de la app. */
+    fun isOfficial(url: String): Boolean = url.startsWith("https://github.com/${GitHubUpdateNotice.REPOSITORY}/releases/download/")
+
+    /** Las sumas del manifiesto (`"archivos": {"mapa.bin": {"sha256": …}}`); vacío si no se entiende. */
+    fun checksums(manifest: String): Map<String, String> {
+        val files = runCatching { JSONObject(manifest).optJSONObject("archivos") }.getOrNull() ?: return emptyMap()
+        return files.keys().asSequence().mapNotNull { name ->
+            files.optJSONObject(name)?.optString("sha256")?.takeIf { it.isNotBlank() }?.let { name to it.lowercase() }
+        }.toMap()
+    }
+
+    /** La versión que escribe la PC en el manifiesto ("2026-11-29-paso596k"). */
+    fun manifestVersion(manifest: String): String? = runCatching { JSONObject(manifest).optString("version") }.getOrNull()?.takeIf {
+        it.isNotBlank()
+    }
+}

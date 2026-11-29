@@ -153,6 +153,7 @@ import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
 import dev.angel.sonora.feature.settings.navigateToEqualizer
 import dev.angel.sonora.feature.settings.navigateToFoldersSettings
 import dev.angel.sonora.feature.settings.navigateToHeadphones
+import dev.angel.sonora.feature.settings.navigateToIaAlgorithm
 import dev.angel.sonora.feature.settings.navigateToLicenses
 import dev.angel.sonora.feature.settings.navigateToPrivacy
 import dev.angel.sonora.feature.settings.navigateToServiceStatus
@@ -502,14 +503,21 @@ fun SonoraAppUi(
 
         // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en el botón
         // de Inicio y en Ajustes hasta que se vuelva a abrir la app (ver PostponedUpdate). Una obligatoria no se pospone.
+        val iaOffer: IaOfferViewModel = hiltViewModel()
         update?.let { available ->
             UpdateDialog(
                 update = available,
                 progress = updateProgress,
                 onUpdate = onInstallUpdate,
                 onDismiss = { if (!available.required) onPostponeUpdate(available.version) },
+                offerIa = iaOffer.offerWithUpdate,
+                onUpdateWithIa = {
+                    iaOffer.updateWithLight()
+                    onInstallUpdate()
+                },
             )
         }
+        IaOfferDialog(iaOffer)
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
         val context = LocalContext.current
@@ -617,6 +625,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenFolders = navController::navigateToFoldersSettings,
             onOpenPrivacy = navController::navigateToPrivacy,
             onOpenReport = navController::navigateToReport,
+            onOpenIa = navController::navigateToIaAlgorithm,
         )
         reportScreen(onBack = back)
     }

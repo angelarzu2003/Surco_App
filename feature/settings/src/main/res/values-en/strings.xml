@@ -306,4 +306,37 @@
     <string name="diagnostics_saved">Log saved to Downloads</string>
     <string name="diagnostics_failed">Couldn\'t save the log</string>
     <string name="diagnostics_empty">Nothing in the log yet</string>
+
+    <!-- Recommendation algorithm (ADR 0035) -->
+    <string name="ia_title">Recommendation algorithm</string>
+    <string name="ia_intro">Choose what builds your recommendations. Everything runs on your phone: your history never leaves it. While a model downloads, the current one keeps working.</string>
+    <string name="ia_current">Current</string>
+    <string name="ia_current_summary">The usual one. Downloads nothing.</string>
+    <string name="ia_light">Light AI</string>
+    <string name="ia_light_summary">~%1$s · learns from what millions of people listen to together</string>
+    <string name="ia_full">Full AI</string>
+    <string name="ia_full_summary">~%1$s · the same, knowing twice as many songs</string>
+    <string name="ia_more">More info</string>
+    <string name="ia_more_current">This is the algorithm Surco uses today.\n\nHow it works: it looks at how the songs you play sound (rhythm, energy, mood), which artists you play most, what you like and what you skip, and mixes that with what YouTube suggests after your songs.\n\nPros: downloads nothing and takes no extra space.\n\nLimit: it only knows what you listen to, so it struggles to find artists you have never heard.</string>
+    <string name="ia_more_light">An AI trained on what millions of people listen to one after another.\n\nHow it works: it reads your latest songs (and how much time passed between them) and works out which songs people who listen like that tend to enjoy. That is added to what the current algorithm already does: it improves it, it doesn\'t replace it.\n\nWhat gets better: recommendations follow your moment better, it finds artists like yours you didn\'t know, and it removes repeated versions of the same song. AI-made music is never recommended.\n\nIt runs on your phone, without internet. Your history never leaves it. It takes about 645 MB and knows about 2 million songs.</string>
+    <string name="ia_more_full">The same AI as the light one, with a map of twice as many songs (about 4 million).\n\nWhat gets better: it knows more lesser-known, niche and international songs, so it does better with unusual tastes.\n\nIt runs on your phone, without internet, and your history never leaves it. It takes about 1.3 GB: worth it if you have plenty of space.</string>
+    <string name="ia_whats_new">What the latest version brings</string>
+    <string name="ia_close">Close</string>
+    <string name="ia_not_installed">Not downloaded</string>
+    <string name="ia_download">Download</string>
+    <string name="ia_installed">Installed (version %1$d)</string>
+    <string name="ia_update_available">A new version is available (version %1$d). Updating is optional.</string>
+    <string name="ia_update">Update model</string>
+    <string name="ia_remove">Remove from phone</string>
+    <string name="ia_downloading">Downloading… %1$s of %2$s</string>
+    <string name="ia_waiting_wifi">Waiting for Wi-Fi to download…</string>
+    <string name="ia_waiting">Waiting for a connection to download…</string>
+    <string name="ia_retrying">Something failed while downloading; it will try again shortly, keeping what was already downloaded…</string>
+    <string name="ia_failed">Couldn\'t download. Tap to retry.</string>
+    <string name="ia_cancel">Cancel download</string>
+    <string name="ia_wifi_only">Download over Wi-Fi only</string>
+    <string name="ia_wifi_only_summary">Models are hundreds of MB: they would use up mobile data fast</string>
+    <string name="pending_update_title">Update pending</string>
+    <string name="pending_update_ia">%1$s: a new model version is available (version %2$d)</string>
+    <string name="pending_update_ia_open">See model improvements</string>
 </resources>

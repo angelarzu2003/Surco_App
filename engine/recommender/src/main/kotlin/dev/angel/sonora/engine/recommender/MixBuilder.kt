@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
+import dev.angel.sonora.engine.recommender.ia.IaScores
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -31,6 +32,8 @@ internal class MixBuilder(
     private val weights: RankWeights,
     private val config: RecommenderConfig,
     private val externalOnly: Boolean = false,
+    /** Puntajes de la IA de esta tanda; null = el algoritmo de siempre (ADR 0035). */
+    private val ia: IaScores? = null,
 ) {
 
     private val space = model.space
@@ -70,8 +73,9 @@ internal class MixBuilder(
         return if (model.nowMs - last < config.recentPenaltyWindow.inWholeMilliseconds) config.recentPenalty else 0f
     }
 
-    private fun combine(simLong: Float, simSession: Float, popularity: Float, novelty: Float, penalty: Float) =
-        weights.longTerm * simLong + weights.session * simSession + weights.popularity * popularity + weights.novelty * novelty - penalty
+    private fun combine(id: TrackId, simLong: Float, simSession: Float, popularity: Float, novelty: Float, penalty: Float) =
+        weights.longTerm * simLong + weights.session * simSession + weights.popularity * popularity + weights.novelty * novelty +
+            (ia?.let { weights.ia * it.of(id) } ?: 0f) - penalty
 
     /** Se recomendó hace poco y no la tocaste: que le toque a otra (así Inicio no repite lo mismo). */
     private fun fatigue(id: TrackId): Float {
@@ -88,7 +92,7 @@ internal class MixBuilder(
         val metadata = model.metadataSimilarity(track)
         val simLong = if (position != null && long != null) long.first[position] else metadata
         val simSession = position?.let { sessionScores?.get(it) } ?: simLong
-        val score = combine(simLong, simSession, popularity(track.id), novelty(track.id), penalty(track.id))
+        val score = combine(track.id, simLong, simSession, popularity(track.id), novelty(track.id), penalty(track.id))
         Recommendation(track, localReason(track, position, simLong, simSession), score)
     }
 
@@ -121,7 +125,7 @@ internal class MixBuilder(
         val sounds = position?.let { p -> longTerm?.first?.get(p) } ?: 0f
         val sim = maxOf(model.metadataSimilarity(track), related, following, sounds).coerceAtLeast(0f)
         val session = maxOf(sim, sessionAffinity(track, reason), position?.let { sessionScores?.get(it) } ?: 0f)
-        val score = combine(sim, session, candidate.evidence, novelty(track.id), penalty(track.id) + fatigue(track.id))
+        val score = combine(track.id, sim, session, candidate.evidence, novelty(track.id), penalty(track.id) + fatigue(track.id))
         return Recommendation(track, reason, score)
     }
 
