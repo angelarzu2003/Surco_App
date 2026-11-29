@@ -85,8 +85,8 @@ import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.format.artistOrUnknown
-import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
+import dev.angel.sonora.core.ui.format.songDuration
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.player.R as PlayerR
 import sh.calvin.reorderable.ReorderableItem
@@ -469,7 +469,7 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = joinSubtitle(artistOrUnknown(item.artist), formatDuration(item.durationMs)),
+                text = joinSubtitle(artistOrUnknown(item.artist), songDuration(item.durationMs)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

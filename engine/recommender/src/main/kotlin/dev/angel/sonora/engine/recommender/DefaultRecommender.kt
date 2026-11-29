@@ -129,7 +129,9 @@ class DefaultRecommender @Inject internal constructor(
     private val upcoming = ArrayDeque<Pair<String, Mix>>()
 
     /** Lo que mostró Selecciones rápidas en las últimas vueltas: no vuelve enseguida. */
-    private val recentlyShown = ArrayDeque<Set<TrackId>>()
+    // Copia que se reemplaza entera (la escriben deslizar y la actualización, con refreshLock; la lee el armado de tandas
+    // en segundo plano): antes se modificaba mientras el otro hilo la recorría.
+    @Volatile private var recentlyShown: List<Set<TrackId>> = emptyList()
 
     private val upcomingLock = Mutex()
 
@@ -146,8 +148,12 @@ class DefaultRecommender @Inject internal constructor(
         scope.launch { refillUpcomingSafely() }
     }
 
-    private suspend fun showNextRound(): Boolean = refreshLock.withLock {
-        val current = home.value?.takeUnless { it.needsOnboarding || it.fromPhone } ?: return@withLock false
+    /**
+     * Sin esperar a refreshLock: la actualización automática lo tiene tomado mientras consulta internet (segundos) y
+     * deslizar en ese rato se quedaba esperando. Si esa actualización termina después, respeta esta tanda ([swipes]).
+     */
+    private suspend fun showNextRound(): Boolean {
+        val current = home.value?.takeUnless { it.needsOnboarding || it.fromPhone } ?: return false
         loadBlocked()
         val next = upcomingLock.withLock {
             var found: Pair<String, Mix>? = null
@@ -156,11 +162,21 @@ class DefaultRecommender @Inject internal constructor(
                 found = mix.musicOnly().takeIf { it.items.size >= MIN_ROUND }?.let { arm to it }
             }
             found
-        } ?: return@withLock false
+        } ?: return false
         rememberShown(current.forYou)
+        swipes++
         serve(next.first, listOf(next.second), environment.nowMs())
-        home.value = current.copy(forYou = next.second, provisional = false, upcoming = upcomingMixes())
-        true
+        home.value = (home.value ?: current).copy(forYou = next.second, provisional = false, upcoming = upcomingMixes())
+        return true
+    }
+
+    /** Cuántas veces salió una tanda ya armada (deslizando). */
+    @Volatile private var swipes = 0
+
+    /** Lo que deja una actualización: si mientras tanto se deslizó, la tanda que se está viendo se queda. */
+    private suspend fun settled(result: HomeRecommendations, swipesAtStart: Int): HomeRecommendations {
+        val forYou = if (swipes != swipesAtStart) home.value?.forYou ?: result.forYou else result.forYou
+        return result.copy(forYou = forYou, upcoming = upcomingMixes())
     }
 
     private suspend fun refillUpcomingSafely() {
@@ -230,14 +246,16 @@ class DefaultRecommender @Inject internal constructor(
 
     /** Guarda lo que se estaba viendo y devuelve todo lo de las últimas [SHOWN_ROUNDS] vueltas. */
     private fun rememberShown(showing: Mix?): Set<TrackId> {
-        showing?.let { recentlyShown.addLast(it.tracks.mapTo(HashSet()) { track -> track.id }) }
-        while (recentlyShown.size > SHOWN_ROUNDS) recentlyShown.removeFirst()
-        return recentlyShown.flatMapTo(HashSet()) { it }
+        val shown = showing?.tracks?.mapTo(HashSet()) { it.id }
+        val updated = (recentlyShown + listOfNotNull(shown)).takeLast(SHOWN_ROUNDS)
+        recentlyShown = updated
+        return updated.flatMapTo(HashSet()) { it }
     }
 
     override suspend fun refresh() = refreshLock.withLock {
         loadBlocked()
         val manual = manualNext.also { manualNext = false }
+        val swipesAtStart = swipes
         val showing = home.value?.forYou
         val now = environment.nowMs()
         loader.load(now, rebuildClusters = true).use { model ->
@@ -264,7 +282,7 @@ class DefaultRecommender @Inject internal constructor(
                 fresh.copy(forYou = nextForYou(model, manual, showing, previous, fresh.forYou))
             }.musicOnly()
             serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
-            home.value = result.copy(upcoming = upcomingMixes())
+            home.value = settled(result, swipesAtStart)
             if (newSources && !pool.isEmpty) settings.updateRecommendations { it.copy(mixSources = MIX_SOURCES) }
             lastRefreshMs = now
             playsSinceRefresh = 0
@@ -350,8 +368,9 @@ class DefaultRecommender @Inject internal constructor(
         taste.setSeeds(seeds)
         settings.updateRecommendations { it.copy(onboardingDone = true) }
         startOver = true
-        upcoming.clear()
+        upcomingLock.withLock { upcoming.clear() }
         lastPool = null
+        recentlyShown = emptyList()
         // Rehacer Inicio consulta varios catálogos en línea (segundos): va en segundo plano para que "Listo"
         // cierre la pantalla al instante en vez de quedarse cargando.
         scope.launch { refreshSafely() }
@@ -376,8 +395,9 @@ class DefaultRecommender @Inject internal constructor(
         settings.updateRecommendations { it.copy(onboardingDone = false) }
         topArtists.value = emptyList()
         startOver = true
-        upcoming.clear()
+        upcomingLock.withLock { upcoming.clear() }
         lastPool = null
+        recentlyShown = emptyList()
         refreshSafely()
     }
 

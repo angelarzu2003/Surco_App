@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.39-exp` (versionCode 239). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.40-exp` (versionCode 240). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -693,6 +693,23 @@ reconoce por palabras ("Agregar los vi**de**os nuevos…" ya no pasa por ID), se
 saltar a cualquier punto y se esconde sola (escondida no recibe toques). En Biblioteca (Canciones, Listas, Álbumes y
 Artistas, en lista o cuadros), dentro de una lista y en Me gusta / álbum / artista. En Canciones por título muestra la
 letra en una burbuja.
+
+### 2.0.40 (experimental): búsqueda de errores (28/11)
+
+Pedido del dueño: "busca errores o bugs". En el Vivo: sin cierres ni ANR en el registro de Android (estable y Exp); 6
+actualizaciones seguidas de Inicio, reproducir, siguiente/anterior (botón y tecla multimedia), letra y búsqueda bien.
+Una vez la tecla "siguiente" no cambió de canción y no se pudo repetir (posible: Android la mandó un momento a la
+estable, abierta en segundo plano). Arreglado:
+- **Hilos en las tandas de Inicio (2.0.38):** `recentlyShown` (ArrayDeque) se modificaba al deslizar mientras el armado
+  en segundo plano la recorría (`ConcurrentModificationException` tragada: menos tandas listas). Ahora es una lista que
+  se reemplaza entera (`@Volatile`); `upcoming.clear()` al olvidar datos o elegir gustos va con `upcomingLock`.
+- **Deslizar esperaba a la actualización automática:** `showNextRound` tomaba `refreshLock`, que la actualización
+  tiene mientras consulta internet (segundos). Ya no lo toma; si la actualización termina después, respeta la tanda
+  que se está viendo (`swipes`, `settled`).
+- **"0:00" en canciones sin duración conocida** (p. ej. "Andora - Dawn"): `songDuration` no pone nada en `TrackRow` ni
+  en la cola. El reproductor sigue mostrando 0:00 como tiempo.
+- Visto y no cambiado: un artista fijado a mano con nombre de canal ("artist:OllyMursVEVO") ya no coincide con el
+  nombre que muestra Acceso rápido desde la 2.0.35 ("Olly Murs"); raro, se deja anotado.
 
 ### 2.0.39 (experimental): las semillas que rotan son música (28/11)
 

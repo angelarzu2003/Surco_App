@@ -19,6 +19,9 @@ private const val SECONDS_PER_MINUTE = 60
 private const val SECONDS_PER_HOUR = 3600
 private const val HZ_PER_KHZ = 1000.0
 
+/** La duración de una canción para su subtítulo; sin duración conocida (0) no se pone nada en vez de "0:00". */
+fun songDuration(ms: Long): String? = if (ms > 0) formatDuration(ms) else null
+
 /** 225000 → "3:45"; 3725000 → "1:02:05". */
 fun formatDuration(ms: Long): String {
     val totalSeconds = (ms / MS_PER_SECOND).coerceAtLeast(0)
