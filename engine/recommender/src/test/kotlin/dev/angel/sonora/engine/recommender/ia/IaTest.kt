@@ -172,6 +172,8 @@ class IaEngineTest {
 
         override fun aiMade(row: Int): Boolean = row in ai
 
+        override fun song(row: Int): IaSong? = IaSong(row, "Artista $row", "Canción $row", "yt$row", row in ai)
+
         override val aiArtists: Set<String> = setOf("bot musical")
 
         override fun close() = Unit
@@ -235,6 +237,8 @@ class IaRankingTest {
 
         override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> =
             ai.filterTo(HashSet()) { id -> candidates.any { it.id == id } }
+
+        override suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = emptyList()
     }
 
     @Test
@@ -268,5 +272,76 @@ class IaRankingTest {
         )
         assertNotNull(ranking.scores(model, tracks))
         assertEquals(listOf(1L), ranking.filter(mix(*tracks.toTypedArray())).items.map { it.track.id.value })
+    }
+}
+
+/** Los nombres de los archivos del teléfono, limpios para encontrarlos en el mapa (casos reales del 29/11). */
+class IaNamesTest {
+    private fun keys(artist: String, title: String) = IaNames.variants(artist, title).map { (a, t) -> IaKeys.clave(a) to IaKeys.clave(t) }
+
+    @Test
+    fun `track numbers and web pages are removed`() {
+        assertTrue("camila" to "dejarte de amar" in keys("Camila", "05.  Dejarte De Amar (Www.FlowActivo.Com)"))
+        assertTrue("camila" to "besame" in keys("Camila", "03.  Besame "))
+        assertTrue("metallica" to "enter sandman" in keys("Metallica", "Track 01 - Enter Sandman [www.musica.mx]"))
+        assertTrue("soda stereo" to "persiana americana" in keys("Soda Stereo", "(07) Persiana Americana"))
+    }
+
+    @Test
+    fun `the artist written in the title counts`() {
+        assertTrue("soda stereo" to "de musica ligera" in keys("<unknown>", "Soda_Stereo_-_De_Musica_Ligera"))
+        assertTrue("mana" to "oye mi amor" in keys("Desconocido", "Maná - Oye Mi Amor (Video Oficial)"))
+        assertTrue("camila" to "todo cambio" in keys("Camila", "Camila - Todo Cambió"))
+    }
+
+    @Test
+    fun `youtube channel names lose vevo and topic`() {
+        assertTrue("soda stereo" to "de musica ligera" in keys("SodaStereoVEVO", "De Música Ligera (Official Video)"))
+        assertTrue("camila" to "mientes" in keys("Camila - Topic", "Mientes"))
+    }
+
+    @Test
+    fun `the original goes first and titles that are numbers stay`() {
+        assertEquals("Camila" to "Mientes", IaNames.variants("Camila", "Mientes").first())
+        assertEquals("1979", IaNames.cleanTitle("1979"))
+        assertEquals("22", IaNames.cleanTitle("22"))
+        assertEquals("", IaNames.cleanArtist("<unknown>"))
+        assertEquals(emptyList<Pair<String, String>>(), IaNames.variants("", ""))
+    }
+}
+
+/** "Descubre con IA": las vecinas en el mapa y qué se queda de ellas. */
+class IaDiscoveryTest {
+    private fun map(vararg rows: ByteArray): SongMap {
+        val dim = rows.first().size
+        val buffer = ByteBuffer.allocate(8 + 12 + rows.size * 4 + rows.size * dim).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put("SURCOIA1".toByteArray()).putInt(1).putInt(rows.size).putInt(dim)
+        repeat(rows.size) { buffer.putFloat(1f) }
+        rows.forEach { buffer.put(it) }
+        return SongMap(buffer)
+    }
+
+    @Test
+    fun `the nearest rows point the same way, whatever their size`() {
+        val songs = map(byteArrayOf(10, 0), byteArrayOf(0, 10), byteArrayOf(100, 5), byteArrayOf(-10, 0), byteArrayOf(7, 7))
+        assertEquals(listOf(2, 4), songs.nearest(floatArrayOf(1f, 0f), limit = 2, skip = setOf(0)))
+        assertEquals(listOf(0, 2, 4), songs.nearest(floatArrayOf(1f, 0f), limit = 3, skip = emptySet()))
+        assertEquals(emptyList<Int>(), songs.nearest(floatArrayOf(0f, 0f), limit = 3, skip = emptySet()))
+    }
+
+    @Test
+    fun `discoveries skip ai music, artists you already hear and more than two per artist`() {
+        val history = listOf(IaPlay(testTrack(1, artist = "Soda Stereo"), 0, 0))
+        val songs = listOf(
+            IaSong(1, "Soda Stereo", "Persiana Americana", "a", aiMade = false),
+            IaSong(2, "La Ley", "Mentira", "b", aiMade = false),
+            IaSong(3, "La Ley", "El Duelo", "c", aiMade = false),
+            IaSong(4, "La Ley feat. Ivette", "Cielo Market", "d", aiMade = false),
+            IaSong(5, "Bot Musical", "Lluvia", "e", aiMade = false),
+            IaSong(6, "Otro", "Generada", "f", aiMade = true),
+            IaSong(7, "Jaguares", "Te Lo Pido Por Favor", "g", aiMade = false),
+        )
+        val picked = IaDiscovery.pick(songs, history, aiArtists = setOf("bot musical"), limit = 10)
+        assertEquals(listOf(2, 3, 7), picked.map { it.row })
     }
 }

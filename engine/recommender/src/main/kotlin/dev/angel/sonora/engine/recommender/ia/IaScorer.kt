@@ -39,11 +39,16 @@ internal interface IaScorer {
     /** Las que son música hecha con IA (filtro duro: vale aunque no se use la IA para ordenar). */
     suspend fun aiMade(candidates: Collection<Track>): Set<TrackId>
 
+    /** "Descubre con IA": hasta [limit] canciones del mapa para ti, de artistas que no escuchas; vacío sin IA. */
+    suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong>
+
     companion object {
         val NONE: IaScorer = object : IaScorer {
             override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long): IaScores? = null
 
             override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> = emptySet()
+
+            override suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = emptyList()
         }
     }
 }
@@ -76,6 +81,8 @@ internal class LiteRtIaScorer @Inject constructor(
         val towers: IaTowers,
         val batch: Int,
     ) {
+        var coverageLogged = false
+
         fun close() {
             towers.close()
             index.close()
@@ -88,8 +95,9 @@ internal class LiteRtIaScorer @Inject constructor(
                 val model = open() ?: return@withLock null
                 // Primero se buscan las filas en canciones.db (quedan guardadas): el tiempo límite es solo el del cálculo.
                 try {
-                    history.forEach { model.index.row(it.track) }
+                    val known = history.distinctBy { it.track.id }.count { model.index.row(it.track) != null }
                     candidates.forEach { model.index.row(it) }
+                    logCoverage(model, known, history.distinctBy { it.track.id }.size)
                 } catch (e: SQLException) {
                     closeLater()
                     return@withLock skip("canciones.db: ${e.message}")
@@ -131,6 +139,30 @@ internal class LiteRtIaScorer @Inject constructor(
             }
         }
     }
+
+    override suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val model = open() ?: return@withLock emptyList()
+            val start = SystemClock.elapsedRealtime()
+            try {
+                val rows = model.engine.discover(history, nowMs, limit * DISCOVERY_POOL)
+                val songs = IaDiscovery.pick(rows.mapNotNull(model.index::song), history, aiArtistKeys(model.index), limit)
+                diagnostics.event(AREA, "descubre con IA: ${songs.size} en ${SystemClock.elapsedRealtime() - start} ms")
+                songs
+            } catch (e: IllegalArgumentException) {
+                skip("descubre con IA: ${e.message}") ?: emptyList()
+            } catch (e: IllegalStateException) {
+                skip("descubre con IA: ${e.message}") ?: emptyList()
+            } catch (e: SQLException) {
+                skip("descubre con IA: ${e.message}") ?: emptyList()
+            } finally {
+                closeLater()
+            }
+        }
+    }
+
+    /** Artistas de música hecha con IA: los del modelo y los de la lista publicada (como claves). */
+    private fun aiArtistKeys(index: SongIndex): Set<String> = index.aiArtists + models.aiArtists().mapTo(HashSet(), IaKeys::clave)
 
     /** El índice para el filtro de música hecha con IA: el del modelo abierto, o solo la base si no se usa la IA. */
     private fun indexForFilter(): SongIndex? {
@@ -252,6 +284,13 @@ internal class LiteRtIaScorer @Inject constructor(
         }
     }
 
+    /** Cuántas canciones de tu historial reconoce el mapa: una vez por apertura del modelo; solo números, nunca nombres. */
+    private fun logCoverage(model: Loaded, known: Int, total: Int) {
+        if (model.coverageLogged || total == 0) return
+        model.coverageLogged = true
+        diagnostics.event(AREA, "historial reconocido: $known de $total canciones (${known * PERCENT / total} %)")
+    }
+
     /** Se cierra todo a los [IDLE_MS] sin usar: así la memoria vuelve al teléfono. */
     private fun closeLater() {
         closing?.cancel()
@@ -312,6 +351,10 @@ internal class LiteRtIaScorer @Inject constructor(
         const val TEST = "prueba.json"
         const val KEY_TESTED = "probado:"
         const val MB = 1024L * 1024L
+        const val PERCENT = 100
+
+        /** Vecinas que se buscan en el mapa por cada canción que se propone (se descartan las repetidas o de IA). */
+        const val DISCOVERY_POOL = 8
         val REQUIRED = listOf(MANIFEST, USER, SONG, MAP, DB)
 
         /** Por cada lote de candidatas: más que esto y esa vez se usa el algoritmo de siempre (meta: 500 en menos de 50 ms). */

@@ -171,6 +171,7 @@ internal object ReasonCodec {
         is RecommendationReason.Discovery -> "discovery:${reason.genre.orEmpty()}"
         is RecommendationReason.Seed -> "seed:${reason.value}"
         RecommendationReason.Popular -> "popular"
+        RecommendationReason.AiDiscovery -> "ai"
     }
 
     fun decode(text: String): RecommendationReason {
@@ -185,6 +186,7 @@ internal object ReasonCodec {
             "related" -> RecommendationReason.RelatedArtist(value.substringBefore(SEPARATOR), value.substringAfter(SEPARATOR, ""))
             "discovery" -> RecommendationReason.Discovery(value.ifBlank { null })
             "seed" -> RecommendationReason.Seed(value)
+            "ai" -> RecommendationReason.AiDiscovery
             else -> RecommendationReason.Popular
         }
     }

@@ -280,6 +280,13 @@ private fun HomeContent(
                 TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
             }
         }
+        // Solo con la IA de recomendaciones: artistas que no escuchas, cerca de tus gustos en su mapa (ADR 0035).
+        recs.aiDiscoveries?.let { mix ->
+            item(key = "ai_discoveries") {
+                SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
+                TrackCarousel(mix.tracks) { index -> actions.playRecommended(mix.tracks, index) }
+            }
+        }
         if (state.playlists.isNotEmpty()) {
             item(key = "playlists") {
                 SectionHeader(stringResource(HomeR.string.home_your_playlists))

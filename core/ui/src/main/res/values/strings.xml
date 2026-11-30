@@ -127,6 +127,8 @@
     <string name="home_mix_number">Mi mix %d</string>
     <string name="home_similar_to">Similar a %s</string>
     <string name="home_discoveries">Descubrimientos</string>
+    <string name="home_ai_discoveries">Descubre con IA</string>
+    <string name="reason_ai_discovery">La IA la encontró cerca de tus gustos</string>
     <string name="mood_energy">Energía</string>
     <string name="mood_chill">Relax</string>
     <string name="mood_focus">Concentración</string>

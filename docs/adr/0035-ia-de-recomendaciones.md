@@ -83,6 +83,24 @@ pesa ~1.29 GB y conoce 4 millones (más canciones de nicho).
   una vez por versión, en segundo plano), si las formas no son las del manifiesto, si hay un error, o si tarda más de
   50 ms por cada 500 candidatas. Cada motivo se anota en el registro de diagnóstico (área "ia").
 
+### Reconocer tus canciones y "Descubre con IA" (2.0.54–2.0.55)
+
+- Antes de buscar una canción en el mapa se prueban también formas limpias del nombre (`IaNames`):
+  - sin número de pista ni páginas web ("05. Dejarte De Amar (Www.FlowActivo.Com)");
+  - "Artista - Canción" escrito en el título;
+  - canales "VEVO"/"- Topic" y nombres pegados ("SodaStereo");
+  - artistas "Desconocido".
+
+  El registro anota cuántas canciones del historial reconoce (solo el número).
+- "Descubre con IA" (sección de Inicio, `MixKind.AI_DISCOVERIES`):
+  1. Se promedian las direcciones de tus últimas 15 canciones que están en el mapa.
+  2. Se buscan las filas más parecidas (coseno) en todo `mapa.bin`.
+  3. Se ordenan con la torre del usuario y se quitan lo hecho con IA y tus artistas conocidos, con 2 por artista como
+     máximo.
+
+  Solo se proponen las que traen su video de YouTube en `canciones.db`, así que suenan sin buscarlas. Se calcula en
+  segundo plano mientras responden los catálogos.
+
 ### Comprobación interna
 
 Al abrir cada versión por primera vez se repiten los casos de `prueba.json`. El registro de diagnóstico anota el top

@@ -6,10 +6,12 @@ import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.PlayEndReason
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TasteSeed
@@ -32,6 +34,7 @@ import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
 import dev.angel.sonora.engine.recommender.ia.IaScorer
+import dev.angel.sonora.engine.recommender.ia.IaSong
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -282,6 +285,8 @@ class DefaultRecommender @Inject internal constructor(
                     home.value = HomeRecommendations(forYou = last, needsOnboarding = needsOnboarding, provisional = true)
                 }
             }
+            // "Descubre con IA" se busca en el mapa mientras responden los catálogos (sin IA no hace nada).
+            val aiFound = scope.async { iaRanking.discoveries(model, AI_DISCOVERIES) }
             val pool = remotePool(model, rotateSeeds = manual).also(::keepPool)
             val scores = iaScores(model, pool)
             if (newSources) startOver = true
@@ -292,8 +297,9 @@ class DefaultRecommender @Inject internal constructor(
             } else {
                 val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true, ia = scores), pool, needsOnboarding)
                 fresh.copy(forYou = nextForYou(model, manual, showing, previous, fresh.forYou))
-            }.musicOnly()
-            serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
+            }.copy(aiDiscoveries = aiMix(model, aiFound.await())).musicOnly()
+            val shown = listOfNotNull(result.forYou, result.similarTo, result.discoveries, result.aiDiscoveries) + result.clusterMixes
+            serve(arm, shown, now)
             home.value = settled(result, swipesAtStart)
             if (newSources && !pool.isEmpty) settings.updateRecommendations { it.copy(mixSources = MIX_SOURCES) }
             lastRefreshMs = now
@@ -439,7 +445,28 @@ class DefaultRecommender @Inject internal constructor(
         clusterMixes = clusterMixes.map { it.musicOnly() }.filter { it.items.isNotEmpty() },
         similarTo = similarTo?.musicOnly()?.takeIf { it.items.isNotEmpty() },
         discoveries = discoveries?.musicOnly()?.takeIf { it.items.isNotEmpty() },
+        aiDiscoveries = aiDiscoveries?.musicOnly()?.takeIf { it.items.size >= MIN_ROUND },
     )
+
+    /**
+     * "Descubre con IA" con lo que la IA encontró: las que tienen su video de YouTube en el mapa suenan directo (sin
+     * buscarlas); nada de lo que ya tienes, rechazaste o escuchaste.
+     */
+    private suspend fun aiMix(model: TasteModel, songs: List<IaSong>): Mix? {
+        val remote = songs.mapNotNull { song ->
+            song.youtubeId?.let { id ->
+                val artwork = "$YOUTUBE_THUMBNAILS/$id/hqdefault.jpg"
+                RemoteTrack(TrackSource.YOUTUBE, id, song.title, song.artist, durationMs = 0, artworkUrl = artwork)
+            }
+        }.filter { track ->
+            Recommendable.allows(track.title, 0, config, track.artist) && !model.phone.contains(track.title, track.artist) &&
+                !model.rejects(track.title, track.artist)
+        }
+        if (remote.size < MIN_ROUND) return null
+        val tracks = guarded { catalog.save(remote) }.filter { it.id !in model.disliked && model.lastPlayed[it.id] == null }
+        val items = tracks.map { Recommendation(it, RecommendationReason.AiDiscovery, 1f) }
+        return Mix(AI_MIX_ID, MixKind.AI_DISCOVERIES, "", items).takeIf { items.size >= MIN_ROUND }
+    }
 
     private suspend fun serve(arm: String, mixes: List<Mix>, nowMs: Long) {
         val served = mixes.flatMap { it.items }.distinctBy { it.track.id }.map { ServedRecommendation(it.track.id, arm, it.reason, nowMs) }
@@ -730,6 +757,11 @@ class DefaultRecommender @Inject internal constructor(
 
         /** Una tanda con menos canciones que esto (una columna de Selecciones rápidas) no vale: se piden más candidatas. */
         const val MIN_ROUND = 4
+
+        /** Canciones de "Descubre con IA". */
+        const val AI_DISCOVERIES = 20
+        const val AI_MIX_ID = "ai_discoveries"
+        const val YOUTUBE_THUMBNAILS = "https://i.ytimg.com/vi"
 
         /** Cuántas veces se piden candidatas nuevas a internet para completar las tandas. */
         const val MAX_POOL_FETCHES = 2

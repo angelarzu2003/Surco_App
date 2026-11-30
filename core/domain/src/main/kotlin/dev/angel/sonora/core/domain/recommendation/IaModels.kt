@@ -39,16 +39,25 @@ sealed interface IaDownload {
     data class Failed(val variant: IaVariant) : IaDownload
 }
 
+/**
+ * Un modelo en el teléfono: su versión, cuánto ocupa y en qué carpeta ([folder], como "Surco/ia"; null = la carpeta
+ * propia de la app, que Android sí cuenta en el peso de la app).
+ */
+data class IaInstalled(val version: Int, val bytes: Long, val folder: String?)
+
 data class IaModelsState(
     val algorithm: RecommendationAlgorithm = RecommendationAlgorithm.CURRENT,
-    /** Versión instalada de cada modelo (si está). */
-    val installed: Map<IaVariant, Int> = emptyMap(),
+    /** Los modelos que están en el teléfono. */
+    val installedInfo: Map<IaVariant, IaInstalled> = emptyMap(),
     /** Lo publicado más nuevo de cada modelo (vacío hasta consultar, o sin red). */
     val available: Map<IaVariant, IaRelease> = emptyMap(),
     val download: IaDownload = IaDownload.Idle,
     /** Bajar solo con Wi-Fi (de fábrica sí: pesan cientos de MB). */
     val wifiOnly: Boolean = true,
 ) {
+    /** Versión instalada de cada modelo (si está). */
+    val installed: Map<IaVariant, Int> get() = installedInfo.mapValues { it.value.version }
+
     /** Hay una versión nueva de un modelo que ya tienes (actualizarlo es opcional). */
     val updates: List<IaRelease>
         get() = available.values.filter { release -> installed[release.variant]?.let { release.version > it } == true }

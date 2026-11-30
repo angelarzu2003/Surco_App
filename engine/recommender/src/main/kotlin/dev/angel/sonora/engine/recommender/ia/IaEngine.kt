@@ -71,6 +71,28 @@ internal class IaEngine(
         return IaKeys.timeStep(max(nowMs - play.startedAtMs, play.durationMs) / MS_PER_SECOND)
     }
 
+    /**
+     * "Descubre con IA": las filas del mapa más cercanas a tus últimas canciones (el promedio de sus direcciones), sin
+     * las que ya escuchaste, ordenadas por lo que la torre del usuario calcula para ti. Vacío si nada de tu historial
+     * está en el mapa.
+     */
+    fun discover(history: List<IaPlay>, nowMs: Long, pool: Int): List<Int> {
+        val found = history.mapNotNull { play -> index.row(play.track)?.let { play to it } }
+        if (found.isEmpty()) return emptyList()
+        val seeds = found.map { it.second }.distinct().takeLast(DISCOVERY_SEEDS)
+        val query = FloatArray(manifest.inputDim)
+        val vector = FloatArray(manifest.inputDim)
+        seeds.forEach { row ->
+            map.vector(row, vector)
+            val norm = kotlin.math.sqrt(vector.fold(0f) { sum, v -> sum + v * v }).takeIf { it > 0f } ?: return@forEach
+            for (j in vector.indices) query[j] += vector[j] / norm
+        }
+        val near = map.nearest(query, pool, found.mapTo(HashSet()) { it.second })
+        val user = user(history, nowMs) ?: return near
+        val scores = scoreRows(user, near)
+        return near.indices.sortedByDescending { scores[it] }.map { near[it] }
+    }
+
     /** Puntaje (producto punto con [user]) de cada candidata que está en el mapa. */
     fun score(user: FloatArray, candidates: Collection<Track>): IaScores {
         val inMap = candidates.mapNotNull { track -> index.row(track)?.let { track.id to it } }.distinctBy { it.first }
@@ -87,5 +109,8 @@ internal class IaEngine(
 
     private companion object {
         const val MS_PER_SECOND = 1_000.0
+
+        /** Tus últimas canciones (distintas) que marcan hacia dónde buscar. */
+        const val DISCOVERY_SEEDS = 15
     }
 }

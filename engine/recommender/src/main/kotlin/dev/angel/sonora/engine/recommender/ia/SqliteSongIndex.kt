@@ -22,11 +22,18 @@ internal class SqliteSongIndex(file: File) : SongIndex {
     override fun row(track: Track): Int? {
         val key = track.id.value.toString() + "|" + track.uri
         if (key in rows) return rows[key]
+        // Por YouTube; si no, por nombre: el original y luego limpio (número de pista, páginas web, "Artista - Canción").
         val found = track.youtubeId()?.let { one(BY_YOUTUBE, it) }
-            ?: one(BY_NAME, IaKeys.clave(track.artist), IaKeys.clave(track.title))
-            ?: one(BY_BASE, IaKeys.mainArtist(track.artist), IaKeys.baseTitle(track.title))
+            ?: IaNames.variants(track.artist, track.title).firstNotNullOfOrNull { (artist, title) ->
+                one(BY_NAME, IaKeys.clave(artist), IaKeys.clave(title)) ?: one(BY_BASE, IaKeys.mainArtist(artist), IaKeys.baseTitle(title))
+            }
         rows[key] = found
         return found
+    }
+
+    override fun song(row: Int): IaSong? = db.rawQuery(BY_ROW, arrayOf(row.toString())).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        IaSong(row, cursor.getString(0), cursor.getString(1), cursor.getString(2)?.takeIf { it.isNotBlank() }, cursor.getInt(SONG_AI) == 1)
     }
 
     override fun aiMade(row: Int): Boolean =
@@ -40,6 +47,8 @@ internal class SqliteSongIndex(file: File) : SongIndex {
     override fun close() = db.close()
 
     private companion object {
+        const val BY_ROW = "SELECT artista, titulo, youtube_id, es_ia FROM cancion WHERE fila = ?"
+        const val SONG_AI = 3
         const val BY_YOUTUBE = "SELECT fila FROM cancion WHERE youtube_id = ? ORDER BY escuchas DESC LIMIT 1"
         const val BY_NAME = "SELECT fila FROM cancion WHERE clave_artista = ? AND clave_titulo = ? ORDER BY escuchas DESC LIMIT 1"
         const val BY_BASE =

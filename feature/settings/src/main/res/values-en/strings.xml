@@ -324,7 +324,9 @@
     <string name="ia_close">Close</string>
     <string name="ia_not_installed">Not downloaded</string>
     <string name="ia_download">Download</string>
-    <string name="ia_installed">Installed (version %1$d)</string>
+    <string name="ia_installed_detail">Installed v%1$d · %2$s in %3$s</string>
+    <string name="ia_app_folder">the app folder</string>
+    <string name="ia_low_memory">Your phone has %1$s of memory: we recommend the light AI. The full one works, but Android may close the app more often.</string>
     <string name="ia_update_available">A new version is available (version %1$d). Updating is optional.</string>
     <string name="ia_update">Update model</string>
     <string name="ia_remove_size">Remove from phone (%1$s)</string>

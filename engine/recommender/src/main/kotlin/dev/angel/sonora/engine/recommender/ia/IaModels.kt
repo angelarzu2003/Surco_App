@@ -31,7 +31,13 @@ internal interface SongIndex : Closeable {
 
     /** Claves de artistas de música con IA que se bloquean por nombre (`artista_ia`). */
     val aiArtists: Set<String>
+
+    /** Lo que se sabe de la fila [row] (para proponerla en "Descubre con IA"); null si no existe. */
+    fun song(row: Int): IaSong?
 }
+
+/** Una canción del mapa: su nombre, su video de YouTube (si se conoce) y si es música hecha con IA. */
+internal data class IaSong(val row: Int, val artist: String, val title: String, val youtubeId: String?, val aiMade: Boolean)
 
 /**
  * Filtro duro de música hecha con IA (pedido del dueño, como "No me gusta": nada lo salta). Vale para cualquier

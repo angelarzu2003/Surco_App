@@ -30,6 +30,8 @@ fun reasonText(reason: RecommendationReason): String = when (reason) {
     is RecommendationReason.Seed -> stringResource(R.string.reason_seed, genreName(reason.value))
 
     RecommendationReason.Popular -> stringResource(R.string.reason_popular)
+
+    RecommendationReason.AiDiscovery -> stringResource(R.string.reason_ai_discovery)
 }
 
 /** Los géneros de Explorar se guardan por nombre ("LOFI"); los libres de las etiquetas, tal cual. */
@@ -65,4 +67,6 @@ fun mixTitle(mix: Mix, index: Int = 0): String = when (mix.kind) {
     MixKind.SUPERMIX -> stringResource(R.string.home_supermix)
 
     MixKind.REPLAY -> stringResource(R.string.home_replay)
+
+    MixKind.AI_DISCOVERIES -> stringResource(R.string.home_ai_discoveries)
 }

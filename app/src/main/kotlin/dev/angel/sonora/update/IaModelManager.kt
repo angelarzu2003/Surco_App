@@ -14,6 +14,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.domain.recommendation.IaDownload
+import dev.angel.sonora.core.domain.recommendation.IaInstalled
 import dev.angel.sonora.core.domain.recommendation.IaModels
 import dev.angel.sonora.core.domain.recommendation.IaModelsState
 import dev.angel.sonora.core.domain.recommendation.IaVariant
@@ -56,7 +57,7 @@ class IaModelManager @Inject constructor(
     private val work by lazy { WorkManager.getInstance(context) }
 
     private val _state = MutableStateFlow(
-        IaModelsState(algorithm = savedAlgorithm(), installed = scanInstalled(), wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, true)),
+        IaModelsState(algorithm = savedAlgorithm(), installedInfo = scanInstalled(), wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, true)),
     )
     override val state: StateFlow<IaModelsState> = _state.asStateFlow()
 
@@ -178,7 +179,7 @@ class IaModelManager @Inject constructor(
         roots().forEach { File(it, variant.key).deleteRecursively() }
         partialDir(variant).deleteRecursively()
         if (state.value.algorithm == variant.algorithm) choose(RecommendationAlgorithm.CURRENT)
-        _state.update { it.copy(installed = scanInstalled()) }
+        _state.update { it.copy(installedInfo = scanInstalled()) }
         diagnostics.event(AREA, "modelo ${variant.key} borrado")
     }
 
@@ -198,7 +199,7 @@ class IaModelManager @Inject constructor(
     /** El worker terminó de bajar y comprobar [variant]. */
     internal fun onInstalled(variant: IaVariant, version: Int) {
         diagnostics.event(AREA, "modelo ${variant.key} v$version instalado")
-        _state.update { it.copy(installed = scanInstalled()) }
+        _state.update { it.copy(installedInfo = scanInstalled()) }
     }
 
     /** Se eligió "Descargar con modelo ligero" al actualizar: al abrir la versión nueva se elige la IA ligera. */
@@ -241,7 +242,7 @@ class IaModelManager @Inject constructor(
             else -> IaDownload.Idle
         }
         val finished = info?.state == WorkInfo.State.SUCCEEDED
-        _state.update { it.copy(download = download, installed = if (finished) scanInstalled() else it.installed) }
+        _state.update { it.copy(download = download, installedInfo = if (finished) scanInstalled() else it.installedInfo) }
     }
 
     /** Dónde puede estar cada modelo: primero la carpeta Surco (también si se copió a mano), luego la de la app. */
@@ -253,10 +254,16 @@ class IaModelManager @Inject constructor(
     private fun installedDir(variant: IaVariant): File? =
         roots().map { File(it, variant.key) }.firstOrNull { dir -> IaReleases.REQUIRED.all { File(dir, it).isFile } }
 
-    /** Versión instalada de cada modelo (la del Release, en `release.txt`; 0 si se copió a mano). */
-    private fun scanInstalled(): Map<IaVariant, Int> = IaVariant.entries.mapNotNull { variant ->
+    /**
+     * Cada modelo instalado: versión (la del Release, en `release.txt`; 0 si se copió a mano), cuánto ocupa y si está en
+     * la carpeta Surco (que Android no suma al peso de la app) o en la de la app.
+     */
+    private fun scanInstalled(): Map<IaVariant, IaInstalled> = IaVariant.entries.mapNotNull { variant ->
         installedDir(variant)?.let { dir ->
-            variant to (File(dir, RELEASE_FILE).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 0)
+            val version = File(dir, RELEASE_FILE).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 0
+            val inSurco = userData.rootDir?.let { dir.canonicalPath.startsWith(it.canonicalPath) } == true
+            val folder = if (inSurco) "${userData.folderName}/$IA_DIR" else null
+            variant to IaInstalled(version, dir.listFiles().orEmpty().sumOf { it.length() }, folder)
         }
     }.toMap()
 

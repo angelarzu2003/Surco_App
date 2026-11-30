@@ -326,7 +326,9 @@
     <string name="ia_close">Cerrar</string>
     <string name="ia_not_installed">Sin bajar</string>
     <string name="ia_download">Bajar</string>
-    <string name="ia_installed">Instalado (versión %1$d)</string>
+    <string name="ia_installed_detail">Instalado v%1$d · %2$s en %3$s</string>
+    <string name="ia_app_folder">la carpeta de la app</string>
+    <string name="ia_low_memory">Tu teléfono tiene %1$s de memoria: te recomendamos la IA ligera. La completa funciona, pero Android podría cerrar la app más seguido.</string>
     <string name="ia_update_available">Hay una versión nueva (versión %1$d). Actualizarla es opcional.</string>
     <string name="ia_update">Actualizar modelo</string>
     <string name="ia_remove_size">Borrar del teléfono (%1$s)</string>

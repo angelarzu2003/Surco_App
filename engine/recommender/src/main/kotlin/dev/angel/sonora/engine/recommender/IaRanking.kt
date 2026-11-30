@@ -7,6 +7,7 @@ import dev.angel.sonora.engine.recommender.ia.IaKeys
 import dev.angel.sonora.engine.recommender.ia.IaPlay
 import dev.angel.sonora.engine.recommender.ia.IaScorer
 import dev.angel.sonora.engine.recommender.ia.IaScores
+import dev.angel.sonora.engine.recommender.ia.IaSong
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -28,10 +29,15 @@ internal class IaRanking(private val scorer: IaScorer) {
     suspend fun scores(model: TasteModel, candidates: Collection<Track>, extra: Track? = null): IaScores? {
         if (candidates.isEmpty()) return null
         aiMade += scorer.aiMade(candidates)
-        val history = model.history.mapNotNull { event ->
-            model.tracks[event.trackId]?.let { IaPlay(it, event.startedAtMs, event.durationMs) }
-        } + listOfNotNull(extra?.let { IaPlay(it, model.nowMs, it.durationMs) })
+        val history = history(model) + listOfNotNull(extra?.let { IaPlay(it, model.nowMs, it.durationMs) })
         return scorer.score(history, candidates, model.nowMs).also { active = it != null }
+    }
+
+    /** "Descubre con IA": hasta [limit] canciones del mapa cerca de tus gustos, de artistas que no escuchas. */
+    suspend fun discoveries(model: TasteModel, limit: Int): List<IaSong> = scorer.discover(history(model), model.nowMs, limit)
+
+    private fun history(model: TasteModel): List<IaPlay> = model.history.mapNotNull { event ->
+        model.tracks[event.trackId]?.let { IaPlay(it, event.startedAtMs, event.durationMs) }
     }
 
     /** Sin las hechas con IA y, si la IA ordenó, sin dos versiones de la misma canción (artista principal + título). */

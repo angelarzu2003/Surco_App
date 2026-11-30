@@ -42,7 +42,48 @@ internal class SongMap(private val buffer: ByteBuffer) {
         for (j in 0 until dim) into[offset + j] = buffer.get(start + j) * scale
     }
 
+    /**
+     * Las [limit] filas cuyo vector apunta más hacia [query] (coseno; la escala de cada fila no cambia la dirección), sin
+     * las de [skip]. Recorre todo el mapa por bloques: unos cientos de MB leídos de corrido, en segundo plano.
+     */
+    fun nearest(query: FloatArray, limit: Int, skip: Set<Int>): List<Int> {
+        val queryNorm = kotlin.math.sqrt(query.fold(0f) { sum, v -> sum + v * v })
+        if (queryNorm == 0f || rows == 0) return emptyList()
+        val best = java.util.PriorityQueue<Pair<Int, Float>>(limit + 1, compareBy { it.second })
+        val block = ByteArray(dim * BLOCK_ROWS)
+        val reader = buffer.duplicate()
+        var row = 0
+        while (row < rows) {
+            val count = minOf(BLOCK_ROWS, rows - row)
+            reader.position(dataAt + row * dim)
+            reader.get(block, 0, count * dim)
+            for (i in 0 until count) {
+                if (row + i in skip) continue
+                val similarity = cosine(query, queryNorm, block, i * dim)
+                if (best.size < limit || similarity > (best.peek()?.second ?: Float.NEGATIVE_INFINITY)) {
+                    best.add(row + i to similarity)
+                    if (best.size > limit) best.poll()
+                }
+            }
+            row += count
+        }
+        return best.sortedByDescending { it.second }.map { it.first }
+    }
+
+    private fun cosine(query: FloatArray, queryNorm: Float, block: ByteArray, offset: Int): Float {
+        var dot = 0f
+        var norm = 0f
+        for (j in 0 until dim) {
+            val v = block[offset + j].toFloat()
+            dot += query[j] * v
+            norm += v * v
+        }
+        return if (norm == 0f) 0f else dot / (queryNorm * kotlin.math.sqrt(norm))
+    }
+
     companion object {
+        /** Filas que se leen de una vez al buscar las más parecidas. */
+        private const val BLOCK_ROWS = 4_096
         private val MAGIC = "SURCOIA1".toByteArray(Charsets.US_ASCII)
         private const val FORMAT = 1
         private const val INT_BYTES = 4

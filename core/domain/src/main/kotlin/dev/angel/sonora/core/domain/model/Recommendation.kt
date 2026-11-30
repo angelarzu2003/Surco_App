@@ -107,6 +107,9 @@ sealed interface RecommendationReason {
     data class Seed(val value: String) : RecommendationReason
 
     data object Popular : RecommendationReason
+
+    /** La IA la encontró en su mapa, cerca de lo que escuchas (ADR 0035). */
+    data object AiDiscovery : RecommendationReason
 }
 
 data class Recommendation(val track: Track, val reason: RecommendationReason, val score: Float)
@@ -116,7 +119,8 @@ data class Mix(val id: String, val kind: MixKind, val label: String, val items: 
     val tracks: List<Track> get() = items.map { it.track }
 }
 
-enum class MixKind { FOR_YOU, CLUSTER, SIMILAR_TO, DISCOVERIES, RADIO, MOOD, SUPERMIX, REPLAY }
+/** [AI_DISCOVERIES]: "Descubre con IA" (ADR 0035). */
+enum class MixKind { FOR_YOU, CLUSTER, SIMILAR_TO, DISCOVERIES, RADIO, MOOD, SUPERMIX, REPLAY, AI_DISCOVERIES }
 
 /** Estados de ánimo de Inicio: rangos de energía y tempo (la tabla misma es la configuración). */
 @Suppress("MagicNumber")
@@ -137,6 +141,8 @@ data class HomeRecommendations(
     val clusterMixes: List<Mix> = emptyList(),
     val similarTo: Mix? = null,
     val discoveries: Mix? = null,
+    /** "Descubre con IA": canciones de artistas que no escuchas, cerca de tus gustos en el mapa de la IA. */
+    val aiDiscoveries: Mix? = null,
     val needsOnboarding: Boolean = false,
     /** Las últimas que se recomendaron, mientras responden los catálogos; Inicio las reemplaza al llegar las nuevas. */
     val provisional: Boolean = false,
