@@ -1,5 +1,6 @@
 package dev.angel.sonora.feature.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -34,6 +38,8 @@ import dev.angel.sonora.feature.settings.R as SettingsR
 
 /** Cuánto ocupa como mucho la lista de propuestas: el botón de aplicar sigue a la vista. */
 private val LIST_MAX_HEIGHT = 420.dp
+private const val PERCENT = 100
+private val LINE_BREAK = System.lineSeparator()
 
 /**
  * "Limpiar nombres de canciones": mientras busca en internet va mostrando lo que encuentra (antes → después); se
@@ -57,9 +63,36 @@ fun NameCleanupSheet(onDismiss: () -> Unit, viewModel: NameCleanupViewModel = hi
                 modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
             )
             Status(state)
+            var showMissing by rememberSaveable { mutableStateOf(false) }
             LazyColumn(Modifier.heightIn(max = LIST_MAX_HEIGHT)) {
                 items(state.proposals, key = { it.track.id.value }) { proposal ->
                     ProposalRow(proposal) { viewModel.toggle(proposal.track.id) }
+                }
+                // Las que no se pudieron identificar: para corregirlas a mano con "Editar datos".
+                if (!state.searching && state.notFound.isNotEmpty()) {
+                    item(key = "missing") {
+                        Text(
+                            stringResource(
+                                if (showMissing) SettingsR.string.names_missing_hide else SettingsR.string.names_missing,
+                                state.notFound.size,
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth().clickable { showMissing = !showMissing }
+                                .padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
+                        )
+                    }
+                    if (showMissing) {
+                        items(state.notFound, key = { "m" + it.id.value }) { track ->
+                            Text(
+                                "${track.title} · ${artistOrUnknown(track.artist)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
             val chosen = state.proposals.count { it.selected }
@@ -78,9 +111,13 @@ private fun Status(state: NameCleanupState) {
     val text = when {
         state.applied != null -> stringResource(SettingsR.string.names_done, state.applied)
         state.total == 0 && !state.searching -> stringResource(SettingsR.string.names_none)
-        state.searching -> stringResource(SettingsR.string.names_searching, state.checked, state.total, state.proposals.size)
-        state.proposals.isEmpty() -> stringResource(SettingsR.string.names_nothing_found, state.total)
-        else -> stringResource(SettingsR.string.names_found, state.proposals.size, state.total)
+        state.searching -> stringResource(SettingsR.string.names_searching, state.checked, state.total, state.identified)
+        else -> {
+            val percent = state.identified * PERCENT / state.total
+            val result = stringResource(SettingsR.string.names_result, state.identified, state.total, percent)
+            val fixable = if (state.proposals.isNotEmpty()) stringResource(SettingsR.string.names_found, state.proposals.size) else null
+            listOfNotNull(result, fixable).joinToString(LINE_BREAK)
+        }
     }
     Column(Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp)) {
         Text(text, style = MaterialTheme.typography.labelLarge)

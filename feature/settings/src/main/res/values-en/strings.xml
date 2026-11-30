@@ -346,9 +346,8 @@
     <string name="names_title">Clean up song names</string>
     <string name="names_summary">Looks up the right title and artist for songs with odd names</string>
     <string name="names_desc">For your phone songs with names like \"ed_sheeran_shape_on_you_(vmuzice.com)_1\": each one is looked up online and its real name is suggested. What you apply is saved in Surco (your files aren\'t touched) and the AI recognizes them better.</string>
-    <string name="names_searching">Searching… %1$d of %2$d · %3$d found</string>
-    <string name="names_found">Found %1$d of %2$d. Uncheck the ones that look wrong.</string>
-    <string name="names_nothing_found">Checked %1$d, but none matched confidently.</string>
+    <string name="names_searching">Searching… %1$d of %2$d · %3$d with their real name</string>
+    <string name="names_found">%1$d can be fixed: uncheck the ones that look wrong.</string>
     <string name="names_none">Your songs already have clean names.</string>
     <string name="names_apply">Apply (%1$d)</string>
     <string name="names_done">Done: %1$d songs fixed.</string>
@@ -363,4 +362,7 @@
     <string name="ia_req_no_space">Free up space before downloading it: it doesn\'t fit.</string>
     <string name="ia_req_try_light">Your phone doesn\'t meet everything: it may be slow or close. We recommend the light AI.</string>
     <string name="ia_req_try_current">Your phone doesn\'t meet everything: it may be slow. If you notice problems, go back to the Current algorithm.</string>
+    <string name="names_result">With their real name: %1$d of %2$d (%3$d %%)</string>
+    <string name="names_missing">Not found (%1$d) · show</string>
+    <string name="names_missing_hide">Not found (%1$d) · hide</string>
 </resources>

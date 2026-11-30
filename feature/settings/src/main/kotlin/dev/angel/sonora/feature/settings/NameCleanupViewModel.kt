@@ -8,6 +8,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.recommendation.SongIdentities
+import dev.angel.sonora.core.domain.recommendation.SongIdentity
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.TrackEditor
 import javax.inject.Inject
@@ -29,6 +30,9 @@ data class NameCleanupState(
     val total: Int = 0,
     val checked: Int = 0,
     val proposals: List<NameProposal> = emptyList(),
+    /** Con nombre real confirmado (cambie o no) y las que no se pudieron identificar. */
+    val identified: Int = 0,
+    val notFound: List<Track> = emptyList(),
     val searching: Boolean = true,
     val applied: Int? = null,
 )
@@ -54,20 +58,30 @@ class NameCleanupViewModel @Inject constructor(
     }
 
     private suspend fun search() {
-        val messy = library.observeTracks(TrackFilter.All).first()
-            .filter { !it.isRemote && SongNames.isMessy(it.artist, it.title) }
+        // Todas las del teléfono (las de nombre sucio primero): también se confirma el nombre de las que ya están bien.
+        val local = library.observeTracks(TrackFilter.All).first()
+            .filter { !it.isRemote }
+            .sortedByDescending { SongNames.isMessy(it.artist, it.title) }
             .take(MAX_TRACKS)
-        _state.value = NameCleanupState(total = messy.size, searching = messy.isNotEmpty())
-        messy.chunked(PARALLEL).forEach { group ->
-            val found = coroutineScope { group.map { track -> async { propose(track) } }.awaitAll() }.filterNotNull()
-            _state.update { it.copy(checked = it.checked + group.size, proposals = it.proposals + found) }
+        _state.value = NameCleanupState(total = local.size, searching = local.isNotEmpty())
+        local.chunked(PARALLEL).forEach { group ->
+            val results = coroutineScope { group.map { track -> async { track to identities.identify(track) } }.awaitAll() }
+            val proposals = results.mapNotNull { (track, found) -> found?.let { proposal(track, it) } }
+            val missing = results.filter { it.second == null }.map { it.first }
+            _state.update {
+                it.copy(
+                    checked = it.checked + group.size,
+                    identified = it.identified + (results.size - missing.size),
+                    proposals = it.proposals + proposals,
+                    notFound = it.notFound + missing,
+                )
+            }
         }
         _state.update { it.copy(searching = false) }
     }
 
-    /** El nombre real de la canción (buscado en internet y confirmado); null si no se encontró uno seguro. */
-    private suspend fun propose(track: Track): NameProposal? {
-        val found = identities.identify(track) ?: return null
+    /** Se propone solo si el nombre real es distinto del que tiene. */
+    private fun proposal(track: Track, found: SongIdentity): NameProposal? {
         val same = found.title.equals(track.title.trim(), ignoreCase = true) && found.artist.equals(track.artist.trim(), ignoreCase = true)
         return if (same) null else NameProposal(track, found.title, found.artist)
     }
@@ -86,7 +100,7 @@ class NameCleanupViewModel @Inject constructor(
 
     private companion object {
         /** Como mucho, para no pasar minutos buscando (cada una es una búsqueda en YouTube). */
-        const val MAX_TRACKS = 300
+        const val MAX_TRACKS = 1_000
         const val PARALLEL = 4
     }
 }

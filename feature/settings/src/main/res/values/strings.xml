@@ -348,9 +348,8 @@
     <string name="names_title">Limpiar nombres de canciones</string>
     <string name="names_summary">Busca en internet el nombre y artista correctos de las canciones con nombres raros</string>
     <string name="names_desc">Para tus canciones del teléfono con nombres como \"ed_sheeran_shape_on_you_(vmuzice.com)_1\": se busca cada una en internet y se propone su nombre de verdad. Lo que apliques se guarda en Surco (tus archivos no se tocan) y la IA las reconoce mejor.</string>
-    <string name="names_searching">Buscando… %1$d de %2$d · %3$d encontradas</string>
-    <string name="names_found">Se encontraron %1$d de %2$d. Desmarca las que no estén bien.</string>
-    <string name="names_nothing_found">Se revisaron %1$d, pero ninguna coincidió con seguridad.</string>
+    <string name="names_searching">Buscando… %1$d de %2$d · %3$d con nombre real</string>
+    <string name="names_found">%1$d se pueden corregir: desmarca las que no estén bien.</string>
     <string name="names_none">Tus canciones ya tienen nombres limpios.</string>
     <string name="names_apply">Aplicar (%1$d)</string>
     <string name="names_done">Listo: se corrigieron %1$d canciones.</string>
@@ -365,4 +364,7 @@
     <string name="ia_req_no_space">Libera espacio antes de bajarla: no cabe.</string>
     <string name="ia_req_try_light">Tu teléfono no cumple todo: puede ir lenta o cerrarse. Te recomendamos la IA ligera.</string>
     <string name="ia_req_try_current">Tu teléfono no cumple todo: puede ir lenta. Si notas fallas, vuelve al algoritmo Actual.</string>
+    <string name="names_result">Con nombre real: %1$d de %2$d (%3$d %%)</string>
+    <string name="names_missing">No se encontraron (%1$d) · ver</string>
+    <string name="names_missing_hide">No se encontraron (%1$d) · ocultar</string>
 </resources>
