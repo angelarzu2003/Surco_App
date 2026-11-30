@@ -124,6 +124,11 @@ class DefaultOnlineCatalog @Inject constructor(
             ?: throw IOException("No se pudieron cargar las tendencias de ${source.key}")
     }
 
+    override suspend fun searchIn(source: TrackSource, query: String): List<RemoteTrack>? {
+        if (!network.canStream.value || query.isBlank()) return null
+        return firstAnswer(source, settings.get()) { it.search(query.trim(), config.searchLimitPerSource) }
+    }
+
     override suspend fun save(tracks: List<RemoteTrack>): List<Track> = remoteTracks.upsert(tracks)
 
     /** Prueba los proveedores de la fuente (mejor puntaje primero); null si ninguno respondió. */

@@ -110,8 +110,11 @@ fun NameCleanupSheet(onDismiss: () -> Unit, viewModel: NameCleanupViewModel = hi
 private fun Status(state: NameCleanupState) {
     val text = when {
         state.applied != null -> stringResource(SettingsR.string.names_done, state.applied)
+
         state.total == 0 && !state.searching -> stringResource(SettingsR.string.names_none)
+
         state.searching -> stringResource(SettingsR.string.names_searching, state.checked, state.total, state.identified)
+
         else -> {
             val percent = state.identified * PERCENT / state.total
             val result = stringResource(SettingsR.string.names_result, state.identified, state.total, percent)

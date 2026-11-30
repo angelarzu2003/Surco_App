@@ -401,3 +401,32 @@ class SongMatchTest {
         assertNull(SongMatch.best("<unknown>", "Maroon 5 - Misery (Lyrics)", 216_000, results))
     }
 }
+
+/** Los que no se encontraban en la primera prueba en el teléfono (29/11). */
+class SongMatchTypoTest {
+    private fun yt(id: String, title: String, artist: String, seconds: Long) =
+        RemoteTrack(TrackSource.YOUTUBE, id, title, artist, durationMs = seconds * 1_000)
+
+    @Test
+    fun `typos and split artist names still match`() {
+        assertEquals("Pitbull", SongMatch.best("Pibull", "Fireball", 236_000, listOf(yt("p", "Fireball", "Pitbull", 236)))?.artist)
+        assertEquals("Coldplay", SongMatch.best("Cold Play", "Clocks", 307_000, listOf(yt("c", "Clocks", "Coldplay", 307)))?.artist)
+    }
+
+    @Test
+    fun `a one word title alone counts only when it lasts almost the same`() {
+        val results = listOf(yt("w", "Whistle", "Flo Rida", 225))
+        assertEquals("Flo Rida", SongMatch.best("<unknown>", "WHISTLE", 225_500, results)?.artist)
+        assertNull(SongMatch.best("<unknown>", "WHISTLE", 228_000, results))
+    }
+
+    @Test
+    fun `quoted japanese titles and more download sites are cleaned`() {
+        val keys = SongNames.variants("ZUTOMAYO", "ずっと真夜中でいいのに。『ヒューマノイド』MV").map { it.second }
+        assertTrue("ヒューマノイド" in keys)
+        val heyBaby = SongNames.cleanTitle("Natural_Pro-Pitbull_Feat_T-Pain_-_Hey_Baby_-_Hey_Baby_(mp3flow.audio)")
+        assertTrue(heyBaby, heyBaby.endsWith("Hey Baby") && "mp3flow" !in heyBaby && "(" !in heyBaby)
+        assertEquals("TiK ToK - Kesha", SongNames.cleanTitle("TiK ToK - Ke\$ha_(mp3flow.audio)"))
+        assertEquals("Mad", SongNames.cleanTitle("Mad"))
+    }
+}

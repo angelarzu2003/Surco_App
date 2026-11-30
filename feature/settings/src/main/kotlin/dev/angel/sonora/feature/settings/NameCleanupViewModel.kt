@@ -101,6 +101,6 @@ class NameCleanupViewModel @Inject constructor(
     private companion object {
         /** Como mucho, para no pasar minutos buscando (cada una es una búsqueda en YouTube). */
         const val MAX_TRACKS = 1_000
-        const val PARALLEL = 4
+        const val PARALLEL = 3
     }
 }

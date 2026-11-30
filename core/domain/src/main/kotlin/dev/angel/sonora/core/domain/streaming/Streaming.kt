@@ -58,6 +58,12 @@ interface OnlineCatalog {
      */
     fun searchProgressive(query: String): Flow<OnlineSearchResults> = flow { emit(search(query)) }
 
+    /**
+     * Solo en [source] (para identificar una canción basta YouTube: no se pregunta a los demás catálogos). Null si no
+     * respondió; vacía si no tiene nada.
+     */
+    suspend fun searchIn(source: TrackSource, query: String): List<RemoteTrack>? = search(query).bySource[source]
+
     /** Sugerencias para completar [query] del primer catálogo activo que las ofrezca; vacío sin red. */
     suspend fun suggestions(query: String): List<String> = emptyList()
 
