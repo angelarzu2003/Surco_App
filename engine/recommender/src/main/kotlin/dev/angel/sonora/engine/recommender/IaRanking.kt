@@ -1,8 +1,11 @@
 package dev.angel.sonora.engine.recommender
 
 import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.SongIdentities
 import dev.angel.sonora.engine.recommender.ia.IaKeys
 import dev.angel.sonora.engine.recommender.ia.IaPlay
 import dev.angel.sonora.engine.recommender.ia.IaScorer
@@ -14,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Lo que la IA le aporta al recomendador (ADR 0035): los puntajes de cada tanda de candidatas y el filtro duro de
  * música hecha con IA. Sin modelo, [scores] da null y [filter] no quita nada: todo queda igual que antes.
  */
-internal class IaRanking(private val scorer: IaScorer) {
+internal class IaRanking(private val scorer: IaScorer, private val identities: SongIdentities = SongIdentities.NONE) {
 
     /** Las que la base marcó como hechas con IA; se acumulan para filtrar también lo guardado de antes. */
     private val aiMade: MutableSet<TrackId> = ConcurrentHashMap.newKeySet()
@@ -36,9 +39,24 @@ internal class IaRanking(private val scorer: IaScorer) {
     /** "Descubre con IA": hasta [limit] canciones del mapa cerca de tus gustos, de artistas que no escuchas. */
     suspend fun discoveries(model: TasteModel, limit: Int): List<IaSong> = scorer.discover(history(model), model.nowMs, limit)
 
+    /**
+     * El historial para la IA. Las canciones del teléfono van con su nombre real si ya se identificó (y su video de
+     * YouTube: así se encuentran exactas en el mapa), no con el nombre del archivo.
+     */
     private fun history(model: TasteModel): List<IaPlay> = model.history.mapNotNull { event ->
-        model.tracks[event.trackId]?.let { IaPlay(it, event.startedAtMs, event.durationMs) }
+        model.tracks[event.trackId]?.let { IaPlay(named(it), event.startedAtMs, event.durationMs) }
     }
+
+    private fun named(track: Track): Track {
+        if (track.isRemote) return track
+        val identity = identities.known(track) ?: return track
+        val uri = identity.youtubeId?.let { RemoteTrack.remoteUri(TrackSource.YOUTUBE, it) } ?: track.uri
+        return track.copy(artist = identity.artist, title = identity.title, uri = uri)
+    }
+
+    /** Busca el nombre real de las canciones del teléfono de tu historial que falten (en segundo plano, con red). */
+    suspend fun identifyHistory(model: TasteModel, limit: Int) =
+        identities.identifyAll(model.history.mapNotNull { model.tracks[it.trackId] }.asReversed(), limit)
 
     /** Sin las hechas con IA y, si la IA ordenó, sin dos versiones de la misma canción (artista principal + título). */
     fun filter(mix: Mix): Mix {

@@ -304,6 +304,7 @@ private fun MoreInfoDialog(option: AlgorithmOption, state: IaModelsState, onDism
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(option.more))
+                IaRequirements(option.variant)
                 if (notes != null) {
                     Text(stringResource(SettingsR.string.ia_whats_new), style = MaterialTheme.typography.titleSmall)
                     Text(notes, style = MaterialTheme.typography.bodySmall)

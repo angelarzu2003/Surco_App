@@ -4,9 +4,12 @@ import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.SongMatch
 import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.testTrack
 import dev.angel.sonora.engine.recommender.IaRanking
 import dev.angel.sonora.engine.recommender.TasteModel
@@ -365,5 +368,36 @@ class IaDiscoveryTest {
         )
         val picked = IaDiscovery.pick(songs, history, aiArtists = setOf("bot musical"), limit = 10)
         assertEquals(listOf(2, 3, 7), picked.map { it.row })
+    }
+}
+
+/** Descifrar el nombre real con lo que devuelve internet (casos de la biblioteca del dueño, 29/11). */
+class SongMatchTest {
+    private fun yt(id: String, title: String, artist: String, seconds: Long) =
+        RemoteTrack(TrackSource.YOUTUBE, id, title, artist, durationMs = seconds * 1_000)
+
+    @Test
+    fun `a typo in the file name is accepted when the length matches`() {
+        val results = listOf(
+            yt("cover", "Shape of You (Cover)", "Canal Cualquiera", 201),
+            yt("JGwWNGJdvx8", "Ed Sheeran - Shape of You (Official Music Video)", "Ed Sheeran", 263),
+        )
+        val found = SongMatch.best("<unknown>", "ed_sheeran_shape_on_you_(vmuzice.com)_1", 263_500, results)
+        assertEquals("Ed Sheeran", found?.artist)
+        assertEquals("Shape of You", found?.title)
+        assertEquals("JGwWNGJdvx8", found?.youtubeId)
+    }
+
+    @Test
+    fun `a title without artist is accepted when it is complete and lasts the same`() {
+        val results = listOf(yt("a1", "Everything In Its Right Place", "Radiohead", 251))
+        assertEquals("Radiohead", SongMatch.best("<unknown>", "Everything In Its Right Place (1)", 251_000, results)?.artist)
+        assertNull("si dura otra cosa, no", SongMatch.best("<unknown>", "Everything In Its Right Place", 120_000, results))
+    }
+
+    @Test
+    fun `a cover from another channel is not taken as the song`() {
+        val results = listOf(yt("c1", "Misery (Cover)", "Fulano Covers", 215))
+        assertNull(SongMatch.best("<unknown>", "Maroon 5 - Misery (Lyrics)", 216_000, results))
     }
 }

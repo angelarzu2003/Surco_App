@@ -352,4 +352,15 @@
     <string name="names_none">Your songs already have clean names.</string>
     <string name="names_apply">Apply (%1$d)</string>
     <string name="names_done">Done: %1$d songs fixed.</string>
+    <string name="ia_req_title">Phone requirements</string>
+    <string name="ia_req_any">Works on any phone: downloads nothing and uses no extra memory.</string>
+    <string name="ia_req_storage">Free space: %1$s (you have %2$s)</string>
+    <string name="ia_req_memory">Memory (RAM): %1$s or more (yours: %2$s)</string>
+    <string name="ia_req_64_yes">64-bit processor (yours is)</string>
+    <string name="ia_req_64_no">64-bit processor recommended (yours isn\'t: it will be slower)</string>
+    <string name="ia_req_android">Android 8 or newer</string>
+    <string name="ia_req_ok">Your phone meets everything.</string>
+    <string name="ia_req_no_space">Free up space before downloading it: it doesn\'t fit.</string>
+    <string name="ia_req_try_light">Your phone doesn\'t meet everything: it may be slow or close. We recommend the light AI.</string>
+    <string name="ia_req_try_current">Your phone doesn\'t meet everything: it may be slow. If you notice problems, go back to the Current algorithm.</string>
 </resources>

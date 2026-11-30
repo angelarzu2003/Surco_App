@@ -354,4 +354,15 @@
     <string name="names_none">Tus canciones ya tienen nombres limpios.</string>
     <string name="names_apply">Aplicar (%1$d)</string>
     <string name="names_done">Listo: se corrigieron %1$d canciones.</string>
+    <string name="ia_req_title">Requisitos de tu teléfono</string>
+    <string name="ia_req_any">Funciona en cualquier teléfono: no baja nada ni usa memoria extra.</string>
+    <string name="ia_req_storage">Espacio libre: %1$s (tienes %2$s)</string>
+    <string name="ia_req_memory">Memoria (RAM): %1$s o más (la tuya: %2$s)</string>
+    <string name="ia_req_64_yes">Procesador de 64 bits (el tuyo lo es)</string>
+    <string name="ia_req_64_no">Procesador de 64 bits recomendado (el tuyo no lo es: irá más lenta)</string>
+    <string name="ia_req_android">Android 8 o más nuevo</string>
+    <string name="ia_req_ok">Tu teléfono cumple todo.</string>
+    <string name="ia_req_no_space">Libera espacio antes de bajarla: no cabe.</string>
+    <string name="ia_req_try_light">Tu teléfono no cumple todo: puede ir lenta o cerrarse. Te recomendamos la IA ligera.</string>
+    <string name="ia_req_try_current">Tu teléfono no cumple todo: puede ir lenta. Si notas fallas, vuelve al algoritmo Actual.</string>
 </resources>

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.sonora.android.library)
     alias(libs.plugins.sonora.android.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {

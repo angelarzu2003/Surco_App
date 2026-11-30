@@ -3,17 +3,14 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
-import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.SongIdentities
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.TrackEditor
-import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -45,7 +42,7 @@ data class NameCleanupState(
 @HiltViewModel
 class NameCleanupViewModel @Inject constructor(
     private val library: LibraryRepository,
-    private val catalog: OnlineCatalog,
+    private val identities: SongIdentities,
     private val editor: TrackEditor,
 ) : ViewModel() {
 
@@ -68,37 +65,11 @@ class NameCleanupViewModel @Inject constructor(
         _state.update { it.copy(searching = false) }
     }
 
-    /** El mejor resultado de YouTube cuyo título y artista están en el nombre del archivo; null si ninguno convence. */
+    /** El nombre real de la canción (buscado en internet y confirmado); null si no se encontró uno seguro. */
     private suspend fun propose(track: Track): NameProposal? {
-        val query = SongNames.searchQuery(track.artist, track.title).takeIf { it.isNotBlank() } ?: return null
-        // Sin red o si YouTube falla, esa se salta (las demás siguen).
-        val results = runCatching { catalog.search(query) }
-            .onFailure { if (it is CancellationException) throw it }
-            .getOrNull()?.bySource?.get(TrackSource.YOUTUBE).orEmpty().take(RESULTS)
-        val wanted = SongNames.words(query).toSet()
-        val best = results.flatMap(::forms)
-            .mapNotNull { (artist, title) -> match(wanted, artist, title)?.let { Triple(artist, title, it) } }
-            .maxByOrNull { it.third } ?: return null
-        val (artist, title) = best
-        val same = title.equals(track.title.trim(), ignoreCase = true) && artist.equals(track.artist.trim(), ignoreCase = true)
-        return if (same) null else NameProposal(track, title, artist)
-    }
-
-    /** Las formas limpias de un resultado ("Ed Sheeran - Shape of You (Official Video)" → Ed Sheeran / Shape of You). */
-    private fun forms(result: RemoteTrack): List<Pair<String, String>> = SongNames.variants(result.artist, result.title)
-        .map { (artist, title) -> SongNames.cleanArtist(artist) to SongNames.cleanTitle(title) }
-
-    /**
-     * Qué tanto coincide: casi todas las palabras del título y la mitad de las del artista tienen que estar en el nombre
-     * del archivo (así "Shape of You" de Ed Sheeran sí, y un cover de otro canal no). Null si no alcanza.
-     */
-    private fun match(wanted: Set<String>, artist: String, title: String): Float? {
-        val titleWords = SongNames.words(title)
-        val artistWords = SongNames.words(artist)
-        if (titleWords.isEmpty() || artistWords.isEmpty()) return null
-        val titleHit = titleWords.count { it in wanted }.toFloat() / titleWords.size
-        val artistHit = artistWords.count { it in wanted }.toFloat() / artistWords.size
-        return (titleHit + artistHit).takeIf { titleHit >= TITLE_MATCH && artistHit >= ARTIST_MATCH }
+        val found = identities.identify(track) ?: return null
+        val same = found.title.equals(track.title.trim(), ignoreCase = true) && found.artist.equals(track.artist.trim(), ignoreCase = true)
+        return if (same) null else NameProposal(track, found.title, found.artist)
     }
 
     fun toggle(id: TrackId) = _state.update { state ->
@@ -117,8 +88,5 @@ class NameCleanupViewModel @Inject constructor(
         /** Como mucho, para no pasar minutos buscando (cada una es una búsqueda en YouTube). */
         const val MAX_TRACKS = 300
         const val PARALLEL = 4
-        const val RESULTS = 6
-        const val TITLE_MATCH = 0.75f
-        const val ARTIST_MATCH = 0.5f
     }
 }

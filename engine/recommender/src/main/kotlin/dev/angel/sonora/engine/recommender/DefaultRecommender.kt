@@ -23,6 +23,7 @@ import dev.angel.sonora.core.domain.recommendation.AudioAnalyzer
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.recommendation.ServedRecommendation
 import dev.angel.sonora.core.domain.recommendation.SignalStore
+import dev.angel.sonora.core.domain.recommendation.SongIdentities
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.repository.BlockedArtists
@@ -89,10 +90,11 @@ class DefaultRecommender @Inject internal constructor(
     @RecommenderScope private val scope: CoroutineScope,
     private val blockedArtists: BlockedArtists = BlockedArtists.NONE,
     ia: IaScorer = IaScorer.NONE,
+    identities: SongIdentities = SongIdentities.NONE,
 ) : Recommender {
 
     /** La IA de recomendaciones si se eligió y está (ADR 0035); si no, todo sigue con el algoritmo de siempre. */
-    private val iaRanking = IaRanking(ia)
+    private val iaRanking = IaRanking(ia, identities)
 
     /** Claves de los artistas bloqueados; se leen al empezar cada recomendación. */
     @Volatile private var blocked: Set<String> = emptySet()
@@ -248,6 +250,11 @@ class DefaultRecommender @Inject internal constructor(
             ?.let { arm to it }
     }
 
+    /** El nombre real de tus canciones del teléfono, para que la IA las reconozca (unas cuantas por vez, con red). */
+    private fun identifyLater(model: TasteModel, iaActive: Boolean) {
+        if (iaActive && network.canStream.value) scope.launch { iaRanking.identifyHistory(model, IDENTIFY_PER_REFRESH) }
+    }
+
     /** Puntajes de la IA para la tanda: lo de internet o, sin nada en línea, lo del teléfono (null = sin IA). */
     private suspend fun iaScores(model: TasteModel, pool: RemotePool) =
         iaRanking.scores(model, if (pool.isEmpty) model.candidates else IaRanking.tracksOf(pool.affinity, pool.exploration, pool.similar))
@@ -309,6 +316,7 @@ class DefaultRecommender @Inject internal constructor(
             // Las próximas actualizaciones, ya listas para cuando se deslice en Inicio.
             scope.launch { refillUpcomingSafely() }
             if (untagged.isNotEmpty()) scope.launch { learnGenresSafely(untagged) }
+            identifyLater(model, iaActive = scores != null)
         }
     }
 
@@ -760,6 +768,9 @@ class DefaultRecommender @Inject internal constructor(
 
         /** Canciones de "Descubre con IA". */
         const val AI_DISCOVERIES = 20
+
+        /** Canciones del teléfono que se identifican en internet por actualización de Inicio. */
+        const val IDENTIFY_PER_REFRESH = 40
         const val AI_MIX_ID = "ai_discoveries"
         const val YOUTUBE_THUMBNAILS = "https://i.ytimg.com/vi"
 
