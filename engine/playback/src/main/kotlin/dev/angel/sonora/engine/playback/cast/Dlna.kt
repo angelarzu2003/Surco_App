@@ -98,6 +98,8 @@ internal class DlnaRenderer(
     private val avTransport: String,
     private val serviceType: String,
     private val rendering: Pair<String, String>? = null,
+    /** ConnectionManager: qué formatos dice que reproduce (para el registro de diagnóstico). */
+    private val connection: Pair<String, String>? = null,
 ) {
     /** Deja cambiar el volumen desde el teléfono (RenderingControl). */
     val hasVolume: Boolean get() = rendering != null
@@ -136,13 +138,23 @@ internal class DlnaRenderer(
         soap(url, type, "SetVolume", "<Channel>Master</Channel><DesiredVolume>$value</DesiredVolume>")
     }
 
+    /** Los tipos de audio y video que dice reproducir (GetProtocolInfo → Sink); vacío si no lo dice. */
+    fun sinkFormats(): List<String> {
+        val (url, type) = connection ?: return emptyList()
+        val sink = tag(soap(url, type, "GetProtocolInfo", withInstance = false), "Sink")?.let(::xmlUnescape).orEmpty()
+        return sink.split(',').mapNotNull { it.split(':').getOrNull(MIME_FIELD)?.trim()?.ifBlank { null } }.distinct()
+    }
+
+    /** Los datos de la canción que el aparato dice tener (GetMediaInfo → CurrentURIMetaData), sin escapar. */
+    fun currentMetadata(): String = tag(action("GetMediaInfo"), "CurrentURIMetaData")?.let(::xmlUnescape).orEmpty()
+
     private fun action(name: String, args: String = ""): String = soap(avTransport, serviceType, name, args)
 
-    private fun soap(url: String, serviceType: String, name: String, args: String = ""): String {
+    private fun soap(url: String, serviceType: String, name: String, args: String = "", withInstance: Boolean = true): String {
         val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
-            "<u:$name xmlns:u=\"$serviceType\"><InstanceID>0</InstanceID>$args</u:$name>" +
+            "<u:$name xmlns:u=\"$serviceType\">${if (withInstance) "<InstanceID>0</InstanceID>" else ""}$args</u:$name>" +
             "</s:Body></s:Envelope>"
         val response = LanHttp.request(
             url,
@@ -164,6 +176,9 @@ internal class DlnaRenderer(
         private const val SECONDS_PER_MINUTE = 60L
         private const val MINUTES_PER_HOUR = 60L
 
+        /** "http-get:*:audio/wav:*": el tipo es el tercer campo. */
+        private const val MIME_FIELD = 2
+
         /** Descripción del aparato: unas decenas de KB; más no es de un reproductor. */
         private const val MAX_DESCRIPTION = 256 * 1024
 
@@ -179,7 +194,8 @@ internal class DlnaRenderer(
             val id = tag(xml, "UDN") ?: location
             val device = CastDevice(id = id, name = name, model = tag(xml, "modelName")?.let(::xmlUnescape))
             val rendering = service(xml, base, location, ":RenderingControl:")
-            val renderer = DlnaRenderer(device, location, control, serviceType, rendering)
+            val connection = service(xml, base, location, ":ConnectionManager:")
+            val renderer = DlnaRenderer(device, location, control, serviceType, rendering, connection)
             return renderer to response.localAddress.hostAddress.orEmpty()
         }
 

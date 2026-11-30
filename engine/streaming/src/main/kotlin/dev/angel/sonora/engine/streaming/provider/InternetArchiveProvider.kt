@@ -37,7 +37,9 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
     override fun isEnabled(settings: StreamingSettings) = settings.archiveEnabled
 
     override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
-        val items = items("($query)", sort = null, rows = SEARCH_ITEMS)
+        // Solo letras y números: un apóstrofo o una diagonal ("Guns N' Roses", "AC/DC") rompen su buscador.
+        val safe = UNSAFE.replace(query, " ").trim().takeIf { it.isNotEmpty() } ?: return emptyList()
+        val items = items("($safe)", sort = null, rows = SEARCH_ITEMS)
         val words = query.lowercase().split(' ').filter { it.length > 1 }
         // Primero las canciones cuyo título o artista dice lo que se buscó; luego el resto de esos discos.
         return tracksOf(items)
@@ -132,6 +134,7 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         /** Más largo es una sesión o un programa entero, no una canción. */
         const val MAX_SONG_MS = 20L * 60 * 1000
         const val SEARCH_ITEMS = 6
+        private val UNSAFE = Regex("[^\\p{L}\\p{N}\\s]+")
         const val TRENDING_ITEMS = 4
         const val MIME_FLAC = "audio/flac"
 

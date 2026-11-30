@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.recommender.ia
 
 import android.database.sqlite.SQLiteDatabase
+import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import java.io.File
 
@@ -19,14 +20,23 @@ internal class SqliteSongIndex(file: File) : SongIndex {
         }
     }
 
+    /**
+     * Si la base trae un índice por título (un modelo futuro), lo que no tiene artista se busca también solo por su
+     * título; sin índice sería recorrer millones de filas por canción.
+     */
+    private val titleIndexed: Boolean by lazy {
+        db.rawQuery(TITLE_INDEX, null).use { it.moveToFirst() }
+    }
+
     override fun row(track: Track): Int? {
         val key = track.id.value.toString() + "|" + track.uri
         if (key in rows) return rows[key]
-        // Por YouTube; si no, por nombre: el original y luego limpio (número de pista, páginas web, "Artista - Canción").
-        val found = track.youtubeId()?.let { one(BY_YOUTUBE, it) }
-            ?: IaNames.variants(track.artist, track.title).firstNotNullOfOrNull { (artist, title) ->
+        // Por YouTube (el del enlace o el escrito en el nombre del archivo); si no, por nombre: el original y luego limpio.
+        val found = (listOfNotNull(track.youtubeId()) + SongNames.youtubeIds(track.title)).firstNotNullOfOrNull { one(BY_YOUTUBE, it) }
+            ?: SongNames.variants(track.artist, track.title).firstNotNullOfOrNull { (artist, title) ->
                 one(BY_NAME, IaKeys.clave(artist), IaKeys.clave(title)) ?: one(BY_BASE, IaKeys.mainArtist(artist), IaKeys.baseTitle(title))
             }
+            ?: SongNames.titleOnly(track.artist, track.title)?.takeIf { titleIndexed }?.let { one(BY_TITLE, IaKeys.clave(it)) }
         rows[key] = found
         return found
     }
@@ -51,6 +61,8 @@ internal class SqliteSongIndex(file: File) : SongIndex {
         const val SONG_AI = 3
         const val BY_YOUTUBE = "SELECT fila FROM cancion WHERE youtube_id = ? ORDER BY escuchas DESC LIMIT 1"
         const val BY_NAME = "SELECT fila FROM cancion WHERE clave_artista = ? AND clave_titulo = ? ORDER BY escuchas DESC LIMIT 1"
+        const val BY_TITLE = "SELECT fila FROM cancion WHERE clave_titulo = ? ORDER BY escuchas DESC LIMIT 1"
+        const val TITLE_INDEX = "SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'cancion' AND sql LIKE '%(clave_titulo)%'"
         const val BY_BASE =
             "SELECT fila FROM cancion WHERE clave_artista_principal = ? AND clave_titulo_base = ? ORDER BY escuchas DESC LIMIT 1"
     }

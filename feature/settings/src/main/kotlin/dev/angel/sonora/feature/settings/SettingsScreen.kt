@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -362,6 +363,15 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         modifier = Modifier.clickable { duplicates = true },
     )
     if (duplicates) DuplicatesSheet(onDismiss = { duplicates = false })
+    var names by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.names_title)) },
+        supportingContent = { Text(stringResource(SettingsR.string.names_summary)) },
+        leadingContent = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable { names = true },
+    )
+    if (names) NameCleanupSheet(onDismiss = { names = false })
     ListItem(
         headlineContent = { Text(stringResource(SettingsR.string.settings_reorder_locked)) },
         supportingContent = { Text(stringResource(SettingsR.string.settings_reorder_locked_desc)) },

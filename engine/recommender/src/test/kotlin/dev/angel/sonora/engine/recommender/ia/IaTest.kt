@@ -4,6 +4,7 @@ import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.testing.testTrack
@@ -277,7 +278,7 @@ class IaRankingTest {
 
 /** Los nombres de los archivos del teléfono, limpios para encontrarlos en el mapa (casos reales del 29/11). */
 class IaNamesTest {
-    private fun keys(artist: String, title: String) = IaNames.variants(artist, title).map { (a, t) -> IaKeys.clave(a) to IaKeys.clave(t) }
+    private fun keys(artist: String, title: String) = SongNames.variants(artist, title).map { (a, t) -> IaKeys.clave(a) to IaKeys.clave(t) }
 
     @Test
     fun `track numbers and web pages are removed`() {
@@ -300,13 +301,34 @@ class IaNamesTest {
         assertTrue("camila" to "mientes" in keys("Camila - Topic", "Mientes"))
     }
 
+    /** Casos reales de la biblioteca del dueño (29/11). */
+    @Test
+    fun `download sites, copies, feat and by are cleaned`() {
+        assertTrue("ed sheeran" to "shape on you" in keys("<unknown>", "ed_sheeran_shape_on_you_(vmuzice.com)_1"))
+        assertTrue("dnce" to "kissing strangers" in keys("<unknown>", "DNCE - Kissing Strangers (Audio) ft. Nicki Minaj"))
+        assertTrue("cliff richard" to "devil woman" in keys("<unknown>", "Devil Woman by Cliff Richard (Lyrics)_1"))
+        assertTrue("panic at the disco" to "la devotee" in keys("<unknown>", "Panic! At The Disco - LA Devotee (Lyrics Video) HD"))
+        assertTrue("kenshi yonezu" to "iris out" in keys("Kenshi Yonezu  米津玄師", "IRIS OUT"))
+        assertTrue("caro emerald" to "tangled up" in keys("Caro Emerald", "Tangled Up (128  kbps)_1"))
+        assertEquals("Amarte Te Dejo", SongNames.cleanTitle("y2mate.com - Amarte Te Dejo"))
+        assertEquals("amarte te dejo", IaKeys.clave(SongNames.cleanTitle("y2mate_amarte_te_dejo")))
+        assertEquals("carlos rivera quedarme aqui", SongNames.cleanTitle("carlos-rivera-quedarme-aqui-video-oficial_1").lowercase())
+    }
+
+    @Test
+    fun `youtube ids written in the name are found, plain words are not`() {
+        assertEquals(listOf("bFgkUKvlcXs"), SongNames.youtubeIds("Classical Music to Cure Brain Rot [bFgkUKvlcXs]"))
+        assertEquals(listOf("TtXMeMR81q4"), SongNames.youtubeIds("Electro_Swing_Peggy_Suave_-_Posin_TtXMeMR81q4_1"))
+        assertEquals(emptyList<String>(), SongNames.youtubeIds("ed_sheeran_shape_on_you"))
+    }
+
     @Test
     fun `the original goes first and titles that are numbers stay`() {
-        assertEquals("Camila" to "Mientes", IaNames.variants("Camila", "Mientes").first())
-        assertEquals("1979", IaNames.cleanTitle("1979"))
-        assertEquals("22", IaNames.cleanTitle("22"))
-        assertEquals("", IaNames.cleanArtist("<unknown>"))
-        assertEquals(emptyList<Pair<String, String>>(), IaNames.variants("", ""))
+        assertEquals("Camila" to "Mientes", SongNames.variants("Camila", "Mientes").first())
+        assertEquals("1979", SongNames.cleanTitle("1979"))
+        assertEquals("22", SongNames.cleanTitle("22"))
+        assertEquals("", SongNames.cleanArtist("<unknown>"))
+        assertEquals(emptyList<Pair<String, String>>(), SongNames.variants("", ""))
     }
 }
 

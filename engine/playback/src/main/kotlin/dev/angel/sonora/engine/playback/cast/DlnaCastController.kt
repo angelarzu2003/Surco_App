@@ -200,6 +200,7 @@ class DlnaCastController @Inject constructor(
             )
             active = player
             holdLocks()
+            scope.launch(Dispatchers.IO) { logWhatDeviceGot(renderer) }
             prefs.edit().putString(LAST_ID, device.id).putString(LAST_LOCATION, renderer.location).apply()
             session.player = player
             hooks?.onPlayerChanged?.invoke(player)
@@ -368,6 +369,24 @@ class DlnaCastController @Inject constructor(
     private fun bindAddress(host: String): InetAddress {
         if (host.isBlank()) throw IOException("Sin dirección local")
         return InetAddress.getByName(host) as? Inet4Address ?: throw IOException("Dirección local no IPv4: $host")
+    }
+
+    /**
+     * Para el registro de diagnóstico (la Xbox no muestra nombre ni portada, 29/11): qué formatos acepta y, cuando ya
+     * suena, si se quedó con los datos de la canción. Solo "sí"/"no": nunca el nombre de lo que se escucha.
+     */
+    private suspend fun logWhatDeviceGot(renderer: DlnaRenderer) {
+        try {
+            val formats = renderer.sinkFormats()
+            diagnostics.event(AREA, "formatos que acepta: ${formats.take(MAX_FORMATS).joinToString().ifEmpty { "no lo dice" }}")
+            delay(METADATA_CHECK_MS)
+            val got = renderer.currentMetadata()
+            val fields = listOf("dc:title" to "título", "upnp:artist" to "artista", "upnp:albumArtURI" to "portada")
+                .joinToString { (tag, label) -> "$label ${if ("<$tag" in got) "sí" else "no"}" }
+            diagnostics.event(AREA, if (got.isBlank()) "el aparato no devolvió los datos de la canción" else "el aparato tiene: $fields")
+        } catch (e: IOException) {
+            diagnostics.event(AREA, "no se pudo preguntar al aparato qué recibió: ${e.message}")
+        }
     }
 
     /**
@@ -553,6 +572,12 @@ class DlnaCastController @Inject constructor(
         private const val TS_MIME = "video/mp2t"
         private const val ART_MIME = "image/jpeg"
         private const val VIDEO_POLL_MS = 1_000L
+
+        /** Formatos que se anotan (la lista de algunos aparatos trae decenas). */
+        private const val MAX_FORMATS = 12
+
+        /** Cuánto se espera, ya mandada la canción, para preguntarle al aparato qué datos tiene. */
+        private const val METADATA_CHECK_MS = 8_000L
         private const val VIDEO_MAX_MISSES = 5
         private val WAV_DEVICES = listOf("xbox", "windows media player", "windows media")
         private const val WAV_MIME = "audio/wav"
