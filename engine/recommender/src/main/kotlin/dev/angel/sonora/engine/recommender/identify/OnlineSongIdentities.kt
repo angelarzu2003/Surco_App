@@ -58,8 +58,8 @@ internal class OnlineSongIdentities @Inject constructor(
 
     @Volatile private var entries: Map<String, Entry>? = null
 
-    override fun known(track: Track): SongIdentity? =
-        loaded()[key(track)]?.takeIf { it.title.isNotBlank() }?.let { SongIdentity(it.artist, it.title, it.youtubeId) }
+    override fun known(track: Track): SongIdentity? = loaded()[key(track)]?.takeIf { it.title.isNotBlank() && it.version >= VERSION }
+        ?.let { SongIdentity(it.artist, it.title, it.youtubeId) }
 
     override suspend fun identify(track: Track): SongIdentity? {
         if (track.isRemote) return null
@@ -84,7 +84,8 @@ internal class OnlineSongIdentities @Inject constructor(
     }
 
     private fun needsSearch(entry: Entry): Boolean =
-        entry.title.isBlank() && (entry.version < VERSION || System.currentTimeMillis() - entry.checkedAtMs >= RETRY_MS)
+        // Lo encontrado con una versión vieja también: podía ser un karaoke o un cover (versión 3, 2/12).
+        entry.version < VERSION || (entry.title.isBlank() && System.currentTimeMillis() - entry.checkedAtMs >= RETRY_MS)
 
     private suspend fun search(query: String): List<RemoteTrack>? {
         repeat(ATTEMPTS) { attempt ->
@@ -101,7 +102,7 @@ internal class OnlineSongIdentities @Inject constructor(
     override suspend fun identifyAll(tracks: List<Track>, limit: Int) {
         val local = tracks.filterNot { it.isRemote }.distinctBy { it.id }
         if (local.isEmpty()) return
-        local.filter { known(it) == null }.take(limit).forEach { identify(it) }
+        local.filter { track -> loaded()[key(track)]?.let(::needsSearch) ?: true }.take(limit).forEach { identify(it) }
         val named = local.count { known(it) != null }
         diagnostics.event(AREA, "canciones del teléfono con nombre real: $named de ${local.size} (${named * PERCENT / local.size} %)")
     }
@@ -138,7 +139,7 @@ internal class OnlineSongIdentities @Inject constructor(
         const val RETRY_MS = 7L * 24 * 60 * 60 * 1000
 
         /** Versión de la búsqueda (2: reintentos, errores de escritura y nombres ya limpios, 29/11). */
-        const val VERSION = 2
+        const val VERSION = 3
         const val ATTEMPTS = 3
         const val RETRY_DELAY_MS = 1_500L
         val JSON = Json { ignoreUnknownKeys = true }

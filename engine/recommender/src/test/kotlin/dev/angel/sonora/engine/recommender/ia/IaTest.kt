@@ -417,7 +417,18 @@ class SongMatchTypoTest {
     fun `a one word title alone counts only when it lasts almost the same`() {
         val results = listOf(yt("w", "Whistle", "Flo Rida", 225))
         assertEquals("Flo Rida", SongMatch.best("<unknown>", "WHISTLE", 225_500, results)?.artist)
-        assertNull(SongMatch.best("<unknown>", "WHISTLE", 228_000, results))
+        assertEquals("el primero admite 5 s", "Flo Rida", SongMatch.best("<unknown>", "WHISTLE", 228_000, results)?.artist)
+        assertNull(SongMatch.best("<unknown>", "WHISTLE", 231_000, results))
+        val second = listOf(yt("o", "Another Song", "Somebody", 100)) + results
+        assertNull("los demás, 1.5 s", SongMatch.best("<unknown>", "WHISTLE", 228_000, second))
+    }
+
+    @Test
+    fun `karaokes, similar titles and covers of others are rejected`() {
+        val karaoke = listOf(yt("k", "Whistle", "Karaoke Hits", 225))
+        assertNull(SongMatch.best("<unknown>", "WHISTLE", 225_000, karaoke))
+        assertNull(SongMatch.best("<unknown>", "JEALOUS", 200_000, listOf(yt("j", "Jealousy", "Somebody", 200))))
+        assertNull(SongMatch.best("<unknown>", "Misery cover", 215_000, listOf(yt("m", "Misery", "Maroon 5", 215))))
     }
 
     @Test
