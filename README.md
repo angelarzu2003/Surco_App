@@ -1,6 +1,6 @@
 # Surco
 
-**Surco** (antes Sonora) es una app de música para Android. Reúne en un solo reproductor la música guardada en el
+**Surco** es una app de música para Android. Reúne en un solo reproductor la música guardada en el
 teléfono y la música en línea, con recomendaciones que se calculan en el propio teléfono.
 
 | Ficha | |
