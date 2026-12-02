@@ -1,62 +1,118 @@
+<div align="center">
+
+<img src="docs/img/logo.svg" alt="Logo de Surco" width="140">
+
 # Surco
 
-**Surco** es una app de música para Android. Reúne en un solo reproductor la música guardada en el
-teléfono y la música en línea, con recomendaciones que se calculan en el propio teléfono.
+**Tu música del teléfono y la música en línea, en un solo reproductor.**
+
+Recomendaciones calculadas en tu teléfono · Audio Hi-Res · Letras sincronizadas · Sin conexión
+
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-141414?style=for-the-badge&logo=android&logoColor=F2EDE4)
+![Kotlin](https://img.shields.io/badge/Kotlin-Compose-141414?style=for-the-badge&logo=kotlin&logoColor=F2EDE4)
+![Rust](https://img.shields.io/badge/Rust-motor_de_audio-141414?style=for-the-badge&logo=rust&logoColor=F2EDE4)
+![Idiomas](https://img.shields.io/badge/Idiomas-ES_·_EN-141414?style=for-the-badge)
+
+[![Descargar APK](https://img.shields.io/badge/⬇_DESCARGAR_APK-Surco_2.0.52-FF5A1F?style=for-the-badge&labelColor=FF5A1F)](https://github.com/angelarzu2003/sonora-releases/releases/download/v2.0.52-instalar/Sonora-2.0.52.apk)
+
+[Novedades](https://github.com/angelarzu2003/sonora-releases/releases/latest) ·
+[Funcionalidades](#-funcionalidades-clave) ·
+[Tecnologías](#-tecnologías) ·
+[Compilar](#compilar-y-probar) ·
+[Documentación](#-documentación)
+
+</div>
+
+---
+
+## 📥 Descargar e instalar
+
+| Versión | Enlace |
+| --- | --- |
+| **Estable 2.0.52** | [⬇ Descargar el APK](https://github.com/angelarzu2003/sonora-releases/releases/download/v2.0.52-instalar/Sonora-2.0.52.apk) |
+| La más reciente | [Ver novedades y enlace](https://github.com/angelarzu2003/sonora-releases/releases/latest) |
+| Anteriores | [Todas las versiones](https://github.com/angelarzu2003/sonora-releases/releases) |
+
+1. Descarga el APK en tu teléfono (Android 8.0 o superior).
+2. Ábrelo y, si Android lo pide, permite instalar apps desde tu navegador.
+3. Abre Surco y elige tus carpetas de música. Después, la propia app avisa cuando hay una versión nueva.
+
+## 🎧 Sobre el proyecto
+
+**Surco** es una app de música para Android. Reúne la música guardada en el teléfono y la música en
+línea, y aprende de lo que escuchas sin sacar tu historial del teléfono para calcular las recomendaciones.
 
 | Ficha | |
 | --- | --- |
-| Plataforma | Android 8.0 o superior (minSdk 26, targetSdk 37) |
-| Lenguajes | Kotlin (app) y Rust (análisis de audio) |
-| Interfaz | Jetpack Compose, en español e inglés |
-| Arquitectura | Modular: `core`, `engine`, `feature` y `app` ([decisiones en docs/adr](docs/adr)) |
-| Ramas | `surco-2.0` (estable) y `experimental/ui` (pruebas, se instala aparte como "Surco Exp") |
-| Descargas | [sonora-releases](https://github.com/angelarzu2003/sonora-releases/releases) |
+| **Plataforma** | Android 8.0 o superior (minSdk 26, targetSdk 37) |
+| **Lenguajes** | Kotlin (app) y Rust (análisis de audio) |
+| **Interfaz** | Jetpack Compose, en español e inglés |
+| **Arquitectura** | Modular: `core`, `engine`, `feature` y `app` ([decisiones](docs/adr)) |
+| **Ramas** | `surco-2.0` (estable) y `experimental/ui` (pruebas, se instala aparte como "Surco Exp") |
 
-El paquete conserva el nombre `dev.angel.sonora` para no perder las actualizaciones ni los datos de quien ya la tiene.
+> [!NOTE]
+> El paquete conserva el nombre `dev.angel.sonora` para no perder las actualizaciones ni los datos de quien ya la tiene.
 
-## Funcionalidades clave
+## ✨ Funcionalidades clave
 
-- **Biblioteca local**: canciones, álbumes, artistas, géneros, carpetas y listas propias, con búsqueda instantánea.
-- **Música en línea**: YouTube, Audius y Jamendo. Si una vía falla, pasa a la siguiente, incluso a mitad de una canción.
-- **Descargas y uso sin conexión**: lo descargado aparece en la biblioteca y suena sin red.
-- **Sonido**: Hi-Res, ecualizador de 10 bandas, volumen parejo entre canciones, crossfade y Automix (mezcla por tempo y
-  tonalidad).
-- **Recomendaciones**: inicio personalizado, mixes, radio y estados de ánimo, según lo que se escucha.
-- **IA opcional en el teléfono**: un modelo ligero (~645 MB) o completo (~1.29 GB) que ordena las recomendaciones.
-  El historial no se envía a ningún servidor para calcularlas.
-- **Filtro de música hecha con IA**: deja fuera de las recomendaciones las canciones y artistas identificados como tales.
-- **Letras sincronizadas**, con karaoke y traducción.
-- **Videos** de YouTube, con salto de patrocinios y descarga.
-- **Transmisión** a TV y Xbox por la red local (DLNA), además de **Android Auto** y modo coche.
-- **Orden de la biblioteca**: carátulas, etiquetas y nombres de canciones que se pueden corregir.
-- **Tu resumen** del mes o del año, para compartir como imagen.
+| | |
+| --- | --- |
+| 📚 **Biblioteca local** | Canciones, álbumes, artistas, géneros, carpetas y listas propias, con búsqueda instantánea. |
+| 🌐 **Música en línea** | YouTube, Audius y Jamendo. Si una vía falla, pasa a la siguiente, incluso a mitad de una canción. |
+| 📴 **Sin conexión** | Lo descargado aparece en la biblioteca y suena sin red. |
+| 🔊 **Sonido** | Hi-Res, ecualizador de 10 bandas, volumen parejo, crossfade y Automix por tempo y tonalidad. |
+| 🧭 **Recomendaciones** | Inicio personalizado, mixes, radio y estados de ánimo según lo que escuchas. |
+| 🤖 **IA opcional** | Modelo ligero (~645 MB) o completo (~1.29 GB) que corre en el teléfono y ordena las recomendaciones. |
+| 🚫 **Filtro de música hecha con IA** | Deja fuera de las recomendaciones las canciones y artistas identificados como tales. |
+| 🎤 **Letras** | Sincronizadas, con karaoke y traducción. |
+| 🎬 **Videos** | De YouTube, con salto de patrocinios y descarga. |
+| 📺 **Transmisión** | A TV y Xbox por la red local (DLNA), además de Android Auto y modo coche. |
+| 🗂️ **Orden** | Carátulas, etiquetas y nombres de canciones que se pueden corregir. |
+| 🏆 **Tu resumen** | Del mes o del año, para compartir como imagen. |
 
-## Tecnologías
+## 🧱 Tecnologías
+
+```mermaid
+flowchart LR
+    APP[app] --> FEATURE[feature: pantallas]
+    APP --> ENGINE[engine: reproducción, streaming, IA]
+    FEATURE --> CORE[core: dominio, datos, seguridad, UI]
+    ENGINE --> CORE
+    ENGINE --> RUST[Motor en Rust]
+```
 
 | Área | Herramientas |
 | --- | --- |
-| Interfaz | Jetpack Compose, Material 3, Coil |
-| Reproducción | Media3 (ExoPlayer y sesión multimedia) |
-| Datos | Room con SQLCipher, DataStore, Tink y Android Keystore |
-| Inyección y tareas | Hilt, WorkManager, corrutinas |
-| Red | OkHttp, NewPipe Extractor |
-| Análisis de audio | Rust (Symphonia, RealFFT) enlazado con UniFFI |
-| IA | LiteRT |
-| Calidad | JUnit, Robolectric, ktlint, Detekt, Android Lint, Clippy y GitHub Actions |
+| **Interfaz** | Jetpack Compose, Material 3, Coil |
+| **Reproducción** | Media3 (ExoPlayer y sesión multimedia) |
+| **Datos** | Room con SQLCipher, DataStore, Tink y Android Keystore |
+| **Inyección y tareas** | Hilt, WorkManager, corrutinas |
+| **Red** | OkHttp, NewPipe Extractor |
+| **Análisis de audio** | Rust (Symphonia, RealFFT) enlazado con UniFFI |
+| **IA** | LiteRT |
+| **Calidad** | JUnit, Robolectric, ktlint, Detekt, Android Lint, Clippy y GitHub Actions |
 
-## Privacidad y seguridad
+## 🔒 Privacidad y seguridad
 
-- La base de datos y los ajustes se guardan cifrados. Las descargas se pueden cifrar también.
-- La carpeta Surco, que permite conservar los datos al reinstalar, **no va cifrada**: su historial se puede dejar fuera
-  desde Ajustes ([ADR 0034](docs/adr/0034-historial-fuera-de-la-carpeta-surco.md)).
-- Cada versión se firma y la app comprueba su firma al arrancar.
-- Claves y contraseñas se quedan fuera del repositorio.
+- La base de datos y los ajustes se guardan **cifrados**. Las descargas se pueden cifrar también.
+- Cada versión se **firma** y la app comprueba su firma al arrancar.
+- Claves y contraseñas se quedan **fuera del repositorio**.
 
-## Documentación
+> [!IMPORTANT]
+> La carpeta Surco, que conserva tus datos al reinstalar, **no va cifrada**. Su historial se puede dejar fuera desde
+> Ajustes ([ADR 0034](docs/adr/0034-historial-fuera-de-la-carpeta-surco.md)).
 
-- [Guía completa](docs/guia-completa.md): retomar el proyecto en otra PC, firmar y publicar.
-- [Decisiones de arquitectura](docs/adr) y [rendimiento](docs/rendimiento.md).
-- Más abajo: [compilar](#compilar-y-probar), [módulos](#módulos) y [todas las funciones](#qué-hace-hoy).
+## 📖 Documentación
+
+| Documento | Para qué |
+| --- | --- |
+| [Guía completa](docs/guia-completa.md) | Retomar el proyecto en otra PC, firmar y publicar |
+| [Decisiones de arquitectura](docs/adr) | Por qué se hizo cada cosa |
+| [Rendimiento](docs/rendimiento.md) | Arranque y fluidez de cada versión |
+| [Módulos](#módulos) | Qué contiene cada parte del código |
+| [Todas las funciones](#qué-hace-hoy) | El detalle, por tema |
+
+---
 
 ## Compilar y probar
 
@@ -118,6 +174,7 @@ A mano:
 3. Crea el Release `vX.Y.Z` **sin APK adjunto**. La primera línea de sus notas es
    `**Descargar:** [Sonora-X.Y.Z.apk](enlace al APK del paso 2)`. Lo que va antes de `<!-- solo-pagina -->` aparece en el
    cuadro de novedades de la app, y lo que va después, solo en la página.
+   Cambia también la versión y el enlace "Descargar APK" al inicio de este README.
 4. Opcional, después de `<!-- solo-pagina -->`:
    - `<!-- rollout: 10 -->` la muestra solo a un 10 % de los teléfonos (cada teléfono tiene un número fijo del 0 al 99).
      Si llegan reportes de cierres, se corrige antes de que les llegue a todos. Para abrirla a más teléfonos, edita el
@@ -181,7 +238,10 @@ español e inglés (idioma por app en Android 13+).
 - Registra cada escucha (cuánto, cómo terminó, salida de audio y si vino del recomendador).
 - Base de datos y ajustes cifrados; nada cifrado entra en los respaldos.
 
-### Streaming (ver [ADR 0007](docs/adr/0007-streaming-y-cadena-de-respaldo.md))
+<details>
+<summary><b>Streaming</b></summary>
+
+Decisión: [ADR 0007](docs/adr/0007-streaming-y-cadena-de-respaldo.md)
 
 - **Explorar**: géneros y ánimos, y tendencias de Audius y Jamendo.
 - **Búsqueda en línea** en la misma pantalla: resultados de tu biblioteca, Audius, Jamendo y YouTube, agrupados por fuente.
@@ -195,7 +255,12 @@ español e inglés (idioma por app en Android 13+).
 - **Sin conexión**: lo que no está en el teléfono se atenúa y avisa; modo "Solo descargadas" para no usar datos.
   Solo URLs HTTPS de los dominios de cada proveedor; descargas verificadas por tipo y tamaño.
 
-### Audio de alta calidad y letras (Fase 3, ver [ADR 0008](docs/adr/0008-audio-hi-res-letras-y-calidad.md))
+</details>
+
+<details>
+<summary><b>Audio de alta calidad y letras</b></summary>
+
+Decisión: [ADR 0008](docs/adr/0008-audio-hi-res-letras-y-calidad.md)
 
 - **Perfiles de calidad** para streaming y descargas: Máxima (Hi-Res), Alta, Equilibrada, Ahorro y Automática.
 - **Indicador de calidad real** también para lo que suena en línea; al tocarlo, detalle de formato, fuente, salida
@@ -209,7 +274,12 @@ español e inglés (idioma por app en Android 13+).
   se guardan para verlas sin red.
 - Filtro **"Solo Hi-Res"** en la biblioteca.
 
-### Recomendaciones (Fase 4, ver [ADR 0009](docs/adr/0009-recomendador-y-motor-rust.md))
+</details>
+
+<details>
+<summary><b>Recomendaciones</b></summary>
+
+Decisión: [ADR 0009](docs/adr/0009-recomendador-y-motor-rust.md)
 
 - **Análisis de audio en el teléfono** (Rust): tempo, tonalidad, sonoridad BS.1770, energía, brillo, corte espectral
   y un embedding de 64 dimensiones; Opus y otros formatos van por el decodificador de Android. Corre cargando y en
@@ -224,14 +294,24 @@ español e inglés (idioma por app en Android 13+).
 - **Arranque en frío**: elegir artistas y géneros. **Tus datos**: qué sabe la app de ti, por qué recomendó cada
   canción, pausar o borrar el historial. Todo se calcula y guarda en el teléfono.
 
-### Automix (Fase 5, ver [ADR 0010](docs/adr/0010-automix.md))
+</details>
+
+<details>
+<summary><b>Automix</b></summary>
+
+Decisión: [ADR 0010](docs/adr/0010-automix.md)
 
 - El motor detecta en cada canción el primer pulso con sonido, dónde empieza su final y el pulso para mezclar.
 - Mezcla en ese pulso, la siguiente entra sin silencio y con el **tempo igualado** (±8 %, sin cambiar el tono) y
   luego vuelve a su velocidad. **"Ordenar para mezclar"** en la cola por tonalidad (Camelot), tempo y energía.
 - Se activa en Ajustes → Reproducción.
 
-### Seguridad y resumen (Fase 6, ver [ADR 0011](docs/adr/0011-seguridad-y-resumen.md))
+</details>
+
+<details>
+<summary><b>Seguridad y resumen</b></summary>
+
+Decisión: [ADR 0011](docs/adr/0011-seguridad-y-resumen.md)
 
 - Revisión contra OWASP MASVS L1: firma verificada al arrancar (y el motor Rust se bloquea si no coincide), detección
   de root e inyección que apaga las funciones con credenciales, clave maestra en StrongBox si existe, pinning del
@@ -242,7 +322,12 @@ español e inglés (idioma por app en Android 13+).
   descubrimiento, en una tarjeta que se comparte como imagen.
 - Versión de producción: `.\gradlew.bat :app:assembleRelease -Psonora.certSha256=AB:CD:…` (huella de tu llave).
 
-### Versión 1.0 (Fase 7, ver [ADR 0012](docs/adr/0012-v1-cierre.md))
+</details>
+
+<details>
+<summary><b>Versión 1.0</b></summary>
+
+Decisión: [ADR 0012](docs/adr/0012-v1-cierre.md)
 
 - **Tema Rosa**: chicle y lavanda, matcha, fresa con crema, lavanda, durazno, menta, algodón de azúcar, limonada,
   cereza, coral, caramelo, nube, o **Tu color** (rueda de tonos e intensidad). Textos siempre legibles.
@@ -253,7 +338,12 @@ español e inglés (idioma por app en Android 13+).
   lo del teléfono y completa con internet.
 - Licencias de código abierto en Ajustes → Acerca de; firma automática con `keystore.properties`.
 
-### Extras (ver [ADR 0013](docs/adr/0013-extras-visualizador-coche-huella.md))
+</details>
+
+<details>
+<summary><b>Extras</b></summary>
+
+Decisión: [ADR 0013](docs/adr/0013-extras-visualizador-coche-huella.md)
 
 - **Visualizador**: barras que siguen la música sobre la portada (pide el permiso de audio solo al encenderlo).
 - **Modo coche**: pantalla negra con botones gigantes, deslizar para cambiar de canción y atajos (Para ti, Radio,
@@ -262,7 +352,12 @@ español e inglés (idioma por app en Android 13+).
   escribe título, artista y álbum en el archivo (Opus incluido, con el decodificador de Android). La clave de
   AcoustID viene incluida desde `secrets.properties`; en Ajustes se puede poner otra.
 
-### Ajustes 1.1 (ver [ADR 0014](docs/adr/0014-busqueda-navegacion-caratulas-modo-tecnico.md))
+</details>
+
+<details>
+<summary><b>Ajustes 1.1</b></summary>
+
+Decisión: [ADR 0014](docs/adr/0014-busqueda-navegacion-caratulas-modo-tecnico.md)
 
 - **Buscar carátulas** (Ajustes → Biblioteca, para todas; o ⋮ → Buscar carátula, para una):
   - Busca por el nombre en Deezer o iTunes. Si falta el artista, lo toma del nombre del archivo ("Artista - Canción").
@@ -275,6 +370,8 @@ español e inglés (idioma por app en Android 13+).
 - **Modo técnico** (Ajustes → Avanzado): sin él, Ajustes muestra solo lo de todos los días.
 - Cada pestaña abre siempre su pantalla principal; transiciones entre pantallas y cápsulas que se deslizan entre
   chips (Biblioteca, Búsqueda, Inicio, Ecualizador).
+
+</details>
 
 ## Calidad
 
