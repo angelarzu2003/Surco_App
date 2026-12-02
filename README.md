@@ -1,12 +1,62 @@
-# Sonora
+# Surco
 
-App de música para Android estilo YouTube Music. Este repositorio implementa la **Fase 1 (MVP local)**, la
-**fase de streaming**, la **Fase 3 (audio Hi-Res, opciones de calidad y letras)**, la **Fase 4 (recomendador en el
-teléfono con motor en Rust)**, la **Fase 5 (Automix tipo DJ)**, la **Fase 6 (auditoría de seguridad y resumen
-mensual/anual)** y la **Fase 7 (cierre de la versión 1.0)** del [plan de desarrollo](Plan%20de%20desarrollo%20—%20App%20de%20música%20estilo%20YouTube%20Music.md).
+**Surco** (antes Sonora) es una app de música para Android. Reúne en un solo reproductor la música guardada en el
+teléfono y la música en línea, con recomendaciones que se calculan en el propio teléfono.
 
-Para retomar el proyecto en otra PC (archivos fuera de git, firma, publicación y estado actual), empieza por
-[docs/guia-completa.md](docs/guia-completa.md).
+| Ficha | |
+| --- | --- |
+| Plataforma | Android 8.0 o superior (minSdk 26, targetSdk 37) |
+| Lenguajes | Kotlin (app) y Rust (análisis de audio) |
+| Interfaz | Jetpack Compose, en español e inglés |
+| Arquitectura | Modular: `core`, `engine`, `feature` y `app` ([decisiones en docs/adr](docs/adr)) |
+| Ramas | `surco-2.0` (estable) y `experimental/ui` (pruebas, se instala aparte como "Surco Exp") |
+| Descargas | [sonora-releases](https://github.com/angelarzu2003/sonora-releases/releases) |
+
+El paquete conserva el nombre `dev.angel.sonora` para no perder las actualizaciones ni los datos de quien ya la tiene.
+
+## Funcionalidades clave
+
+- **Biblioteca local**: canciones, álbumes, artistas, géneros, carpetas y listas propias, con búsqueda instantánea.
+- **Música en línea**: YouTube, Audius y Jamendo. Si una vía falla, pasa a la siguiente, incluso a mitad de una canción.
+- **Descargas y uso sin conexión**: lo descargado aparece en la biblioteca y suena sin red.
+- **Sonido**: Hi-Res, ecualizador de 10 bandas, volumen parejo entre canciones, crossfade y Automix (mezcla por tempo y
+  tonalidad).
+- **Recomendaciones**: inicio personalizado, mixes, radio y estados de ánimo, según lo que se escucha.
+- **IA opcional en el teléfono**: un modelo ligero (~645 MB) o completo (~1.29 GB) que ordena las recomendaciones.
+  El historial no se envía a ningún servidor para calcularlas.
+- **Filtro de música hecha con IA**: deja fuera de las recomendaciones las canciones y artistas identificados como tales.
+- **Letras sincronizadas**, con karaoke y traducción.
+- **Videos** de YouTube, con salto de patrocinios y descarga.
+- **Transmisión** a TV y Xbox por la red local (DLNA), además de **Android Auto** y modo coche.
+- **Orden de la biblioteca**: carátulas, etiquetas y nombres de canciones que se pueden corregir.
+- **Tu resumen** del mes o del año, para compartir como imagen.
+
+## Tecnologías
+
+| Área | Herramientas |
+| --- | --- |
+| Interfaz | Jetpack Compose, Material 3, Coil |
+| Reproducción | Media3 (ExoPlayer y sesión multimedia) |
+| Datos | Room con SQLCipher, DataStore, Tink y Android Keystore |
+| Inyección y tareas | Hilt, WorkManager, corrutinas |
+| Red | OkHttp, NewPipe Extractor |
+| Análisis de audio | Rust (Symphonia, RealFFT) enlazado con UniFFI |
+| IA | LiteRT |
+| Calidad | JUnit, Robolectric, ktlint, Detekt, Android Lint, Clippy y GitHub Actions |
+
+## Privacidad y seguridad
+
+- La base de datos y los ajustes se guardan cifrados. Las descargas se pueden cifrar también.
+- La carpeta Surco, que permite conservar los datos al reinstalar, **no va cifrada**: su historial se puede dejar fuera
+  desde Ajustes ([ADR 0034](docs/adr/0034-historial-fuera-de-la-carpeta-surco.md)).
+- Cada versión se firma y la app comprueba su firma al arrancar.
+- Claves y contraseñas se quedan fuera del repositorio.
+
+## Documentación
+
+- [Guía completa](docs/guia-completa.md): retomar el proyecto en otra PC, firmar y publicar.
+- [Decisiones de arquitectura](docs/adr) y [rendimiento](docs/rendimiento.md).
+- Más abajo: [compilar](#compilar-y-probar), [módulos](#módulos) y [todas las funciones](#qué-hace-hoy).
 
 ## Compilar y probar
 
@@ -217,7 +267,7 @@ español e inglés (idioma por app en Android 13+).
 - **Buscar carátulas** (Ajustes → Biblioteca, para todas; o ⋮ → Buscar carátula, para una):
   - Busca por el nombre en Deezer o iTunes. Si falta el artista, lo toma del nombre del archivo ("Artista - Canción").
   - Descarga solo la imagen (~500 px), la guarda en el teléfono y la liga a la canción, así que se ve sin red.
-  - Las que no aparecen quedan con la de Sonora en vez de una foto cualquiera de su carpeta.
+  - Las que no aparecen quedan con la de Surco en vez de una foto cualquiera de su carpeta.
 - **Eliminar del teléfono** (⋮, o varias a la vez con la selección de Biblioteca): borra el archivo, con la
   confirmación de Android.
 - **Reordenar manteniendo pulsada la canción** en tus listas, en "Me gusta" (orden propio; las nuevas van arriba) y en
@@ -228,11 +278,11 @@ español e inglés (idioma por app en Android 13+).
 
 ## Calidad
 
-457 pruebas automáticas (434 en Kotlin: dominio, base de datos real y sus migraciones, ajustes cifrados, cadena de
+Más de 700 pruebas automáticas (Kotlin: dominio, base de datos real y sus migraciones, ajustes cifrados, cadena de
 respaldo, contratos de cada API (incluido Last.fm), pinning, descargas cifradas, resumen, listas M3U/CSV, espacio de
-descargas, historial de búsqueda, relevancia de la búsqueda, carátulas (Deezer/iTunes y su guardado), AcoustID, árbol de Android Auto, espectro del visualizador, recomendador, ViewModels, pantallas y el motor nativo llamado desde la JVM; 23 en Rust: sonoridad BS.1770, tempo, tonalidad, corte espectral, estructura para Automix, huella acústica, etiquetas, k-means, MMR y decodificación), ktlint,
+descargas, historial de búsqueda, relevancia de la búsqueda, carátulas (Deezer/iTunes y su guardado), AcoustID, árbol de Android Auto, espectro del visualizador, recomendador, ViewModels, pantallas y el motor nativo llamado desde la JVM; Rust: sonoridad BS.1770, tempo, tonalidad, corte espectral, estructura para Automix, huella acústica, etiquetas, k-means, MMR y decodificación), ktlint,
 Detekt, Clippy y Android Lint sin hallazgos, y CI en GitHub Actions (`.github/workflows/ci.yml`) con gitleaks y
-osv-scanner, `cargo audit` y `cargo deny`; escaneo MobSF documentado en [docs/security](docs/security/mobsf-1.0.0.md). La versión release (R8, arm64 + x86_64) pesa ~16,7 MB. Arranque en frío medido con Macrobenchmark: la mitad del
+osv-scanner, `cargo audit` y `cargo deny`; escaneo MobSF documentado en [docs/security](docs/security/mobsf-1.0.0.md). Arranque en frío medido con Macrobenchmark: la mitad del
 tiempo con el Baseline Profile (ver ADR 0012). Arranque y fluidez de cada versión, y cómo medirlos, en
 [docs/rendimiento.md](docs/rendimiento.md).
 Decisiones de arquitectura en [`docs/adr`](docs/adr).
