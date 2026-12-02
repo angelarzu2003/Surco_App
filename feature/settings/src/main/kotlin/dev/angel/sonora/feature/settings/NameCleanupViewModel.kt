@@ -23,7 +23,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Un nombre corregido que se propone: el de ahora y el que se encontró en internet. */
-data class NameProposal(val track: Track, val title: String, val artist: String, val selected: Boolean = true)
+data class NameProposal(
+    val track: Track,
+    val title: String,
+    val artist: String,
+    val selected: Boolean = true,
+    val album: String = track.album,
+)
 
 data class NameCleanupState(
     /** Canciones con nombre sucio que se revisan y cuántas van. */

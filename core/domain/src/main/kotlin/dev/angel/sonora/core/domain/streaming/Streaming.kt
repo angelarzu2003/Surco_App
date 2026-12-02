@@ -27,6 +27,9 @@ interface SourceProvider {
     /** false si el usuario lo apagó o falta su configuración (clave, URL del servicio). */
     fun isEnabled(settings: StreamingSettings): Boolean
 
+    /** false si solo consigue el audio: no se le pregunta al buscar (su lista vacía parecería "no hay resultados"). */
+    val canSearch: Boolean get() = true
+
     /** Solo los proveedores que también son catálogo devuelven resultados. */
     suspend fun search(query: String, limit: Int): List<RemoteTrack> = emptyList()
 

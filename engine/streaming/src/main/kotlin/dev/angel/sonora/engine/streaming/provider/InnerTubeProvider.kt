@@ -33,6 +33,8 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
 
     override val id = ProviderId.INNERTUBE
 
+    override val canSearch = false
+
     override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled && settings.innerTubeEnabled
 
     override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> {

@@ -107,6 +107,11 @@ internal class OnlineSongIdentities @Inject constructor(
         diagnostics.event(AREA, "canciones del teléfono con nombre real: $named de ${local.size} (${named * PERCENT / local.size} %)")
     }
 
+    // Lo que se encontró para esta canción cuando se llamaba de otra forma es justo el nombre que tiene ahora.
+    override fun renamedByCleanup(track: Track): Boolean = loaded().any { (key, entry) ->
+        key.startsWith("${track.id.value}|") && key != key(track) && entry.title == track.title && entry.artist == track.artist
+    }
+
     private fun key(track: Track): String = "${track.id.value}|${track.artist}|${track.title}"
 
     private fun loaded(): Map<String, Entry> = entries ?: read().also { entries = it }

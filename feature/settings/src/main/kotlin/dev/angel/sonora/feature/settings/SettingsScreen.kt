@@ -372,6 +372,15 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         modifier = Modifier.clickable { names = true },
     )
     if (names) NameCleanupSheet(onDismiss = { names = false })
+    var restoreNames by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.restore_names_title)) },
+        supportingContent = { Text(stringResource(SettingsR.string.restore_names_summary)) },
+        leadingContent = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable { restoreNames = true },
+    )
+    if (restoreNames) NameRestoreSheet(onDismiss = { restoreNames = false })
     ListItem(
         headlineContent = { Text(stringResource(SettingsR.string.settings_reorder_locked)) },
         supportingContent = { Text(stringResource(SettingsR.string.settings_reorder_locked_desc)) },

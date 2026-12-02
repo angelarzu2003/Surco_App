@@ -19,9 +19,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.last
@@ -73,7 +71,13 @@ class DefaultOnlineCatalog @Inject constructor(
         // Cada fuente responde por su lado: en cuanto llega una se muestra, sin esperar a la más lenta.
         val answers = Channel<Pair<TrackSource, List<RemoteTrack>?>>(Channel.UNLIMITED)
         sources.forEach { source ->
-            launch { answers.send(source to firstAnswer(source, current) { it.search(trimmed, config.searchLimitPerSource) }) }
+            launch {
+                answers.send(
+                    source to firstAnswer(source, current, SourceProvider::canSearch) {
+                        it.search(trimmed, config.searchLimitPerSource)
+                    },
+                )
+            }
         }
         val results = mutableListOf<Pair<TrackSource, List<RemoteTrack>?>>()
         repeat(sources.size) {
@@ -126,7 +130,7 @@ class DefaultOnlineCatalog @Inject constructor(
 
     override suspend fun searchIn(source: TrackSource, query: String): List<RemoteTrack>? {
         if (!network.canStream.value || query.isBlank()) return null
-        return firstAnswer(source, settings.get()) { it.search(query.trim(), config.searchLimitPerSource) }
+        return firstAnswer(source, settings.get(), SourceProvider::canSearch) { it.search(query.trim(), config.searchLimitPerSource) }
     }
 
     override suspend fun save(tracks: List<RemoteTrack>): List<Track> = remoteTracks.upsert(tracks)
@@ -153,51 +157,17 @@ class DefaultOnlineCatalog @Inject constructor(
         return emptyList()
     }
 
-    /**
-     * Prueba los proveedores de la fuente (mejor puntaje primero); null si ninguno respondió. Si el primero no
-     * contesta en [HEDGE_DELAY_MS], el siguiente arranca en paralelo y gana el que responda antes.
-     */
+    /** Prueba los proveedores de la fuente, el de mejor puntaje primero ([firstFound]); null si ninguno respondió. */
     private suspend fun firstAnswer(
         source: TrackSource,
         current: StreamingSettings,
+        usable: (SourceProvider) -> Boolean = { true },
         call: suspend (SourceProvider) -> List<RemoteTrack>,
     ): List<RemoteTrack>? {
-        val candidates = providers.filter { it.id.source == source && it.isEnabled(current) }.associateBy { it.id }
-        val order = health.order(candidates.keys.toList())
-        if (order.isEmpty()) return null
-        return coroutineScope {
-            val answers = Channel<List<RemoteTrack>?>(Channel.UNLIMITED)
-            var launched = 0
-            var finished = 0
-            fun launchNext() {
-                val provider = candidates.getValue(order[launched++])
-                launch { answers.send(tryProvider(provider, call)) }
-            }
-            launchNext()
-            var answer: List<RemoteTrack>? = null
-            while (answer == null && (finished < launched || launched < order.size)) {
-                if (finished == launched) {
-                    launchNext()
-                    continue
-                }
-                val received = if (launched < order.size) {
-                    withTimeoutOrNull(HEDGE_DELAY_MS) { Answer(answers.receive()) }
-                } else {
-                    Answer(answers.receive())
-                }
-                if (received == null) {
-                    launchNext()
-                } else {
-                    finished++
-                    answer = received.tracks
-                }
-            }
-            coroutineContext.cancelChildren()
-            answer
-        }
+        val candidates = providers.filter { it.id.source == source && it.isEnabled(current) && usable(it) }.associateBy { it.id }
+        val calls = health.order(candidates.keys.toList()).map { id -> suspend { tryProvider(candidates.getValue(id), call) } }
+        return firstFound(calls, HEDGE_DELAY_MS)
     }
-
-    private class Answer(val tracks: List<RemoteTrack>?)
 
     private suspend fun tryProvider(provider: SourceProvider, call: suspend (SourceProvider) -> List<RemoteTrack>): List<RemoteTrack>? =
         try {

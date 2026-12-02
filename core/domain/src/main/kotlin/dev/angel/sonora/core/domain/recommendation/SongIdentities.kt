@@ -23,6 +23,9 @@ interface SongIdentities {
      */
     suspend fun identifyAll(tracks: List<Track>, limit: Int) = Unit
 
+    /** ¿El nombre que tiene [track] ahora se lo puso "Limpiar nombres"? (Para "Restaurar nombres originales".) */
+    fun renamedByCleanup(track: Track): Boolean = false
+
     companion object {
         val NONE: SongIdentities = object : SongIdentities {
             override fun known(track: Track): SongIdentity? = null

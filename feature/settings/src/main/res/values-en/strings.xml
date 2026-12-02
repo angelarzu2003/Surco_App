@@ -365,4 +365,14 @@
     <string name="names_result">With their real name: %1$d of %2$d (%3$d %%)</string>
     <string name="names_missing">Not found (%1$d) · show</string>
     <string name="names_missing_hide">Not found (%1$d) · hide</string>
+    <string name="restore_names_title">Restore original names</string>
+    <string name="restore_names_summary">Gives your songs back the name stored in their file</string>
+    <string name="restore_names_desc">On top, the name in your file; crossed out, the one it has in Surco now. Songs changed by Clean up song names are already checked. Unchecked ones may have been changed by you or by the cover search.</string>
+    <string name="restore_names_loading">Working…</string>
+    <string name="restore_names_found">%1$d songs have a different name in Surco.</string>
+    <string name="restore_names_empty">All your songs have the name from their file.</string>
+    <string name="restore_names_check">Check all</string>
+    <string name="restore_names_uncheck">Uncheck all</string>
+    <string name="restore_names_apply">Restore (%1$d)</string>
+    <string name="restore_names_done">Done: %1$d songs restored.</string>
 </resources>

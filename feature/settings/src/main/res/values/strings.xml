@@ -367,4 +367,14 @@
     <string name="names_result">Con nombre real: %1$d de %2$d (%3$d %%)</string>
     <string name="names_missing">No se encontraron (%1$d) · ver</string>
     <string name="names_missing_hide">No se encontraron (%1$d) · ocultar</string>
+    <string name="restore_names_title">Restaurar nombres originales</string>
+    <string name="restore_names_summary">Devuelve a tus canciones el nombre que trae su archivo</string>
+    <string name="restore_names_desc">Arriba, el nombre de tu archivo; tachado, el que tiene ahora en Surco. Vienen marcadas las que cambió Limpiar nombres. Las que no están marcadas pudiste cambiarlas tú o Buscar carátulas.</string>
+    <string name="restore_names_loading">Trabajando…</string>
+    <string name="restore_names_found">%1$d canciones tienen otro nombre en Surco.</string>
+    <string name="restore_names_empty">Todas tus canciones tienen el nombre de su archivo.</string>
+    <string name="restore_names_check">Marcar todas</string>
+    <string name="restore_names_uncheck">Desmarcar todas</string>
+    <string name="restore_names_apply">Restaurar (%1$d)</string>
+    <string name="restore_names_done">Listo: se restauraron %1$d canciones.</string>
 </resources>

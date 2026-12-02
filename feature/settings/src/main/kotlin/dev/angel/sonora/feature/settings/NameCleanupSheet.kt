@@ -3,7 +3,6 @@ package dev.angel.sonora.feature.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,8 +35,6 @@ import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.settings.R as SettingsR
 
-/** Cuánto ocupa como mucho la lista de propuestas: el botón de aplicar sigue a la vista. */
-private val LIST_MAX_HEIGHT = 420.dp
 private const val PERCENT = 100
 private val LINE_BREAK = System.lineSeparator()
 
@@ -64,7 +61,7 @@ fun NameCleanupSheet(onDismiss: () -> Unit, viewModel: NameCleanupViewModel = hi
             )
             Status(state)
             var showMissing by rememberSaveable { mutableStateOf(false) }
-            LazyColumn(Modifier.heightIn(max = LIST_MAX_HEIGHT)) {
+            LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(state.proposals, key = { it.track.id.value }) { proposal ->
                     ProposalRow(proposal) { viewModel.toggle(proposal.track.id) }
                 }
@@ -135,9 +132,11 @@ private fun Status(state: NameCleanupState) {
 
 /** Antes (tachado, pequeño) → después; la casilla dice si se aplica. */
 @Composable
-private fun ProposalRow(proposal: NameProposal, onToggle: () -> Unit) {
+internal fun ProposalRow(proposal: NameProposal, onToggle: () -> Unit) {
     ListItem(
-        headlineContent = { Text("${proposal.title} · ${proposal.artist}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = {
+            Text("${proposal.title} · ${artistOrUnknown(proposal.artist)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
         supportingContent = {
             Text(
                 "${proposal.track.title} · ${artistOrUnknown(proposal.track.artist)}",

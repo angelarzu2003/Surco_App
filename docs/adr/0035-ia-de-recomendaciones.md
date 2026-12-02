@@ -120,6 +120,14 @@ pesa ~1.29 GB y conoce 4 millones (más canciones de nicho).
   2. Se propone el resultado cuyo título (75 %) y artista (50 %) están en el nombre del archivo.
   3. Lo aceptado se guarda con `TrackEditor`, igual que "Editar datos": no toca los archivos.
 
+### Restaurar nombres originales (2.0.61)
+
+- Ajustes → Biblioteca → **Restaurar nombres originales** vuelve a leer el nombre del archivo (`OriginalNames`) de cada
+  canción renombrada en Surco. Se elige cuáles restaurar.
+- Vienen marcadas las que cambió "Limpiar nombres": `identidades.json` guarda lo que se propuso para su nombre anterior.
+- El nombre restaurado se guarda con `TrackEditor`, así que "Buscar carátulas" no lo vuelve a cambiar.
+- Un archivo que no se puede leer no aparece.
+
 ### Comprobación interna
 
 Al abrir cada versión por primera vez se repiten los casos de `prueba.json`. El registro de diagnóstico anota el top
