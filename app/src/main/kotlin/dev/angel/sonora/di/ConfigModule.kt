@@ -11,11 +11,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ConfigModule {
-    /** Las claves de AcoustID y Last.fm vienen de la compilación (`secrets.properties`, vacías si no está). */
+    /** Las claves de AcoustID, Last.fm y Jamendo vienen de la compilación (`secrets.properties`, vacías si no está). */
     @Provides
     @Singleton
     fun streamingConfig(): StreamingConfig = StreamingConfig(
         acoustIdBuiltInKey = BuildConfig.ACOUSTID_CLIENT_KEY,
         lastFmBuiltInKey = BuildConfig.LASTFM_API_KEY,
+        jamendoBuiltInClientId = BuildConfig.JAMENDO_CLIENT_ID,
     )
 }

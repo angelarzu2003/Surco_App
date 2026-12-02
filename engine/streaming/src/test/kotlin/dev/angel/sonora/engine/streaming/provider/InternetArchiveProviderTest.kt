@@ -25,6 +25,8 @@ class InternetArchiveProviderTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val body = when {
+                    request.url.queryParameter("q").orEmpty().startsWith("(concierto)") -> CONCERT_SEARCH
+                    request.url.encodedPath == "/metadata/CON1" -> CONCERT
                     request.url.encodedPath.startsWith("/search") -> """{"response":{"numFound":1,"docs":[{"identifier":"NS050"}]}}"""
                     request.url.encodedPath == "/metadata/NS050" -> METADATA
                     else -> return MockResponse.Builder().code(404).build()
@@ -59,7 +61,7 @@ class InternetArchiveProviderTest {
         assertEquals("http://creativecommons.org/licenses/by-nc-sa/4.0/", swing.licenseUrl)
         assertEquals(241_000, tracks[1].durationMs) // "4:01"
         val query = server.takeRequest().url.queryParameter("q").orEmpty()
-        assertEquals(true, query.startsWith("(swing low) AND mediatype:(audio)"))
+        assertEquals(true, query.startsWith("(swing low) AND mediatype:(audio OR etree)"))
     }
 
     @Test
@@ -71,7 +73,24 @@ class InternetArchiveProviderTest {
         assertEquals(192, candidates[1].bitrateKbps)
     }
 
+    @Test
+    fun `fingerprints and private files are not songs, and concerts are marked`() = runTest {
+        val concert = provider.search("concierto", 10).single()
+        assertEquals("CON1/t01.flac", concert.sourceId)
+        assertEquals(true, concert.live)
+        assertEquals(false, concert.downloadable)
+    }
+
     private companion object {
+        const val CONCERT_SEARCH = """{"response":{"docs":[{"identifier":"CON1"}]}}"""
+        val CONCERT = """
+            {"metadata":{"identifier":"CON1","title":"En vivo","creator":"Banda","collection":["Banda","etree","stream_only"]},
+             "files":[
+              {"name":"t01.flac","source":"original","format":"Flac","title":"Tema","length":"200"},
+              {"name":"t01.ffp","source":"original","format":"Flac FingerPrint","title":"Huella","length":"200"},
+              {"name":"t02.flac","source":"original","format":"Flac","title":"Privado","length":"200","private":"true"}
+             ]}
+        """.trimIndent()
         val METADATA = """
             {"metadata":{"identifier":"NS050","title":"Another Day, Another Way","creator":["No-Source Netlabel"],
               "licenseurl":"http://creativecommons.org/licenses/by-nc-sa/4.0/"},

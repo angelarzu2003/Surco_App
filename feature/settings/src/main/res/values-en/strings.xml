@@ -21,8 +21,8 @@
     <string name="settings_version">Version %s</string>
     <string name="settings_online">Online sources</string>
     <string name="settings_audius_desc">Open catalog of independent artists</string>
-    <string name="settings_jamendo_desc">Creative Commons music · needs a free client_id</string>
-    <string name="settings_jamendo_client_id">Jamendo client ID</string>
+    <string name="settings_jamendo_desc">Creative Commons music in FLAC</string>
+    <string name="settings_jamendo_client_id">Jamendo client ID (optional)</string>
     <string name="settings_youtube_desc">Self-healing A–D fallback chain</string>
     <string name="settings_newpipe">Plan A · NewPipe (in the app)</string>
     <string name="settings_ytdlp">Plan B · yt-dlp on your PC or Invidious</string>

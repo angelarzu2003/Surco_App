@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
@@ -76,6 +77,11 @@ class StreamChainTest {
         if (candidate.provider in rejected) throw HttpStatusException(403, "rechazada")
     }
 
+    private var flac: StreamCandidate? = null
+    private var flacDownloadable = false
+    private val flacCopy =
+        StreamCandidate(ProviderId.JAMENDO, "https://prod-1.storage.jamendo.com/?format=flac", "audio/flac", bitDepth = 16)
+
     private val song = RemoteTrack(TrackSource.YOUTUBE, "dQw4w9WgXcQ", "Luz de neón", "Faros", durationMs = 200_000)
 
     private fun TestScope.chain(
@@ -96,6 +102,7 @@ class StreamChainTest {
         scope = backgroundScope,
         probe = probe,
         startup = startup,
+        lossless = { _, toDownload -> flac.takeIf { !toDownload || flacDownloadable } },
     )
 
     private suspend fun saveSong() = remoteTracks.upsert(listOf(song)).single()
@@ -542,6 +549,63 @@ class StreamChainTest {
         chain.prepare()
         assertEquals(0, newPipe.prepareCalls)
         assertTrue(healthStore.events.value.isEmpty())
+    }
+
+    @Test
+    fun `a song that has not started is upgraded to FLAC, one already opened keeps its file`() = runTest {
+        saveSong()
+        flac = flacCopy
+        val item = song.source to song.sourceId
+        val chain = chain()
+        assertTrue(chain.upgrade(listOf(item)).isEmpty()) // aún sin dirección
+
+        chain.prefetch(listOf(item))
+        assertEquals(listOf(item), chain.upgrade(listOf(item)))
+        assertEquals("audio/flac", chain.open(song.source, song.sourceId).candidate.mimeType)
+
+        val other = chain()
+        other.prefetch(listOf(item))
+        other.open(song.source, song.sourceId)
+        assertTrue(other.upgrade(listOf(item)).isEmpty())
+        assertEquals(ProviderId.NEWPIPE, other.open(song.source, song.sourceId).candidate.provider)
+    }
+
+    @Test
+    fun `a FLAC that fails while playing goes back to the normal plan`() = runTest {
+        saveSong()
+        flac = flacCopy
+        val item = song.source to song.sourceId
+        val chain = chain()
+        chain.prefetch(listOf(item))
+        chain.upgrade(listOf(item))
+        chain.open(song.source, song.sourceId)
+        chain.reportPlaybackFailure(song.source, song.sourceId, "404")
+        assertEquals(ProviderId.NEWPIPE, chain.open(song.source, song.sourceId).candidate.provider)
+        assertTrue(chain.upgrade(listOf(item)).isEmpty())
+    }
+
+    @Test
+    fun `mobile data and the light profiles never look for FLAC`() = runTest {
+        saveSong()
+        flac = flacCopy
+        val item = song.source to song.sourceId
+        val chain = chain()
+        chain.prefetch(listOf(item))
+        network.isMetered.value = true
+        assertTrue(chain.upgrade(listOf(item)).isEmpty())
+        network.isMetered.value = false
+        settings.current.value = AppSettings(streaming = StreamingSettings(streamQuality = QualityProfile.SAVER))
+        assertTrue(chain.upgrade(listOf(item)).isEmpty())
+    }
+
+    @Test
+    fun `downloads take the FLAC only when it may be saved`() = runTest {
+        saveSong()
+        flac = flacCopy
+        assertEquals(ProviderId.NEWPIPE, chain().resolveCandidates(song, background = true).first().provider)
+        flacDownloadable = true
+        assertEquals(ProviderId.JAMENDO, chain().resolveCandidates(song, background = true).first().provider)
+        assertEquals(ProviderId.NEWPIPE, chain().resolveCandidates(song).first().provider)
     }
 
     private inner class FakeProvider(override val id: ProviderId) : SourceProvider {

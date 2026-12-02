@@ -84,12 +84,12 @@ class ProvidersTest {
     }
 
     @Test
-    fun `jamendo offers the FLAC original first when the license allows downloads`() = runTest {
+    fun `jamendo offers FLAC first and the MP3 of the same song`() = runTest {
         json(
             """
             {"headers":{"status":"success","code":0,"error_message":"","results_count":1},
              "results":[{"id":"1848357","name":"mañana será tarde","duration":272,"artist_name":"fankel",
-               "audio":"https://prod-1.storage.jamendo.com/?trackid=1848357&format=mp32",
+               "audio":"https://prod-1.storage.jamendo.com/?trackid=1848357&format=flac",
                "audiodownload":"https://prod-1.storage.jamendo.com/download/track/1848357/flac/",
                "audiodownload_allowed":true}]}
             """.trimIndent(),
@@ -103,7 +103,8 @@ class ProvidersTest {
         assertEquals(listOf("audio/flac", "audio/mpeg"), candidates.map { it.mimeType })
         val request = server.takeRequest()
         assertEquals("abc123", request.url.queryParameter("client_id"))
-        assertEquals("flac", request.url.queryParameter("audiodlformat"))
+        assertEquals("flac", request.url.queryParameter("audioformat"))
+        assertEquals("https://prod-1.storage.jamendo.com/?trackid=1848357&format=mp32", candidates[1].url)
     }
 
     @Test(expected = IOException::class)
@@ -117,6 +118,15 @@ class ProvidersTest {
         val provider = JamendoProvider(client, config, CurrentSettings(settings, integrity))
         assertTrue(provider.isEnabled(StreamingSettings(jamendoClientId = "x")))
         assertEquals(false, provider.isEnabled(StreamingSettings(jamendoClientId = "")))
+    }
+
+    @Test
+    fun `jamendo works with the built-in client id and the one in settings wins`() = runTest {
+        settings.current.value = AppSettings(streaming = StreamingSettings())
+        val builtIn = CurrentSettings(settings, integrity, config.copy(jamendoBuiltInClientId = "de-la-app"))
+        assertEquals("de-la-app", builtIn.get().jamendoClientId)
+        settings.current.value = AppSettings(streaming = StreamingSettings(jamendoClientId = "mio"))
+        assertEquals("mio", builtIn.get().jamendoClientId)
     }
 
     @Test

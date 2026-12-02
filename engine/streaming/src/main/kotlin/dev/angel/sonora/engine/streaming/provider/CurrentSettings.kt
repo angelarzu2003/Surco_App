@@ -1,5 +1,6 @@
 package dev.angel.sonora.engine.streaming.provider
 
+import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.DeviceIntegrity
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -16,7 +17,13 @@ import kotlinx.coroutines.flow.map
  * confianza (APK modificado, root o inyección), se entregan sin credenciales: el servicio yt-dlp y Jamendo quedan
  * apagados en toda la app sin que cada proveedor tenga que revisarlo (plan, Seguridad).
  */
-class CurrentSettings @Inject constructor(private val repository: SettingsRepository, private val integrity: DeviceIntegrity) {
+class CurrentSettings @Inject constructor(
+    private val repository: SettingsRepository,
+    private val integrity: DeviceIntegrity,
+    private val config: StreamingConfig,
+) {
+    constructor(repository: SettingsRepository, integrity: DeviceIntegrity) : this(repository, integrity, StreamingConfig())
+
     /** En segundo plano: la primera revisión de integridad lee archivos del sistema y no debe trabar la pantalla. */
     val flow: Flow<StreamingSettings> = repository.settings
         .map { withoutCredentialsIfUntrusted(it.streaming) }
@@ -24,7 +31,8 @@ class CurrentSettings @Inject constructor(private val repository: SettingsReposi
         .flowOn(Dispatchers.Default)
 
     private fun withoutCredentialsIfUntrusted(settings: StreamingSettings): StreamingSettings = if (integrity.report.credentialsAllowed) {
-        settings
+        // Jamendo viene con su client_id; el escrito en Ajustes tiene prioridad.
+        settings.copy(jamendoClientId = settings.jamendoClientId.ifBlank { config.jamendoBuiltInClientId })
     } else {
         settings.copy(
             ytDlpUrl = "",

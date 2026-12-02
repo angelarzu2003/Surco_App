@@ -20,8 +20,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
 /**
- * [Jamendo](https://developer.jamendo.com/v3.0): música Creative Commons. Necesita un `client_id` gratuito
- * que el usuario escribe en Ajustes. Cuando la licencia lo permite, ofrece el archivo original en FLAC.
+ * [Jamendo](https://developer.jamendo.com/v3.0): música Creative Commons. Usa el `client_id` de la app o el que
+ * se escriba en Ajustes ([CurrentSettings]). Su catálogo se escucha en FLAC, con el MP3 para datos o ahorro.
  */
 @Singleton
 class JamendoProvider @Inject constructor(
@@ -48,11 +48,14 @@ class JamendoProvider @Inject constructor(
         val result = request(1) { addQueryParameter("id", track.sourceId) }.firstOrNull()
             ?: throw IOException("Jamendo ya no tiene la pista ${track.sourceId}")
         return buildList {
-            // El archivo original en FLAC solo cuando la licencia permite descargarlo.
-            if (result.audioDownloadAllowed && !result.audioDownload.isNullOrBlank()) {
-                add(StreamCandidate(id, result.audioDownload, MIME_FLAC, bitDepth = CD_BIT_DEPTH, sampleRateHz = CD_SAMPLE_RATE))
+            val audio = result.audio.orEmpty()
+            // La misma dirección sirve para los dos formatos: solo cambia "format".
+            if (audio.contains(FLAC_PARAM)) {
+                add(StreamCandidate(id, audio, MIME_FLAC, bitDepth = CD_BIT_DEPTH, sampleRateHz = CD_SAMPLE_RATE))
             }
-            if (!result.audio.isNullOrBlank()) add(StreamCandidate(id, result.audio, MIME_MP3, bitrateKbps = MP32_KBPS))
+            if (audio.isNotBlank()) {
+                add(StreamCandidate(id, audio.replace(FLAC_PARAM, MP3_PARAM), MIME_MP3, bitrateKbps = MP32_KBPS))
+            }
         }
     }
 
@@ -67,8 +70,7 @@ class JamendoProvider @Inject constructor(
             .addQueryParameter("format", "json")
             .addQueryParameter("limit", "$limit")
             .addQueryParameter("imagesize", "${config.artworkSizePx}")
-            .addQueryParameter("audioformat", "mp32")
-            .addQueryParameter("audiodlformat", "flac")
+            .addQueryParameter("audioformat", "flac")
             .addQueryParameter("include", "musicinfo")
             .apply(filters)
             .build()
@@ -96,6 +98,8 @@ class JamendoProvider @Inject constructor(
     internal companion object {
         const val MIME_MP3 = "audio/mpeg"
         const val MIME_FLAC = "audio/flac"
+        const val FLAC_PARAM = "format=flac"
+        const val MP3_PARAM = "format=mp32"
 
         /** "mp32" es MP3 VBR de alta calidad; ~192 kbps en promedio. */
         const val MP32_KBPS = 192
@@ -119,7 +123,6 @@ internal data class JamendoTrack(
     @SerialName("album_name") val albumName: String? = null,
     val image: String? = null,
     val audio: String? = null,
-    @SerialName("audiodownload") val audioDownload: String? = null,
     @SerialName("audiodownload_allowed") val audioDownloadAllowed: Boolean = false,
     @SerialName("license_ccurl") val licenseUrl: String? = null,
     @SerialName("musicinfo") val musicInfo: JamendoMusicInfo? = null,

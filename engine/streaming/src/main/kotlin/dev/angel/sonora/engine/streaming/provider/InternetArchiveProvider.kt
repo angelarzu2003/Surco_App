@@ -25,9 +25,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
 /**
- * [Internet Archive](https://archive.org): sellos independientes (netlabels) con licencias Creative Commons y conciertos
- * en vivo, muchos en FLAC. No pide clave ni registro (la alternativa a Jamendo sin configurar nada). Cada "item" es un
- * disco o un concierto: se buscan items y se entregan sus canciones. El id de una canción es "item/archivo".
+ * [Internet Archive](https://archive.org): sellos independientes (netlabels), música con licencia Creative Commons y
+ * conciertos en vivo que sus artistas permiten, muchos en FLAC. No pide clave ni registro. Cada "item" es un disco o un
+ * concierto: se buscan items y se entregan sus canciones. El id de una canción es "item/archivo".
  */
 @Singleton
 class InternetArchiveProvider @Inject constructor(private val client: OkHttpClient, private val config: StreamingConfig) : SourceProvider {
@@ -58,7 +58,7 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         val stem = file.substringBeforeLast('.')
         // La misma canción suele estar en FLAC, MP3 y Ogg: de mejor a peor.
         val versions = metadata(identifier).files
-            .filter { it.name.substringBeforeLast('.') == stem && it.mime != null }
+            .filter { it.name.substringBeforeLast('.') == stem && it.playable }
             .sortedBy { FORMATS.indexOf(it.format) }
             .map { f ->
                 StreamCandidate(
@@ -75,7 +75,7 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
 
     private suspend fun items(filter: String, sort: String?, rows: Int): List<String> {
         val url = config.archiveSearchUrl.toHttpUrl().newBuilder()
-            .addQueryParameter("q", "$filter AND mediatype:(audio) AND collection:($COLLECTIONS)")
+            .addQueryParameter("q", "$filter AND $OPEN_MUSIC")
             .addQueryParameter("fl[]", "identifier")
             .apply { sort?.let { addQueryParameter("sort[]", it) } }
             .addQueryParameter("rows", "$rows")
@@ -100,9 +100,10 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
     private fun toTracks(identifier: String, item: ArchiveMetadata): List<RemoteTrack> {
         val album = item.metadata.text("title").orEmpty()
         val albumArtist = item.metadata.text("creator").orEmpty()
-        val originals = item.files.filter { it.source == "original" && it.mime != null }
+        val collections = item.metadata.texts("collection")
+        val originals = item.files.filter { it.source == "original" && it.playable }
         // Si el original es FLAC, se lista ese; si no hay originales de audio, las copias en MP3.
-        val listed = originals.ifEmpty { item.files.filter { it.format == "VBR MP3" } }
+        val listed = originals.ifEmpty { item.files.filter { it.format == "VBR MP3" && it.playable } }
         return listed.sortedBy { it.trackNumber() ?: Int.MAX_VALUE }.map { f ->
             RemoteTrack(
                 source = TrackSource.ARCHIVE,
@@ -112,8 +113,9 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
                 album = album,
                 durationMs = f.durationMs(),
                 artworkUrl = "${config.archiveImageUrl}/$identifier",
-                downloadable = true,
+                downloadable = STREAM_ONLY !in collections,
                 licenseUrl = item.metadata.text("licenseurl"),
+                live = CONCERTS in collections,
             )
         }.filter { it.durationMs in 1..MAX_SONG_MS }
     }
@@ -126,10 +128,15 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
 
     internal companion object {
         /**
-         * Música: sellos independientes y conciertos en vivo. La colección general ("audio_music") trae sobre todo
-         * programas de radio y sesiones de DJ con fechas por título.
+         * Solo música que se puede compartir: sellos independientes, conciertos (tienen su propio tipo, "etree") y lo
+         * publicado con licencia Creative Commons. La colección general trae discos comerciales subidos por particulares.
          */
-        const val COLLECTIONS = "netlabels OR etree"
+        const val OPEN_MUSIC = "mediatype:(audio OR etree) AND (collection:(netlabels OR etree) OR " +
+            "(collection:(audio_music OR opensource_audio) AND licenseurl:*creativecommons*))"
+        const val CONCERTS = "etree"
+
+        /** Conciertos que el artista deja escuchar pero no descargar. */
+        const val STREAM_ONLY = "stream_only"
 
         /** Más largo es una sesión o un programa entero, no una canción. */
         const val MAX_SONG_MS = 20L * 60 * 1000
@@ -170,13 +177,22 @@ internal data class ArchiveFile(
     val length: String? = null,
     val size: String? = null,
     val bitrate: String? = null,
+    /** "true" en los archivos que no se entregan sin permiso. */
+    val private: String? = null,
 ) {
+    val playable: Boolean get() = mime != null && private != "true"
+
     val mime: String?
         get() = when {
-            format == null -> null
+            // Solo los formatos conocidos: "Flac FingerPrint" es un texto y no audio.
+            format == null || format !in InternetArchiveProvider.FORMATS -> null
+
             format.contains("Flac") -> "audio/flac"
+
             format.contains("MP3") -> "audio/mpeg"
+
             format == "Ogg Vorbis" -> "audio/ogg"
+
             else -> null
         }
 
@@ -198,6 +214,13 @@ internal data class ArchiveFile(
     private companion object {
         const val SECONDS_PER_MINUTE = 60
     }
+}
+
+/** Todos los textos de un campo que puede venir como texto o como lista. */
+internal fun Map<String, JsonElement>.texts(key: String): List<String> = when (val value = this[key]) {
+    is JsonPrimitive -> listOfNotNull(value.contentOrNull)
+    is kotlinx.serialization.json.JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+    else -> emptyList()
 }
 
 /** Un campo de metadatos como texto (si es lista, el primero). */

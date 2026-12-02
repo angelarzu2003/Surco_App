@@ -14,6 +14,7 @@ object TrackMatcher {
         RegexOption.IGNORE_CASE,
     )
     private val FEATURING = Regex("\\s+(feat\\.?|ft\\.?|featuring|con)\\s+.*$", RegexOption.IGNORE_CASE)
+    private val CHANNEL = Regex("\\s+-\\s+Topic$|VEVO$", RegexOption.IGNORE_CASE)
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
     private val DIACRITICS = Regex("\\p{Mn}+")
 
@@ -21,6 +22,27 @@ object TrackMatcher {
         val durationOk = reference.durationMs <= 0 || durationMs <= 0 || abs(reference.durationMs - durationMs) <= toleranceMs
         return durationOk && sameText(reference.title, title) && sameArtist(reference.artist, artist)
     }
+
+    /**
+     * Más estricto que [sameSong], para cambiar de archivo sin preguntar: el título igual (no solo el comienzo: "X (Live)" o
+     * "X (Remix)" son otra grabación), el artista conocido en los dos y las dos duraciones conocidas y parecidas.
+     */
+    fun sameRecording(reference: RemoteTrack, other: RemoteTrack, toleranceMs: Long): Boolean {
+        val known = reference.durationMs > 0 && other.durationMs > 0
+        val sameLength = known && abs(reference.durationMs - other.durationMs) <= toleranceMs
+        val artist = channelArtist(reference.artist)
+        val otherArtist = normalize(other.artist)
+        val sameArtist = artist.isNotEmpty() && otherArtist.isNotEmpty() &&
+            (" $artist ".contains(" $otherArtist ") || " $otherArtist ".contains(" $artist "))
+        // Los videos suelen llamarse "Artista - Título".
+        val title = normalize(reference.title)
+        val otherTitle = normalize(other.title)
+        val sameTitle = otherTitle.isNotEmpty() && (otherTitle == title || otherTitle == title.removePrefix("$artist "))
+        return !other.live && sameLength && sameArtist && sameTitle
+    }
+
+    /** El artista sin el adorno de su canal ("Faros - Topic", "FarosVEVO"). */
+    fun channelArtist(artist: String): String = normalize(artist.replace(CHANNEL, ""))
 
     fun normalize(text: String): String {
         val plain = Normalizer.normalize(text.replace(DECORATIONS, "").replace(FEATURING, ""), Normalizer.Form.NFD)

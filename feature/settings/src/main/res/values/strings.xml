@@ -21,8 +21,8 @@
     <string name="settings_version">Versión %s</string>
     <string name="settings_online">Fuentes en línea</string>
     <string name="settings_audius_desc">Catálogo abierto de artistas independientes</string>
-    <string name="settings_jamendo_desc">Música Creative Commons · necesita un client_id gratuito</string>
-    <string name="settings_jamendo_client_id">Client ID de Jamendo</string>
+    <string name="settings_jamendo_desc">Música Creative Commons en FLAC</string>
+    <string name="settings_jamendo_client_id">Client ID de Jamendo (opcional)</string>
     <string name="settings_youtube_desc">Cadena de respaldo A–D con autorreparación</string>
     <string name="settings_newpipe">Plan A · NewPipe (dentro de la app)</string>
     <string name="settings_ytdlp">Plan B · yt-dlp en tu PC o Invidious</string>

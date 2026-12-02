@@ -80,6 +80,8 @@ data class StreamingConfig(
     val audiusAppName: String = "Surco",
     val audiusApiUrl: String = "https://api.audius.co",
     val jamendoApiUrl: String = "https://api.jamendo.com/v3.0",
+    /** Client ID incluido al compilar (`secrets.properties`); el escrito en Ajustes tiene prioridad. */
+    val jamendoBuiltInClientId: String = "",
     val archiveSearchUrl: String = "https://archive.org/advancedsearch.php",
     val archiveMetadataUrl: String = "https://archive.org/metadata",
     val archiveDownloadUrl: String = "https://archive.org/download",
