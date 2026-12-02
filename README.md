@@ -39,7 +39,7 @@ Recomendaciones calculadas en tu teléfono · Audio Hi-Res · Letras sincronizad
 
 ## 🎧 Sobre el proyecto
 
-**Surco** (antes Sonora) es una app de música para Android. Reúne la música guardada en el teléfono y la música en
+**Surco** es una app de música para Android. Reúne la música guardada en el teléfono y la música en
 línea, y aprende de lo que escuchas sin sacar tu historial del teléfono para calcular las recomendaciones.
 
 | Ficha | |
