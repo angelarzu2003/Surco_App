@@ -30,8 +30,6 @@ class CacheAudioPreloader @Inject constructor(
         resolver.prefetch(remote)
         if (network.isMetered.value) return
         preloadStarts(remote)
-        // Con lo normal ya listo, se busca en FLAC: si no aparece o tarda, la canción empieza igual de rápido.
-        preloadStarts(resolver.upgrade(remote))
     }
 
     private suspend fun preloadStarts(items: List<Pair<TrackSource, String>>) {

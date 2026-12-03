@@ -125,7 +125,7 @@ class StreamingMediaSource @Inject constructor(
         val uri = dataSpec.uri.toString()
         val (source, sourceId) = RemoteTrack.parseUri(uri) ?: return dataSpec
         val resolved = try {
-            runBlocking { resolver.open(source, sourceId) }
+            runBlocking { resolver.resolve(source, sourceId) }
         } catch (e: CancellationException) {
             throw IOException("Resolución cancelada", e)
         } catch (e: IOException) {

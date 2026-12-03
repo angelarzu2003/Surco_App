@@ -30,9 +30,7 @@ import dev.angel.sonora.engine.streaming.catalog.DefaultQualityOptionsFinder
 import dev.angel.sonora.engine.streaming.chain.Clock
 import dev.angel.sonora.engine.streaming.chain.DefaultProviderDiagnostics
 import dev.angel.sonora.engine.streaming.chain.HttpStreamProbe
-import dev.angel.sonora.engine.streaming.chain.LosslessSource
 import dev.angel.sonora.engine.streaming.chain.MemoryStartupLog
-import dev.angel.sonora.engine.streaming.chain.OpenLosslessSource
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
@@ -105,10 +103,6 @@ abstract class StreamingBindings {
 
     @Binds
     abstract fun streamProbe(impl: HttpStreamProbe): StreamProbe
-
-    /** La misma grabación en FLAC en los catálogos abiertos. */
-    @Binds
-    abstract fun losslessSource(impl: OpenLosslessSource): LosslessSource
 
     @Binds
     abstract fun catalog(impl: DefaultOnlineCatalog): OnlineCatalog

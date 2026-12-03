@@ -114,15 +114,6 @@ interface StreamResolver {
     suspend fun resolveFor(source: TrackSource, sourceId: String, accept: (StreamCandidate) -> Boolean): ResolvedStream =
         resolve(source, sourceId)
 
-    /** Como [resolve], pero lo pide el reproductor: desde aquí la canción ya no cambia de archivo ([upgrade]). */
-    suspend fun open(source: TrackSource, sourceId: String): ResolvedStream = resolve(source, sourceId)
-
-    /**
-     * Busca la misma grabación sin pérdida para canciones que aún no suenan y devuelve las que mejoraron. Trabajo de
-     * segundo plano: puede tardar varios segundos. Opcional.
-     */
-    suspend fun upgrade(items: List<Pair<TrackSource, String>>): List<Pair<TrackSource, String>> = emptyList()
-
     /** La URL dejó de servir a mitad de canción: se descarta y el proveedor suma un fallo. */
     fun reportPlaybackFailure(source: TrackSource, sourceId: String, error: String?)
 

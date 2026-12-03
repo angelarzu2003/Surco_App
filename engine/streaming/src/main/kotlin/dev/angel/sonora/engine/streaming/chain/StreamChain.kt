@@ -4,7 +4,6 @@ import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
-import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -66,7 +65,6 @@ class StreamChain @Inject constructor(
     @StreamingScope private val scope: CoroutineScope,
     private val probe: StreamProbe,
     private val startup: StartupLog,
-    private val lossless: LosslessSource,
 ) : StreamResolver {
 
     private val providers: Map<ProviderId, SourceProvider> = providers.associateBy { it.id }
@@ -81,12 +79,6 @@ class StreamChain @Inject constructor(
      * pedir la canción al mismo plan, recibía otra URL igual de rechazada y terminaba saltando a la siguiente.
      */
     private val failedPlayback = LruCache<String, Map<ProviderId, Long>>(URL_CACHE_SIZE)
-
-    /** Canciones que el reproductor ya abrió: cambiarles el archivo (Opus → FLAC) rompería el siguiente salto o reintento. */
-    private val opened = LruCache<String, Boolean>(URL_CACHE_SIZE)
-
-    /** Canciones ya buscadas en FLAC en este proceso: casi ninguna está y no se repite la búsqueda. */
-    private val searchedLossless = LruCache<String, Boolean>(URL_CACHE_SIZE)
 
     /** Bloqueos repartidos por clave: memoria fija aunque se escuchen miles de canciones. */
     private val locks = Array(LOCK_STRIPES) { Mutex() }
@@ -160,34 +152,6 @@ class StreamChain @Inject constructor(
         }
     }
 
-    override suspend fun open(source: TrackSource, sourceId: String): ResolvedStream {
-        // Antes de mirar la dirección: o [upgrade] terminó y suena el FLAC desde el comienzo, o ya no la cambia.
-        synchronized(opened) { opened[key(source, sourceId)] = true }
-        return resolve(source, sourceId)
-    }
-
-    override suspend fun upgrade(items: List<Pair<TrackSource, String>>): List<Pair<TrackSource, String>> =
-        items.filter { (source, id) -> upgrade(source, id) }
-
-    private suspend fun upgrade(source: TrackSource, sourceId: String): Boolean {
-        val key = key(source, sourceId)
-        val pending = urlCache[key]?.codec?.isLossless == false && opened[key] == null && searchedLossless[key] == null
-        if (!pending || !wantsLossless(settings.get().streamQuality)) return false
-        val track = remoteTracks.get(source, sourceId)?.toRemote() ?: return false
-        searchedLossless[key] = true
-        val found = lossless.find(track, toDownload = false) ?: return false
-        return synchronized(opened) {
-            (opened[key] == null).also { if (it) urlCache[key] = found }
-        }
-    }
-
-    /** Sin pérdida solo en los perfiles que la piden y sin gastar datos móviles. */
-    private fun wantsLossless(profile: QualityProfile): Boolean {
-        val metered = network.isMetered.value
-        val effective = CandidateSelector.effective(profile, metered)
-        return network.canStream.value && !metered && (effective == QualityProfile.MAX || effective == QualityProfile.HIGH)
-    }
-
     override suspend fun resolveFor(source: TrackSource, sourceId: String, accept: (StreamCandidate) -> Boolean): ResolvedStream {
         val key = key(source, sourceId)
         return locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)].withLock {
@@ -232,9 +196,7 @@ class StreamChain @Inject constructor(
             val provider = providers.getValue(id)
             val found = attempt(provider.id, background) { safeResolve(provider, track, current) }
             if (found.isNullOrEmpty()) continue
-            // Al descargar nadie espera: se mira también si la misma grabación está en FLAC y se puede guardar.
-            val flac = if (background && wantsLossless(current.downloadQuality)) lossless.find(track, toDownload = true) else null
-            return listOfNotNull(flac) + found
+            return found
         }
         return fallback(track, current, background)
             ?: throw NoStreamException("Ningún plan pudo reproducir ${track.source.key}/${track.sourceId}")
