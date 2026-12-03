@@ -41,6 +41,12 @@ object TrackMatcher {
         return !other.live && sameLength && sameArtist && sameTitle
     }
 
+    /** La misma canción tocada en un concierto: mismo título y artista, y cualquier duración. */
+    fun sameSongLive(reference: RemoteTrack, other: RemoteTrack): Boolean {
+        val studio = reference.copy(durationMs = 1)
+        return other.live && sameRecording(studio, other.copy(live = false, durationMs = 1), 0)
+    }
+
     /** El artista sin el adorno de su canal ("Faros - Topic", "FarosVEVO"). */
     fun channelArtist(artist: String): String = normalize(artist.replace(CHANNEL, ""))
 

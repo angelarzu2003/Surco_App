@@ -19,6 +19,7 @@ import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -52,7 +53,8 @@ class DefaultQualityOptionsFinder @Inject constructor(
         val sized = (local.await() + online).map { option -> async { withSize(option) } }.awaitAll()
         // Dos videos de la misma canción en YouTube dan los mismos formatos: cada calidad se muestra una vez por fuente.
         sized.distinctBy { option -> listOf(option.remote?.source ?: option.candidate.url) + formatKey(option.candidate) }
-            .sortedWith(compareBy(CandidateSelector.BEST_FIRST) { it.candidate })
+            // Un concierto es otra grabación: va al final y nunca como "la mejor".
+            .sortedWith(compareBy<QualityOption> { it.remote?.live == true }.thenBy(CandidateSelector.BEST_FIRST) { it.candidate })
     }
 
     private suspend fun localOptions(reference: RemoteTrack, query: String): List<QualityOption> = library.search(query).tracks
@@ -87,16 +89,22 @@ class DefaultQualityOptionsFinder @Inject constructor(
         perSource.values.map { candidates ->
             async {
                 val provider = candidates.first()
-                val matches = attempt { provider.search(query, SEARCH_LIMIT) }.orEmpty()
+                val limit = if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
+                val found = attempt(limit) { provider.search(query, SEARCH_LIMIT) }.orEmpty()
+                val matches = found.filter { !it.live }
                     .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
                     .take(MATCHES_PER_SOURCE)
-                matches.flatMap { match ->
+                val concerts = found.filter { it.downloadable && TrackMatcher.sameSongLive(reference, it) }.take(MATCHES_PER_SOURCE)
+                (matches + concerts).flatMap { match ->
                     val formats = attempt {
                         provider.resolve(match)
                     }.orEmpty().filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
+                        // De un concierto solo interesa lo que no hay de estudio: el sin pérdida.
+                        .filter { !match.live || it.codec.isLossless }
+                    val title = if (match.live) "${match.title} · ${match.album}" else match.title
                     // Todas las calidades que ofrece (de YouTube: Opus ~160/70/50 y AAC 128/48 kbps), cada una una sola vez.
                     formats.sortedWith(CandidateSelector.BEST_FIRST).distinctBy(::formatKey)
-                        .map { QualityOption(match, match.title, match.artist, it, it.sizeBytes, sizeEstimated = false) }
+                        .map { QualityOption(match, title, match.artist, it, it.sizeBytes, sizeEstimated = false) }
                 }
             }
         }.awaitAll().flatten()
@@ -138,8 +146,8 @@ class DefaultQualityOptionsFinder @Inject constructor(
         }
     }
 
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        withTimeoutOrNull(config.requestTimeout) { block() }
+    private suspend fun <T> attempt(limit: Duration = config.requestTimeout, block: suspend () -> T): T? = try {
+        withTimeoutOrNull(limit) { block() }
     } catch (e: CancellationException) {
         throw e
     } catch (

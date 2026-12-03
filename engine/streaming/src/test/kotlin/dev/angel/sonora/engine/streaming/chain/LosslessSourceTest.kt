@@ -35,6 +35,14 @@ class LosslessSourceTest {
     }
 
     @Test
+    fun `a concert is the same song only as a live version`() {
+        assertTrue(TrackMatcher.sameSongLive(song, copy(live = true, ms = 500_000)))
+        assertFalse(TrackMatcher.sameSongLive(song, copy(live = false)))
+        assertFalse(TrackMatcher.sameSongLive(song, copy(live = true, title = "Otra")))
+        assertFalse(TrackMatcher.sameSongLive(song, copy(live = true, artist = "Tributo")))
+    }
+
+    @Test
     fun `the header of a real FLAC says its bits and rate`() {
         fun bytes(vararg packed: Int) = "fLaC".toByteArray() + ByteArray(14) + packed.map { it.toByte() } + ByteArray(20)
         assertEquals(FlacHeader(44_100, 16), FlacHeader.parse(bytes(0x0A, 0xC4, 0x42, 0xF0)))

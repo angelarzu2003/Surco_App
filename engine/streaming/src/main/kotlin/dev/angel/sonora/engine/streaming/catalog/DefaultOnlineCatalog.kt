@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.streaming.catalog
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
+import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.StreamingSettings
@@ -171,7 +172,8 @@ class DefaultOnlineCatalog @Inject constructor(
 
     private suspend fun tryProvider(provider: SourceProvider, call: suspend (SourceProvider) -> List<RemoteTrack>): List<RemoteTrack>? =
         try {
-            withTimeout(config.requestTimeout) { call(provider) }
+            val limit = if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
+            withTimeout(limit) { call(provider) }
         } catch (e: CancellationException) {
             // withTimeout lanza una CancellationException propia: se trata como fallo de este proveedor.
             if (e !is kotlinx.coroutines.TimeoutCancellationException) throw e

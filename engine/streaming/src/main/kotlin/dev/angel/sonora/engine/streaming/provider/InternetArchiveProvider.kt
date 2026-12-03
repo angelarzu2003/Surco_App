@@ -8,14 +8,19 @@ import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.chain.LruCache
 import dev.angel.sonora.engine.streaming.net.MS_PER_SECOND
 import dev.angel.sonora.engine.streaming.net.getJson
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,6 +38,9 @@ import okhttp3.OkHttpClient
 class InternetArchiveProvider @Inject constructor(private val client: OkHttpClient, private val config: StreamingConfig) : SourceProvider {
 
     override val id = ProviderId.ARCHIVE
+
+    /** Los últimos discos leídos: buscar ya trae lo que después pide reproducir. */
+    private val known = LruCache<String, ArchiveMetadata>(KNOWN_ITEMS)
 
     override fun isEnabled(settings: StreamingSettings) = settings.archiveEnabled
 
@@ -87,20 +95,27 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
     /** Las canciones de cada disco, en paralelo y en el orden de la búsqueda. */
     private suspend fun tracksOf(identifiers: List<String>): List<RemoteTrack> = coroutineScope {
         identifiers.map { identifier ->
-            async {
-                runCatching { toTracks(identifier, metadata(identifier)) }.getOrDefault(emptyList())
+            async(Dispatchers.IO) {
+                // Un disco lento o dañado no se lleva a los demás: antes la búsqueda entera se quedaba sin respuesta.
+                withTimeoutOrNull(ITEM_LIMIT) {
+                    runCatching { toTracks(identifier, metadata(identifier)) }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrDefault(emptyList())
+                }.orEmpty()
             }
         }.awaitAll().flatten()
     }
 
-    private suspend fun metadata(identifier: String): ArchiveMetadata =
-        client.getJson("${config.archiveMetadataUrl}/$identifier".toHttpUrl(), ArchiveMetadata.serializer())
+    private suspend fun metadata(identifier: String): ArchiveMetadata = known[identifier]
+        ?: client.getJson("${config.archiveMetadataUrl}/$identifier".toHttpUrl(), ArchiveMetadata.serializer())
+            .also { known[identifier] = it }
 
     /** Una canción por archivo original de audio (las copias en otros formatos se ofrecen al reproducir). */
     private fun toTracks(identifier: String, item: ArchiveMetadata): List<RemoteTrack> {
         val album = item.metadata.text("title").orEmpty()
         val albumArtist = item.metadata.text("creator").orEmpty()
         val collections = item.metadata.texts("collection")
+        val live = CONCERTS in collections
         val originals = item.files.filter { it.source == "original" && it.playable }
         // Si el original es FLAC, se lista ese; si no hay originales de audio, las copias en MP3.
         val listed = originals.ifEmpty { item.files.filter { it.format == "VBR MP3" && it.playable } }
@@ -108,14 +123,16 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
             RemoteTrack(
                 source = TrackSource.ARCHIVE,
                 sourceId = "$identifier/${f.name}",
-                title = f.title?.takeIf { it.isNotBlank() } ?: f.name.substringBeforeLast('.').replace('_', ' '),
-                artist = f.artist?.takeIf { it.isNotBlank() } ?: f.creator?.takeIf { it.isNotBlank() } ?: albumArtist,
+                title = f.title?.let(::cleanTitle)?.takeIf { it.isNotBlank() } ?: f.name.substringBeforeLast('.').replace('_', ' '),
+                // En los conciertos el artista de cada archivo suele ser basura ("Unknown Artist", el nombre del archivo).
+                artist = listOf(albumArtist.takeIf { live }, f.artist, f.creator, albumArtist)
+                    .firstOrNull { !it.isNullOrBlank() }.orEmpty(),
                 album = album,
                 durationMs = f.durationMs(),
                 artworkUrl = "${config.archiveImageUrl}/$identifier",
                 downloadable = STREAM_ONLY !in collections,
                 licenseUrl = item.metadata.text("licenseurl"),
-                live = CONCERTS in collections,
+                live = live,
             )
         }.filter { it.durationMs in 1..MAX_SONG_MS }
     }
@@ -142,6 +159,17 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         const val MAX_SONG_MS = 20L * 60 * 1000
         const val SEARCH_ITEMS = 6
         private val UNSAFE = Regex("[^\\p{L}\\p{N}\\s]+")
+
+        /** Lo que se espera a un disco; la búsqueda completa tiene 10 s. */
+        private val ITEM_LIMIT = 8.seconds
+
+        /** "04 The Bidding" y "Ripple->" (sigue con la otra): el número y la flecha no son del título. */
+        private val TRACK_NUMBER = Regex("^0\\d\\s*[-.]?\\s+")
+        private val SEGUE = Regex("\\s*-?>+\\s*$")
+
+        fun cleanTitle(title: String): String = title.replace(TRACK_NUMBER, "").replace(SEGUE, "").trim()
+
+        const val KNOWN_ITEMS = 24
         const val TRENDING_ITEMS = 4
         const val MIME_FLAC = "audio/flac"
 

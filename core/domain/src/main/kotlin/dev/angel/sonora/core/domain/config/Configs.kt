@@ -76,6 +76,8 @@ data class StreamingConfig(
     val suggestionLimit: Int = 6,
     val suggestionTimeoutMs: Long = 1_500,
     val requestTimeout: Duration = 10.seconds,
+    /** Internet Archive tarda más (buscar y leer varios discos pasó de 10 s): nadie más espera por él. */
+    val archiveTimeout: Duration = 20.seconds,
     /** Nombre con que la app se identifica ante Audius (lo pide su API). */
     val audiusAppName: String = "Surco",
     val audiusApiUrl: String = "https://api.audius.co",

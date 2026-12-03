@@ -78,6 +78,8 @@ class InternetArchiveProviderTest {
         val concert = provider.search("concierto", 10).single()
         assertEquals("CON1/t01.flac", concert.sourceId)
         assertEquals(true, concert.live)
+        assertEquals("Tema", concert.title)
+        assertEquals("Banda", concert.artist)
         assertEquals(false, concert.downloadable)
     }
 
@@ -86,7 +88,7 @@ class InternetArchiveProviderTest {
         val CONCERT = """
             {"metadata":{"identifier":"CON1","title":"En vivo","creator":"Banda","collection":["Banda","etree","stream_only"]},
              "files":[
-              {"name":"t01.flac","source":"original","format":"Flac","title":"Tema","length":"200"},
+              {"name":"t01.flac","source":"original","format":"Flac","title":"04 Tema ->","artist":"Unknown Artist","length":"200"},
               {"name":"t01.ffp","source":"original","format":"Flac FingerPrint","title":"Huella","length":"200"},
               {"name":"t02.flac","source":"original","format":"Flac","title":"Privado","length":"200","private":"true"}
              ]}
