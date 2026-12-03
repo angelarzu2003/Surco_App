@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Lo ya descargado en la memoria privada pasa a `Surco/downloads`, al abrir la app o al encender la opción. */
+/** Lo ya descargado (memoria privada y subcarpetas de antes) pasa a `Surco/`, al abrir la app o al encender la opción. */
 @Singleton
 class DownloadMover @Inject constructor(
     private val settings: SettingsRepository,
@@ -40,6 +40,7 @@ class DownloadMover @Inject constructor(
     }
 
     internal suspend fun moveAll() = withContext(Dispatchers.IO) {
+        folder.gatherDownloads()
         val target = folder.downloadsDirectory() ?: return@withContext
         store.observeAll().first().filter { it.state == DownloadState.DONE }.forEach { download ->
             val file = store.file(download.track.id) ?: return@forEach

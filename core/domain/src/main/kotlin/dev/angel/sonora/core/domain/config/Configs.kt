@@ -88,8 +88,6 @@ data class StreamingConfig(
     val archiveMetadataUrl: String = "https://archive.org/metadata",
     val archiveDownloadUrl: String = "https://archive.org/download",
     val archiveImageUrl: String = "https://archive.org/services/img",
-    /** Tamaño de portada pedido a los catálogos. */
-    val artworkSizePx: Int = 480,
     /** Las pistas en línea que solo se abrieron se borran pasado este tiempo. */
     val orphanRetention: Duration = 7.days,
     /** Tope por descarga: una canción Hi-Res larga ronda los 200 MB; más que esto no es una canción. */

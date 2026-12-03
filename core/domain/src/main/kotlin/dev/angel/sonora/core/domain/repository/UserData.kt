@@ -41,9 +41,12 @@ interface UserDataFolder {
     /** "No, iniciar desde 0": aparta los datos guardados (se renombran, no se borran). */
     suspend fun setAside()
 
-    /** Carpeta de descargas visible (`Surco/downloads`) si hay permiso y no se apagó; si no, null. */
+    /** Carpeta de descargas visible (`Surco/`) si hay permiso y no se apagó; si no, null. */
     suspend fun downloadsDirectory(): File?
 
-    /** El archivo está en `Surco/downloads` o en la vieja `Descargas` (aunque la opción ya no esté activa). */
+    /** El archivo es una descarga dentro de `Surco/` (aunque la opción ya no esté activa). */
     fun isInDownloads(file: File): Boolean
+
+    /** Junta en `Surco/` lo que quedó en las subcarpetas de versiones anteriores. */
+    suspend fun gatherDownloads() = Unit
 }

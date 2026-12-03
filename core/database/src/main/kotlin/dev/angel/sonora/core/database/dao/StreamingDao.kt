@@ -35,8 +35,14 @@ interface StreamingDao {
     @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE trackId = :trackId")
     suspend fun markFailed(trackId: Long, error: String?)
 
-    @Query("SELECT path FROM downloads WHERE path IS NOT NULL")
-    suspend fun downloadPaths(): List<String>
+    /** Canciones del teléfono con Me gusta (o No me gusta) o en una lista. */
+    @Query(
+        """
+        SELECT sourceId FROM tracks WHERE source = 'local'
+          AND (id IN (SELECT trackId FROM feedback) OR id IN (SELECT trackId FROM playlist_tracks))
+        """,
+    )
+    suspend fun keptLocalIds(): List<String>
 
     @Query("DELETE FROM downloads WHERE trackId = :trackId")
     suspend fun deleteDownload(trackId: Long)

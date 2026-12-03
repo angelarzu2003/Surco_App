@@ -13,6 +13,7 @@ import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.DownloadNames
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityClassifier
@@ -60,7 +61,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * La carpeta `Surco/` (o `Surco Exp/` en la versión experimental) en la raíz del almacenamiento: `datos/` con
- * Me gusta, listas, historial y ajustes, y `downloads/`. Sobrevive a desinstalar la app; al
+ * Me gusta, listas, historial y ajustes, y las canciones descargadas, sueltas. Sobrevive a desinstalar la app; al
  * instalar desde cero se ofrece usar lo guardado (ADR 0029). Sin permiso no hace nada.
  */
 @Singleton
@@ -319,13 +320,38 @@ class SonoraDataFolder @Inject constructor(
 
     override suspend fun downloadsDirectory(): File? {
         if (!hasAccess || !settings.settings.first().downloadsShared) return null
-        return File(root, DOWNLOADS_DIR).takeIf { it.isDirectory || it.mkdirs() }
+        return root.takeIf { it.isDirectory || it.mkdirs() }
     }
 
-    override fun isInDownloads(file: File): Boolean = downloadDirs().any { it.canonicalFile == file.canonicalFile.parentFile }
+    override fun isInDownloads(file: File): Boolean = DownloadNames.isDownload(file.name) &&
+        downloadDirs().any { it.canonicalFile == file.canonicalFile.parentFile }
 
-    /** La de ahora y la de antes de la 2.0.67: lo que quedó en `Descargas/` sigue sonando desde ahí. */
-    private fun downloadDirs(): List<File> = listOf(File(root, DOWNLOADS_DIR), File(root, OLD_DOWNLOADS_DIR))
+    private fun downloadDirs(): List<File> = OLD_DOWNLOAD_DIRS.map { File(root, it) } + root
+
+    /**
+     * Las subcarpetas de versiones anteriores quedan vacías: todo pasa directo a la carpeta. Primero se mueve y después
+     * se corrige el registro buscando por nombre, así que si la app se cierra a la mitad, el siguiente arranque lo termina.
+     */
+    override suspend fun gatherDownloads() {
+        if (!hasAccess) return
+        withContext(io) {
+            OLD_DOWNLOAD_DIRS.map { File(root, it) }.forEach { dir ->
+                dir.listFiles().orEmpty().filter { it.isFile && DownloadNames.isDownload(it.name) }.forEach { file ->
+                    val target = File(root, file.name)
+                    if (!target.exists()) file.renameTo(target)
+                }
+                // Solo si quedó vacía: delete() no borra una carpeta con algo dentro.
+                dir.delete()
+            }
+            downloads.observeAll().first().filter { it.state == DownloadState.DONE }.forEach { download ->
+                val file = downloads.file(download.track.id) ?: return@forEach
+                val moved = File(root, File(file.path).name)
+                if (!File(file.path).exists() && moved.isFile) {
+                    downloads.markDone(download.track.id, file.copy(path = moved.absolutePath))
+                }
+            }
+        }
+    }
 
     private fun read(): UserDataFile? = try {
         dataFile.takeIf {
@@ -382,7 +408,7 @@ class SonoraDataFolder @Inject constructor(
         val current = File(storageRoot(), if (isExperimental) EXPERIMENTAL_FOLDER else FOLDER)
         val old = File(storageRoot(), if (isExperimental) "Sonora Exp" else "Sonora")
         if (current.exists() || !old.isDirectory || !hasAccess) return current.also(::renameOldDataFile)
-        val hasDownloads = listOf(DOWNLOADS_DIR, OLD_DOWNLOADS_DIR).any { dir -> File(old, dir).listFiles().orEmpty().any { it.isFile } }
+        val hasDownloads = (OLD_DOWNLOAD_DIRS.map { File(old, it) } + old).any { dir -> dir.listFiles().orEmpty().any { it.isFile } }
         val chosen = if (hasDownloads || !old.renameTo(current)) old else current
         return chosen.also(::renameOldDataFile)
     }
@@ -398,8 +424,7 @@ class SonoraDataFolder @Inject constructor(
         const val DATA_DIR = "datos"
         const val DATA_FILE = "surco-datos.json"
         const val OLD_DATA_FILE = "sonora-datos.json"
-        const val DOWNLOADS_DIR = "downloads"
-        const val OLD_DOWNLOADS_DIR = "Descargas"
+        private val OLD_DOWNLOAD_DIRS = listOf("Descargas", "downloads")
         private const val READ_PROBLEM = "leer-datos"
         private const val PREVIOUS_DIR = "anteriores"
         private const val PREVIOUS_PREFIX = "surco-datos-"

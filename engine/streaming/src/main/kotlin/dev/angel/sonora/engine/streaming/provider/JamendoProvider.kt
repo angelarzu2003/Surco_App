@@ -36,7 +36,6 @@ class JamendoProvider @Inject constructor(
 
     override suspend fun search(query: String, limit: Int): List<RemoteTrack> = tracks(limit) {
         addQueryParameter("search", query)
-        addQueryParameter("boost", "popularity_month")
     }
 
     override suspend fun trending(genre: ExploreGenre?, limit: Int): List<RemoteTrack> = tracks(limit) {
@@ -69,7 +68,7 @@ class JamendoProvider @Inject constructor(
             .addQueryParameter("client_id", clientId)
             .addQueryParameter("format", "json")
             .addQueryParameter("limit", "$limit")
-            .addQueryParameter("imagesize", "${config.artworkSizePx}")
+            .addQueryParameter("imagesize", IMAGE_SIZE)
             .addQueryParameter("audioformat", "flac")
             .addQueryParameter("include", "musicinfo")
             .apply(filters)
@@ -103,6 +102,9 @@ class JamendoProvider @Inject constructor(
 
         /** "mp32" es MP3 VBR de alta calidad; ~192 kbps en promedio. */
         const val MP32_KBPS = 192
+
+        /** Solo acepta ciertos tamaños; con otro (480) rechaza la consulta entera. */
+        const val IMAGE_SIZE = "500"
         const val CD_BIT_DEPTH = 16
         const val CD_SAMPLE_RATE = 44_100
     }

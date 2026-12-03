@@ -50,9 +50,11 @@ usuario guardados".
   copias v1, archivo dañado, sin permiso, descargas) y `FirstRunViewModelTest` (orden de las preguntas y no escribir
   antes de decidir).
 
-## Cambio en la 2.0.67
+## Cambio en la 2.0.69
 
-El dueño pidió que todo vaya a una carpeta simple. Las descargas van a `Surco/downloads` sin preguntar (antes
-`Descargas/`, opcional) y las de la memoria privada se copian ahí al abrir la app (`DownloadMover`), salvo las cifradas.
-Lo respondido antes deja de contar: el ajuste guardado cambió de nombre (`downloadsInFolder`). Lo que quedó en
-`Descargas/` se sigue usando ahí. El escáner omite los archivos que ya son descargas, para que no salgan dos veces.
+El dueño pidió las canciones sueltas en la carpeta, sin subcarpeta: `Surco/` (estable) y `Surco Exp/` (experimental). Van
+ahí sin preguntar, salvo que se apague o se pidan cifradas. Al abrir, `DownloadMover` junta las de la memoria privada y
+las de `Descargas/` y `downloads/`.
+El ajuste guardado cambió de nombre (`downloadsInFolder`): lo respondido antes no cuenta. Las dos versiones pueden estar
+instaladas a la vez: cada una usa solo su carpeta y el escáner no muestra como música del teléfono las descargas de
+ninguna (salvo las que ya tengan Me gusta o estén en una lista), para que una no altere las pruebas de la otra.

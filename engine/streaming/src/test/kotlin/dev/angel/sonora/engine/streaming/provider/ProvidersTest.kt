@@ -104,6 +104,8 @@ class ProvidersTest {
         val request = server.takeRequest()
         assertEquals("abc123", request.url.queryParameter("client_id"))
         assertEquals("flac", request.url.queryParameter("audioformat"))
+        // Un tamaño fuera de su lista (480) hace que rechace la consulta.
+        assertEquals("500", request.url.queryParameter("imagesize"))
         assertEquals("https://prod-1.storage.jamendo.com/?trackid=1848357&format=mp32", candidates[1].url)
     }
 

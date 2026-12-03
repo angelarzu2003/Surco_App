@@ -185,7 +185,7 @@
     <string name="data_folder_on">Tus Me gusta, listas, historial y ajustes se guardan solos en la carpeta %1$s/datos. Sobreviven a desinstalar la app.</string>
     <string name="data_folder_off">Sin permiso: tus datos solo viven dentro de la app. Toca para permitir “Acceso a todos los archivos”.</string>
     <string name="data_folder_downloads">Descargas en la carpeta %1$s</string>
-    <string name="data_folder_downloads_hint">Las canciones van a %1$s/downloads: sin cifrar, visibles y se quedan aunque desinstales. Las que ya tenías se pasan solas.</string>
+    <string name="data_folder_downloads_hint">Las canciones van a %1$s: sin cifrar, visibles y se quedan aunque desinstales. Las que ya tenías se pasan solas.</string>
     <string name="data_folder_history">Guardar también el historial</string>
     <string name="data_folder_history_hint">La carpeta no va cifrada: otras apps con acceso a archivos pueden leer qué escuchaste y cuándo. Apagado, solo se guardan Me gusta, listas y ajustes, y se borran las copias anteriores.</string>
     <string name="data_folder_save_now">Guardar ahora</string>

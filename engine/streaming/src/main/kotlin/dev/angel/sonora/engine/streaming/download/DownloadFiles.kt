@@ -10,7 +10,7 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * Dónde viven las descargas: el almacenamiento privado de la app o, con permiso, `Surco/downloads`
+ * Dónde viven las descargas: el almacenamiento privado de la app o, con permiso, `Surco/`
  * (visible, sin cifrar, sobrevive a desinstalar; ADR 0029). El nombre sale de [DownloadNames]; el título nunca se usa
  * como ruta, así no hay escritura fuera (`../`).
  */
@@ -22,7 +22,7 @@ class DownloadFiles @Inject constructor(@ApplicationContext private val context:
     /** Dónde va la próxima descarga. */
     suspend fun current(): File = folder.downloadsDirectory() ?: directory
 
-    /** En `Surco/downloads` no se cifra: la idea es que el archivo sirva aunque se borre la app. */
+    /** En `Surco/` no se cifra: la idea es que el archivo sirva aunque se borre la app. */
     fun isShared(directory: File): Boolean = directory.canonicalFile != this.directory.canonicalFile
 
     fun target(

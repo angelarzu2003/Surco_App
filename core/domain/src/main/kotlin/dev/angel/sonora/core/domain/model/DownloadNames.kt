@@ -8,6 +8,11 @@ package dev.angel.sonora.core.domain.model
 object DownloadNames {
     private val UNSAFE = Regex("[^A-Za-z0-9_-]")
 
+    private val FILE = Regex("(audius|jamendo|youtube|archive)_[A-Za-z0-9_-]+\\.[a-z0-9]{3,4}(\\.senc)?")
+
+    /** El archivo se llama como una descarga de Surco (una canción del usuario en la misma carpeta no). */
+    fun isDownload(fileName: String): Boolean = FILE.matches(fileName)
+
     fun baseName(source: TrackSource, sourceId: String): String = "${source.key}_${sourceId.replace(UNSAFE, "_")}"
 
     fun extensionFor(mimeType: String?): String {

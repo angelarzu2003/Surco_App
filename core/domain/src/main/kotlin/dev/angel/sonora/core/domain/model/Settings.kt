@@ -59,7 +59,7 @@ data class AppSettings(
     val phoneAccessAsked: Boolean = false,
     /** Ya se pidió "Acceso a todos los archivos" para la carpeta Sonora/ (ADR 0029), dijera lo que dijera. */
     val dataFolderAsked: Boolean = false,
-    /** Lo elegido en Ajustes sobre las descargas en Surco/downloads; null = sin tocar (ver [downloadsShared]). */
+    /** Lo elegido en Ajustes sobre las descargas en Surco/; null = sin tocar (ver [downloadsShared]). */
     val downloadsInSonoraFolder: Boolean? = null,
     /**
      * El historial de escuchas (con fecha y hora) también va a la carpeta Surco. Otras apps con acceso a archivos pueden

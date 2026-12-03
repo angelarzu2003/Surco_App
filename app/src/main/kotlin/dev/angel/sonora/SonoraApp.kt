@@ -51,7 +51,7 @@ class SonoraApp :
         userData.startAutoSave()
         // "Sin conexión": lo elegido se mantiene descargado (no toca al reproductor).
         offlineKeeper.start()
-        // Las canciones que quedaron en la memoria privada pasan a Surco/downloads.
+        // Las canciones que quedaron en la memoria privada pasan a Surco/.
         downloadMover.start()
         // La preparación de YouTube ya no va aquí: Android también crea el proceso para la revisión diaria de versiones,
         // el widget o el aviso de "recién actualizada", y se bajaba el reproductor de YouTube sin que nadie abriera la
