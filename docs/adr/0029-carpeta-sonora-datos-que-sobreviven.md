@@ -49,3 +49,10 @@ usuario guardados".
 - Pruebas: `SonoraDataFolderTest` (reinstalar y recuperar, historial sin duplicar, apartar sin borrar, rotación,
   copias v1, archivo dañado, sin permiso, descargas) y `FirstRunViewModelTest` (orden de las preguntas y no escribir
   antes de decidir).
+
+## Cambio en la 2.0.67
+
+El dueño pidió que todo vaya a una carpeta simple. Las descargas van a `Surco/downloads` sin preguntar (antes
+`Descargas/`, opcional) y las de la memoria privada se copian ahí al abrir la app (`DownloadMover`), salvo las cifradas.
+Lo respondido antes deja de contar: el ajuste guardado cambió de nombre (`downloadsInFolder`). Lo que quedó en
+`Descargas/` se sigue usando ahí. El escáner omite los archivos que ya son descargas, para que no salgan dos veces.

@@ -15,8 +15,10 @@ import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.data.backup.SonoraDataFolder
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.model.AppError
@@ -58,6 +60,7 @@ class MediaStoreLibraryScanner @Inject constructor(
     private val sync: LocalTrackSync,
     private val folderReader: FolderLibraryReader,
     private val musicTree: MusicTree,
+    private val downloads: StreamingDao,
     private val settings: SettingsRepository,
     private val config: LibraryConfig,
     @ApplicationScope private val appScope: CoroutineScope,
@@ -89,7 +92,7 @@ class MediaStoreLibraryScanner @Inject constructor(
             val current = settings.settings.first()
             _state.value = ScanState.Scanning
             _state.value = try {
-                val fromPhone = if (phone) queryMediaStore() else emptyList()
+                val fromPhone = if (phone) queryMediaStore(downloadNames()) else emptyList()
                 val scan = folderReader.read(current.musicFolders, sync.known()) { done, total ->
                     _scanProgress.value = ScanProgress(done, total)
                 }
@@ -200,7 +203,13 @@ class MediaStoreLibraryScanner @Inject constructor(
         }
     }.toTypedArray()
 
-    private fun queryMediaStore(): List<TrackEntity> {
+    /** Los archivos que ya son una descarga: Android también los ve en `Surco/downloads` y saldrían dos veces. */
+    private suspend fun downloadNames(): Set<String> = downloads.downloadPaths().mapTo(HashSet()) { it.substringAfterLast('/') }
+
+    private fun Cursor.isDownload(names: Set<String>): Boolean =
+        folderOf().orEmpty().endsWith("/${SonoraDataFolder.DOWNLOADS_DIR}/") && string(MediaStore.Audio.Media.DISPLAY_NAME) in names
+
+    private fun queryMediaStore(downloaded: Set<String>): List<TrackEntity> {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
         val args = arrayOf(config.minTrackDuration.inWholeMilliseconds.toString())
         val resolver = context.contentResolver
@@ -210,7 +219,7 @@ class MediaStoreLibraryScanner @Inject constructor(
             // Hay Android 14 que anuncian estas columnas y las rechazan: sin ellas solo se pierde un dato opcional.
             resolver.query(collectionUri(), projection(withAudioDetails = false), selection, args, null)
         } ?: return emptyList()
-        return cursor.use { c -> buildList { while (c.moveToNext()) add(c.toTrackEntity()) } }
+        return cursor.use { c -> buildList { while (c.moveToNext()) if (!c.isDownload(downloaded)) add(c.toTrackEntity()) } }
     }
 
     // Si una columna no está en la proyección (Android viejo), getColumnIndex da -1 y el valor queda en null.

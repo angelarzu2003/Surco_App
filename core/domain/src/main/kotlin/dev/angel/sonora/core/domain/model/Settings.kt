@@ -59,7 +59,7 @@ data class AppSettings(
     val phoneAccessAsked: Boolean = false,
     /** Ya se pidió "Acceso a todos los archivos" para la carpeta Sonora/ (ADR 0029), dijera lo que dijera. */
     val dataFolderAsked: Boolean = false,
-    /** Descargas en Sonora/Descargas (visibles, sin cifrar, sobreviven a desinstalar); null = todavía no se preguntó. */
+    /** Lo elegido en Ajustes sobre las descargas en Surco/downloads; null = sin tocar (ver [downloadsShared]). */
     val downloadsInSonoraFolder: Boolean? = null,
     /**
      * El historial de escuchas (con fecha y hora) también va a la carpeta Surco. Otras apps con acceso a archivos pueden
@@ -74,6 +74,9 @@ data class AppSettings(
     val audio: AudioEffectsSettings = AudioEffectsSettings(),
     val recommendations: RecommendationSettings = RecommendationSettings(),
 ) {
+    /** Las descargas van a la carpeta visible, salvo que se haya apagado o que se pidieran cifradas. */
+    val downloadsShared: Boolean get() = downloadsInSonoraFolder ?: !streaming.encryptDownloads
+
     companion object {
         const val MAX_CROSSFADE_SECONDS = 12
         const val DEFAULT_REFRESH_RATE = 120

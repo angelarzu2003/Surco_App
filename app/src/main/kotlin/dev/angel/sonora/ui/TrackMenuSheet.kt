@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImageSearch
@@ -80,6 +81,8 @@ fun TrackMenuSheet(
     onRemoveDownload: () -> Unit,
     onQualityOptions: () -> Unit,
     onStartRadio: () -> Unit,
+    /** Solo la canción que suena: su formato real, de dónde viene y por dónde sale. */
+    onPlayingQuality: (() -> Unit)? = null,
     /** Solo canciones del teléfono: reconocerlas por su huella acústica y corregir sus etiquetas. */
     onFixTags: (() -> Unit)? = null,
     /** Solo canciones del teléfono: buscar su carátula en internet por el nombre, descargarla y ligarla. */
@@ -152,6 +155,9 @@ fun TrackMenuSheet(
             // Lo propio de donde se abrió (mover, quitar de la lista) va primero: es a lo que se vino.
             extraActions.forEach { MenuRow(it.icon, it.label, close(it.onClick)) }
             if (extraActions.isNotEmpty()) HorizontalDivider()
+            // Todas las versiones encontradas de esta canción, de mayor a menor calidad, con su peso.
+            MenuRow(Icons.Rounded.HighQuality, stringResource(R.string.action_quality_options), close(onQualityOptions))
+            onPlayingQuality?.let { MenuRow(Icons.Rounded.GraphicEq, stringResource(R.string.action_playing_quality), close(it)) }
             MenuRow(Icons.Rounded.Radio, stringResource(R.string.action_start_radio), close(onStartRadio))
             MenuRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), close(onAddToQueue))
             // Solo las canciones en línea se descargan; los archivos locales ya están en el teléfono.
@@ -167,8 +173,6 @@ fun TrackMenuSheet(
                     DownloadState.DONE -> Unit
                 }
             }
-            // Todas las versiones encontradas de esta canción, de mayor a menor calidad, con su peso.
-            MenuRow(Icons.Rounded.HighQuality, stringResource(R.string.action_quality_options), close(onQualityOptions))
             onFixTags?.let { MenuRow(Icons.Rounded.AutoFixHigh, stringResource(R.string.tags_title), close(it)) }
             onFindArtwork?.let { MenuRow(Icons.Rounded.ImageSearch, stringResource(R.string.action_find_artwork), close(it)) }
             onPickArtwork?.let { MenuRow(Icons.Rounded.Image, stringResource(R.string.artwork_picker_title), close(it)) }

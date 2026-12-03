@@ -162,7 +162,8 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                // Un concierto dice dónde fue: en una línea se cortaba y parecía la versión de estudio.
+                maxLines = if (option.remote?.live == true) LIVE_LINES else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             // LDAC/LHDC no son archivos: es cómo viaja el audio a los audífonos. Una fuente sin pérdida los aprovecha.
@@ -213,6 +214,7 @@ private fun formatLine(option: QualityOption): String {
     return joinSubtitle(codec, detail.takeIf { c.quality != QualityLevel.UNKNOWN || it != null })
 }
 
+private const val LIVE_LINES = 4
 private const val BEST_ALPHA = 0.10f
 private const val CARD_ALPHA = 0.05f
 private const val BEST_BORDER_ALPHA = 0.5f

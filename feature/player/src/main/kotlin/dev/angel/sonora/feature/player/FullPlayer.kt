@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +83,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -107,8 +105,6 @@ import dev.angel.sonora.core.ui.component.ArtistLink
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.errorMessage
 import dev.angel.sonora.core.ui.format.formatDuration
-import dev.angel.sonora.core.ui.format.joinSubtitle
-import dev.angel.sonora.core.ui.format.qualityDescription
 import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.LiquidButton
@@ -127,7 +123,6 @@ import kotlinx.coroutines.launch
 fun FullPlayer(
     onCollapse: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
-    onFindBetterVersion: (Track) -> Unit = {},
     /** Tocar el artista debajo del título: su página (álbumes y todas sus canciones). */
     onOpenArtist: (String) -> Unit = {},
     visualizer: VisualizerViewModel = hiltViewModel(),
@@ -138,12 +133,9 @@ fun FullPlayer(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Con los datos del stream real en las canciones en línea ("Opus · 160 kbps · Estándar").
     val track by viewModel.displayTrack.collectAsStateWithLifecycle()
-    val stream by viewModel.stream.collectAsStateWithLifecycle()
-    val route by viewModel.route.collectAsStateWithLifecycle()
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
     // La cola sube desde abajo siguiendo al dedo (deslizar hacia arriba en cualquier parte del reproductor).
     val queue = rememberPlayerSheetState(expanded = false)
-    var qualityOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var timerOpen by rememberSaveable { mutableStateOf(false) }
     var speedOpen by rememberSaveable { mutableStateOf(false) }
@@ -271,7 +263,6 @@ fun FullPlayer(
                         viewModel = viewModel,
                         visualizer = visualizer,
                         onOpenQueue = { queue.animateTo(true) },
-                        onOpenQuality = { qualityOpen = true },
                         onToggleLyrics = { lyricsOpen = !lyricsOpen },
                         onOpenTimer = { timerOpen = true },
                         onOpenSpeed = { speedOpen = true },
@@ -350,20 +341,6 @@ fun FullPlayer(
     if (speedOpen) {
         SpeedSheet(current = state.speed, onSelect = viewModel::setSpeed, onDismiss = { speedOpen = false })
     }
-
-    val shown = track
-    if (qualityOpen && shown != null) {
-        val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
-        QualityDetailsSheet(
-            track = shown,
-            authenticity = authenticity,
-            stream = stream,
-            route = route,
-            onRefreshRoute = viewModel::refreshRoute,
-            onFindBetter = onFindBetterVersion,
-            onDismiss = { qualityOpen = false },
-        )
-    }
 }
 
 /**
@@ -400,7 +377,6 @@ private fun PlayerDetails(
     viewModel: PlayerViewModel,
     visualizer: VisualizerViewModel,
     onOpenQueue: () -> Unit,
-    onOpenQuality: () -> Unit,
     onToggleLyrics: () -> Unit,
     onOpenTimer: () -> Unit,
     onOpenSpeed: () -> Unit,
@@ -429,22 +405,15 @@ private fun PlayerDetails(
             track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
             FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)
         }
-        // Indicador de calidad: "FLAC · 24-bit / 96 kHz · Hi-Res".
-        val error = state.error
-        val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
-        val conversion = stringResource(PlayerR.string.quality_possible_conversion).takeIf { authenticity?.result?.suspicious == true }
-        val caption = if (error != null) errorMessage(error) else joinSubtitle(qualityDescription(track, state.format), conversion)
-        val qualityHint = stringResource(PlayerR.string.quality_tap_hint)
-        Text(
-            text = caption.orEmpty(),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-                // Tocar la etiqueta abre el detalle (formato, fuente, salida, codec Bluetooth).
-                .clickable(enabled = track != null, onClickLabel = qualityHint, role = Role.Button, onClick = onOpenQuality),
-        )
+        // La calidad está en los ⋮ de cada canción; aquí solo los errores.
+        state.error?.let { error ->
+            Text(
+                text = errorMessage(error),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
         Spacer(Modifier.height(16.dp))
 
         SeekBar(viewModel.progress, onSeek = viewModel::seekTo)

@@ -133,6 +133,7 @@ import dev.angel.sonora.feature.player.FullPlayer
 import dev.angel.sonora.feature.player.MiniPlayer
 import dev.angel.sonora.feature.player.PlayerScrim
 import dev.angel.sonora.feature.player.PlayerViewModel
+import dev.angel.sonora.feature.player.PlayingQualitySheet
 import dev.angel.sonora.feature.player.behindPlayer
 import dev.angel.sonora.feature.player.miniPlayerFade
 import dev.angel.sonora.feature.player.rememberPlayerSheetState
@@ -414,7 +415,6 @@ fun SonoraAppUi(
                 FullPlayer(
                     onCollapse = { playerExpanded = false },
                     viewModel = playerViewModel,
-                    onFindBetterVersion = openQualityOptions,
                     onOpenArtist = { name ->
                         playerExpanded = false
                         navController.navigateToOnlineArtist(OnlineArtist("", name))
@@ -425,10 +425,15 @@ fun SonoraAppUi(
         }
 
         var tagFix by remember { mutableStateOf<Track?>(null) }
+        var playingQuality by remember { mutableStateOf(false) }
+        if (playingQuality) {
+            PlayingQualitySheet(playerViewModel, onFindBetter = openQualityOptions, onDismiss = { playingQuality = false })
+        }
         menuRequest.value?.let { request ->
             val track = request.track
             val download by remember(track.id) { actionsViewModel.observeDownload(track) }.collectAsStateWithLifecycle(null)
             val reason by produceState<RecommendationReason?>(null, track.id) { value = actionsViewModel.reason(track) }
+            val playing by playerViewModel.displayTrack.collectAsStateWithLifecycle()
             TrackMenuSheet(
                 track = track,
                 extraActions = request.extras,
@@ -455,6 +460,7 @@ fun SonoraAppUi(
                 onRemoveDownload = { trackActions.removeDownload(track) },
                 onQualityOptions = { openQualityOptions(track) },
                 onStartRadio = { trackActions.startRadio(track) },
+                onPlayingQuality = if (playing?.id == track.id) ({ playingQuality = true }) else null,
                 onFixTags = if (track.isRemote) null else ({ tagFix = track }),
                 onFindArtwork = if (track.isRemote) null else ({ actionsViewModel.findArtwork(track) }),
                 onPickArtwork = if (track.isRemote) null else ({ artworkPicker = track }),

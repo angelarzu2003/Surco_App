@@ -110,6 +110,7 @@
     <string name="provider_ytdlp">B · yt-dlp</string>
     <string name="provider_fallback">D · Misma canción en otra fuente</string>
     <string name="offline_unavailable">Sin conexión: esta canción no está descargada</string>
+    <string name="action_playing_quality">Calidad de lo que suena</string>
     <string name="action_quality_options">Opciones de calidad</string>
     <string name="action_start_radio">Iniciar radio</string>
     <string name="radio_started">Radio de «%s»</string>
@@ -213,10 +214,6 @@
     </plurals>
     <string name="saved_data_use">Usar datos existentes</string>
     <string name="saved_data_fresh">No, iniciar desde 0</string>
-    <string name="downloads_folder_title">¿Dónde guardar las descargas?</string>
-    <string name="downloads_folder_message">En la carpeta Surco, las canciones descargadas se quedan aunque desinstales la app y las ven otras apps (sin cifrar). Si no, quedan privadas y cifradas dentro de Surco y se borran al desinstalar. Puedes cambiarlo en Ajustes → Tus datos.</string>
-    <string name="downloads_folder_yes">En la carpeta Surco</string>
-    <string name="downloads_folder_no">Privadas</string>
     <string name="restore_offer_title">¿Ya usabas Surco?</string>
     <string name="restore_offer_message">Si guardaste un respaldo, elige el archivo surco-respaldo.json para recuperar tus Me gusta y listas. Solo te lo preguntamos esta vez; después puedes hacerlo en Ajustes → Tus datos.</string>
     <string name="restore_offer_choose">Elegir respaldo</string>

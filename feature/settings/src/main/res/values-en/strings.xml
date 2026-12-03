@@ -185,7 +185,7 @@
     <string name="data_folder_on">Your likes, playlists, history and settings are saved automatically in %1$s/datos. They survive uninstalling the app.</string>
     <string name="data_folder_off">No permission: your data only lives inside the app. Tap to allow “All files access”.</string>
     <string name="data_folder_downloads">Downloads in the %1$s folder</string>
-    <string name="data_folder_downloads_hint">New downloads go to %1$s/Descargas: not encrypted, visible, and they stay if you uninstall.</string>
+    <string name="data_folder_downloads_hint">Songs go to %1$s/downloads: not encrypted, visible, and they stay if you uninstall. The ones you already had are moved there.</string>
     <string name="data_folder_history">Also save listening history</string>
     <string name="data_folder_history_hint">The folder is not encrypted: other apps with file access can read what you played and when. When off, only likes, playlists and settings are saved, and older copies are deleted.</string>
     <string name="data_folder_save_now">Save now</string>

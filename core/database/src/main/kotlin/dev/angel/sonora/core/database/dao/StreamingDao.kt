@@ -35,6 +35,9 @@ interface StreamingDao {
     @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE trackId = :trackId")
     suspend fun markFailed(trackId: Long, error: String?)
 
+    @Query("SELECT path FROM downloads WHERE path IS NOT NULL")
+    suspend fun downloadPaths(): List<String>
+
     @Query("DELETE FROM downloads WHERE trackId = :trackId")
     suspend fun deleteDownload(trackId: Long)
 

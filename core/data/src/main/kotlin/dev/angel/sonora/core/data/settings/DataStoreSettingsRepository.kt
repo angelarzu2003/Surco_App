@@ -106,7 +106,7 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
     }
 
     override suspend fun setDownloadsInSonoraFolder(enabled: Boolean) {
-        store.updateData { it.copy(downloadsInSonoraFolder = enabled) }
+        store.updateData { it.copy(downloadsInFolder = enabled) }
     }
 
     override suspend fun setHistoryInDataFolder(enabled: Boolean) {
@@ -211,7 +211,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
         restoreOffered = restoreOffered,
         phoneAccessAsked = phoneAccessAsked,
         dataFolderAsked = dataFolderAsked,
-        downloadsInSonoraFolder = downloadsInSonoraFolder,
+        downloadsInSonoraFolder = downloadsInFolder,
         historyInDataFolder = historyInDataFolder,
         excludedFolders = excludedFolders,
         musicFolders = musicFolders,

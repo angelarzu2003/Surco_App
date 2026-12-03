@@ -34,7 +34,8 @@ data class StoredSettings(
     val restoreOffered: Boolean = false,
     val phoneAccessAsked: Boolean = false,
     val dataFolderAsked: Boolean = false,
-    val downloadsInSonoraFolder: Boolean? = null,
+    // Nombre nuevo desde la 2.0.67: lo respondido antes ya no cuenta y las descargas pasan a la carpeta visible.
+    val downloadsInFolder: Boolean? = null,
     val historyInDataFolder: Boolean = true,
     val excludedFolders: Set<String> = emptySet(),
     val musicFolders: Set<String> = emptySet(),

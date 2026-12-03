@@ -8,10 +8,12 @@ import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.model.Track
@@ -275,7 +277,7 @@ class SonoraDataFolderTest : DatabaseTest() {
         val folder = folder()
         assertNotNull(folder.saved())
         assertFalse(root.exists())
-        assertEquals(File(oldRoot, "Descargas").canonicalPath, folder.downloadsDirectory()?.canonicalPath)
+        assertEquals(File(oldRoot, "downloads").canonicalPath, folder.downloadsDirectory()?.canonicalPath)
         assertTrue(folder.isInDownloads(File(oldRoot, "Descargas/youtube-abc.m4a")))
     }
 
@@ -297,12 +299,15 @@ class SonoraDataFolderTest : DatabaseTest() {
     }
 
     @Test
-    fun `downloads go to the Sonora folder only when the user chose it`() = runTest {
+    fun `downloads go to the folder unless it was turned off or they are encrypted`() = runTest {
         val folder = folder()
+        settings.setDownloadsInSonoraFolder(false)
         assertNull(folder.downloadsDirectory())
-        settings.setDownloadsInSonoraFolder(true)
+        settings.current.value = AppSettings(streaming = StreamingSettings(encryptDownloads = true))
+        assertNull(folder.downloadsDirectory())
+        settings.current.value = AppSettings()
         val downloads = folder.downloadsDirectory()
-        assertEquals(File(root, "Descargas").canonicalPath, downloads?.canonicalPath)
+        assertEquals(File(root, "downloads").canonicalPath, downloads?.canonicalPath)
         assertTrue(folder.isInDownloads(File(downloads, "youtube_x.m4a")))
         assertFalse(folder.isInDownloads(File(root, "datos/surco-datos.json")))
     }

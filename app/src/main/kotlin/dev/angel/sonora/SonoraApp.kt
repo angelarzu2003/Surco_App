@@ -16,6 +16,7 @@ import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.crash.AppDiagnostics
 import dev.angel.sonora.crash.CrashReports
 import dev.angel.sonora.crash.ExitReasons
+import dev.angel.sonora.engine.streaming.download.DownloadMover
 import dev.angel.sonora.engine.streaming.download.OfflineKeeper
 import javax.inject.Inject
 
@@ -31,6 +32,8 @@ class SonoraApp :
     @Inject lateinit var userData: UserDataFolder
 
     @Inject lateinit var offlineKeeper: OfflineKeeper
+
+    @Inject lateinit var downloadMover: DownloadMover
 
     @Inject lateinit var diagnostics: Diagnostics
 
@@ -48,6 +51,8 @@ class SonoraApp :
         userData.startAutoSave()
         // "Sin conexión": lo elegido se mantiene descargado (no toca al reproductor).
         offlineKeeper.start()
+        // Las canciones que quedaron en la memoria privada pasan a Surco/downloads.
+        downloadMover.start()
         // La preparación de YouTube ya no va aquí: Android también crea el proceso para la revisión diaria de versiones,
         // el widget o el aviso de "recién actualizada", y se bajaba el reproductor de YouTube sin que nadie abriera la
         // app (incluso con datos móviles). Ahora la hace MainViewModel al entrar.

@@ -109,6 +109,7 @@
     <string name="provider_ytdlp">B · yt-dlp</string>
     <string name="provider_fallback">D · Same song from another source</string>
     <string name="offline_unavailable">Offline: this song isn’t downloaded</string>
+    <string name="action_playing_quality">Now playing quality</string>
     <string name="action_quality_options">Quality options</string>
     <string name="action_start_radio">Start radio</string>
     <string name="radio_started">«%s» radio</string>
@@ -210,10 +211,6 @@
     </plurals>
     <string name="saved_data_use">Use existing data</string>
     <string name="saved_data_fresh">No, start from scratch</string>
-    <string name="downloads_folder_title">Where should downloads go?</string>
-    <string name="downloads_folder_message">In the Surco folder, downloaded songs stay even if you uninstall the app and other apps can see them (not encrypted). Otherwise they stay private and encrypted inside Surco and are deleted when you uninstall. You can change this in Settings → Your data.</string>
-    <string name="downloads_folder_yes">In the Surco folder</string>
-    <string name="downloads_folder_no">Private</string>
     <string name="restore_offer_title">Already used Surco?</string>
     <string name="restore_offer_message">If you saved a backup, choose the surco-respaldo.json file to get your likes and playlists back. We only ask this once; later you can do it in Settings → Your data.</string>
     <string name="restore_offer_choose">Choose backup</string>

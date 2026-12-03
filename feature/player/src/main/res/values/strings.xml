@@ -35,7 +35,6 @@
     <string name="quality_codec_help">Android elige el códec Bluetooth; Surco no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>
     <string name="quality_lossy_warning">La calidad real está limitada por el archivo: %s es con pérdida.</string>
     <string name="action_find_better">Buscar mejor versión</string>
-    <string name="quality_tap_hint">Ver detalle de calidad</string>
     <string name="player_lyrics">Letra</string>
     <string name="lyrics_none">No se encontró la letra de esta canción.</string>
     <string name="lyrics_instrumental">Instrumental</string>
@@ -58,7 +57,6 @@
     <string name="sleep_active_track">Se pausa al terminar esta canción</string>
     <string name="speed_value">%s×</string>
     <string name="speed_hint">Cambia el ritmo sin cambiar el tono.</string>
-    <string name="quality_possible_conversion">posible conversión desde MP3</string>
     <string name="quality_authenticity">Autenticidad</string>
     <string name="authenticity_genuine">Contenido hasta %s kHz: sin señales de conversión</string>
     <string name="authenticity_mp3_low">Corte brusco en %s kHz: posible conversión desde un MP3 de 128 kbps</string>

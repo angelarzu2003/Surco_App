@@ -41,9 +41,9 @@ interface UserDataFolder {
     /** "No, iniciar desde 0": aparta los datos guardados (se renombran, no se borran). */
     suspend fun setAside()
 
-    /** Carpeta de descargas visible (`Sonora/Descargas`) si el usuario la eligió y hay permiso; si no, null. */
+    /** Carpeta de descargas visible (`Surco/downloads`) si hay permiso y no se apagó; si no, null. */
     suspend fun downloadsDirectory(): File?
 
-    /** El archivo está en `Sonora/Descargas` (aunque la opción ya no esté activa). */
+    /** El archivo está en `Surco/downloads` o en la vieja `Descargas` (aunque la opción ya no esté activa). */
     fun isInDownloads(file: File): Boolean
 }
