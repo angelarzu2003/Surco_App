@@ -103,4 +103,16 @@
     <string name="cast_error_device">The device did not respond or could not play the songs.</string>
     <string name="quality_bt_codec">Bluetooth codec</string>
     <string name="quality_bt_codec_below">%1$s (your headphones can do %2$s)</string>
+    <string name="lyrics_source_plus">Lyrics from LyricsPlus</string>
+    <string name="lyrics_romanize">Show pronunciation</string>
+    <string name="lyrics_romanize_off">Hide pronunciation</string>
+    <string name="lyrics_romanizing">Getting the pronunciation…</string>
+    <string name="lyrics_romanize_offline">No connection for the pronunciation.</string>
+    <string name="lyrics_romanize_failed">Could not get the pronunciation.</string>
+    <string name="lyrics_card_title">Share lyrics</string>
+    <string name="lyrics_card_share">Share image</string>
+    <plurals name="lyrics_card_chosen">
+        <item quantity="one">%1$d line chosen (up to %2$d)</item>
+        <item quantity="other">%1$d lines chosen (up to %2$d)</item>
+    </plurals>
 </resources>

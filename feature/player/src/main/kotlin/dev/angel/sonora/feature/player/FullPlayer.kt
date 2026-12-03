@@ -95,6 +95,7 @@ import coil3.request.ImageRequest
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.angel.sonora.core.domain.model.Feedback
+import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.RepeatMode
@@ -221,6 +222,24 @@ fun FullPlayer(
                             val translator: LyricsTranslationViewModel = hiltViewModel()
                             val translation by translator.state.collectAsStateWithLifecycle()
                             LaunchedEffect(lyrics) { translator.show((lyrics as? LyricsUiState.Ready)?.lyrics) }
+                            val romanizer: LyricsRomanizationViewModel = hiltViewModel()
+                            val romanization by romanizer.state.collectAsStateWithLifecycle()
+                            val canRomanize by romanizer.available.collectAsStateWithLifecycle()
+                            LaunchedEffect(lyrics) { romanizer.show((lyrics as? LyricsUiState.Ready)?.lyrics) }
+                            var card by remember { mutableStateOf<Pair<Lyrics, Int>?>(null) }
+                            card?.let { (shown, line) ->
+                                LyricsCardSheet(
+                                    lyrics = shown,
+                                    startAt = line,
+                                    song = LyricsCardSong(
+                                        current?.title.orEmpty(),
+                                        current?.artist.orEmpty(),
+                                        current?.artworkUri,
+                                        dominant,
+                                    ),
+                                    onDismiss = { card = null },
+                                )
+                            }
                             LyricsView(
                                 state = lyrics,
                                 positionMs = progress.positionMs,
@@ -228,6 +247,9 @@ fun FullPlayer(
                                 onClose = { lyricsOpen = false },
                                 translation = translation,
                                 onTranslate = translator::toggle,
+                                romanization = romanization,
+                                onRomanize = if (canRomanize) romanizer::toggle else null,
+                                onShare = { shown -> card = shown to shown.lineAt(progress.positionMs) },
                             )
                         } else {
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)

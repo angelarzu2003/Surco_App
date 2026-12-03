@@ -37,7 +37,10 @@ import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.StreamProbe
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
-import dev.angel.sonora.engine.streaming.lyrics.LrcLibLyricsRepository
+import dev.angel.sonora.engine.streaming.lyrics.ChainedLyricsRepository
+import dev.angel.sonora.engine.streaming.lyrics.LrcLibProvider
+import dev.angel.sonora.engine.streaming.lyrics.LyricsPlusProvider
+import dev.angel.sonora.engine.streaming.lyrics.OnlineLyricsProvider
 import dev.angel.sonora.engine.streaming.net.AndroidNetworkStatus
 import dev.angel.sonora.engine.streaming.provider.AudiusProvider
 import dev.angel.sonora.engine.streaming.provider.ConsentedYtDlpProvider
@@ -134,7 +137,15 @@ abstract class StreamingBindings {
     abstract fun tagLookup(impl: AcoustIdTagLookup): TagLookup
 
     @Binds
-    abstract fun lyrics(impl: LrcLibLyricsRepository): LyricsRepository
+    abstract fun lyrics(impl: ChainedLyricsRepository): LyricsRepository
+
+    @Binds
+    @IntoSet
+    abstract fun lrcLib(impl: LrcLibProvider): OnlineLyricsProvider
+
+    @Binds
+    @IntoSet
+    abstract fun lyricsPlus(impl: LyricsPlusProvider): OnlineLyricsProvider
 
     @Binds
     abstract fun artworkSearch(impl: OnlineArtworkSearch): ArtworkSearch

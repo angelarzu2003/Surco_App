@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.PlayEvent
@@ -171,6 +172,7 @@ interface SettingsRepository {
     suspend fun setReorderLocked(locked: Boolean)
     suspend fun setHiddenVideos(enabled: Boolean)
     suspend fun setSkipSponsors(enabled: Boolean)
+    suspend fun setLyricsSources(sources: List<LyricsSource>)
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setRestoreOffered()

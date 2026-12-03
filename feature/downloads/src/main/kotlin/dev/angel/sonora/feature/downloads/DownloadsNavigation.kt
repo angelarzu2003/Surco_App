@@ -8,10 +8,11 @@ fun NavGraphBuilder.downloadsScreen(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDownloaded: () -> Unit,
+    onOpenVideos: () -> Unit,
     onBack: () -> Unit,
 ) {
     screen(DOWNLOADS_ROUTE) {
-        OfflineRoute(onOpenSearch, onOpenSettings, onOpenDownloads = onOpenDownloaded)
+        OfflineRoute(onOpenSearch, onOpenSettings, onOpenDownloads = onOpenDownloaded, onOpenVideos = onOpenVideos)
     }
     screen(DOWNLOADED_LIST_ROUTE) {
         DownloadsRoute(onBack)

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -88,6 +89,7 @@ fun SettingsRoute(
     onOpenEqualizer: () -> Unit,
     onOpenHeadphones: () -> Unit,
     onOpenYourData: () -> Unit,
+    onOpenTidal: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
@@ -256,6 +258,25 @@ fun SettingsRoute(
             item { SectionHeader(stringResource(SettingsR.string.settings_library)) }
             item(key = "library") {
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
+            }
+
+            item { SectionHeader(stringResource(SettingsR.string.settings_lyrics)) }
+            item(key = "lyrics") {
+                GlassCard { LyricsSettings(state.settings.lyricsSources, viewModel::setLyricsSources) }
+            }
+
+            item { SectionHeader(stringResource(SettingsR.string.settings_subscriptions)) }
+            item(key = "subscriptions") {
+                GlassCard {
+                    ListItem(
+                        headlineContent = { Text("TIDAL") },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_tidal_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.HighQuality, contentDescription = null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenTidal),
+                    )
+                }
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
@@ -465,7 +486,7 @@ private fun FindArtworkRow(viewModel: SettingsViewModel) {
 }
 
 /** Las filas no llevan fondo propio: el vidrio de la tarjeta se ve a través. */
-private val TransparentItem: ListItemColors
+internal val TransparentItem: ListItemColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** Modo Eco: lo que cuesta el vidrio se nota en teléfonos modestos; se puede forzar en cualquier sentido. */

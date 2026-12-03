@@ -1242,6 +1242,34 @@ Archivos cambiados: `app/.../SonoraApp.kt`; `core/domain/.../streaming/{Streamin
 `feature/search/.../SearchViewModel.kt`; pruebas en `engine/streaming` (`StreamChainTest`, `MemoryStartupLogTest`,
 `StreamWarmupTest`), `engine/playback` (`StartupTimerTest`) y `feature/search` (`SearchViewModelTest`).
 
+### 2.0.72–2.0.74 (experimental): letras, videos descargados y TIDAL
+
+Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenieria-de-software.md`.
+
+- **2.0.72:**
+  - Tarjeta para compartir la letra.
+  - Fuentes de letras ordenables (LRCLIB y LyricsPlus).
+  - Pronunciación de letras en otro alfabeto.
+  - "Videos descargados" en Sin conexión y en Videos.
+  - ✕ y pausa en la ventana flotante.
+- **2.0.73:**
+  - La hoja de la tarjeta se abre completa y la tarjeta ya no sale negra.
+  - El nombre correcto en Ajustes → Letras.
+  - Tocar el título de una canción ya no abre al artista (fallo de la 2.0.47).
+- **2.0.74:** Ajustes → "Tus suscripciones" → TIDAL. Usa el SDK oficial; el inicio de sesión es en el navegador.
+- **Probado en el emulador:**
+  - la tarjeta;
+  - el orden de las fuentes;
+  - letra por palabra;
+  - pronunciación (群青), sola y con traducción;
+  - videos descargados: lista, ver y borrar;
+  - la ✕ flotante;
+  - en TIDAL: que el SDK arranca y se conecta.
+- **Falta:**
+  - probar todo en el teléfono;
+  - registrar `surco://tidal-login` en developer.tidal.com;
+  - probar TIDAL con una cuenta con suscripción, para saber si da la canción completa.
+
 ## Pendiente
 
 ### Rama de respaldo

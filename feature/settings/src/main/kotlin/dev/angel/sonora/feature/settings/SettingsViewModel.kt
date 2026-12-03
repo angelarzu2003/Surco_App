@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.FolderSelection
 import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ScanProgress
@@ -90,6 +91,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHiddenVideos(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setHiddenVideos(enabled) }
+    }
+
+    fun setLyricsSources(sources: List<LyricsSource>) {
+        viewModelScope.launch { settingsRepository.setLyricsSources(sources) }
     }
 
     fun setSkipSponsors(enabled: Boolean) {

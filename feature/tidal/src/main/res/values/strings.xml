@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tidal_login">Iniciar sesión en TIDAL</string>
+    <string name="tidal_login_title">Escucha con tu propia suscripción</string>
+    <string name="tidal_login_desc">Si pagas TIDAL, inicia sesión y escucha desde aquí en la calidad de tu plan, hasta FLAC. La contraseña se escribe en la página de TIDAL: Surco no la ve. No descarga nada, y TIDAL recibe el aviso de cada canción que escuchas.</string>
+    <string name="tidal_login_failed">TIDAL no aceptó el inicio de sesión. Inténtalo otra vez.</string>
+    <string name="tidal_logout">Cerrar sesión</string>
+    <string name="tidal_unavailable">TIDAL no está configurado</string>
+    <string name="tidal_unavailable_desc">Esta versión de Surco se compiló sin la clave de TIDAL.</string>
+    <string name="tidal_search">Buscar en TIDAL</string>
+    <string name="tidal_search_failed">No se pudo buscar</string>
+    <string name="tidal_search_failed_desc">Revisa tu conexión o vuelve a iniciar sesión en TIDAL.</string>
+    <string name="tidal_no_results">Sin resultados</string>
+    <string name="tidal_play">Reproducir</string>
+    <string name="tidal_pause">Pausar</string>
+    <string name="tidal_preview">Solo muestra de 30 s: TIDAL no dio la canción completa</string>
+    <string name="tidal_problem_subscription">Tu suscripción no permite escuchar esta canción aquí</string>
+    <string name="tidal_problem_region">No está disponible en tu país</string>
+    <string name="tidal_problem_network">Sin conexión con TIDAL</string>
+    <string name="tidal_problem_device">Se pausó: tu cuenta está sonando en otro dispositivo</string>
+    <string name="tidal_problem_other">No se pudo reproducir</string>
+</resources>

@@ -7,10 +7,11 @@ import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
 import dev.angel.sonora.core.domain.repository.LyricsCache
 import dev.angel.sonora.core.testing.FakeNetworkStatus
+import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.testTrack
 import dev.angel.sonora.engine.streaming.chain.Clock
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -31,7 +32,49 @@ class LyricsRepositoryTest {
     }
     private val track = testTrack(1)
 
-    private fun repository() = LrcLibLyricsRepository(OkHttpClient(), cache, FakeNetworkStatus(online = false), Clock { NOW }, embedded)
+    private val settings = FakeSettingsRepository()
+
+    private fun repository(vararg providers: OnlineLyricsProvider) = ChainedLyricsRepository(
+        cache,
+        FakeNetworkStatus(online = providers.isNotEmpty()),
+        Clock { NOW },
+        embedded,
+        settings,
+        providers.toSet(),
+    )
+
+    private fun provider(id: LyricsSource, answer: () -> FoundLyrics?) = object : OnlineLyricsProvider {
+        override val source = id
+        override suspend fun find(track: Track) = answer()
+    }
+
+    private val plainLrcLib = provider(LyricsSource.LRCLIB) { FoundLyrics(null, "Solo texto") }
+    private val syncedPlus = provider(LyricsSource.LYRICS_PLUS) { FoundLyrics("[00:01.00]Con tiempo", null) }
+
+    @Test
+    fun `a synced source wins over plain text from the one before`() = runTest {
+        assertEquals(LyricsSource.LYRICS_PLUS, repository(plainLrcLib, syncedPlus).get(track)?.source)
+    }
+
+    @Test
+    fun `plain text is used when no other source has it, even if one fails`() = runTest {
+        val down = provider(LyricsSource.LYRICS_PLUS) { throw IOException("caída") }
+        assertEquals("Solo texto", repository(plainLrcLib, down).get(track)?.plain)
+    }
+
+    @Test
+    fun `a source turned off in settings is not asked`() = runTest {
+        settings.setLyricsSources(listOf(LyricsSource.LRCLIB))
+        assertEquals(LyricsSource.LRCLIB, repository(plainLrcLib, syncedPlus).get(track)?.source)
+    }
+
+    @Test
+    fun `nothing found with one source down is not remembered`() = runTest {
+        val none = provider(LyricsSource.LRCLIB) { null }
+        val down = provider(LyricsSource.LYRICS_PLUS) { throw IOException("caída") }
+        assertNull(repository(none, down).get(track))
+        assertEquals(emptyMap<TrackId, Any>(), cache.entries)
+    }
 
     @Test
     fun `embedded LRC is parsed as synced lyrics and cached as embedded`() = runTest {

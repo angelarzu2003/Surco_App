@@ -29,6 +29,8 @@ data class StoredSettings(
     val reorderLocked: Boolean = false,
     val hiddenVideos: Boolean = false,
     val skipSponsors: Boolean = true,
+    /** Claves de las fuentes de letras encendidas; null = las de siempre. */
+    val lyricsSources: List<String>? = null,
     val videoBackgroundAudio: Boolean = false,
     val autoBackupFolder: String? = null,
     val restoreOffered: Boolean = false,

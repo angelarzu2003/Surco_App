@@ -63,4 +63,10 @@
     <string name="videos_cast_back">Back 10 seconds</string>
     <string name="videos_cast_forward">Forward 10 seconds</string>
     <string name="videos_cast_stop">Stop casting</string>
+    <string name="videos_downloaded">Downloaded videos</string>
+    <string name="videos_downloaded_empty">No downloaded videos yet</string>
+    <string name="videos_downloaded_empty_desc">Open a video and tap Download. They stay here, ready to watch offline.</string>
+    <string name="videos_downloaded_delete">Delete video</string>
+    <string name="videos_downloaded_delete_desc">“%1$s” will be deleted from the phone.</string>
+    <string name="videos_floating_close">Remove video</string>
 </resources>

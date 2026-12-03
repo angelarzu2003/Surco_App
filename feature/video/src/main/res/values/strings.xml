@@ -63,4 +63,10 @@
     <string name="videos_cast_back">Atrás 10 segundos</string>
     <string name="videos_cast_forward">Adelante 10 segundos</string>
     <string name="videos_cast_stop">Dejar de transmitir</string>
+    <string name="videos_downloaded">Videos descargados</string>
+    <string name="videos_downloaded_empty">Aún no hay videos descargados</string>
+    <string name="videos_downloaded_empty_desc">Abre un video y toca Descargar. Aquí quedan listos para verse sin internet.</string>
+    <string name="videos_downloaded_delete">Borrar video</string>
+    <string name="videos_downloaded_delete_desc">«%1$s» se borrará del teléfono.</string>
+    <string name="videos_floating_close">Quitar video</string>
 </resources>

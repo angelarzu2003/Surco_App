@@ -13,14 +13,16 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 271
-        versionName = "2.0.71"
+        versionCode = 274
+        versionName = "2.0.74"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
         buildConfigField("String", "LASTFM_API_KEY", "\"${sonoraSecret("lastFmApiKey")}\"")
         // Client ID de Jamendo (música Creative Commons), también desde secrets.properties.
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"${sonoraSecret("jamendoClientId")}\"")
+        // Client ID de TIDAL (no es secreto: viaja en la dirección de inicio de sesión), también desde secrets.properties.
+        buildConfigField("String", "TIDAL_CLIENT_ID", "\"${sonoraSecret("tidalClientId")}\"")
     }
 
     compileOptions {
@@ -118,6 +120,7 @@ dependencies {
     implementation(project(":feature:explore"))
     implementation(project(":feature:downloads"))
     implementation(project(":feature:video"))
+    implementation(project(":feature:tidal"))
     implementation(project(":feature:report"))
     implementation(project(":engine:video"))
 

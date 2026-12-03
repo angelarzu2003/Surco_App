@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.EqBands
 import dev.angel.sonora.core.domain.model.EqPreset
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RecommendationSettings
@@ -79,6 +80,10 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
 
     override suspend fun setHiddenVideos(enabled: Boolean) {
         store.updateData { it.copy(hiddenVideos = enabled) }
+    }
+
+    override suspend fun setLyricsSources(sources: List<LyricsSource>) {
+        store.updateData { stored -> stored.copy(lyricsSources = sources.map { it.key }) }
     }
 
     override suspend fun setSkipSponsors(enabled: Boolean) {
@@ -206,6 +211,8 @@ internal fun StoredSettings.toDomain(): AppSettings {
         reorderLocked = reorderLocked,
         hiddenVideos = hiddenVideos,
         skipSponsors = skipSponsors,
+        lyricsSources = lyricsSources?.mapNotNull { key -> LyricsSource.ONLINE.firstOrNull { it.key == key } }?.distinct()
+            ?: defaults.lyricsSources,
         videoBackgroundAudio = videoBackgroundAudio,
         autoBackupFolder = autoBackupFolder,
         restoreOffered = restoreOffered,

@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Abc
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,12 +63,26 @@ internal fun LyricsView(
     modifier: Modifier = Modifier,
     translation: TranslationUi = TranslationUi.Off,
     onTranslate: () -> Unit = {},
+    romanization: TranslationUi = TranslationUi.Off,
+    /** null: no hay nada que romanizar y el botón no sale. */
+    onRomanize: (() -> Unit)? = null,
+    onShare: (Lyrics) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.player_lyrics), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             if (state is LyricsUiState.Ready && !state.lyrics.instrumental) {
                 val on = translation != TranslationUi.Off
+                val romanized = romanization != TranslationUi.Off
+                LiquidIconButton(Icons.Rounded.Share, stringResource(R.string.lyrics_card_title), onClick = { onShare(state.lyrics) })
+                if (onRomanize != null) {
+                    LiquidIconButton(
+                        Icons.Rounded.Abc,
+                        stringResource(if (romanized) R.string.lyrics_romanize_off else R.string.lyrics_romanize),
+                        onClick = onRomanize,
+                        tint = if (romanized) MaterialTheme.colorScheme.primary else null,
+                    )
+                }
                 LiquidIconButton(
                     Icons.Rounded.Translate,
                     stringResource(if (on) R.string.lyrics_translate_off else R.string.lyrics_translate),
@@ -76,8 +92,14 @@ internal fun LyricsView(
             }
             LiquidIconButton(Icons.Rounded.Close, stringResource(R.string.lyrics_close), onClick = onClose)
         }
-        if (state is LyricsUiState.Ready) TranslationStatus(translation)
-        val lines = (translation as? TranslationUi.Ready)?.lines
+        if (state is LyricsUiState.Ready) {
+            if (onRomanize != null) RomanizationStatus(romanization)
+            TranslationStatus(translation)
+        }
+        val lines = LineExtras.of(
+            (romanization as? TranslationUi.Ready)?.lines.takeIf { onRomanize != null },
+            (translation as? TranslationUi.Ready)?.lines,
+        )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (state) {
                 LyricsUiState.Hidden, LyricsUiState.Loading -> SkeletonLines(Modifier.padding(horizontal = 24.dp))
@@ -85,9 +107,41 @@ internal fun LyricsView(
                 is LyricsUiState.Ready -> LyricsContent(state.lyrics, positionMs, onSeek, lines)
             }
         }
-        val fromFile = (state as? LyricsUiState.Ready)?.lyrics?.source == LyricsSource.EMBEDDED
-        Note(stringResource(if (fromFile) R.string.lyrics_source_file else R.string.lyrics_source))
+        (state as? LyricsUiState.Ready)?.let { Note(stringResource(creditOf(it.lyrics.source))) }
     }
+}
+
+private fun creditOf(source: LyricsSource): Int = when (source) {
+    LyricsSource.EMBEDDED -> R.string.lyrics_source_file
+    LyricsSource.LRCLIB -> R.string.lyrics_source
+    LyricsSource.LYRICS_PLUS -> R.string.lyrics_source_plus
+}
+
+/** Lo que va debajo de cada línea: cómo suena y qué significa. */
+internal class LineExtras(private val romanized: List<String?>?, private val translated: List<String?>?) {
+    fun at(index: Int): List<String> = listOfNotNull(romanized?.getOrNull(index), translated?.getOrNull(index))
+
+    companion object {
+        fun of(romanized: List<String?>?, translated: List<String?>?): LineExtras? =
+            if (romanized == null && translated == null) null else LineExtras(romanized, translated)
+    }
+}
+
+/** Qué pasa con la romanización; nada si salió bien (se ve en la letra) o está apagada. */
+@Composable
+private fun RomanizationStatus(romanization: TranslationUi) {
+    val text = when (romanization) {
+        TranslationUi.Working -> R.string.lyrics_romanizing
+
+        is TranslationUi.Failed -> if (romanization.reason == TranslationResult.Reason.OFFLINE) {
+            R.string.lyrics_romanize_offline
+        } else {
+            R.string.lyrics_romanize_failed
+        }
+
+        else -> return
+    }
+    Note(stringResource(text))
 }
 
 /** Qué pasa con la traducción (traduciendo, lista, sin red); nada mientras está apagada. */
@@ -111,7 +165,7 @@ private fun TranslationStatus(translation: TranslationUi) {
 }
 
 @Composable
-private fun LyricsContent(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, translations: List<String?>?) {
+private fun LyricsContent(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, translations: LineExtras?) {
     when {
         lyrics.instrumental && !lyrics.isSynced -> Note(stringResource(R.string.lyrics_instrumental))
 
@@ -120,7 +174,7 @@ private fun LyricsContent(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Un
         translations != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
             lyrics.plain.orEmpty().lines().forEachIndexed { index, line ->
                 Text(line, style = MaterialTheme.typography.titleMedium)
-                translations.getOrNull(index)?.let { Translated(it) }
+                translations.at(index).forEach { Translated(it) }
             }
         }
 
@@ -144,7 +198,7 @@ private fun Translated(text: String) {
 }
 
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, translations: List<String?>?) {
+private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, translations: LineExtras?) {
     val current = lyrics.lineAt(positionMs)
     val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -164,7 +218,7 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
                     LyricLineText(line, active = index == current, past = index < current, positionMs = positionMs, onClick = {
                         onSeek(line.timeMs)
                     })
-                    translations?.getOrNull(index)?.let { Translated(it) }
+                    translations?.at(index)?.forEach { Translated(it) }
                 }
             }
         }

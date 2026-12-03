@@ -377,4 +377,12 @@
     <string name="restore_names_uncheck">Desmarcar todas</string>
     <string name="restore_names_apply">Restaurar (%1$d)</string>
     <string name="restore_names_done">Listo: se restauraron %1$d canciones.</string>
+    <string name="settings_subscriptions">Tus suscripciones</string>
+    <string name="settings_tidal_desc">Escucha en FLAC con tu propia suscripción, sin salir de Surco</string>
+    <string name="settings_lyrics">Letras</string>
+    <string name="settings_lyrics_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_lrclib_desc">Base abierta de letras</string>
+    <string name="settings_lyrics_plus">LyricsPlus</string>
+    <string name="settings_lyrics_plus_desc">Servicio de la comunidad que junta varias fuentes; suele traer el tiempo de cada palabra. Recibe título, artista y duración</string>
+    <string name="lyrics_source_up">Probar antes</string>
 </resources>

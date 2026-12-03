@@ -4,14 +4,18 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.AudioKind
+import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
 import dev.angel.sonora.core.domain.model.SkipSegment
 import dev.angel.sonora.core.domain.model.VideoAudio
@@ -60,6 +64,8 @@ import kotlinx.coroutines.withContext
 data class VideoUiState(
     /** Id del video abierto; null = se ve la búsqueda. */
     val opened: String? = null,
+    /** Es un video descargado: se reproduce del teléfono y no tiene detalles de YouTube. */
+    val downloaded: DownloadedVideo? = null,
     val details: VideoDetails? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
@@ -236,7 +242,25 @@ class VideoViewModel @Inject constructor(
         }
     }
 
+    /** Un video del teléfono: sin red, sin historial ni detalles de YouTube. */
+    fun openDownloaded(video: DownloadedVideo) {
+        saveProgress()
+        openJob?.cancel()
+        player.stop()
+        player.clearMediaItems()
+        skipper.clear()
+        _state.update { VideoUiState(opened = video.uri, downloaded = video, backgroundAudio = it.backgroundAudio) }
+        val item = MediaItem.Builder()
+            .setUri(video.uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build())
+            .build()
+        attempts.clear()
+        attempts += { DefaultMediaSourceFactory(context).createMediaSource(item) }
+        tryNext(0)
+    }
+
     fun retry() {
+        state.value.downloaded?.let { return openDownloaded(it) }
         state.value.opened?.let(::open)
     }
 

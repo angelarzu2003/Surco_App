@@ -9,6 +9,7 @@ import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.DownloadedVideos
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -43,7 +44,13 @@ class OfflineViewModel @Inject constructor(
     space: DownloadSpace,
     library: LibraryRepository,
     playlists: PlaylistRepository,
+    videos: DownloadedVideos,
 ) : ViewModel() {
+
+    /** Videos descargados; null si los videos están apagados en Ajustes y no hay ninguno. */
+    val videos: StateFlow<Int?> = combine(videos.observe(), settings.settings.map { it.hiddenVideos }) { list, enabled ->
+        list.size.takeIf { enabled || it > 0 }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val state: StateFlow<OfflineUiState> = combine(
         downloads.observeAll(),

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tidal_login">Log in to TIDAL</string>
+    <string name="tidal_login_title">Listen with your own subscription</string>
+    <string name="tidal_login_desc">If you pay for TIDAL, log in and listen from here in your plan\'s quality, up to FLAC. You type your password on TIDAL\'s page: Surco never sees it. Nothing is downloaded, and TIDAL is told about each song you play.</string>
+    <string name="tidal_login_failed">TIDAL did not accept the login. Try again.</string>
+    <string name="tidal_logout">Log out</string>
+    <string name="tidal_unavailable">TIDAL is not set up</string>
+    <string name="tidal_unavailable_desc">This version of Surco was built without the TIDAL key.</string>
+    <string name="tidal_search">Search TIDAL</string>
+    <string name="tidal_search_failed">Search failed</string>
+    <string name="tidal_search_failed_desc">Check your connection or log in to TIDAL again.</string>
+    <string name="tidal_no_results">No results</string>
+    <string name="tidal_play">Play</string>
+    <string name="tidal_pause">Pause</string>
+    <string name="tidal_preview">30 s preview only: TIDAL did not provide the full song</string>
+    <string name="tidal_problem_subscription">Your subscription does not allow this song here</string>
+    <string name="tidal_problem_region">Not available in your country</string>
+    <string name="tidal_problem_network">No connection to TIDAL</string>
+    <string name="tidal_problem_device">Paused: your account is playing on another device</string>
+    <string name="tidal_problem_other">Could not play</string>
+</resources>
