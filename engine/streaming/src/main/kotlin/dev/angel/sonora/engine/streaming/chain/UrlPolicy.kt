@@ -12,8 +12,16 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 object UrlPolicy {
     private val YOUTUBE_MEDIA = listOf("googlevideo.com", "youtube.com")
-    private val JAMENDO = listOf("jamendo.com")
-    private val ARCHIVE = listOf("archive.org")
+
+    /**
+     * Fuentes con dominios fijos. archive.org redirige cada descarga a uno de sus servidores (ia800….us.archive.org);
+     * los archivos de la música de videojuegos están en vgmtreasurechest.com (y sus servidores).
+     */
+    private val FIXED_DOMAINS = mapOf(
+        ProviderId.JAMENDO to listOf("jamendo.com"),
+        ProviderId.ARCHIVE to listOf("archive.org"),
+        ProviderId.KHINSIDER to listOf("vgmtreasurechest.com", "khinsider.com", "squid.wtf"),
+    )
 
     fun allows(provider: ProviderId, url: String, settings: StreamingSettings, policy: SourcePolicy = SourcePolicy()): Boolean {
         // El Plan D puede devolver un archivo de la biblioteca local.
@@ -29,10 +37,7 @@ object UrlPolicy {
             ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) ||
                 (settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host))
 
-            ProviderId.JAMENDO -> host.isUnder(JAMENDO)
-
-            // archive.org redirige cada descarga a uno de sus servidores (ia800….us.archive.org).
-            ProviderId.ARCHIVE -> host.isUnder(ARCHIVE)
+            ProviderId.JAMENDO, ProviderId.ARCHIVE, ProviderId.KHINSIDER -> host.isUnder(FIXED_DOMAINS.getValue(provider))
 
             // Audius es una red descentralizada: sus nodos de contenido cambian, así que basta con HTTPS.
             ProviderId.AUDIUS, ProviderId.FALLBACK -> true

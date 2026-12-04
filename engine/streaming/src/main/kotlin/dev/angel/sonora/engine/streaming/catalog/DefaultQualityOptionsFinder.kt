@@ -89,7 +89,8 @@ class DefaultQualityOptionsFinder @Inject constructor(
         perSource.values.map { candidates ->
             async {
                 val provider = candidates.first()
-                val limit = if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
+                val limit =
+                    provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
                 val found = attempt(limit) { provider.search(query, SEARCH_LIMIT) }.orEmpty()
                 val matches = found.filter { !it.live }
                     .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }

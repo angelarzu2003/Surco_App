@@ -312,7 +312,10 @@ class StreamChain @Inject constructor(
 
         // Internet Archive no: son sellos independientes y conciertos (casi nunca tiene la canción) y su búsqueda baja
         // varios discos enteros; con datos pasaba de 3 s y Estado del servicio lo marcaba "Con problemas" (29/11).
-        val others = catalogsFor(current).filter { it.id.source != track.source && it.id != ProviderId.ARCHIVE }
+        val others = catalogsFor(current).filter {
+            it.id.source != track.source && it.id != ProviderId.ARCHIVE &&
+                it.id != ProviderId.KHINSIDER
+        }
         for (provider in others) {
             val match = attempt(provider.id, background) { provider.search(query, FALLBACK_SEARCH_LIMIT) }
                 ?.firstOrNull { TrackMatcher.sameSong(track, it.title, it.artist, it.durationMs, tolerance()) }

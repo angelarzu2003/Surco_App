@@ -10,6 +10,9 @@ enum class TrackSource(val key: String) {
     JAMENDO("jamendo"),
     YOUTUBE("youtube"),
     ARCHIVE("archive"),
+
+    /** Música de videojuegos: la página del dueño (engine/streaming/.../KhinsiderProvider.kt). */
+    KHINSIDER("khinsider"),
     ;
 
     val isRemote: Boolean get() = this != LOCAL

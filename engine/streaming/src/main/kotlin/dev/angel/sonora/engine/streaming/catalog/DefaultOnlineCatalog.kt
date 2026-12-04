@@ -172,7 +172,7 @@ class DefaultOnlineCatalog @Inject constructor(
 
     private suspend fun tryProvider(provider: SourceProvider, call: suspend (SourceProvider) -> List<RemoteTrack>): List<RemoteTrack>? =
         try {
-            val limit = if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
+            val limit = provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
             withTimeout(limit) { call(provider) }
         } catch (e: CancellationException) {
             // withTimeout lanza una CancellationException propia: se trata como fallo de este proveedor.

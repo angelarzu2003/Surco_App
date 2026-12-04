@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TagSuggestion
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
@@ -29,6 +30,9 @@ interface SourceProvider {
 
     /** false si solo consigue el audio: no se le pregunta al buscar (su lista vacía parecería "no hay resultados"). */
     val canSearch: Boolean get() = true
+
+    /** Cuánto se espera su búsqueda; null = lo normal. Para fuentes lentas que abren discos enteros al buscar. */
+    val searchTimeout: Duration? get() = null
 
     /** Solo los proveedores que también son catálogo devuelven resultados. */
     suspend fun search(query: String, limit: Int): List<RemoteTrack> = emptyList()
