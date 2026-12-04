@@ -375,8 +375,6 @@
     <string name="restore_names_uncheck">Uncheck all</string>
     <string name="restore_names_apply">Restore (%1$d)</string>
     <string name="restore_names_done">Done: %1$d songs restored.</string>
-    <string name="settings_subscriptions">Your subscriptions</string>
-    <string name="settings_tidal_desc">Listen in FLAC with your own subscription, without leaving Surco</string>
     <string name="settings_lyrics">Lyrics</string>
     <string name="settings_lyrics_lrclib">LRCLIB</string>
     <string name="settings_lyrics_lrclib_desc">Open lyrics database</string>

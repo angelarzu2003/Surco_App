@@ -18,13 +18,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Solo NewPipe Extractor (y su nanojson) y TrueTime (lo usa el SDK de TIDAL) se publican en JitPack.
+        // Solo NewPipe Extractor (y su nanojson) se publican en JitPack; nada más se resuelve desde ahí.
         maven("https://jitpack.io") {
-            content {
-                includeGroup("com.github.TeamNewPipe")
-                includeGroup("com.github.instacart.truetime-android")
-                includeGroup("com.github.instacart")
-            }
+            content { includeGroup("com.github.TeamNewPipe") }
         }
     }
 }
@@ -53,6 +49,5 @@ include(":feature:settings")
 include(":feature:explore")
 include(":feature:downloads")
 include(":feature:video")
-include(":feature:tidal")
 include(":feature:report")
 include(":baselineprofile")

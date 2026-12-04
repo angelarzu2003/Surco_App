@@ -1257,6 +1257,10 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
   - El nombre correcto en Ajustes → Letras.
   - Tocar el título de una canción ya no abre al artista (fallo de la 2.0.47).
 - **2.0.74:** Ajustes → "Tus suscripciones" → TIDAL. Usa el SDK oficial; el inicio de sesión es en el navegador.
+- **2.0.75:** reglas de R8 para el SDK de TIDAL, que se cerraba al tocar una canción.
+- **2.0.76: TIDAL retirado.**
+  - En el teléfono solo dio la muestra de 30 s y se cerraba al adelantar (Media3 1.5 contra 1.11).
+  - El dueño quiere escuchar sin pagar plataformas, así que no le sirve.
 - **Probado en el emulador:**
   - la tarjeta;
   - el orden de las fuentes;
@@ -1267,8 +1271,13 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
   - en TIDAL: que el SDK arranca y se conecta.
 - **Falta:**
   - probar todo en el teléfono;
-  - registrar `surco://tidal-login` en developer.tidal.com;
-  - probar TIDAL con una cuenta con suscripción, para saber si da la canción completa.
+
+### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
+
+Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:
+`/api/album?url=` → `/api/resolve?url=` (enlace mp3/flac) → `/api/download?url=`. Con "Main Menu" de *Aquaman:
+Battle for Atlantis* llegó un MP3 de 3.8 MB. La idea: pegar un link de la página en Surco y que descargue el álbum o
+la canción, sin tocar las descargas que ya existen.
 
 ## Pendiente
 

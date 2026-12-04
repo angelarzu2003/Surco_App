@@ -1,6 +1,6 @@
 # ADR 0037: Más letras, videos descargados y suscripción propia de TIDAL
 
-Estado: aceptada (versiones 2.0.72 a 2.0.74, experimental).
+Estado: aceptada (versiones 2.0.72 a 2.0.74, experimental). **TIDAL se retiró en la 2.0.76** (ver al final).
 
 - **Letras:**
   - Las fuentes en línea pasan a ser una lista ordenable (LRCLIB y LyricsPlus) detrás de `OnlineLyricsProvider`.
@@ -22,4 +22,10 @@ Estado: aceptada (versiones 2.0.72 a 2.0.74, experimental).
     bloqueadas.
   - No se descarga nada y la música se detiene al cerrar la pantalla.
   - Sin confirmar: que TIDAL dé la canción completa a apps de terceros. Si da una muestra, la pantalla lo dice.
+- **Retiro de TIDAL (2.0.76):**
+  - En el teléfono del dueño la sesión funcionó, pero TIDAL solo entregó la muestra de 30 s.
+  - Al adelantar la canción, la app se cerraba: el SDK se hizo para Media3 1.5 y Surco usa la 1.11.
+  - Además, una función que exige una suscripción de pago no sirve para el objetivo del dueño: escuchar sin pagar
+    plataformas.
+  - Se quitaron el módulo, la dependencia y la entrada de Ajustes.
 - Análisis completo (requisitos, patrones, verificación y validación, ciclo de vida): `docs/ingenieria-de-software.md`.

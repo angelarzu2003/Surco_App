@@ -160,7 +160,6 @@ import dev.angel.sonora.feature.settings.navigateToPrivacy
 import dev.angel.sonora.feature.settings.navigateToServiceStatus
 import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
-import dev.angel.sonora.feature.tidal.TidalActivity
 import dev.angel.sonora.feature.video.VideoActivity
 import kotlin.math.sign
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -628,7 +627,6 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenEqualizer = navController::navigateToEqualizer,
             onOpenHeadphones = navController::navigateToHeadphones,
             onOpenYourData = navController::navigateToYourData,
-            onOpenTidal = { TidalActivity.open(context) },
             onOpenLicenses = navController::navigateToLicenses,
             onChangeTaste = navController::navigateToTasteOnboarding,
             onOpenFolders = navController::navigateToFoldersSettings,

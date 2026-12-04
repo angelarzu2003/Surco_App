@@ -84,8 +84,6 @@ data class StreamingConfig(
     val jamendoApiUrl: String = "https://api.jamendo.com/v3.0",
     /** Client ID incluido al compilar (`secrets.properties`); el escrito en Ajustes tiene prioridad. */
     val jamendoBuiltInClientId: String = "",
-    /** Client ID de TIDAL incluido al compilar; vacío = la sección de TIDAL dice que no está configurada. */
-    val tidalClientId: String = "",
     val archiveSearchUrl: String = "https://archive.org/advancedsearch.php",
     val archiveMetadataUrl: String = "https://archive.org/metadata",
     val archiveDownloadUrl: String = "https://archive.org/download",

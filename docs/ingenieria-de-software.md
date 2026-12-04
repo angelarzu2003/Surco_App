@@ -4,6 +4,13 @@ Cuatro temas aplicados al proyecto: requisitos, patrones de diseño, verificaci�
 uno se revisa contra lo agregado en las versiones 2.0.72 a 2.0.74: letras, videos descargados y suscripción de TIDAL.
 Este documento es la referencia; las decisiones puntuales siguen en `docs/adr/`.
 
+> **Actualización 2.0.76: TIDAL se retiró.** La validación en el teléfono del dueño mostró tres cosas:
+> - TIDAL solo da la muestra de 30 s a apps de terceros.
+> - Su SDK cierra la app al adelantar, por la diferencia de versión de Media3.
+> - El requisito no coincidía con el objetivo real del dueño: escuchar sin pagar plataformas.
+>
+> Las referencias a TIDAL de abajo quedan como registro del análisis y de por qué se descartó.
+
 ## 1. Ingeniería de requisitos
 
 ### Cómo se obtienen
@@ -27,7 +34,7 @@ Este documento es la referencia; las decisiones puntuales siguen en `docs/adr/`.
 | RF-3 | Ver cómo se pronuncia una letra en otro alfabeto | `OnlineLyricsRomanizer`, `LyricsRomanizationViewModel` | `OnlineLyricsRomanizerTest`, `LyricsRomanizationViewModelTest` | Emulador: 群青 en japonés, sola y junto con la traducción; el botón no sale en letras en inglés |
 | RF-4 | Sección "Videos descargados" fácil de encontrar | `DownloadedVideosScreen`, `MediaStoreDownloadedVideos`, Sin conexión → fila propia | `DownloadedVideosViewModelTest` | Emulador: lista, ver sin red, borrar |
 | RF-5 | ✕ en la ventana flotante para quitar el video sin abrir la app | `VideoActivity` (acciones de imagen en imagen) | Manual (Android no deja probarlo con Robolectric) | Emulador: la ✕ cierra el video |
-| RF-6 | Escuchar con la suscripción propia de TIDAL, en FLAC si el plan lo da | `feature/tidal` | `TidalTest` (7), `SdkTidalTest` en emulador (2) | Parcial: falta una cuenta con suscripción (ver riesgos) |
+| RF-6 (retirado en 2.0.76) | Escuchar con la suscripción propia de TIDAL, en FLAC si el plan lo da | `feature/tidal` | `TidalTest` (7), `SdkTidalTest` en emulador (2) | Parcial: falta una cuenta con suscripción (ver riesgos) |
 | RNF-1 | No cambiar las descargas existentes | Nada de `feature/downloads` ni de los descargadores cambió | Revisión del diff | Emulador: descarga de video igual que antes |
 | RNF-2 | Surco no ve la contraseña de TIDAL | Inicio de sesión en el navegador (OAuth con PKCE) | `TidalTest`: una respuesta no pedida se ignora | Revisión de código |
 | RNF-3 | La calidad que se muestra es la que llega | `qualityOf` lee lo que reporta el reproductor de TIDAL | `TidalTest` (texto de calidad) | Pendiente con cuenta real |
@@ -78,6 +85,16 @@ cubierto en `ComponentsTest`.
     - en Ajustes decía "Letra de LyricsPlus" por un nombre de texto repetido;
     - tocar el título abría al artista.
 5. **Aceptación:** el dueño prueba en su teléfono. Va al final y se lleva en `SEGUIMIENTO-EXPERIMENTAL.md`.
+
+**Lo que solo encontró la validación con el dueño (TIDAL):**
+
+- **Cierre al tocar una canción.** R8, que solo actúa en el APK final, rompió el reproductor del SDK. Las pruebas
+  unitarias corren sin R8.
+- **Cierre al adelantar.** El SDK llama a un constructor de Media3 1.5 que en la 1.11 cambió.
+- **Solo muestras de 30 s.**
+
+Lección: una dependencia grande de terceros se valida con el APK final y en el teléfono antes de darla por buena. Y
+un requisito se contrasta con el objetivo de quien lo pide, no solo con su redacción.
 
 **Fallas conocidas del entorno.** No son del código y se anotan para no confundirlas con regresiones:
 

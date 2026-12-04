@@ -42,9 +42,6 @@ backdrop = "2.0.1"
 tink = "1.24.0"
 sqlcipher = "4.20.0"
 okhttp = "5.5.1"
-tidalAuth = "0.11.3"
-tidalPlayer = "0.0.78"
-tidalEvents = "0.3.2"
 # YouTube Plan A (GPLv3, módulo aislado :engine:youtube). Se actualiza seguido: YouTube cambia su web.
 newpipeExtractor = "v0.27.0"
 # La misma que trae NewPipe Extractor (va junto con él): se usa directo para leer la respuesta del cliente visionOS.
@@ -132,9 +129,6 @@ androidx-datastore = { group = "androidx.datastore", name = "datastore", version
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
 sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipher" }
-tidal-auth = { group = "com.tidal.sdk", name = "auth", version.ref = "tidalAuth" }
-tidal-player = { group = "com.tidal.sdk", name = "player", version.ref = "tidalPlayer" }
-tidal-eventproducer = { group = "com.tidal.sdk", name = "eventproducer", version.ref = "tidalEvents" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 okhttp-tls = { group = "com.squareup.okhttp3", name = "okhttp-tls", version.ref = "okhttp" }

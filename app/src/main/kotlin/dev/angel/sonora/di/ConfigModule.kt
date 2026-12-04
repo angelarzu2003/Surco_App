@@ -18,6 +18,5 @@ object ConfigModule {
         acoustIdBuiltInKey = BuildConfig.ACOUSTID_CLIENT_KEY,
         lastFmBuiltInKey = BuildConfig.LASTFM_API_KEY,
         jamendoBuiltInClientId = BuildConfig.JAMENDO_CLIENT_ID,
-        tidalClientId = BuildConfig.TIDAL_CLIENT_ID,
     )
 }

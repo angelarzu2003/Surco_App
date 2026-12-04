@@ -12,7 +12,6 @@ internal val OPEN_SOURCE = listOf(
     OpenSourceItem("Dagger / Hilt", "Apache-2.0", "dagger.dev"),
     OpenSourceItem("Kotlin, corrutinas y kotlinx.serialization", "Apache-2.0", "kotlinlang.org"),
     OpenSourceItem("OkHttp", "Apache-2.0", "square.github.io/okhttp"),
-    OpenSourceItem("TIDAL SDK for Android", "Apache-2.0", "github.com/tidal-music/tidal-sdk-android"),
     OpenSourceItem("Coil", "Apache-2.0", "coil-kt.github.io/coil"),
     OpenSourceItem("Tink", "Apache-2.0", "developers.google.com/tink"),
     OpenSourceItem("SQLCipher for Android", "BSD-3-Clause", "zetetic.net/sqlcipher"),
