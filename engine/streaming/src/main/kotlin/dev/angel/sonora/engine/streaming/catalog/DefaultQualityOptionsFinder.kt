@@ -78,20 +78,20 @@ class DefaultQualityOptionsFinder @Inject constructor(
             )
         }
 
-    /** Una búsqueda por fuente (para YouTube, el plan con mejor puntaje) y hasta [MATCHES_PER_SOURCE] coincidencias. */
+    /**
+     * Una búsqueda por fuente y hasta [MATCHES_PER_SOURCE] coincidencias. Para YouTube se prueban los planes que buscan,
+     * del mejor puntaje al peor, hasta que uno responda: InnerTube no busca (solo resuelve) y un plan puede fallar.
+     */
     private suspend fun onlineOptions(reference: RemoteTrack, query: String): List<QualityOption> = coroutineScope {
         val current = settings.get()
-        val enabled = providers.filter { it.id.source != null && it.isEnabled(current) }
+        val enabled = providers.filter { it.id.source != null && it.canSearch && it.isEnabled(current) }
         val perSource = enabled.groupBy { it.id.source!! }.mapValues { (_, list) ->
             val order = health.order(list.map { it.id })
             order.map { id -> list.first { it.id == id } }
         }
         perSource.values.map { candidates ->
             async {
-                val provider = candidates.first()
-                val limit =
-                    provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
-                val found = attempt(limit) { provider.search(query, SEARCH_LIMIT) }.orEmpty()
+                val (provider, found) = firstSearch(candidates, query) ?: return@async emptyList()
                 val matches = found.filter { !it.live }
                     .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
                     .take(MATCHES_PER_SOURCE)
@@ -109,6 +109,16 @@ class DefaultQualityOptionsFinder @Inject constructor(
                 }
             }
         }.awaitAll().flatten()
+    }
+
+    /** El primer plan cuya búsqueda devuelve algo, con lo que encontró; quien encontró es quien resuelve. */
+    private suspend fun firstSearch(candidates: List<SourceProvider>, query: String): Pair<SourceProvider, List<RemoteTrack>>? {
+        for (provider in candidates) {
+            val limit = provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
+            val found = attempt(limit) { provider.search(query, SEARCH_LIMIT) }.orEmpty()
+            if (found.isNotEmpty()) return provider to found
+        }
+        return null
     }
 
     /** Mismo códec y bitrate nominal (un Opus de 152 y uno de 160 kbps son la misma calidad). */
