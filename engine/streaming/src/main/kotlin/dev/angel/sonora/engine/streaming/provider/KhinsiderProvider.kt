@@ -52,7 +52,8 @@ class KhinsiderProvider @Inject constructor(private val client: OkHttpClient) : 
 
     override val id = ProviderId.KHINSIDER
 
-    override fun isEnabled(settings: StreamingSettings) = true
+    /** Oculta a pedido del dueño (2.0.78): no sale en búsqueda, calidades ni Estado del servicio. */
+    override fun isEnabled(settings: StreamingSettings) = false
 
     /** La página tarda: ~10 s en buscar y hasta ~20 s en abrir un álbum. Las demás fuentes salen antes. */
     override val searchTimeout = SEARCH_TIMEOUT_S.seconds
