@@ -80,6 +80,23 @@ class RecommenderStoresTest : DatabaseTest() {
     }
 
     @Test
+    fun `an analysis that never reported back stops being retried and a later success clears it`() = runTest {
+        sync.replace(listOf(entity("1")))
+        val id = library.observeTracks(TrackFilter.All).first().single().id
+
+        // Dos intentos sin resultado: el motor nativo cerró la app a mitad las dos veces.
+        features.markAttempt(id, 2)
+        assertEquals(listOf(id), features.pending(2, 2, 10).map { it.id })
+        features.markAttempt(id, 2)
+        assertTrue(features.pending(2, 2, 10).isEmpty())
+        assertEquals(1, features.observeProgress(2, 2).first().failed)
+
+        // Si al final sale bien (p. ej. tras "Reintentar"), deja de contar como fallida.
+        features.put(features(id))
+        assertEquals(0, features.observeProgress(2, 2).first().failed)
+    }
+
+    @Test
     fun `every recommendation reason survives being stored`() {
         val reasons = listOf(
             RecommendationReason.TasteCluster("Faros, Ruta"),

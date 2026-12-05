@@ -98,6 +98,14 @@ class SongMapTest {
     fun `a cut file is rejected`() {
         SongMap(map(2, 3, floatArrayOf(1f, 1f), byteArrayOf(1, 2, 3)))
     }
+
+    @Test(expected = IOException::class)
+    fun `a row count that overflows the offsets is rejected instead of crashing later`() {
+        // 2^29 + 1 filas: `filas * 4` en Int da la vuelta a negativo y antes pasaba la comprobación de tamaño.
+        val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put("SURCOIA1".toByteArray(Charsets.US_ASCII)).putInt(1).putInt((1 shl 29) + 1).putInt(1)
+        SongMap(buffer)
+    }
 }
 
 class IaManifestTest {

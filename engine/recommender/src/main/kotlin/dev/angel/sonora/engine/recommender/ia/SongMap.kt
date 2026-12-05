@@ -28,10 +28,14 @@ internal class SongMap(private val buffer: ByteBuffer) {
         rows = buffer.getInt(MAGIC.size + INT_BYTES)
         dim = buffer.getInt(MAGIC.size + 2 * INT_BYTES)
         scalesAt = MAGIC.size + HEADER_INTS * INT_BYTES
-        dataAt = scalesAt + rows * FLOAT_BYTES
-        if (rows < 0 || dim <= 0 || buffer.capacity().toLong() < dataAt.toLong() + rows.toLong() * dim) {
+        // Todo en Long: con un encabezado dañado o manipulado, `rows * 4` en Int daba la vuelta a negativo, pasaba esta
+        // comprobación y la app se cerraba después al recomendar (posición negativa en el búfer).
+        val scalesEnd = scalesAt + rows.toLong() * FLOAT_BYTES
+        if (rows < 0 || dim !in 1..MAX_DIM || buffer.capacity().toLong() < scalesEnd + rows.toLong() * dim) {
             throw IOException("mapa.bin: tamaño que no cuadra ($rows × $dim)")
         }
+        // Cabe en Int: es menor que la capacidad del búfer.
+        dataAt = scalesEnd.toInt()
     }
 
     /** El vector de la fila [row], escrito en [into] desde [offset]: `datos[f*D + j] * escala[f]`. */
@@ -58,9 +62,11 @@ internal class SongMap(private val buffer: ByteBuffer) {
             reader.position(dataAt + row * dim)
             reader.get(block, 0, count * dim)
             for (i in 0 until count) {
-                if (row + i in skip) continue
                 val similarity = cosine(query, queryNorm, block, i * dim)
-                if (best.size < limit || similarity > (best.peek()?.second ?: Float.NEGATIVE_INFINITY)) {
+                val qualifies = best.size < limit || similarity > (best.peek()?.second ?: Float.NEGATIVE_INFINITY)
+                // [skip] se mira solo para las pocas filas que entrarían: preguntarlo en cada una de los millones de
+                // filas creaba un Integer por fila (el Set es de objetos) en cada recorrido del mapa.
+                if (qualifies && row + i !in skip) {
                     best.add(row + i to similarity)
                     if (best.size > limit) best.poll()
                 }
@@ -89,6 +95,9 @@ internal class SongMap(private val buffer: ByteBuffer) {
         private const val INT_BYTES = 4
         private const val FLOAT_BYTES = 4
         private const val HEADER_INTS = 3
+
+        /** Tope de la dimensión: el bloque de lectura ocupa `dim × BLOCK_ROWS` bytes (como mucho 16 MB). */
+        private const val MAX_DIM = 4_096
 
         /** Mapeado de solo lectura: Android no lo carga entero, lo trae de a páginas cuando se lee. */
         fun open(file: File): SongMap = RandomAccessFile(file, "r").use { raf ->

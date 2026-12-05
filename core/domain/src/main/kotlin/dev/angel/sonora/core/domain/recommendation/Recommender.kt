@@ -78,6 +78,13 @@ interface TrackFeaturesStore {
 
     /** [permanent]: no se volverá a intentar con esta versión (formato sin decodificador, archivo corto). */
     suspend fun markFailed(id: TrackId, version: Int, permanent: Boolean)
+
+    /**
+     * Cuenta un intento antes de llamar al motor nativo. Si un archivo dañado lo hace abortar, el proceso muere sin
+     * llegar a [markFailed]: sin esta marca, la misma canción se pedía primero en cada ejecución y la app se cerraba en
+     * bucle. Con ella, tras `maxAttempts` cierres deja de pedirse. [put] borra la marca si el análisis sale bien.
+     */
+    suspend fun markAttempt(id: TrackId, version: Int)
     suspend fun clearFailures()
     fun observeProgress(version: Int, maxAttempts: Int): Flow<AnalysisProgress>
 }
