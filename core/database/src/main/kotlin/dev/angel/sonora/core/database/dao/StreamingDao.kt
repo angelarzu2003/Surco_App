@@ -53,6 +53,9 @@ interface StreamingDao {
     @Upsert
     suspend fun upsertLyrics(lyrics: LyricsEntity)
 
+    @Query("DELETE FROM lyrics WHERE found = 0")
+    suspend fun deleteMissingLyrics()
+
     @Insert
     suspend fun insertEvent(event: ProviderEventEntity)
 

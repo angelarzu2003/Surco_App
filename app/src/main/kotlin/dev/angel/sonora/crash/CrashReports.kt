@@ -26,10 +26,14 @@ object CrashReports {
     private const val MAX_STACK_CHARS = 12_000
 
     fun install(context: Context) {
+        Thread.setDefaultUncaughtExceptionHandler(handler(context, Thread.getDefaultUncaughtExceptionHandler()))
+    }
+
+    /** Guarda el cierre y luego deja actuar a [previous] (el de Android, que cierra la app). */
+    internal fun handler(context: Context, previous: Thread.UncaughtExceptionHandler?): Thread.UncaughtExceptionHandler {
         ContextHolder.context = context.applicationContext
         val file = File(context.filesDir, FILE)
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        return Thread.UncaughtExceptionHandler { thread, error ->
             runCatching { save(file, thread, error) }
             previous?.uncaughtException(thread, error)
         }

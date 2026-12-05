@@ -1,7 +1,11 @@
 package dev.angel.sonora.feature.settings
 
+import dev.angel.sonora.core.domain.model.CachedLyrics
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ThemeMode
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.repository.LyricsCache
 import dev.angel.sonora.core.testing.FakeArtworkFixer
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
@@ -21,8 +25,26 @@ class SettingsViewModelTest {
     private val settings = FakeSettingsRepository()
     private val scanner = FakeLibraryScanner()
     private val artwork = FakeArtworkFixer()
+    private val lyrics = object : LyricsCache {
+        var forgets = 0
+        override suspend fun get(id: TrackId): CachedLyrics? = null
+        override suspend fun put(id: TrackId, lyrics: CachedLyrics) = Unit
+        override suspend fun forgetMissing() {
+            forgets++
+        }
+    }
     private val viewModel by lazy {
-        SettingsViewModel(settings, scanner, FakeLibraryRepository(), artwork, FakeUpdateNotice())
+        SettingsViewModel(settings, scanner, FakeLibraryRepository(), artwork, FakeUpdateNotice(), lyrics)
+    }
+
+    @Test
+    fun `adding a lyrics source asks it again for songs remembered without lyrics`() {
+        viewModel.setLyricsSources(listOf(LyricsSource.LRCLIB))
+        assertEquals(0, lyrics.forgets) // quitar o reordenar no hace falta volver a preguntar
+
+        viewModel.setLyricsSources(listOf(LyricsSource.LYRICS_PLUS, LyricsSource.LRCLIB))
+        assertEquals(listOf(LyricsSource.LYRICS_PLUS, LyricsSource.LRCLIB), settings.current.value.lyricsSources)
+        assertEquals(1, lyrics.forgets)
     }
 
     @Test

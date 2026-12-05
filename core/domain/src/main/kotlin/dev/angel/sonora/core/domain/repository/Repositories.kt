@@ -221,6 +221,9 @@ interface DownloadStore {
 interface LyricsCache {
     suspend fun get(id: TrackId): CachedLyrics?
     suspend fun put(id: TrackId, lyrics: CachedLyrics)
+
+    /** Olvida los "sin letra" recordados: al sumar una fuente de letras, se le pregunta sin esperar la semana. */
+    suspend fun forgetMissing()
 }
 
 /** Letra guardada dentro del archivo (etiquetas LYRICS / USLT), en LRC o texto plano. */

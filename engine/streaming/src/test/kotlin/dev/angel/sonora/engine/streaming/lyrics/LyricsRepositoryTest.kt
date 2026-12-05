@@ -25,6 +25,9 @@ class LyricsRepositoryTest {
         override suspend fun put(id: TrackId, lyrics: CachedLyrics) {
             entries[id] = lyrics
         }
+        override suspend fun forgetMissing() {
+            entries.values.removeAll { !it.found }
+        }
     }
     private var fileText: String? = null
     private val embedded = object : EmbeddedLyricsSource {

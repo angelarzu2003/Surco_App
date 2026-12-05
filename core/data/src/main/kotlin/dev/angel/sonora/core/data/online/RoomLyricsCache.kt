@@ -35,6 +35,8 @@ class RoomLyricsCache @Inject constructor(private val dao: StreamingDao, @IoDisp
         )
     }
 
+    override suspend fun forgetMissing() = withContext(io) { dao.deleteMissingLyrics() }
+
     private companion object {
         /** Tope de seguridad (plan: "límites de tamaño a letras"): ninguna letra real se acerca. */
         const val MAX_LYRICS_CHARS = 64 * 1024

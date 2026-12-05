@@ -39,22 +39,15 @@ class CrashReportsTest {
     @Test
     fun `a crash is kept until it is shared or discarded`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val original = Thread.getDefaultUncaughtExceptionHandler()
-        try {
-            assertNull(CrashReports.pending(context))
-            // Sin el manejador del entorno de pruebas detrás (algunos interceptan el error antes y el reporte no se
-            // guardaba según cómo corrieran las pruebas): se llama directo al que instala la app.
-            Thread.setDefaultUncaughtExceptionHandler { _, _ -> }
-            CrashReports.install(context)
-            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(
-                Thread.currentThread(),
-                IllegalStateException("prueba de cierre"),
-            )
-            assertTrue(CrashReports.pending(context).orEmpty().contains("prueba de cierre"))
-            CrashReports.discard(context)
-            assertNull(CrashReports.pending(context))
-        } finally {
-            Thread.setDefaultUncaughtExceptionHandler(original)
-        }
+        // Sin pasar por el manejador global de Java: corriendo junto a otras pruebas, otro código podía cambiarlo
+        // entre instalarlo y usarlo, y el reporte no se guardaba (fallaba en grupo y pasaba sola).
+        CrashReports.discard(context)
+        var passedOn = false
+        CrashReports.handler(context, previous = { _, _ -> passedOn = true })
+            .uncaughtException(Thread.currentThread(), IllegalStateException("prueba de cierre"))
+        assertTrue(CrashReports.pending(context).orEmpty().contains("prueba de cierre"))
+        assertTrue(passedOn)
+        CrashReports.discard(context)
+        assertNull(CrashReports.pending(context))
     }
 }
