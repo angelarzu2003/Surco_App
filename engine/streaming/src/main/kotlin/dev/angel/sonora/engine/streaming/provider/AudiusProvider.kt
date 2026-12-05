@@ -64,6 +64,7 @@ class AudiusProvider @Inject constructor(private val client: OkHttpClient, priva
     private fun AudiusTrack.toRemote(): RemoteTrack? {
         // Las que el artista ocultó o no se pueden escuchar sin pagar no sirven aquí.
         if (isStreamable == false || access?.stream == false || user?.isDeactivated == true) return null
+        if (user?.isVerified != true && AudiusReuploads.isReupload(title, user?.name.orEmpty())) return null
         return RemoteTrack(
             source = TrackSource.AUDIUS,
             sourceId = id,
@@ -73,6 +74,7 @@ class AudiusProvider @Inject constructor(private val client: OkHttpClient, priva
             artworkUrl = artwork?.medium ?: artwork?.large ?: artwork?.small,
             genre = genre?.takeIf { it.isNotBlank() },
             downloadable = isDownloadable == true,
+            official = user?.isVerified == true,
         )
     }
 
@@ -112,7 +114,42 @@ internal data class AudiusArtwork(
 )
 
 @Serializable
-internal data class AudiusUser(val name: String? = null, @SerialName("is_deactivated") val isDeactivated: Boolean? = null)
+internal data class AudiusUser(
+    val name: String? = null,
+    @SerialName("is_deactivated") val isDeactivated: Boolean? = null,
+    @SerialName("is_verified") val isVerified: Boolean? = null,
+)
+
+/**
+ * En Audius cualquiera sube lo que quiera: abundan los videos de YouTube resubidos por otra persona ("Bad Bunny - Tití Me
+ * Preguntó Official Video Un Verano Sin Ti" de la cuenta "Roberto", "… (320 kbps)", "…_ca48oMV59LU"). De una cuenta sin
+ * verificar se descarta lo que se anuncia como el video, el audio o la letra oficial, y lo titulado "Artista - Canción"
+ * cuando ese artista no es quien lo subió (salvo que sea su remix, edit, versión o mashup: eso sí es suyo).
+ */
+internal object AudiusReuploads {
+    private val RIPPED = Regex(
+        """\b(official (music )?(video|audio)|video oficial|audio oficial|lyrics?|letra|\d{3} ?kbps)\b|_[A-Za-z0-9_-]{11}$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val OWN_WORK = Regex(
+        """\b(remix|rmx|edit|bootleg|flip|mashup|cover|version|versi[oó]n|refix|rework|vip|mix|blend)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val DASH = Regex("""\s[-–—]\s""")
+    private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
+
+    fun isReupload(title: String, uploader: String): Boolean {
+        if (RIPPED.containsMatchIn(title)) return true
+        val parts = title.split(DASH, limit = 2)
+        if (parts.size < 2 || OWN_WORK.containsMatchIn(title)) return false
+        val credited = key(parts[0])
+        val who = key(uploader)
+        return credited.isNotEmpty() && who.isNotEmpty() && !credited.contains(who) && !who.contains(credited) &&
+            !key(parts[1]).contains(who)
+    }
+
+    private fun key(text: String) = text.lowercase().replace(NOT_WORD, "")
+}
 
 @Serializable
 internal data class AudiusAccess(val stream: Boolean? = null, val download: Boolean? = null)

@@ -17,10 +17,24 @@ object TrackMatcher {
     private val CHANNEL = Regex("\\s+-\\s+Topic$|VEVO$", RegexOption.IGNORE_CASE)
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
     private val DIACRITICS = Regex("\\p{Mn}+")
+    private val TITLE_DASH = Regex("\\s[-–—]\\s")
 
     fun sameSong(reference: RemoteTrack, title: String, artist: String, durationMs: Long, toleranceMs: Long): Boolean {
         val durationOk = reference.durationMs <= 0 || durationMs <= 0 || abs(reference.durationMs - durationMs) <= toleranceMs
-        return durationOk && sameText(reference.title, title) && sameArtist(reference.artist, artist)
+        if (!durationOk || !sameArtist(reference.artist, artist)) return false
+        // Los videos suelen llamarse "Artista - Título" (Invidious, canales de artista): se compara sin el artista delante.
+        return sameText(reference.title, title) ||
+            sameText(withoutArtist(reference.title, reference.artist), withoutArtist(title, artist.ifBlank { reference.artist }))
+    }
+
+    /** "Bad Bunny - Tití Me Preguntó" → "Tití Me Preguntó", solo si lo de antes del guion es ese artista. */
+    private fun withoutArtist(title: String, artist: String): String {
+        val parts = title.split(TITLE_DASH, limit = 2)
+        if (parts.size < 2) return title
+        val left = normalize(parts[0])
+        val who = channelArtist(artist)
+        val named = left.isNotEmpty() && who.isNotEmpty() && (" $who ".contains(" $left ") || " $left ".contains(" $who "))
+        return if (named) parts[1] else title
     }
 
     /**

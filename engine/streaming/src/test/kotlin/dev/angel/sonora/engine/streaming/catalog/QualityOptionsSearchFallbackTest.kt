@@ -33,25 +33,31 @@ class QualityOptionsSearchFallbackTest {
 
     private class Provider(override val id: ProviderId, override val canSearch: Boolean = true) : SourceProvider {
         var searchFails = false
+        var resolveFails = false
         var searches = 0
+        var results = listOf(RemoteTrack(TrackSource.YOUTUBE, "abc", "Get Lucky", "Daft Punk", durationMs = 248_000))
 
         override fun isEnabled(settings: StreamingSettings) = true
 
         override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
             searches++
             if (searchFails) throw IOException("YouTube cambió")
-            return listOf(RemoteTrack(TrackSource.YOUTUBE, "abc", "Get Lucky", "Daft Punk", durationMs = 248_000))
+            return results
         }
 
-        override suspend fun resolve(track: RemoteTrack) = listOf(
-            StreamCandidate(
-                id,
-                "https://rr1.googlevideo.com/videoplayback?id=${track.sourceId}",
-                "audio/webm; codecs=\"opus\"",
-                160,
-                sizeBytes = 1,
-            ),
-        )
+        override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = if (resolveFails) {
+            throw IOException("403")
+        } else {
+            listOf(
+                StreamCandidate(
+                    id,
+                    "https://rr1.googlevideo.com/videoplayback?id=${track.sourceId}",
+                    "audio/webm; codecs=\"opus\"",
+                    160,
+                    sizeBytes = 1,
+                ),
+            )
+        }
     }
 
     private val health = ProviderHealth(FakeProviderHealthStore(), ResilienceConfig(), Clock { 0L })
@@ -92,6 +98,31 @@ class QualityOptionsSearchFallbackTest {
     fun `a failed search falls back to the next plan of the same source`() = runTest {
         val newPipe = Provider(ProviderId.NEWPIPE).apply { searchFails = true }
         val ytDlp = Provider(ProviderId.YTDLP)
+
+        val options = finder(newPipe, ytDlp).find(song.title, song.artist, song.durationMs)
+
+        assertEquals(listOf(ProviderId.YTDLP), options.map { it.candidate.provider }.distinct())
+    }
+
+    @Test
+    fun `when the plan that found the song cannot get its audio another plan of the source resolves it`() = runTest {
+        val newPipe = Provider(ProviderId.NEWPIPE).apply { resolveFails = true }
+        val innerTube = Provider(ProviderId.INNERTUBE, canSearch = false)
+
+        val options = finder(newPipe, innerTube).find(song.title, song.artist, song.durationMs)
+
+        assertEquals(listOf(ProviderId.INNERTUBE), options.map { it.candidate.provider }.distinct())
+    }
+
+    @Test
+    fun `a plan that finds other songs gives way to the next one`() = runTest {
+        val newPipe = Provider(ProviderId.NEWPIPE).apply {
+            results = listOf(RemoteTrack(TrackSource.YOUTUBE, "zzz", "Instant Crush", "Daft Punk", durationMs = 337_000))
+        }
+        val ytDlp = Provider(ProviderId.YTDLP).apply {
+            results =
+                listOf(RemoteTrack(TrackSource.YOUTUBE, "abc", "Daft Punk - Get Lucky (Official Audio)", "Daft Punk", durationMs = 249_000))
+        }
 
         val options = finder(newPipe, ytDlp).find(song.title, song.artist, song.durationMs)
 

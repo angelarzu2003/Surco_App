@@ -5,7 +5,7 @@ El token viene por la variable GH_TOKEN_PUBLISH y nunca se imprime.
 
 - El APK va en un pre-release "<tag>-instalar" (borrador primero, público cuando el archivo ya está completo).
 - El Release "<tag>" queda como el último, SIN APK adjunto: si lo llevara, la 1.7.1 lo bajaría y Android lo rechazaría.
-- Notas: "**Descargar:** [Sonora-X.apk](enlace)" en la primera línea, luego las mejoras (lo único que muestra el cuadro
+- Notas: "**Descargar:** [Surco-X.apk](enlace)" en la primera línea, luego las mejoras (lo único que muestra el cuadro
   de la app), "<!-- solo-pagina -->", las marcas de rollout/mínima y los pasos para quien viene de la 1.7.1.
 """
 import hashlib
@@ -53,7 +53,7 @@ def main():
     rollout = sys.argv[4] if len(sys.argv) > 4 else ""
     minimum = sys.argv[5] if len(sys.argv) > 5 else ""
     version = tag.removeprefix("v")
-    name = f"Sonora-{version}.apk"
+    name = f"Surco-{version}.apk"
     install_tag = f"{tag}-instalar"
     download = f"https://github.com/{REPO}/releases/download/{install_tag}/{name}"
     if os.path.isfile(notes_arg):
@@ -71,8 +71,8 @@ def main():
     with open(apk, "rb") as handle:
         data = handle.read()
     holder = release_by_tag(install_tag) or call("POST", f"{API}/releases", payload({
-        "tag_name": install_tag, "name": f"Sonora {version}: archivo de instalación",
-        "body": f"Archivo de [Sonora {version}](https://github.com/{REPO}/releases/tag/{tag}).", "draft": True, "prerelease": True,
+        "tag_name": install_tag, "name": f"Surco {version}: archivo de instalación",
+        "body": f"Archivo de [Surco {version}](https://github.com/{REPO}/releases/tag/{tag}).", "draft": True, "prerelease": True,
     }))
     if not any(asset["name"] == name for asset in holder.get("assets", [])):
         uploaded = call("POST", f"https://uploads.github.com/repos/{REPO}/releases/{holder['id']}/assets?name={name}", data,
@@ -86,7 +86,7 @@ def main():
 
     markers = (f"\n<!-- rollout: {rollout} -->" if rollout else "") + (f"\n<!-- minima: {minimum} -->" if minimum else "")
     body = f"**Descargar:** [{name}]({download})\n\n{notes}\n\n<!-- solo-pagina -->{markers}\n\n{LEGACY_STEPS}"
-    main_release = call("POST", f"{API}/releases", payload({"tag_name": tag, "name": f"Sonora {version}", "body": body, "make_latest": "true"}))
+    main_release = call("POST", f"{API}/releases", payload({"tag_name": tag, "name": f"Surco {version}", "body": body, "make_latest": "true"}))
     print("Release:", main_release["html_url"])
     print("APK:", download)
     print("sha256:", hashlib.sha256(data).hexdigest())

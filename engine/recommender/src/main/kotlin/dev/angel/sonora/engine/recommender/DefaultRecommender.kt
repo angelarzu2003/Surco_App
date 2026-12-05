@@ -672,7 +672,10 @@ class DefaultRecommender @Inject internal constructor(
             // nombre completo de cada persona, no "contiene": con "GENIAL" entraban "Grupo Genial Del Amor" y "Banda La
             // Genial" (prueba del 28/11).
             val wanted = personNames(artist)
-            results.filter { track -> personNames(track.artist).any { it in wanted } }
+            val byArtist = results.filter { track -> personNames(track.artist).any { it in wanted } }
+            // Siempre el artista original: si está en YouTube Music, una cuenta sin verificar con su nombre (en Audius,
+            // "Bad Bunny" era @BadBunnye) no es él.
+            if (byArtist.any { it.source == TrackSource.YOUTUBE }) byArtist.filter { it.official != false } else byArtist
         }
 
         suspend fun genre(genre: ExploreGenre): List<Track> = once("genre:${genre.name}") {

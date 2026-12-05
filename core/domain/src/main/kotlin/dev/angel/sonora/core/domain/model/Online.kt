@@ -38,6 +38,11 @@ data class RemoteTrack(
     val views: Long? = null,
     /** Grabación de un concierto: no es la de estudio aunque el título coincida. */
     val live: Boolean = false,
+    /**
+     * La plataforma verificó la cuenta que lo subió (Audius). null = la fuente no lo dice. Una cuenta sin verificar que
+     * usa el nombre de un artista conocido suele ser alguien resubiendo canciones ajenas.
+     */
+    val official: Boolean? = null,
 ) {
     /** URI estable con la que se guarda; la URL real del audio se resuelve al reproducir porque caduca. */
     val uri: String get() = remoteUri(source, sourceId)

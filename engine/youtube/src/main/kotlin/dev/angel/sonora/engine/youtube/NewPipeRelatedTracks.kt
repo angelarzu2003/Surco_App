@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,6 +64,7 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
             .filterIsInstance<StreamInfoItem>()
             .filter(::looksLikeSong)
             .filter(::looksLikeMusicVideo)
+            .filter(::uploadedByArtist)
             .filter { it.viewCount < 0 || it.viewCount >= MIN_VIEWS }
 
     private fun looksLikeSong(item: StreamInfoItem): Boolean =
@@ -77,6 +79,23 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
      */
     private fun looksLikeMusicVideo(item: StreamInfoItem): Boolean =
         MUSIC_TITLE.containsMatchIn(item.name.orEmpty()) || MUSIC_CHANNEL.containsMatchIn(item.uploaderName.orEmpty().trim())
+
+    /**
+     * Siempre el artista original (pedido del dueño, 05/12): en "A continuación" vienen canales de letras y de
+     * recopilaciones que resuben canciones ajenas ("Farruko - Pepas (Letra/Lyrics)" de 7clouds, "NUEVAYoL - Bad Bunny"
+     * de lyricer). Pasa lo de un canal "- Topic" o VEVO y lo que sube el propio artista (o su sello, si el título lo nombra).
+     */
+    private fun uploadedByArtist(item: StreamInfoItem): Boolean {
+        val channel = item.uploaderName.orEmpty().trim()
+        if (OFFICIAL_CHANNEL.containsMatchIn(channel)) return true
+        val name = item.name.orEmpty()
+        if (LYRICS.containsMatchIn(name) && !item.isUploaderVerified) return false
+        val artist = key(YouTubeCommon.creditedArtist(channel, name).substringBefore(" feat. "))
+        val uploader = key(channel)
+        return artist.isNotEmpty() && uploader.isNotEmpty() && (artist.contains(uploader) || uploader.contains(artist))
+    }
+
+    private fun key(text: String) = text.lowercase().replace(NOT_WORD, "")
 
     private suspend fun videoIdOf(track: Track): String? {
         RemoteTrack.parseUri(track.uri)?.let { (source, id) -> if (source == TrackSource.YOUTUBE) return id }
@@ -100,6 +119,12 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
             "\\s[-–—]\\s|\\b(official|oficial|lyrics?|letra|audio|visualizer|feat|ft|remix|cover|acoustic)\\b",
             RegexOption.IGNORE_CASE,
         )
+        val OFFICIAL_CHANNEL = Regex("""(\s-\s*topic|vevo)$""", RegexOption.IGNORE_CASE)
+        val LYRICS = Regex(
+            """\b(lyrics?|letra|testo|paroles|tradu[cç][aã]o|traducci[oó]n|sub espa[nñ]ol|8d|slowed|sped up|nightcore)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
         val MUSIC_CHANNEL = Regex("(-\\s*topic|vevo|records|recordings|music|musica|official)$", RegexOption.IGNORE_CASE)
     }
 }
