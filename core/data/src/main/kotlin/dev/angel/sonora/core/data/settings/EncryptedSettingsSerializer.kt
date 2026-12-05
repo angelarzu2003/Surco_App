@@ -69,6 +69,7 @@ data class StoredAudio(
 data class StoredStreaming(
     val audiusEnabled: Boolean = true,
     val archiveEnabled: Boolean = true,
+    val ownedFlacCatalogUrl: String = "",
     val jamendoEnabled: Boolean = true,
     val jamendoClientId: String = "",
     val lastFmApiKey: String = "",

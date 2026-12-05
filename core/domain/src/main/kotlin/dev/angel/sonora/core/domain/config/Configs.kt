@@ -88,6 +88,8 @@ data class StreamingConfig(
     val archiveMetadataUrl: String = "https://archive.org/metadata",
     val archiveDownloadUrl: String = "https://archive.org/download",
     val archiveImageUrl: String = "https://archive.org/services/img",
+    /** Catálogo propio con `GET /v1/search` y `GET /v1/resolve`; se fija al compilar, no lleva credenciales. */
+    val ownedFlacCatalogUrl: String = "",
     /** Las pistas en línea que solo se abrieron se borran pasado este tiempo. */
     val orphanRetention: Duration = 7.days,
     /** Tope por descarga: una canción Hi-Res larga ronda los 200 MB; más que esto no es una canción. */

@@ -15,6 +15,10 @@
     <string name="options_on_phone">On your phone</string>
     <string name="options_online">Online</string>
     <string name="options_best">Best quality</string>
+    <string name="options_search_flac">Search FLAC</string>
+    <string name="options_flac_searching">Searching FLAC…</string>
+    <string name="options_flac_not_found">Song not found in FLAC</string>
+    <string name="options_flac_failed">Couldn’t search FLAC. Check your connection and try again.</string>
     <string name="options_size">%s MB</string>
     <string name="options_size_estimated">≈ %s MB</string>
     <string name="options_offline">Offline: only what’s already on your phone is shown.</string>

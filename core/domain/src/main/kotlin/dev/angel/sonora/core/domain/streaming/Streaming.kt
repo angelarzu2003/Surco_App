@@ -151,6 +151,9 @@ data class QualityOption(
 /** Busca la misma canción en la biblioteca y en todas las fuentes activas, de mayor a menor calidad. */
 interface QualityOptionsFinder {
     suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption>
+
+    /** Busca la versión FLAC sin retrasar la carga inicial de las demás calidades. */
+    suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption>
 }
 
 /** Espacio de las descargas: lo que ocupan, el límite elegido y lo que queda libre en el teléfono. */

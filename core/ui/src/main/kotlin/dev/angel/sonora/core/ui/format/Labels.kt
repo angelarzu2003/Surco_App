@@ -16,6 +16,7 @@ fun sourceLabel(source: TrackSource): String = stringResource(
         TrackSource.JAMENDO -> R.string.source_jamendo
         TrackSource.YOUTUBE -> R.string.source_youtube
         TrackSource.ARCHIVE -> R.string.source_archive
+        TrackSource.OWNED_FLAC -> R.string.source_owned_flac
         TrackSource.KHINSIDER -> R.string.source_khinsider
     },
 )

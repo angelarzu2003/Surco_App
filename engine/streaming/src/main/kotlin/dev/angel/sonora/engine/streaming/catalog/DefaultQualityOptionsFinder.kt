@@ -18,6 +18,7 @@ import dev.angel.sonora.engine.streaming.chain.TrackMatcher
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -49,13 +50,30 @@ class DefaultQualityOptionsFinder @Inject constructor(
         val reference = RemoteTrack(TrackSource.LOCAL, "", title, artist, durationMs = durationMs)
         val query = "$artist $title".trim()
         val local = async { localOptions(reference, query) }
-        val online = if (network.canStream.value) onlineOptions(reference, query) else emptyList()
+        val online = if (network.canStream.value) onlineOptions(reference, query, includeOwnedFlac = false) else emptyList()
         val sized = (local.await() + online).map { option -> async { withSize(option) } }.awaitAll()
+        sortOptions(sized)
+    }
+
+    override suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption> {
+        if (!network.canStream.value) return emptyList()
+        val current = settings.get()
+        if (providers.none { it.id == ProviderId.OWNED_FLAC && it.isEnabled(current) }) {
+            throw IOException("El catálogo FLAC propio no está configurado")
+        }
+        val reference = RemoteTrack(TrackSource.LOCAL, "", title, artist, durationMs = durationMs)
+        val query = "$artist $title".trim()
+        val options = onlineOptions(reference, query, includeOwnedFlac = true, failOnError = true)
+            .filter { it.candidate.codec.isLossless }
+            .map { withSize(it) }
+        return sortOptions(options)
+    }
+
+    private fun sortOptions(options: List<QualityOption>): List<QualityOption> =
         // Dos videos de la misma canción en YouTube dan los mismos formatos: cada calidad se muestra una vez por fuente.
-        sized.distinctBy { option -> listOf(option.remote?.source ?: option.candidate.url) + formatKey(option.candidate) }
+        options.distinctBy { option -> listOf(option.remote?.source ?: option.candidate.url) + formatKey(option.candidate) }
             // Un concierto es otra grabación: va al final y nunca como "la mejor".
             .sortedWith(compareBy<QualityOption> { it.remote?.live == true }.thenBy(CandidateSelector.BEST_FIRST) { it.candidate })
-    }
 
     private suspend fun localOptions(reference: RemoteTrack, query: String): List<QualityOption> = library.search(query).tracks
         .filter { !it.isRemote && TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
@@ -78,28 +96,49 @@ class DefaultQualityOptionsFinder @Inject constructor(
             )
         }
 
-    /** Una búsqueda por fuente (para YouTube, el plan con mejor puntaje) y hasta [MATCHES_PER_SOURCE] coincidencias. */
-    private suspend fun onlineOptions(reference: RemoteTrack, query: String): List<QualityOption> = coroutineScope {
+    /**
+     * Una búsqueda por fuente y hasta [MATCHES_PER_SOURCE] coincidencias. Para YouTube se prueban los planes que buscan,
+     * del mejor puntaje al peor, hasta que uno responda: InnerTube no busca (solo resuelve) y un plan puede fallar.
+     */
+    private suspend fun onlineOptions(
+        reference: RemoteTrack,
+        query: String,
+        includeOwnedFlac: Boolean,
+        failOnError: Boolean = false,
+    ): List<QualityOption> = coroutineScope {
         val current = settings.get()
-        val enabled = providers.filter { it.id.source != null && it.isEnabled(current) }
+        val enabled = providers.filter {
+            it.id.source != null && it.canSearch && it.isEnabled(current) && (it.id == ProviderId.OWNED_FLAC) == includeOwnedFlac
+        }
         val perSource = enabled.groupBy { it.id.source!! }.mapValues { (_, list) ->
             val order = health.order(list.map { it.id })
             order.map { id -> list.first { it.id == id } }
         }
         perSource.values.map { candidates ->
             async {
-                val provider = candidates.first()
-                val limit =
-                    provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
-                val found = attempt(limit) { provider.search(query, SEARCH_LIMIT) }.orEmpty()
+                val (provider, found) = if (failOnError) {
+                    val provider = candidates.first()
+                    val limit = searchLimit(provider)
+                    provider to (
+                        withTimeoutOrNull(limit) { provider.search(query, SEARCH_LIMIT) }
+                            ?: throw IOException("FLAC search timed out")
+                        )
+                } else {
+                    firstSearch(candidates, query) ?: return@async emptyList()
+                }
+                val limit = searchLimit(provider)
                 val matches = found.filter { !it.live }
                     .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
                     .take(MATCHES_PER_SOURCE)
                 val concerts = found.filter { it.downloadable && TrackMatcher.sameSongLive(reference, it) }.take(MATCHES_PER_SOURCE)
                 (matches + concerts).flatMap { match ->
-                    val formats = attempt {
-                        provider.resolve(match)
-                    }.orEmpty().filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
+                    val resolved = if (failOnError) {
+                        withTimeoutOrNull(limit) { provider.resolve(match) }
+                            ?: throw IOException("FLAC resolution timed out")
+                    } else {
+                        attempt { provider.resolve(match) }.orEmpty()
+                    }
+                    val formats = resolved.filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
                         // De un concierto solo interesa lo que no hay de estudio: el sin pérdida.
                         .filter { !match.live || it.codec.isLossless }
                     val title = if (match.live) "${match.title} · ${match.album}" else match.title
@@ -109,6 +148,18 @@ class DefaultQualityOptionsFinder @Inject constructor(
                 }
             }
         }.awaitAll().flatten()
+    }
+
+    private fun searchLimit(provider: SourceProvider): Duration =
+        provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
+
+    /** El primer plan cuya búsqueda devuelve algo, con lo que encontró; quien encontró es quien resuelve. */
+    private suspend fun firstSearch(candidates: List<SourceProvider>, query: String): Pair<SourceProvider, List<RemoteTrack>>? {
+        for (provider in candidates) {
+            val found = attempt(searchLimit(provider)) { provider.search(query, SEARCH_LIMIT) }.orEmpty()
+            if (found.isNotEmpty()) return provider to found
+        }
+        return null
     }
 
     /** Mismo códec y bitrate nominal (un Opus de 152 y uno de 160 kbps son la misma calidad). */

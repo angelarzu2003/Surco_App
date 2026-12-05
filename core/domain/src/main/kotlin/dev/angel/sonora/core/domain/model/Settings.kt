@@ -109,6 +109,8 @@ data class StreamingSettings(
     val jamendoEnabled: Boolean = true,
     /** Internet Archive: música Creative Commons y conciertos, sin clave. */
     val archiveEnabled: Boolean = true,
+    /** Dirección HTTPS del catálogo FLAC propio. Vacía = la fuente no participa en las búsquedas. */
+    val ownedFlacCatalogUrl: String = "",
     /** Se obtiene gratis en devportal.jamendo.com. Sin él, Jamendo queda apagado. */
     val jamendoClientId: String = "",
     /** Clave de API de Last.fm (opcional): artistas similares cuando ListenBrainz no conoce al artista. */
@@ -147,11 +149,13 @@ data class StreamingSettings(
     val keepPlaylists: Set<Long> = emptySet(),
 ) {
     val jamendoReady: Boolean get() = jamendoEnabled && jamendoClientId.isNotBlank()
+    val ownedFlacCatalogReady: Boolean get() = ownedFlacCatalogUrl.startsWith("https://")
 
     /** Sin credenciales ni direcciones: si alguna vez se registra, no se filtran (hallazgo de MobSF, ADR 0011). */
     override fun toString(): String =
         "StreamingSettings(youtube=$youtubeEnabled, newPipe=$newPipeEnabled, audius=$audiusEnabled, jamendo=$jamendoEnabled, " +
             "archive=$archiveEnabled, " +
+            "catalogoFlac=${ownedFlacCatalogUrl.isNotBlank()}, " +
             "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, lastFm=${lastFmApiKey.isNotBlank()}, " +
             "acoustId=${acoustIdKey.isNotBlank()}, " +
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"

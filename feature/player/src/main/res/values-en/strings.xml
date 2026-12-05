@@ -34,7 +34,7 @@
     <string name="quality_codecs_permission">See which codecs your phone supports</string>
     <string name="quality_codec_help">Android picks the Bluetooth codec; Surco can\'t force it. For LDAC: Developer options → Bluetooth audio codec.</string>
     <string name="quality_lossy_warning">The real quality is limited by the file: %s is lossy.</string>
-    <string name="action_find_better">Find a better version</string>
+    <string name="action_find_better">Find more qualities</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_instrumental">Instrumental</string>

@@ -8,6 +8,7 @@ enum class ProviderId(val key: String, val source: TrackSource?, val plan: Strin
     AUDIUS("audius", TrackSource.AUDIUS, ""),
     JAMENDO("jamendo", TrackSource.JAMENDO, ""),
     ARCHIVE("archive", TrackSource.ARCHIVE, ""),
+    OWNED_FLAC("owned_flac", TrackSource.OWNED_FLAC, ""),
     KHINSIDER("khinsider", TrackSource.KHINSIDER, ""),
     NEWPIPE("newpipe", TrackSource.YOUTUBE, "A"),
     YTDLP("ytdlp", TrackSource.YOUTUBE, "B"),

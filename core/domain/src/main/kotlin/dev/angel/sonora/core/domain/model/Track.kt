@@ -10,6 +10,8 @@ enum class TrackSource(val key: String) {
     JAMENDO("jamendo"),
     YOUTUBE("youtube"),
     ARCHIVE("archive"),
+    /** Catálogo FLAC propio, servido desde el backend que controla el dueño. */
+    OWNED_FLAC("owned_flac"),
 
     /** Música de videojuegos: la página del dueño (engine/streaming/.../KhinsiderProvider.kt). */
     KHINSIDER("khinsider"),

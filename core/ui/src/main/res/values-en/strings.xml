@@ -176,6 +176,7 @@
     <string name="a11y_unavailable_offline">Unavailable offline</string>
     <string name="a11y_loading">Loading</string>
     <string name="source_archive">Internet Archive</string>
+    <string name="source_owned_flac">Your FLAC catalog</string>
     <string name="source_khinsider">Video game music</string>
     <string name="link_import_title">Import playlist</string>
     <string name="link_import_hint">YouTube Music or Spotify playlist link</string>

@@ -44,9 +44,12 @@ import dev.angel.sonora.engine.streaming.lyrics.OnlineLyricsProvider
 import dev.angel.sonora.engine.streaming.net.AndroidNetworkStatus
 import dev.angel.sonora.engine.streaming.provider.AudiusProvider
 import dev.angel.sonora.engine.streaming.provider.ConsentedYtDlpProvider
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinder
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider
 import dev.angel.sonora.engine.streaming.provider.InnerTubeProvider
 import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
 import dev.angel.sonora.engine.streaming.provider.JamendoProvider
+import dev.angel.sonora.engine.streaming.provider.OwnedFlacProvider
 import dev.angel.sonora.engine.streaming.similar.AcoustIdTagLookup
 import dev.angel.sonora.engine.streaming.similar.CombinedSimilarArtists
 import dev.angel.sonora.engine.streaming.similar.OnlineArtistGenres
@@ -89,6 +92,13 @@ abstract class StreamingBindings {
     @Binds
     @IntoSet
     abstract fun archive(impl: InternetArchiveProvider): SourceProvider
+
+    @Binds
+    abstract fun flacMusicFinder(impl: FlacMusicFinderProvider): FlacMusicFinder
+
+    @Binds
+    @IntoSet
+    abstract fun ownedFlac(impl: OwnedFlacProvider): SourceProvider
 
     @Binds
     @IntoSet

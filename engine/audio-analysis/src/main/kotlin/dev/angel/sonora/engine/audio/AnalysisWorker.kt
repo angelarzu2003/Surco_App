@@ -80,18 +80,26 @@ class AnalysisWorker @AssistedInject constructor(
         return analyzed
     }
 
-    /** true si quedó analizada. */
-    private suspend fun analyze(track: Track): Boolean = when (val result = analyzer.analyze(track)) {
-        is AnalysisResult.Done -> {
-            store.put(result.features)
-            true
-        }
+    /**
+     * true si quedó analizada. El intento se anota antes de llamar al motor: si un archivo dañado lo hace abortar (el
+     * motor nativo no se puede atrapar), el intento ya contó y la canción deja de pedirse en vez de cerrar la app en cada
+     * ejecución.
+     */
+    private suspend fun analyze(track: Track): Boolean {
+        store.markAttempt(track.id, analyzer.version)
+        return when (val result = analyzer.analyze(track)) {
+            is AnalysisResult.Done -> {
+                store.put(result.features)
+                true
+            }
 
-        is AnalysisResult.Failed -> {
-            // Solo el id y el motivo (sin títulos ni rutas) para entender fallos con `adb logcat`.
-            Log.w(TAG, "Pista ${track.id.value} sin analizar: ${result.reason}")
-            store.markFailed(track.id, analyzer.version, result.permanent)
-            false
+            is AnalysisResult.Failed -> {
+                // Solo el id y el motivo (sin títulos ni rutas) para entender fallos con `adb logcat`.
+                Log.w(TAG, "Pista ${track.id.value} sin analizar: ${result.reason}")
+                // El intento normal ya quedó anotado; solo falta marcar los que no tiene caso repetir.
+                if (result.permanent) store.markFailed(track.id, analyzer.version, permanent = true)
+                false
+            }
         }
     }
 

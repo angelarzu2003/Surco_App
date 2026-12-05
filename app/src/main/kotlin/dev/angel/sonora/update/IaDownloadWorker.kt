@@ -17,11 +17,11 @@ import dagger.assisted.AssistedInject
 import dev.angel.sonora.R
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.repository.Diagnostics
+import dev.angel.sonora.engine.recommender.ia.IaIntegrity
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -32,7 +32,8 @@ import okhttp3.Request
 /**
  * Baja un modelo de IA (cientos de MB): archivo por archivo a `<modelo>.parcial/`, siguiendo donde se quedó si se cortó
  * (`Range`), comprueba el `sha256` de cada uno contra el manifiesto y solo entonces cambia la carpeta de golpe. Mientras
- * tanto se sigue usando lo que había (el modelo anterior o el algoritmo de siempre).
+ * tanto se sigue usando lo que había (el modelo anterior o el algoritmo de siempre). Las sumas quedan en la memoria
+ * privada de la app ([IaIntegrity]): si otra app cambia después un archivo de la carpeta, el modelo no se usa.
  */
 @HiltWorker
 class IaDownloadWorker @AssistedInject constructor(
@@ -41,6 +42,7 @@ class IaDownloadWorker @AssistedInject constructor(
     private val models: IaModelManager,
     private val client: OkHttpClient,
     private val diagnostics: Diagnostics,
+    private val integrity: IaIntegrity,
 ) : CoroutineWorker(context, params) {
 
     private val requested = IaVariant.entries.firstOrNull { it.key == inputData.getString(KEY_VARIANT) }
@@ -100,34 +102,70 @@ class IaDownloadWorker @AssistedInject constructor(
         }
     }
 
-    /** Comprueba cada archivo y cambia la carpeta de una vez (la vieja se borra después). */
-    private fun install(variant: IaVariant, published: IaReleases.Published, partial: File): Result {
-        val manifest = File(partial, MANIFEST).readText()
-        val sums = IaReleases.checksums(manifest)
+    /**
+     * Comprueba cada archivo y cambia la carpeta de una vez (la vieja se borra después). Las sumas salen del manifiesto
+     * leído de nuevo de GitHub directo a memoria: el de `.parcial` está en la carpeta compartida y otra app lo pudo
+     * cambiar junto con los archivos. Quedan en la memoria privada ([IaIntegrity]) con el sello de cada archivo.
+     */
+    private suspend fun install(variant: IaVariant, published: IaReleases.Published, partial: File): Result {
+        val problem = when (val check = check(published, partial)) {
+            is Check.Problem -> check.reason
+            is Check.Ok -> moveIntoPlace(variant, published, partial, check)
+        }
+        if (problem != null) return retryOrFail(problem)
+        models.onInstalled(variant, published.release.version)
+        return Result.success()
+    }
+
+    /** Lo comprobado en `.parcial`: las sumas de GitHub y el sello de cada archivo que coincidió, o el motivo para reintentar. */
+    private sealed interface Check {
+        data class Ok(val sums: Map<String, String>, val stamps: Map<String, String>) : Check
+
+        data class Problem(val reason: String) : Check
+    }
+
+    private suspend fun check(published: IaReleases.Published, partial: File): Check {
+        val manifestBytes = trustedManifest(published) ?: return Check.Problem("falta manifiesto.json o es demasiado grande")
+        File(partial, MANIFEST).writeBytes(manifestBytes)
+        val sums = IaReleases.checksums(manifestBytes.toString(Charsets.UTF_8))
         // El manifiesto no trae su propia suma: se comprueba todo lo demás que se bajó (los obligatorios siempre).
         val checked = (IaReleases.REQUIRED + published.assets.map { it.name }).distinct() - MANIFEST
-        val bad = checked.filterNot { name -> sums[name] != null && sha256(File(partial, name)) == sums[name] }
-        if (bad.isNotEmpty()) {
-            bad.forEach { File(partial, it).delete() }
-            return retryOrFail("sha256 distinto en ${bad.joinToString()}")
-        }
+        val missing = checked.filter { sums[it] == null }
+        if (missing.isNotEmpty()) return Check.Problem("el manifiesto no trae la suma de ${missing.joinToString()}")
+        val trusted = checked.associateWith { sums.getValue(it) } + (MANIFEST to IaIntegrity.sha256(manifestBytes))
+        val stamps = integrity.verify(partial, trusted)
+        val bad = trusted.keys - stamps.keys
+        // Lo que no coincide se borra: el próximo intento baja solo eso.
+        bad.forEach { File(partial, it).delete() }
+        return if (bad.isEmpty()) Check.Ok(trusted, stamps) else Check.Problem("sha256 distinto en ${bad.joinToString()}")
+    }
+
+    /** Cambia la carpeta de una vez (la vieja se borra después) y deja las sumas en la memoria privada; null si salió bien. */
+    private fun moveIntoPlace(variant: IaVariant, published: IaReleases.Published, partial: File, ok: Check.Ok): String? {
         File(partial, IaModelManager.RELEASE_FILE).writeText(published.release.version.toString())
         val target = models.targetDir(variant)
         val old = File(target.parentFile, target.name + OLD_SUFFIX)
         old.deleteRecursively()
-        if (target.exists() && !target.renameTo(old)) return retryOrFail("no se pudo apartar el modelo anterior")
+        if (target.exists() && !target.renameTo(old)) return "no se pudo apartar el modelo anterior"
         if (!partial.renameTo(target)) {
             old.renameTo(target)
-            return retryOrFail("no se pudo guardar el modelo")
+            return "no se pudo guardar el modelo"
         }
         old.deleteRecursively()
-        // Ya se comprobaron las sumas: la IA no las vuelve a calcular (lo leería de nuevo, más de 1 GB en el completo).
-        IaReleases.manifestVersion(manifest)?.let { version ->
-            applicationContext.getSharedPreferences(SCORER_PREFS, Context.MODE_PRIVATE).edit()
-                .putBoolean("verificado:${target.name}:$version", true).apply()
+        // Con los sellos de la comprobación no se vuelve a leer nada; si alguno cambió al mover, aquí se recalcula.
+        integrity.trust(target, ok.sums, ok.stamps)
+        return if (integrity.fullCheck(target) == IaIntegrity.Status.TRUSTED) null else "el modelo cambió mientras se guardaba"
+    }
+
+    /** El manifiesto tal como está en GitHub, en memoria (pesa pocos KB). */
+    private suspend fun trustedManifest(published: IaReleases.Published): ByteArray? {
+        val asset = published.assets.firstOrNull { it.name == MANIFEST }?.takeIf { it.bytes in 1..MAX_MANIFEST_BYTES } ?: return null
+        return withContext(Dispatchers.IO) {
+            downloadClient.newCall(Request.Builder().url(asset.url).build()).await().use { response ->
+                if (!response.isSuccessful) throw IOException("manifiesto: HTTP ${response.code}")
+                response.body.bytes().takeIf { it.size.toLong() == asset.bytes }
+            }
         }
-        models.onInstalled(variant, published.release.version)
-        return Result.success()
     }
 
     private fun retryOrFail(reason: String): Result {
@@ -181,21 +219,6 @@ class IaDownloadWorker @AssistedInject constructor(
         }
     }
 
-    private fun sha256(file: File): String? = if (!file.isFile) {
-        null
-    } else {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(BUFFER_BYTES)
-            var read = input.read(buffer)
-            while (read >= 0) {
-                digest.update(buffer, 0, read)
-                read = input.read(buffer)
-            }
-        }
-        digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
     internal companion object {
         const val KEY_VARIANT = "modelo"
         const val KEY_DONE = "hecho"
@@ -203,8 +226,8 @@ class IaDownloadWorker @AssistedInject constructor(
         private const val MANIFEST = "manifiesto.json"
         private const val OLD_SUFFIX = ".viejo"
 
-        /** Las preferencias de la IA del recomendador (`LiteRtIaScorer`), donde guarda qué versión ya se comprobó. */
-        private const val SCORER_PREFS = "ia"
+        /** El manifiesto real pesa unos KB: más que esto no se lee a memoria. */
+        private const val MAX_MANIFEST_BYTES = 1L * 1024 * 1024
         private const val CHANNEL_ID = "ia_descarga"
         private const val NOTIFICATION_ID = 7_351
         private const val HTTP_PARTIAL = 206

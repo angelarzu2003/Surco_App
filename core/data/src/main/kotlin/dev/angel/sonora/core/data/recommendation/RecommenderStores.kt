@@ -55,7 +55,11 @@ class RoomTrackFeaturesStore @Inject constructor(private val dao: RecommenderDao
     override suspend fun get(id: TrackId): TrackFeatures? = withContext(io) { dao.features(id.value)?.toDomain() }
 
     override suspend fun put(features: TrackFeatures) = cacheLock.withLock {
-        withContext(io) { dao.saveFeatures(features.toEntity()) }
+        withContext(io) {
+            dao.saveFeatures(features.toEntity())
+            // El intento anotado antes de analizar ya no cuenta: si no, "fallidas" la sumaría.
+            dao.deleteFailure(features.trackId.value)
+        }
         cached = cached?.let { list -> list.filterNot { it.trackId == features.trackId } + features }
     }
 
@@ -72,6 +76,8 @@ class RoomTrackFeaturesStore @Inject constructor(private val dao: RecommenderDao
         val attempts = if (permanent) PERMANENT_ATTEMPTS else (previous?.attempts ?: 0) + 1
         dao.upsertFailure(AnalysisFailureEntity(id.value, version, attempts, System.currentTimeMillis()))
     }
+
+    override suspend fun markAttempt(id: TrackId, version: Int) = markFailed(id, version, permanent = false)
 
     private companion object {
         /** Más que cualquier límite de reintentos razonable. */

@@ -206,7 +206,7 @@ seguido de las tareas que la usan (o las del CI).
 | `:core:ui` | Tema, textos compartidos (es/en), componentes compartidos y acciones de canción. |
 | `:core:testing` | Dobles de prueba (repositorios y reproductor falsos) para las pruebas de ViewModels. |
 | `:engine:playback` | Servicio Media3 en segundo plano (notificación, bloqueo, audífonos, Android Auto), controlador, crossfade, caché de streaming y recuperación a mitad de canción. |
-| `:engine:streaming` | Proveedores Audius, Jamendo, yt-dlp (Plan B) y Piped (Plan C), cadena de respaldo con interruptores y puntaje, catálogo en línea y descargas. |
+| `:engine:streaming` | Proveedores Audius, Jamendo, catálogo FLAC propio y buscador FLAC web, yt-dlp (Plan B) y Piped (Plan C), cadena de respaldo con puntaje y descargas. |
 | `:engine:youtube` | Plan A con NewPipe Extractor (GPLv3), aislado: quitarlo deja la cadena con B, C y D. |
 | `:engine:audio-analysis` | Motor en Rust (`rust/`, Symphonia + RealFFT, enlazado con UniFFI): tempo, tonalidad, LUFS, energía, corte espectral, embedding e índice de vectores; trabajo de análisis en segundo plano. |
 | `:engine:video` | Motor de la función de videos: reproductor compartido, fuentes y calidades, SponsorBlock, servicio de solo audio con la pantalla apagada y descargas (ver ADR 0028). |

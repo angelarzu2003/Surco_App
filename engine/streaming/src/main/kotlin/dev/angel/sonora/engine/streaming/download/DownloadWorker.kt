@@ -28,6 +28,7 @@ import dev.angel.sonora.engine.streaming.chain.toRemote
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -56,6 +57,7 @@ class DownloadWorker @AssistedInject constructor(
     private val network: NetworkStatus,
     private val cipher: DownloadCipher,
     private val space: DownloadSpace,
+    private val flacMusicFinder: FlacMusicFinderProvider,
 ) : CoroutineWorker(context, params) {
 
     private var lastProvider: ProviderId? = null
@@ -125,7 +127,21 @@ class DownloadWorker @AssistedInject constructor(
             val file = partial.outputStream()
             // Cifrado al escribir (los bloques llegan en orden): el audio nunca queda en claro en el disco.
             val sink = if (encrypt) cipher.encrypting(file, DownloadFiles.baseName(remote.source, remote.sourceId)) else file
-            sink.use { downloadInChunks(candidate, it, track) }
+            sink.use { output ->
+                if (candidate.provider == ProviderId.OWNED_FLAC && flacMusicFinder.isFinderTrack(remote.sourceId)) {
+                    var lastReported = 0L
+                    val result = flacMusicFinder.downloadUrl(candidate.url, output, config.maxDownloadBytes) { bytes ->
+                        if (bytes - lastReported >= PROGRESS_STEP_BYTES) {
+                            store.updateProgress(track.id, bytes)
+                            lastReported = bytes
+                        }
+                    }
+                    store.updateProgress(track.id, result.bytesWritten)
+                    result.bytesWritten
+                } else {
+                    downloadInChunks(candidate, output, track)
+                }
+            }
         }
         if (AudioContent.isTooSmall(written, track.durationMs)) throw RejectedFileException("El archivo no es la canción completa")
         val mime = candidate.mimeType

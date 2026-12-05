@@ -19,8 +19,18 @@ data class QualityOptionsUiState(
     val title: String,
     val artist: String,
     val options: List<QualityOption>? = null,
+    val flacOptions: List<QualityOption> = emptyList(),
     val offline: Boolean = false,
+    val flacSearchStatus: FlacSearchStatus = FlacSearchStatus.NOT_SEARCHED,
 )
+
+enum class FlacSearchStatus {
+    NOT_SEARCHED,
+    SEARCHING,
+    NOT_FOUND,
+    FOUND,
+    FAILED,
+}
 
 @HiltViewModel
 class QualityOptionsViewModel @Inject constructor(
@@ -53,6 +63,36 @@ class QualityOptionsViewModel @Inject constructor(
                 emptyList()
             }
             _state.value = _state.value.copy(options = found)
+        }
+    }
+
+    fun searchFlac() {
+        val current = _state.value
+        if (
+            current.options == null ||
+            current.offline ||
+            current.flacSearchStatus == FlacSearchStatus.SEARCHING ||
+            current.flacSearchStatus == FlacSearchStatus.FOUND
+        ) {
+            return
+        }
+        _state.value = current.copy(flacSearchStatus = FlacSearchStatus.SEARCHING)
+        viewModelScope.launch {
+            val found = try {
+                finder.findFlac(title, artist, durationMs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+                _state.value = _state.value.copy(flacSearchStatus = FlacSearchStatus.FAILED)
+                return@launch
+            }
+            val latest = _state.value
+            _state.value = latest.copy(
+                flacOptions = found,
+                flacSearchStatus = if (found.isEmpty()) FlacSearchStatus.NOT_FOUND else FlacSearchStatus.FOUND,
+            )
         }
     }
 

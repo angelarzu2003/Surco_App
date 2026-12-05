@@ -34,7 +34,7 @@
     <string name="quality_codecs_permission">Ver qué codecs soporta tu teléfono</string>
     <string name="quality_codec_help">Android elige el códec Bluetooth; Surco no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>
     <string name="quality_lossy_warning">La calidad real está limitada por el archivo: %s es con pérdida.</string>
-    <string name="action_find_better">Buscar mejor versión</string>
+    <string name="action_find_better">Buscar más calidades</string>
     <string name="player_lyrics">Letra</string>
     <string name="lyrics_none">No se encontró la letra de esta canción.</string>
     <string name="lyrics_instrumental">Instrumental</string>

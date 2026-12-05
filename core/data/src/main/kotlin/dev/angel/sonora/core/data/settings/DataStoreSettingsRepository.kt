@@ -258,6 +258,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
     return StreamingSettings(
         audiusEnabled = audiusEnabled,
         archiveEnabled = archiveEnabled,
+        ownedFlacCatalogUrl = ownedFlacCatalogUrl.trim().trimEnd('/'),
         jamendoEnabled = jamendoEnabled,
         jamendoClientId = jamendoClientId.trim(),
         lastFmApiKey = lastFmApiKey.trim(),
@@ -285,6 +286,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
 internal fun StreamingSettings.toStored() = StoredStreaming(
     audiusEnabled = audiusEnabled,
     archiveEnabled = archiveEnabled,
+    ownedFlacCatalogUrl = ownedFlacCatalogUrl,
     jamendoEnabled = jamendoEnabled,
     jamendoClientId = jamendoClientId,
     lastFmApiKey = lastFmApiKey,

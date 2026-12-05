@@ -179,6 +179,7 @@
     <string name="a11y_unavailable_offline">No disponible sin conexión</string>
     <string name="a11y_loading">Cargando</string>
     <string name="source_archive">Internet Archive</string>
+    <string name="source_owned_flac">Tu catálogo FLAC</string>
     <string name="source_khinsider">Música de videojuegos</string>
     <string name="link_import_title">Importar lista</string>
     <string name="link_import_hint">Enlace de una lista de YouTube Music o Spotify</string>

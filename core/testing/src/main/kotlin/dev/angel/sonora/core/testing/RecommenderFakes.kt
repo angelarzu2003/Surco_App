@@ -156,6 +156,14 @@ class FakeTrackFeaturesStore(private val library: FakeLibraryRepository = FakeLi
     override suspend fun get(id: TrackId) = features.value[id]
     override suspend fun put(features: TrackFeatures) {
         this.features.value += features.trackId to features
+        attempts.remove(features.trackId)
+    }
+
+    /** Intentos anotados antes de analizar y todavía sin resultado bueno. */
+    val attempts = mutableMapOf<TrackId, Int>()
+
+    override suspend fun markAttempt(id: TrackId, version: Int) {
+        attempts[id] = (attempts[id] ?: 0) + 1
     }
 
     override suspend fun pending(version: Int, maxAttempts: Int, limit: Int): List<Track> =

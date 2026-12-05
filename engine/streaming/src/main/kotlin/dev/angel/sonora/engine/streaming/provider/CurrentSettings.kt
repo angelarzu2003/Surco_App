@@ -32,9 +32,13 @@ class CurrentSettings @Inject constructor(
 
     private fun withoutCredentialsIfUntrusted(settings: StreamingSettings): StreamingSettings = if (integrity.report.credentialsAllowed) {
         // Jamendo viene con su client_id; el escrito en Ajustes tiene prioridad.
-        settings.copy(jamendoClientId = settings.jamendoClientId.ifBlank { config.jamendoBuiltInClientId })
+        settings.copy(
+            jamendoClientId = settings.jamendoClientId.ifBlank { config.jamendoBuiltInClientId },
+            ownedFlacCatalogUrl = settings.ownedFlacCatalogUrl.ifBlank { config.ownedFlacCatalogUrl },
+        )
     } else {
         settings.copy(
+            ownedFlacCatalogUrl = settings.ownedFlacCatalogUrl.ifBlank { config.ownedFlacCatalogUrl },
             ytDlpUrl = "",
             ytDlpToken = "",
             jamendoClientId = "",

@@ -12,6 +12,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 object UrlPolicy {
     private val YOUTUBE_MEDIA = listOf("googlevideo.com", "youtube.com")
+    private val FLAC_FINDER_DOMAINS = listOf(
+        "flacmusicfinder.top",
+        "flacmusicfinder.com",
+        "hostuje.net",
+        "hostuje.info",
+        "hostuje.org",
+    )
 
     /**
      * Fuentes con dominios fijos. archive.org redirige cada descarga a uno de sus servidores (ia800….us.archive.org);
@@ -38,6 +45,13 @@ object UrlPolicy {
                 (settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host))
 
             ProviderId.JAMENDO, ProviderId.ARCHIVE, ProviderId.KHINSIDER -> host.isUnder(FIXED_DOMAINS.getValue(provider))
+
+            // Con catálogo propio, solo se permite su host; sin él, se usa el buscador FLAC integrado.
+            ProviderId.OWNED_FLAC -> if (settings.ownedFlacCatalogReady) {
+                host == settings.ownedFlacCatalogUrl.toHttpUrlOrNull()?.host
+            } else {
+                host.isUnder(FLAC_FINDER_DOMAINS)
+            }
 
             // Audius es una red descentralizada: sus nodos de contenido cambian, así que basta con HTTPS.
             ProviderId.AUDIUS, ProviderId.FALLBACK -> true

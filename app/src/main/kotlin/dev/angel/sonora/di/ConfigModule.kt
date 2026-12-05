@@ -18,5 +18,6 @@ object ConfigModule {
         acoustIdBuiltInKey = BuildConfig.ACOUSTID_CLIENT_KEY,
         lastFmBuiltInKey = BuildConfig.LASTFM_API_KEY,
         jamendoBuiltInClientId = BuildConfig.JAMENDO_CLIENT_ID,
+        ownedFlacCatalogUrl = BuildConfig.OWNED_FLAC_CATALOG_URL,
     )
 }

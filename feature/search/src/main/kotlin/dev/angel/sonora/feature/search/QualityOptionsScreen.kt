@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.QualityLevel
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
@@ -56,7 +58,8 @@ import dev.angel.sonora.feature.search.R as SearchR
 
 /**
  * "Buscar canción y opciones de calidad" del plan: todas las versiones encontradas, la mejor arriba y resaltada,
- * cada una con DESCARGAR y su peso en letra chica. Tocar una fila la reproduce como vista previa.
+ * cada una con DESCARGAR y su peso en letra chica. Tocar una fila reproduce una vista previa, excepto FLAC propio:
+ * tocarlo inicia su descarga.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,10 +88,9 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
             )
         },
     ) { padding ->
-        val options = state.options
-        when {
-            // Buscar en todas las fuentes tarda unos segundos: el texto dice qué está pasando.
-            options == null -> Column(Modifier.fillMaxSize().padding(padding)) {
+        val options = state.flacOptions + state.options.orEmpty()
+        when (state.options) {
+            null -> Column(Modifier.fillMaxSize().padding(padding)) {
                 Text(
                     stringResource(SearchR.string.options_searching),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -97,29 +99,76 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
                 SkeletonTrackList(rows = 4)
             }
 
-            options.isEmpty() -> EmptyState(
-                icon = Icons.Rounded.SearchOff,
-                title = stringResource(SearchR.string.options_title),
-                message = stringResource(if (state.offline) SearchR.string.options_offline else SearchR.string.options_empty),
-                modifier = Modifier.padding(padding),
-            )
+            else -> Column(Modifier.fillMaxSize().padding(padding)) {
+                if (options.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(SearchR.string.options_title),
+                        message = stringResource(if (state.offline) SearchR.string.options_offline else SearchR.string.options_empty),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else {
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(
+                            start = Dimens.ScreenPadding,
+                            end = Dimens.ScreenPadding,
+                            bottom = 16.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (state.offline) {
+                            item { Text(stringResource(SearchR.string.options_offline), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                        itemsIndexed(options, key = { index, o -> "$index-${o.candidate.url}" }) { index, option ->
+                            OptionRow(option, best = index == 0)
+                        }
+                    }
+                }
+                FlacSearchFooter(state, viewModel::searchFlac)
+            }
+        }
+    }
+}
 
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(
-                    start = Dimens.ScreenPadding,
-                    end = Dimens.ScreenPadding,
-                    bottom =
-                        LocalFloatingBarsPadding.current + 24.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+@Composable
+private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit) {
+    val status = state.flacSearchStatus
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.ScreenPadding)
+            .padding(bottom = LocalFloatingBarsPadding.current + 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when (status) {
+            FlacSearchStatus.NOT_FOUND -> Text(
+                stringResource(SearchR.string.options_flac_not_found),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlacSearchStatus.FAILED -> Text(
+                stringResource(SearchR.string.options_flac_failed),
+                color = MaterialTheme.colorScheme.error,
+            )
+            else -> Unit
+        }
+        if (status != FlacSearchStatus.FOUND) {
+            LiquidButton(
+                onClick = onSearch,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = status != FlacSearchStatus.SEARCHING && !state.offline,
             ) {
-                if (state.offline) {
-                    item { Text(stringResource(SearchR.string.options_offline), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (status == FlacSearchStatus.SEARCHING) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 4.dp),
+                        strokeWidth = 2.dp,
+                    )
                 }
-                itemsIndexed(options, key = { index, o -> "$index-${o.candidate.url}" }) { index, option ->
-                    OptionRow(option, best = index == 0)
-                }
+                Text(stringResource(
+                    if (status == FlacSearchStatus.SEARCHING) SearchR.string.options_flac_searching
+                    else SearchR.string.options_search_flac,
+                ))
             }
         }
     }
@@ -141,7 +190,15 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
                 if (best) MaterialTheme.colorScheme.primary.copy(alpha = BEST_BORDER_ALPHA) else tint.copy(alpha = BORDER_ALPHA),
                 shape,
             )
-            .clickable(enabled = option.remote != null, role = Role.Button) { option.remote?.let { actions.playRemote(listOf(it)) } }
+            .clickable(enabled = option.remote != null, role = Role.Button) {
+                option.remote?.let { remote ->
+                    if (remote.source == TrackSource.OWNED_FLAC) {
+                        actions.downloadOption(remote, candidate)
+                    } else {
+                        actions.playRemote(listOf(remote))
+                    }
+                }
+            }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
