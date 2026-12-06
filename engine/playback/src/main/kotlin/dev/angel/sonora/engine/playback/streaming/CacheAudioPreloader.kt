@@ -5,10 +5,8 @@ import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
@@ -34,14 +32,9 @@ class CacheAudioPreloader @Inject constructor(
 
     private suspend fun preloadStarts(items: List<Pair<TrackSource, String>>) {
         for ((source, id) in items) {
-            val resolved = try {
-                resolver.resolve(source, id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: IOException) {
-                // Ningún plan la dio: al tocarla se intenta otra vez.
-                continue
-            }
+            // La dirección que acaba de dejar lista [StreamResolver.prefetch]. Si no la consiguió, no se vuelve a pedir
+            // aquí: con el límite corto de la que suena, esos intentos de más llegaban a bloquear YouTube.
+            val resolved = resolver.lastServed(source, id) ?: continue
             runInterruptible(Dispatchers.IO) { media.preloadStart(RemoteTrack.remoteUri(source, id), resolved) }
         }
     }

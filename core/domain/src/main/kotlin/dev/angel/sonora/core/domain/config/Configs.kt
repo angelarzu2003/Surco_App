@@ -47,6 +47,12 @@ data class ResilienceConfig(
     val coldStartTimeout: Duration = 10.seconds,
     /** Descargas en segundo plano: nadie espera a que empiece a sonar, así que hay más margen. */
     val backgroundResolveTimeout: Duration = 20.seconds,
+    /**
+     * Las que se dejan listas por adelantado (las siguientes de la cola, lo de arriba en Inicio): todavía no suenan. Con
+     * los 3 s de la que suena, al tocar una de Selecciones rápidas (radio, búsquedas y precarga a la vez) se agotaban,
+     * tres seguidas bloqueaban YouTube 30 s y la 2.ª y la 3.ª canción de la radio fallaban.
+     */
+    val prefetchResolveTimeout: Duration = 10.seconds,
     val firstByteTimeout: Duration = 2.seconds,
     val failuresToOpenCircuit: Int = 3,
     val circuitCooldown: Duration = 15.minutes,

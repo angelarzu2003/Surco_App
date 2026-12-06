@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.playback.streaming
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.RemoteTrack
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
  * - Si una canción en línea falla a mitad (403/410, corte de red), se descarta su URL, el proveedor suma
  *   un fallo y se vuelve a preparar en el mismo segundo: la cadena elige el siguiente plan.
  * - Si un archivo local no se puede leer o ya no hay más planes, pasa a la siguiente canción.
- * - Al cambiar de canción, resuelve por adelantado la actual y las siguientes de la cola.
+ * - Al cambiar de canción o de cola, resuelve por adelantado las siguientes.
  */
 internal class StreamRecovery(
     private val player: Player,
@@ -71,6 +72,14 @@ internal class StreamRecovery(
         // Una cola nueva (el usuario eligió otra lista o canción) vuelve a tener sus intentos.
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) skippedInARow = 0
         prefetchFromCurrent()
+    }
+
+    /**
+     * Canciones que entran a la cola sin cambiar de canción: la radio de Selecciones rápidas llega cuando la primera ya
+     * suena. Sin esto la segunda no se dejaba lista y se pedía con prisa justo al terminar la primera.
+     */
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) prefetchFromCurrent()
     }
 
     fun prefetchFromCurrent() {

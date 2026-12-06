@@ -75,12 +75,21 @@ class YouTubeMusicRadio @Inject constructor(private val client: OkHttpClient) {
         private val JSON_TYPE = "application/json".toMediaType()
         private val JOINERS = Regex("""^\s*(&|,|y|and|x|feat\.?|ft\.?)\s*$""", RegexOption.IGNORE_CASE)
 
+        /**
+         * "Hips Don't Lie Originally Performed By Shakira (Tribute Version)" de "New Tribute Kings": también tienen página
+         * de artista en YouTube Music, pero son copias de la canción de otro (prueba del 06/12).
+         */
+        private val COVER = Regex(
+            """\b(tribute|karaoke|originally performed by|in the style of|made famous by|instrumental version)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+
         /** Las canciones de la radio, sin la canción misma ni lo que no es de un artista oficial. */
         fun parse(text: String, seedId: String): List<RemoteTrack> {
             val items = mutableListOf<JsonObject>()
             collect(Json.parseToJsonElement(text), items)
             return items.mapNotNull { toRemote(it) }
-                .filter { it.sourceId != seedId }
+                .filter { it.sourceId != seedId && !COVER.containsMatchIn(it.title) && !COVER.containsMatchIn(it.artist) }
                 .distinctBy { it.sourceId }
         }
 

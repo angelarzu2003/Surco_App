@@ -114,7 +114,9 @@ class StreamChain @Inject constructor(
         }
     }
 
-    override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream {
+    override suspend fun resolve(source: TrackSource, sourceId: String): ResolvedStream = resolveStream(source, sourceId, Wait.PLAYING)
+
+    private suspend fun resolveStream(source: TrackSource, sourceId: String, wait: Wait): ResolvedStream {
         val key = key(source, sourceId)
         val startedAt = clock.nowMs()
         // Quién estaba ya caliente antes de preguntar: si el plan que responde no lo estaba, fue un arranque en frío.
@@ -136,8 +138,9 @@ class StreamChain @Inject constructor(
                 startup.resolved(source, sourceId, resolution)
                 return@withLock ResolvedStream(cached).also { served[key] = it }
             }
-            val candidates = resolveCandidates(
+            val candidates = candidatesFor(
                 track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0),
+                wait,
                 skip = recentPlaybackFailures(key),
             )
             // El perfil de calidad elige entre lo que ofrece el plan que respondió (p. ej. FLAC u Opus).
@@ -183,7 +186,9 @@ class StreamChain @Inject constructor(
         track: RemoteTrack,
         background: Boolean = false,
         skip: Set<ProviderId> = emptySet(),
-    ): List<StreamCandidate> {
+    ): List<StreamCandidate> = candidatesFor(track, if (background) Wait.BACKGROUND else Wait.PLAYING, skip)
+
+    private suspend fun candidatesFor(track: RemoteTrack, wait: Wait, skip: Set<ProviderId>): List<StreamCandidate> {
         if (!network.canStream.value) throw OfflineException()
         val current = settings.get()
         scope.launch { policy.refreshIfStale() }
@@ -194,11 +199,11 @@ class StreamChain @Inject constructor(
         // pedirlas desde el teléfono: la canción se quedaba cargando y se saltaba.
         for (id in chain) {
             val provider = providers.getValue(id)
-            val found = attempt(provider.id, background) { safeResolve(provider, track, current) }
+            val found = attempt(provider.id, wait) { safeResolve(provider, track, current) }
             if (found.isNullOrEmpty()) continue
             return found
         }
-        return fallback(track, current, background)
+        return fallback(track, current, wait)
             ?: throw NoStreamException("Ningún plan pudo reproducir ${track.source.key}/${track.sourceId}")
     }
 
@@ -228,7 +233,7 @@ class StreamChain @Inject constructor(
         items.filter { (source, id) -> source.isRemote && urlCache[key(source, id)]?.let(::isFresh) != true }
             .forEach { (source, id) ->
                 try {
-                    resolve(source, id)
+                    resolveStream(source, id, Wait.AHEAD)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: IOException) {
@@ -288,7 +293,7 @@ class StreamChain @Inject constructor(
     }
 
     /** Plan D: la misma canción en tu biblioteca o en otro catálogo, con título, artista y duración parecidos. */
-    private suspend fun fallback(track: RemoteTrack, current: StreamingSettings, background: Boolean): List<StreamCandidate>? {
+    private suspend fun fallback(track: RemoteTrack, current: StreamingSettings, wait: Wait): List<StreamCandidate>? {
         if (track.title.isBlank()) return null
         val query = "${track.artist} ${track.title}".trim()
         val started = clock.nowMs()
@@ -317,10 +322,10 @@ class StreamChain @Inject constructor(
                 it.id != ProviderId.KHINSIDER
         }
         for (provider in others) {
-            val match = attempt(provider.id, background) { provider.search(query, FALLBACK_SEARCH_LIMIT) }
+            val match = attempt(provider.id, wait) { provider.search(query, FALLBACK_SEARCH_LIMIT) }
                 ?.firstOrNull { TrackMatcher.sameSong(track, it.title, it.artist, it.durationMs, tolerance()) }
                 ?: continue
-            val candidates = attempt(provider.id, background) { safeResolve(provider, match, current) }
+            val candidates = attempt(provider.id, wait) { safeResolve(provider, match, current) }
             if (!candidates.isNullOrEmpty()) {
                 health.recordSuccess(ProviderId.FALLBACK, clock.nowMs() - started, candidates.first().quality)
                 return candidates
@@ -331,11 +336,12 @@ class StreamChain @Inject constructor(
     }
 
     /** Un intento con límite de tiempo; registra éxito o fallo. Devuelve null si falló. */
-    private suspend fun <T> attempt(provider: ProviderId, background: Boolean, block: suspend () -> T): T? {
+    private suspend fun <T> attempt(provider: ProviderId, wait: Wait, block: suspend () -> T): T? {
         if (!health.tryAcquire(provider)) return null
         val started = clock.nowMs()
         val timeout = when {
-            background -> config.backgroundResolveTimeout
+            wait == Wait.BACKGROUND -> config.backgroundResolveTimeout
+            wait == Wait.AHEAD -> config.prefetchResolveTimeout
             provider !in warm || provider in slow -> config.coldStartTimeout
             else -> config.resolveTimeout
         }
@@ -456,3 +462,6 @@ internal class LruCache<K, V>(private val maxSize: Int) {
         const val LOAD_FACTOR = 0.75f
     }
 }
+
+/** Cuánto se le espera a cada plan: la que suena, una que se deja lista por adelantado, o una descarga. */
+private enum class Wait { PLAYING, AHEAD, BACKGROUND }

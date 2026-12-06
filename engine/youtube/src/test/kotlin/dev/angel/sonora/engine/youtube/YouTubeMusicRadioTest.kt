@@ -31,4 +31,12 @@ class YouTubeMusicRadioTest {
         assertEquals(listOf("shfQxWKu9uQ", "2x9aY0QJR04"), radio.map { it.sourceId })
         assertEquals("Bad Bunny feat. Jhayco", radio.last().artist)
     }
+
+    @Test
+    fun `tribute and karaoke copies are left out even with an artist page`() {
+        val tribute = json.replace("\"Rayando el Sol\"", "\"Rayando el Sol (Originally Performed By Maná) [Tribute Version]\"")
+        val radio = YouTubeMusicRadio.parse(tribute, seedId = "none")
+
+        assertEquals(listOf("shfQxWKu9uQ", "2x9aY0QJR04"), radio.map { it.sourceId })
+    }
 }
