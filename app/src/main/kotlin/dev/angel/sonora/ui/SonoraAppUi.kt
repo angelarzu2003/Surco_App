@@ -419,6 +419,7 @@ fun SonoraAppUi(
                         playerExpanded = false
                         navController.navigateToOnlineArtist(OnlineArtist("", name))
                     },
+                    onQualityOptions = openQualityOptions,
                     sheet = playerSheet,
                 )
             }

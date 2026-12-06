@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
@@ -126,6 +127,8 @@ fun FullPlayer(
     viewModel: PlayerViewModel = hiltViewModel(),
     /** Tocar el artista debajo del título: su página (álbumes y todas sus canciones). */
     onOpenArtist: (String) -> Unit = {},
+    /** Opciones de calidad de lo que suena (las mismas del menú ⋮ de la canción), sin salir del reproductor. */
+    onQualityOptions: ((Track) -> Unit)? = null,
     visualizer: VisualizerViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
     mixer: QueueMixViewModel = hiltViewModel(),
@@ -198,6 +201,15 @@ fun FullPlayer(
                             onClick = onCollapse,
                         )
                         Spacer(Modifier.weight(1f))
+                        val playing = track
+                        if (onQualityOptions != null && playing != null) {
+                            LiquidIconButton(
+                                icon = Icons.Rounded.HighQuality,
+                                contentDescription = stringResource(R.string.action_quality_options),
+                                onClick = { onQualityOptions(playing) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
                         LiquidIconButton(
                             icon = castIcon(castStatus),
                             contentDescription = stringResource(PlayerR.string.cast_action),
