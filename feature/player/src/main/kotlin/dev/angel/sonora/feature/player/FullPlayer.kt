@@ -250,6 +250,7 @@ fun FullPlayer(
                                 romanization = romanization,
                                 onRomanize = if (canRomanize) romanizer::toggle else null,
                                 onShare = { shown -> card = shown to shown.lineAt(progress.positionMs) },
+                                onRetry = viewModel::retryLyrics,
                             )
                         } else {
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)

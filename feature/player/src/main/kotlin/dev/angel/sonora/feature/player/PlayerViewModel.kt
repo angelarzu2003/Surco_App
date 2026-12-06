@@ -14,6 +14,7 @@ import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
 import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.CastDevice
@@ -105,12 +106,16 @@ class PlayerViewModel @Inject constructor(
 
     private val lyricsOpen = MutableStateFlow(false)
 
+    /** "Buscar de nuevo": la canción para la que se pidió y cuántas veces (para que dos toques seguidos cuenten). */
+    private val lyricsRetry = MutableStateFlow<Pair<TrackId?, Int>>(null to 0)
+
     /** La letra solo se busca mientras la vista de letra está abierta, y cambia sola con la canción. */
-    val lyrics: StateFlow<LyricsUiState> = combine(lyricsOpen, currentTrack.distinctUntilChangedBy { it?.id }) { open, track ->
-        open to
-            track
-    }
-        .flatMapLatest { (open, track) ->
+    val lyrics: StateFlow<LyricsUiState> = combine(
+        lyricsOpen,
+        currentTrack.distinctUntilChangedBy { it?.id },
+        lyricsRetry,
+    ) { open, track, retry -> Triple(open, track, retry.first != null && retry.first == track?.id) }
+        .flatMapLatest { (open, track, force) ->
             when {
                 !open -> flowOf(LyricsUiState.Hidden)
 
@@ -119,7 +124,7 @@ class PlayerViewModel @Inject constructor(
                 else -> flow {
                     emit(LyricsUiState.Loading)
                     val found = try {
-                        lyricsRepository.get(track)
+                        if (force) lyricsRepository.refresh(track) else lyricsRepository.get(track)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (
@@ -135,6 +140,11 @@ class PlayerViewModel @Inject constructor(
 
     fun setLyricsOpen(open: Boolean) {
         lyricsOpen.value = open
+    }
+
+    fun retryLyrics() {
+        val id = currentTrack.value?.id ?: return
+        lyricsRetry.value = id to lyricsRetry.value.second + 1
     }
 
     val feedback: StateFlow<Feedback?> = currentId

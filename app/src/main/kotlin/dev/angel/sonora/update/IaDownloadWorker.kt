@@ -15,6 +15,7 @@ import androidx.work.workDataOf
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.angel.sonora.R
+import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.engine.recommender.ia.IaIntegrity
@@ -22,6 +23,7 @@ import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -43,6 +45,7 @@ class IaDownloadWorker @AssistedInject constructor(
     private val client: OkHttpClient,
     private val diagnostics: Diagnostics,
     private val integrity: IaIntegrity,
+    private val config: StreamingConfig,
 ) : CoroutineWorker(context, params) {
 
     private val requested = IaVariant.entries.firstOrNull { it.key == inputData.getString(KEY_VARIANT) }
@@ -125,7 +128,7 @@ class IaDownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun check(published: IaReleases.Published, partial: File): Check {
-        val manifestBytes = trustedManifest(published) ?: return Check.Problem("falta manifiesto.json o es demasiado grande")
+        val manifestBytes = trustedManifest(published) ?: return Check.Problem("el manifiesto no trae la firma de Surco")
         File(partial, MANIFEST).writeBytes(manifestBytes)
         val sums = IaReleases.checksums(manifestBytes.toString(Charsets.UTF_8))
         // El manifiesto no trae su propia suma: se comprueba todo lo demás que se bajó (los obligatorios siempre).
@@ -157,15 +160,19 @@ class IaDownloadWorker @AssistedInject constructor(
         return if (integrity.fullCheck(target) == IaIntegrity.Status.TRUSTED) null else "el modelo cambió mientras se guardaba"
     }
 
-    /** El manifiesto tal como está en GitHub, en memoria (pesa pocos KB). */
+    /**
+     * El manifiesto de dentro de `manifiesto.firma` ([IaSignature]), leído de GitHub directo a memoria (pesa pocos KB),
+     * solo si lo firmó la llave de Surco. Es el que se guarda como `manifiesto.json`.
+     */
     private suspend fun trustedManifest(published: IaReleases.Published): ByteArray? {
-        val asset = published.assets.firstOrNull { it.name == MANIFEST }?.takeIf { it.bytes in 1..MAX_MANIFEST_BYTES } ?: return null
-        return withContext(Dispatchers.IO) {
+        val asset = published.signature.takeIf { it.bytes in 1..MAX_MANIFEST_BYTES } ?: return null
+        val envelope = withContext(Dispatchers.IO) {
             downloadClient.newCall(Request.Builder().url(asset.url).build()).await().use { response ->
-                if (!response.isSuccessful) throw IOException("manifiesto: HTTP ${response.code}")
+                if (!response.isSuccessful) throw IOException("firma del manifiesto: HTTP ${response.code}")
                 response.body.bytes().takeIf { it.size.toLong() == asset.bytes }
             }
-        }
+        } ?: return null
+        return IaSignature.manifest(envelope, Base64.getDecoder().decode(config.sourcePolicyPublicKey))
     }
 
     private fun retryOrFail(reason: String): Result {

@@ -27,8 +27,22 @@ object YouTubeCommon {
         .replace(Regex("\\s*[(\\[](official|oficial|lyric|lyrics|audio|video|visualizer|hd|4k)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE), "")
         .trim()
 
-    /** Quita " - Topic" de los canales automáticos de YouTube Music. */
-    fun cleanArtist(channel: String): String = channel.removeSuffix(" - Topic").trim()
+    /**
+     * Quita " - Topic" de los canales automáticos de YouTube Music y el "Oficial" que algunos artistas le pegan a su canal
+     * ("OficialMana", "Xavi Oficial", "AleksSyntek.Oficial", "Jarabe de Palo (Oficial)").
+     */
+    fun cleanArtist(channel: String): String {
+        val name = channel.removeSuffix(" - Topic").trim()
+        return name.replace(OFFICIAL_PREFIX, "").replace(OFFICIAL_SUFFIX, "").trim().ifBlank { name }
+    }
+
+    /** "Bad Bunny - Yonaguni" del canal de Bad Bunny → "Yonaguni": el artista ya va aparte. */
+    fun songTitle(title: String, artist: String): String {
+        val parts = title.split(TITLE_DASH, limit = 2)
+        if (parts.size < 2) return title
+        val who = plainKey(artist.substringBefore(" feat. "))
+        return if (who.isNotEmpty() && plainKey(parts[0]) == who && parts[1].isNotBlank()) parts[1].trim() else title
+    }
 
     /**
      * El artista con los invitados que YouTube solo pone en el título (pedido del dueño, 28/11: en "Starboy (feat. Daft
@@ -73,6 +87,10 @@ object YouTubeCommon {
 
     private const val TOPIC = " - Topic"
     private const val MAX_ARTIST_CHARS = 60
+
+    // "OficialMana" sí, "Oficialmente" no: después de "Oficial" debe venir una mayúscula o un espacio.
+    private val OFFICIAL_PREFIX = Regex("""^(?i:oficial|official)(?=[A-Z]|\s)\s*""")
+    private val OFFICIAL_SUFFIX = Regex("""[ ._-]*[(\[]?(oficial|official)[)\]]?$""", RegexOption.IGNORE_CASE)
     private val TITLE_DASH = Regex("\\s[-–—]\\s")
     private val CHANNEL_SUFFIX = Regex("(vevo|official|oficial)$")
     private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")

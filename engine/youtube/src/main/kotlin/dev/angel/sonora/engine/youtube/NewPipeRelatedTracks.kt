@@ -28,12 +28,26 @@ import org.schabi.newpipe.extractor.stream.StreamType
  * proveedor; quitar este archivo deja al recomendador con sus otras fuentes.
  */
 @Singleton
-class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvider, private val settings: CurrentSettings) :
-    RelatedTracksSource {
+class NewPipeRelatedTracks @Inject constructor(
+    private val newPipe: NewPipeProvider,
+    private val settings: CurrentSettings,
+    private val musicRadio: YouTubeMusicRadio,
+) : RelatedTracksSource {
 
     override suspend fun relatedTo(track: Track, limit: Int): List<RemoteTrack> {
         if (!newPipe.isEnabled(settings.get())) return emptyList()
         val videoId = videoIdOf(track) ?: return emptyList()
+        // Primero la radio de music.youtube.com: nombres bien escritos y solo artistas oficiales. Si YouTube la cambia o
+        // falla, la de siempre (NewPipe) y, al final, "A continuación".
+        val official = try {
+            musicRadio.radio(videoId).filter { it.durationMs in 1..MAX_SONG_SECONDS * MS_PER_SECOND }
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: IllegalArgumentException) {
+            // Respuesta que no es JSON (YouTube cambió).
+            emptyList()
+        }
+        if (official.size >= MIN_OFFICIAL_RADIO) return official.take(limit)
         return newPipe.blocking {
             val radio = try {
                 musicRadio(videoId)
@@ -114,6 +128,11 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
 
         /** 12 min: más que casi cualquier canción; los programas, podcasts y recopilaciones duran más. */
         const val MAX_SONG_SECONDS = 12L * 60
+
+        const val MS_PER_SECOND = 1000L
+
+        /** Con menos, la radio oficial vino casi vacía: mejor la de siempre. */
+        const val MIN_OFFICIAL_RADIO = 5
 
         val MUSIC_TITLE = Regex(
             "\\s[-–—]\\s|\\b(official|oficial|lyrics?|letra|audio|visualizer|feat|ft|remix|cover|acoustic)\\b",

@@ -122,7 +122,31 @@ class LyricsRepositoryTest {
         assertEquals(emptyMap<TrackId, Any>(), cache.entries)
     }
 
+    @Test
+    fun `a recent miss waits a day before asking again, unless the user asks to search again`() = runTest {
+        var asked = 0
+        val counting = provider(LyricsSource.LRCLIB) {
+            asked++
+            FoundLyrics(null, "Ya subieron la letra")
+        }
+        cache.entries[track.id] = CachedLyrics(null, null, instrumental = false, found = false, fetchedAtMs = NOW - HOURS_23)
+
+        assertNull(repository(counting).get(track))
+        assertEquals(0, asked)
+        assertEquals("Ya subieron la letra", repository(counting).refresh(track)?.plain)
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `a miss older than a day is asked again on its own`() = runTest {
+        cache.entries[track.id] = CachedLyrics(null, null, instrumental = false, found = false, fetchedAtMs = NOW - HOURS_25)
+
+        assertEquals("Solo texto", repository(plainLrcLib).get(track)?.plain)
+    }
+
     private companion object {
         const val NOW = 1_000_000_000L
+        const val HOURS_23 = 23L * 60 * 60 * 1000
+        const val HOURS_25 = 25L * 60 * 60 * 1000
     }
 }

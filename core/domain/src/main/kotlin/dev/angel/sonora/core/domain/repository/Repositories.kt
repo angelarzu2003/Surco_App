@@ -234,6 +234,9 @@ interface EmbeddedLyricsSource {
 /** Letra de una canción: primero la guardada, si no la pide en línea (LRCLIB) y la guarda. */
 interface LyricsRepository {
     suspend fun get(track: Track): Lyrics?
+
+    /** Como [get], pero pregunta a las fuentes en línea aunque hace poco no hubieran tenido letra ("Buscar de nuevo"). */
+    suspend fun refresh(track: Track): Lyrics? = get(track)
 }
 
 /** Eventos de cada proveedor de las últimas horas, para el puntaje de la cadena y el Diagnóstico. */

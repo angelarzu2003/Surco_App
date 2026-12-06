@@ -27,6 +27,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -47,20 +53,40 @@ class DefaultQualityOptionsFinder @Inject constructor(
     private val policy: SourcePolicySource,
 ) : QualityOptionsFinder {
 
-    override suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption> = coroutineScope {
+    override suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption> =
+        findProgressive(title, artist, durationMs).lastOrNull().orEmpty()
+
+    /**
+     * Lo de tu biblioteca primero y cada fuente en cuanto responde (YouTube suele tardar menos de un segundo; Internet
+     * Archive, varios): cada entrega trae todo lo encontrado hasta ese momento, ya ordenado.
+     */
+    override fun findProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> = channelFlow {
         val reference = RemoteTrack(TrackSource.LOCAL, "", title, artist, durationMs = durationMs)
         val query = "$artist $title".trim()
-        val local = async { localOptions(reference, query) }
-        val online = if (network.canStream.value) {
-            withoutImpostors(
-                onlineOptions(reference, query, includeOwnedFlac = false),
-            )
-        } else {
-            emptyList()
+        val lock = Mutex()
+        val local = sized(localOptions(reference, query))
+        val online = mutableListOf<QualityOption>()
+        send(sortOptions(local))
+        if (!network.canStream.value) return@channelFlow
+        val current = settings.get()
+        val sources = plansPerSource(current, includeOwnedFlac = false).values
+        var pending = sources.size
+        sources.forEach { plans ->
+            launch {
+                val found = sized(sourceOptions(plans, reference, query, current))
+                lock.withLock {
+                    online += found
+                    pending--
+                    // La copia de una cuenta sin verificar espera al final: si llega la versión oficial, no se muestra.
+                    val shown = if (pending == 0) withoutImpostors(online) else online.filter { it.remote?.official != false }
+                    if (found.isNotEmpty() || pending == 0) send(sortOptions(local + shown))
+                }
+            }
         }
-        val sized = (local.await() + online).map { option -> async { withSize(option) } }.awaitAll()
-        sortOptions(sized)
     }
+
+    private suspend fun sized(options: List<QualityOption>): List<QualityOption> =
+        coroutineScope { options.map { option -> async { withSize(option) } }.awaitAll() }
 
     override suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption> {
         if (!network.canStream.value) return emptyList()
@@ -124,14 +150,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
         failOnError: Boolean = false,
     ): List<QualityOption> = coroutineScope {
         val current = settings.get()
-        val active = providers.filter {
-            it.id.source != null && it.isEnabled(current) && (it.id == ProviderId.OWNED_FLAC) == includeOwnedFlac
-        }
-        // Todos los planes de cada fuente, del mejor historial al peor: los que buscan y los que solo resuelven (InnerTube).
-        val perSource = active.groupBy { it.id.source!! }.mapValues { (_, list) ->
-            health.order(list.map { it.id }).map { id -> list.first { it.id == id } }
-        }
-        perSource.values.map { plans ->
+        plansPerSource(current, includeOwnedFlac).values.map { plans ->
             async {
                 if (failOnError) {
                     flacOptions(plans.first { it.canSearch }, reference, query, current)
@@ -140,6 +159,16 @@ class DefaultQualityOptionsFinder @Inject constructor(
                 }
             }
         }.awaitAll().flatten()
+    }
+
+    /** Todos los planes de cada fuente, del mejor historial al peor: los que buscan y los que solo resuelven (InnerTube). */
+    private suspend fun plansPerSource(current: StreamingSettings, includeOwnedFlac: Boolean): Map<TrackSource, List<SourceProvider>> {
+        val active = providers.filter {
+            it.id.source != null && it.isEnabled(current) && (it.id == ProviderId.OWNED_FLAC) == includeOwnedFlac
+        }
+        return active.groupBy { it.id.source!! }.mapValues { (_, list) ->
+            health.order(list.map { it.id }).map { id -> list.first { it.id == id } }
+        }
     }
 
     /**

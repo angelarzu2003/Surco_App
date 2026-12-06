@@ -19,10 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,7 +119,23 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (state.offline) {
-                            item { Text(stringResource(SearchR.string.options_offline), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            item {
+                                Text(
+                                    stringResource(SearchR.string.options_offline),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (state.searching) {
+                            item(key = "searching") {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        stringResource(SearchR.string.options_searching),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                }
+                            }
                         }
                         itemsIndexed(options, key = { index, o -> "$index-${o.candidate.url}" }) { index, option ->
                             OptionRow(option, best = index == 0)
@@ -147,10 +164,12 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit)
                 stringResource(SearchR.string.options_flac_not_found),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             FlacSearchStatus.FAILED -> Text(
                 stringResource(SearchR.string.options_flac_failed),
                 color = MaterialTheme.colorScheme.error,
             )
+
             else -> Unit
         }
         if (status != FlacSearchStatus.FOUND) {
@@ -165,10 +184,15 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit)
                         strokeWidth = 2.dp,
                     )
                 }
-                Text(stringResource(
-                    if (status == FlacSearchStatus.SEARCHING) SearchR.string.options_flac_searching
-                    else SearchR.string.options_search_flac,
-                ))
+                Text(
+                    stringResource(
+                        if (status == FlacSearchStatus.SEARCHING) {
+                            SearchR.string.options_flac_searching
+                        } else {
+                            SearchR.string.options_search_flac
+                        },
+                    ),
+                )
             }
         }
     }

@@ -9,6 +9,7 @@ import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +22,8 @@ data class QualityOptionsUiState(
     val options: List<QualityOption>? = null,
     val flacOptions: List<QualityOption> = emptyList(),
     val offline: Boolean = false,
+    /** Ya hay opciones, pero otras fuentes todavía no responden. */
+    val searching: Boolean = false,
     val flacSearchStatus: FlacSearchStatus = FlacSearchStatus.NOT_SEARCHED,
 )
 
@@ -50,32 +53,32 @@ class QualityOptionsViewModel @Inject constructor(
         search()
     }
 
+    private var searchJob: Job? = null
+
+    /** Cada fuente aparece en cuanto responde; la lista vacía ("no hay opciones") solo cuando ya respondieron todas. */
     fun search() {
-        _state.value = QualityOptionsUiState(title, artist, offline = !network.canStream.value)
-        viewModelScope.launch {
-            val found = try {
-                finder.find(title, artist, durationMs)
+        searchJob?.cancel()
+        _state.value = QualityOptionsUiState(title, artist, offline = !network.canStream.value, searching = true)
+        searchJob = viewModelScope.launch {
+            try {
+                finder.findProgressive(title, artist, durationMs).collect { found ->
+                    if (found.isNotEmpty()) _state.value = _state.value.copy(options = found)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (
                 @Suppress("TooGenericExceptionCaught") _: Exception,
             ) {
-                emptyList()
+                // Lo que ya se mostró se queda; si no había nada, "no hay opciones".
             }
-            _state.value = _state.value.copy(options = found)
+            _state.value = _state.value.copy(options = _state.value.options.orEmpty(), searching = false)
         }
     }
 
     fun searchFlac() {
         val current = _state.value
-        if (
-            current.options == null ||
-            current.offline ||
-            current.flacSearchStatus == FlacSearchStatus.SEARCHING ||
-            current.flacSearchStatus == FlacSearchStatus.FOUND
-        ) {
-            return
-        }
+        if (current.options == null || current.offline) return
+        if (current.flacSearchStatus == FlacSearchStatus.SEARCHING || current.flacSearchStatus == FlacSearchStatus.FOUND) return
         _state.value = current.copy(flacSearchStatus = FlacSearchStatus.SEARCHING)
         viewModelScope.launch {
             val found = try {

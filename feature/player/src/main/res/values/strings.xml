@@ -36,6 +36,7 @@
     <string name="quality_lossy_warning">La calidad real está limitada por el archivo: %s es con pérdida.</string>
     <string name="action_find_better">Buscar más calidades</string>
     <string name="player_lyrics">Letra</string>
+    <string name="lyrics_retry">Buscar de nuevo</string>
     <string name="lyrics_none">No se encontró la letra de esta canción.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_translate">Traducir letra</string>

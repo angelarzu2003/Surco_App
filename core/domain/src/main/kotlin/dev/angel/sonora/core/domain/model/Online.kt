@@ -39,8 +39,9 @@ data class RemoteTrack(
     /** Grabación de un concierto: no es la de estudio aunque el título coincida. */
     val live: Boolean = false,
     /**
-     * La plataforma verificó la cuenta que lo subió (Audius). null = la fuente no lo dice. Una cuenta sin verificar que
-     * usa el nombre de un artista conocido suele ser alguien resubiendo canciones ajenas.
+     * La plataforma verificó la cuenta que lo subió (Audius, la radio de YouTube Music). null = la fuente no lo dice.
+     * false = una cuenta sin verificar o un disco subido sin licencia (Internet Archive): suele ser alguien resubiendo
+     * canciones ajenas, y no se usa si está la versión oficial.
      */
     val official: Boolean? = null,
 ) {

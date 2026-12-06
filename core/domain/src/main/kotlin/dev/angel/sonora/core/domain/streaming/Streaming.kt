@@ -152,6 +152,10 @@ data class QualityOption(
 interface QualityOptionsFinder {
     suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption>
 
+    /** Lo mismo, entregado por partes: cada lista trae todo lo encontrado hasta ese momento, ya ordenado. */
+    fun findProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> =
+        flow { emit(find(title, artist, durationMs)) }
+
     /** Busca la versión FLAC sin retrasar la carga inicial de las demás calidades. */
     suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption>
 }

@@ -36,6 +36,7 @@
     <string name="quality_lossy_warning">The real quality is limited by the file: %s is lossy.</string>
     <string name="action_find_better">Find more qualities</string>
     <string name="player_lyrics">Lyrics</string>
+    <string name="lyrics_retry">Search again</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_translate">Translate lyrics</string>

@@ -1,5 +1,6 @@
 package dev.angel.sonora.crash
 
+import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Date
@@ -8,8 +9,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
+/**
+ * Con una aplicación vacía: con la de Surco, lo que arranca en su onCreate (la copia automática de la carpeta de datos)
+ * se caía en segundo plano en el Android de Robolectric, el manejador de cierres que instala guardaba ese error encima
+ * del de la prueba, y la prueba fallaba según cuánto tardara ese hilo.
+ */
 @RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
 class CrashReportsTest {
 
     @Test

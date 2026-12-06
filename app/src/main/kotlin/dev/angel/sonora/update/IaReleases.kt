@@ -14,8 +14,8 @@ internal object IaReleases {
     /** Un archivo adjunto del Release. */
     data class Asset(val name: String, val url: String, val bytes: Long)
 
-    /** Un modelo publicado con lo que hay que bajar. */
-    data class Published(val release: IaRelease, val tag: String, val assets: List<Asset>)
+    /** Un modelo publicado con lo que hay que bajar y la firma de su manifiesto ([IaSignature]). */
+    data class Published(val release: IaRelease, val tag: String, val assets: List<Asset>, val signature: Asset)
 
     /** Lo que forma un modelo; lo demás adjunto (si hubiera) no se baja. */
     val FILES = listOf("manifiesto.json", "usuario.tflite", "cancion.tflite", "mapa.bin", "canciones.db", "prueba.json")
@@ -39,18 +39,22 @@ internal object IaReleases {
         val tag = release.optString("tag_name")
         val match = TAG.find(tag) ?: return null
         val variant = IaVariant.entries.firstOrNull { it.key == match.groupValues[1] } ?: return null
-        val assets = release.optJSONArray("assets")?.let { list ->
+        val attached = release.optJSONArray("assets")?.let { list ->
             (0 until list.length()).map { list.getJSONObject(it) }.mapNotNull { asset ->
                 val name = asset.optString("name")
                 val url = asset.optString("browser_download_url")
-                if (name in FILES && isOfficial(url)) Asset(name, url, asset.optLong("size")) else null
+                if ((name in FILES || name == IaSignature.FILE) && isOfficial(url)) Asset(name, url, asset.optLong("size")) else null
             }
         }.orEmpty()
+        val assets = attached.filter { it.name in FILES }
         if (!assets.map { it.name }.containsAll(REQUIRED)) return null
+        // Sin manifiesto firmado no se ofrece: sus sumas son las que deciden qué archivos se usan.
+        val signature = attached.firstOrNull { it.name == IaSignature.FILE } ?: return null
         return Published(
             IaRelease(variant, match.groupValues[2].toInt(), assets.sumOf { it.bytes }, release.optString("body").trim()),
             tag,
             assets,
+            signature,
         )
     }
 

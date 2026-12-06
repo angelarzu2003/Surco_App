@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.first
 /**
  * La letra del archivo y, si no trae, la de las fuentes en línea en el orden de Ajustes. Gana la primera sincronizada;
  * una de solo texto se usa si ninguna otra la trae con tiempos. Se guarda en Room para verla sin red; si no hay letra se
- * recuerda una semana para no preguntar cada vez que suena.
+ * recuerda un día para no preguntar cada vez que suena (antes, una semana: una letra recién subida tardaba en aparecer).
+ * "Buscar de nuevo" ([refresh]) pregunta en ese momento.
  */
 @Singleton
 class ChainedLyricsRepository @Inject constructor(
@@ -34,10 +35,14 @@ class ChainedLyricsRepository @Inject constructor(
 
     private val providers = providers.associateBy { it.source }
 
-    override suspend fun get(track: Track): Lyrics? {
+    override suspend fun get(track: Track): Lyrics? = load(track, force = false)
+
+    override suspend fun refresh(track: Track): Lyrics? = load(track, force = true)
+
+    private suspend fun load(track: Track, force: Boolean): Lyrics? {
         val cached = cache.get(track.id)
         if (cached?.found == true) return cached.toLyrics()
-        val askOnline = cached == null || clock.nowMs() - cached.fetchedAtMs > RETRY_MISSING.inWholeMilliseconds
+        val askOnline = force || cached == null || clock.nowMs() - cached.fetchedAtMs > RETRY_MISSING.inWholeMilliseconds
 
         // Primero la letra que trae el propio archivo: funciona sin red, es la que eligió quien lo etiquetó y se
         // vuelve a mirar aunque antes no hubiera letra (leerla es local y el archivo pudo re-etiquetarse).
@@ -84,6 +89,6 @@ class ChainedLyricsRepository @Inject constructor(
     }
 
     private companion object {
-        val RETRY_MISSING = 7.days
+        val RETRY_MISSING = 1.days
     }
 }

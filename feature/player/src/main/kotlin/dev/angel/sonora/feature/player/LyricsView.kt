@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +68,8 @@ internal fun LyricsView(
     /** null: no hay nada que romanizar y el botón no sale. */
     onRomanize: (() -> Unit)? = null,
     onShare: (Lyrics) -> Unit = {},
+    /** "Buscar de nuevo" cuando no se encontró la letra. */
+    onRetry: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -103,7 +106,12 @@ internal fun LyricsView(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (state) {
                 LyricsUiState.Hidden, LyricsUiState.Loading -> SkeletonLines(Modifier.padding(horizontal = 24.dp))
-                LyricsUiState.NotFound -> Note(stringResource(R.string.lyrics_none))
+
+                LyricsUiState.NotFound -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Note(stringResource(R.string.lyrics_none))
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.lyrics_retry)) }
+                }
+
                 is LyricsUiState.Ready -> LyricsContent(state.lyrics, positionMs, onSeek, lines)
             }
         }

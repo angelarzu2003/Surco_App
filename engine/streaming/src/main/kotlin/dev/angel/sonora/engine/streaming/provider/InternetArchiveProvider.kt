@@ -116,6 +116,7 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         val albumArtist = item.metadata.text("creator").orEmpty()
         val collections = item.metadata.texts("collection")
         val live = CONCERTS in collections
+        val license = item.metadata.text("licenseurl")
         val originals = item.files.filter { it.source == "original" && it.playable }
         // Si el original es FLAC, se lista ese; si no hay originales de audio, las copias en MP3.
         val listed = originals.ifEmpty { item.files.filter { it.format == "VBR MP3" && it.playable } }
@@ -131,8 +132,11 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
                 durationMs = f.durationMs(),
                 artworkUrl = "${config.archiveImageUrl}/$identifier",
                 downloadable = STREAM_ONLY !in collections,
-                licenseUrl = item.metadata.text("licenseurl"),
+                licenseUrl = license,
                 live = live,
+                // Un disco comercial subido sin licencia es la copia de alguien ("Queen - A Night At The Opera" de "Free
+                // Lossless Audio Codec File"): no compite con la versión oficial. Los conciertos y lo de licencia libre sí.
+                official = false.takeIf { !live && license == null },
             )
         }.filter { it.durationMs in 1..MAX_SONG_MS }
     }

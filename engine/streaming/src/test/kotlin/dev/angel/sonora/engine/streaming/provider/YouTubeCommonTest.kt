@@ -45,4 +45,25 @@ class YouTubeCommonTest {
         assertEquals("Dua Lipa", YouTubeCommon.creditedArtist("Dua Lipa - Topic", "Levitating - Remix"))
         assertEquals("Dua Lipa", YouTubeCommon.creditedArtist("Dua Lipa", "Levitating - Dua Lipa"))
     }
+
+    @Test
+    fun `the official tag that artists glue to their channel is not part of the name`() {
+        assertEquals("Mana", YouTubeCommon.cleanArtist("OficialMana"))
+        assertEquals("Xavi", YouTubeCommon.cleanArtist("Xavi Oficial"))
+        assertEquals("AleksSyntek", YouTubeCommon.cleanArtist("AleksSyntek.Oficial"))
+        assertEquals("Jarabe de Palo", YouTubeCommon.cleanArtist("Jarabe de Palo (Oficial)"))
+        assertEquals("jesseyjoy", YouTubeCommon.cleanArtist("jesseyjoyoficial"))
+        assertEquals("Arctic Monkeys", YouTubeCommon.cleanArtist("Official Arctic Monkeys"))
+        assertEquals("Oficialmente", YouTubeCommon.cleanArtist("Oficialmente"))
+        assertEquals("Maná", YouTubeCommon.creditedArtist("OficialMana", "Maná - Clavado En Un Bar (Video Oficial)"))
+    }
+
+    @Test
+    fun `the artist repeated before the dash leaves the title`() {
+        assertEquals("Yonaguni", YouTubeCommon.songTitle("Bad Bunny - Yonaguni", "Bad Bunny"))
+        assertEquals("Clavado En Un Bar", YouTubeCommon.songTitle("Maná - Clavado En Un Bar", "Maná"))
+        assertEquals("BICHOTA", YouTubeCommon.songTitle("KAROL G - BICHOTA", "KAROL G feat. Alguien"))
+        assertEquals("J BALVIN x BAD BUNNY - LA CANCIÓN", YouTubeCommon.songTitle("J BALVIN x BAD BUNNY - LA CANCIÓN", "Bad Bunny"))
+        assertEquals("Song - Remix", YouTubeCommon.songTitle("Song - Remix", "Faros"))
+    }
 }
