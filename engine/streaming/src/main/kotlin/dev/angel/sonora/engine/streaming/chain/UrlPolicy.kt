@@ -40,9 +40,7 @@ object UrlPolicy {
         return when (provider) {
             ProviderId.NEWPIPE, ProviderId.INNERTUBE -> host.isUnder(YOUTUBE_MEDIA)
 
-            // Sin servicio propio, el Plan B entrega el audio por el proxy de un servidor público de Invidious.
-            ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) ||
-                (settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host))
+            ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) || isPublicProxy(host, settings)
 
             ProviderId.JAMENDO, ProviderId.ARCHIVE, ProviderId.KHINSIDER -> host.isUnder(FIXED_DOMAINS.getValue(provider))
 
@@ -57,6 +55,10 @@ object UrlPolicy {
             ProviderId.AUDIUS, ProviderId.FALLBACK -> true
         }
     }
+
+    /** Sin servicio propio, el Plan B entrega el audio por el proxy de un servidor público de Invidious. */
+    private fun isPublicProxy(host: String, settings: StreamingSettings): Boolean =
+        settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host)
 
     private fun String.isUnder(domains: List<String>): Boolean = domains.any { this == it || endsWith(".$it") }
 }
