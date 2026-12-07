@@ -81,8 +81,9 @@ class AnalysisWorker @AssistedInject constructor(
     }
 
     /**
-     * true si quedó analizada. El intento se anota antes de llamar al motor: si un archivo dañado lo hace abortar (el
-     * motor nativo no se puede atrapar), el intento ya contó y la canción deja de pedirse en vez de cerrar la app en cada
+     * true si quedó analizada. El intento se anota antes de llamar al motor: los fallos de Rust ya llegan como
+     * InternalException, pero si un archivo dañado tumba el proceso de otra forma (memoria, decodificador de Android), el
+     * intento ya contó y la canción deja de pedirse en vez de cerrar la app en cada
      * ejecución.
      */
     private suspend fun analyze(track: Track): Boolean {

@@ -9,6 +9,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.UnsupportedFormatException
 import dev.angel.sonora.core.domain.recommendation.AudioFingerprinter
 import dev.angel.sonora.engine.rust.AnalysisException
+import dev.angel.sonora.engine.rust.InternalException
 import dev.angel.sonora.engine.rust.TagEdit
 import dev.angel.sonora.engine.rust.fingerprintFd
 import dev.angel.sonora.engine.rust.fingerprintPcm
@@ -65,6 +66,9 @@ class NativeFingerprinter @Inject constructor(@ApplicationContext private val co
     private inline fun <T> native(block: () -> T): T = try {
         block()
     } catch (e: AnalysisException) {
+        throw IOException(e.message, e)
+    } catch (e: InternalException) {
+        // Fallo dentro del motor con este archivo: un error de lectura más, no un cierre de la app.
         throw IOException(e.message, e)
     }
 

@@ -11,6 +11,7 @@ import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.security.DownloadCipher
 import dev.angel.sonora.engine.rust.AnalysisException
 import dev.angel.sonora.engine.rust.AudioFeatures
+import dev.angel.sonora.engine.rust.InternalException
 import dev.angel.sonora.engine.rust.analysisVersion
 import dev.angel.sonora.engine.rust.analyzeFd
 import dev.angel.sonora.engine.rust.analyzeFile
@@ -59,6 +60,9 @@ class NativeAudioAnalyzer @Inject constructor(
             AnalysisResult.Failed(e.message.orEmpty(), permanent = false)
         } catch (e: SecurityException) {
             AnalysisResult.Failed(e.message.orEmpty(), permanent = false)
+        } catch (e: InternalException) {
+            // El motor falló por dentro con este archivo (antes cerraba la app): volvería a fallar, no se reintenta.
+            AnalysisResult.Failed("fallo del motor: ${e.message.orEmpty()}", permanent = true)
         }
     }
 
