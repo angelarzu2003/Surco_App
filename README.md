@@ -13,9 +13,10 @@ Recomendaciones calculadas en tu teléfono · Audio Hi-Res · Letras sincronizad
 ![Rust](https://img.shields.io/badge/Rust-motor_de_audio-141414?style=for-the-badge&logo=rust&logoColor=F2EDE4)
 ![Idiomas](https://img.shields.io/badge/Idiomas-ES_·_EN-141414?style=for-the-badge)
 
-[![Descargar APK](https://img.shields.io/badge/⬇_DESCARGAR_APK-Surco_2.0.52-FF5A1F?style=for-the-badge&labelColor=FF5A1F)](https://github.com/angelarzu2003/sonora-releases/releases/download/v2.0.52-instalar/Sonora-2.0.52.apk)
+[![Descargar APK](https://img.shields.io/badge/⬇_DESCARGAR_APK-Surco_2.0.89-FF5A1F?style=for-the-badge&labelColor=FF5A1F)](https://github.com/angelarzu2003/sonora-releases/releases/download/v2.0.89-instalar/Surco-2.0.89.apk)
 
 [Novedades](https://github.com/angelarzu2003/sonora-releases/releases/latest) ·
+[Capturas](#-capturas) ·
 [Funcionalidades](#-funcionalidades-clave) ·
 [Tecnologías](#-tecnologías) ·
 [Compilar](#compilar-y-probar) ·
@@ -29,13 +30,30 @@ Recomendaciones calculadas en tu teléfono · Audio Hi-Res · Letras sincronizad
 
 | Versión | Enlace |
 | --- | --- |
-| **Estable 2.0.52** | [⬇ Descargar el APK](https://github.com/angelarzu2003/sonora-releases/releases/download/v2.0.52-instalar/Sonora-2.0.52.apk) |
+| **Estable 2.0.89** | [⬇ Descargar el APK](https://github.com/angelarzu2003/sonora-releases/releases/download/v2.0.89-instalar/Surco-2.0.89.apk) |
 | La más reciente | [Ver novedades y enlace](https://github.com/angelarzu2003/sonora-releases/releases/latest) |
 | Anteriores | [Todas las versiones](https://github.com/angelarzu2003/sonora-releases/releases) |
 
 1. Descarga el APK en tu teléfono (Android 8.0 o superior).
 2. Ábrelo y, si Android lo pide, permite instalar apps desde tu navegador.
 3. Abre Surco y elige tus carpetas de música. Después, la propia app avisa cuando hay una versión nueva.
+
+## 📱 Capturas
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/img/capturas/inicio.jpg" alt="Inicio con Selecciones rápidas y mixes" width="200"><br><b>Inicio</b><br><sub>Selecciones rápidas y mixes según lo que escuchas</sub></td>
+    <td align="center" width="25%"><img src="docs/img/capturas/reproductor.jpg" alt="Reproductor con la carátula en grande" width="200"><br><b>Reproductor</b><br><sub>Carátula, Me gusta, descarga, calidad, transmitir y modo coche</sub></td>
+    <td align="center" width="25%"><img src="docs/img/capturas/letra.jpg" alt="Letra sincronizada" width="200"><br><b>Letras</b><br><sub>Sincronizadas, con traducción y para compartir</sub></td>
+    <td align="center" width="25%"><img src="docs/img/capturas/calidad.jpg" alt="Opciones de calidad de una canción" width="200"><br><b>Opciones de calidad</b><br><sub>Cada formato con su tamaño, para escuchar o descargar</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/capturas/artista.jpg" alt="Página de artista" width="200"><br><b>Artistas</b><br><sub>Foto, álbumes y canciones del artista oficial</sub></td>
+    <td align="center"><img src="docs/img/capturas/explorar.jpg" alt="Explorar por géneros y ánimos" width="200"><br><b>Explorar</b><br><sub>Géneros, ánimos y tendencias</sub></td>
+    <td align="center"><img src="docs/img/capturas/ecualizador.jpg" alt="Ecualizador de 10 bandas" width="200"><br><b>Ecualizador</b><br><sub>10 bandas, preamplificación y preajustes</sub></td>
+    <td align="center"><img src="docs/img/capturas/ia.jpg" alt="Elección del algoritmo de recomendación" width="200"><br><b>IA en el teléfono</b><br><sub>Recomendaciones sin que tu historial salga del teléfono</sub></td>
+  </tr>
+</table>
 
 ## 🎧 Sobre el proyecto
 
