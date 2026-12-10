@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Common -->
     <string name="unknown_artist">Unknown artist</string>
     <string name="unknown_album">Unknown album</string>
@@ -96,18 +96,12 @@
     <string name="download_running">Downloading…</string>
     <string name="download_size">%s MB</string>
     <string name="action_download">Download</string>
-    <string name="action_remove_download">Remove download</string>
     <string name="download_started">Downloading “%s”</string>
     <string name="download_removed">Download removed</string>
     <string name="action_find_artwork">Find artwork</string>
     <string name="artwork_found">Artwork for “%s” downloaded</string>
     <string name="artwork_not_found">No artwork found for “%s”</string>
     <string name="settings_find_artwork_offline">No connection: connect to the internet to find artwork.</string>
-    <string name="provider_audius">Audius</string>
-    <string name="provider_jamendo">Jamendo</string>
-    <string name="provider_newpipe">A · NewPipe</string>
-    <string name="provider_ytdlp">B · yt-dlp</string>
-    <string name="provider_fallback">D · Same song from another source</string>
     <string name="offline_unavailable">Offline: this song isn’t downloaded</string>
     <string name="action_playing_quality">Now playing quality</string>
     <string name="action_quality_options">Quality options</string>
@@ -183,7 +177,7 @@
     <string name="link_import_action">Import</string>
     <string name="link_import_reading">Reading the playlist…</string>
     <string name="link_import_matching">Finding songs: %1$d of %2$d</string>
-    <string name="link_import_done">“%1$s” ready: %2$d of %3$d songs</string>
+    <string name="link_import_done" tools:ignore="PluralsCandidate">“%1$s” ready: %2$d of %3$d songs</string>
     <string name="link_import_open">Open playlist</string>
     <string name="link_import_download">Download all</string>
     <string name="link_import_background">You can close this: it keeps going in the background.</string>
@@ -191,7 +185,6 @@
     <string name="link_import_offline">No connection: connect to import the playlist.</string>
     <string name="link_import_unreadable">Couldn\'t read the playlist: it may be private or gone.</string>
     <string name="link_import_empty">None of its songs were found.</string>
-    <string name="provider_innertube">C · Direct YouTube</string>
     <string name="artwork_picker_title">Choose artwork…</string>
     <string name="artwork_picker_hint">What it\'s called (artist and song)</string>
     <string name="artwork_picker_failed">Couldn\'t search: check your connection.</string>
@@ -224,7 +217,7 @@
     </plurals>
     <string name="restore_folder_choose">Give access</string>
     <string name="restore_folder_skip">Online songs only</string>
-    <string name="backup_imported">Imported: %1$d likes and %2$d playlists (%3$d songs not found)</string>
+    <string name="backup_imported" tools:ignore="PluralsCandidate">Imported: %1$d likes and %2$d playlists (%3$d songs not found)</string>
     <string name="backup_failed">Couldn\'t do it: the file isn\'t a Surco backup or couldn\'t be read.</string>
     <string name="action_move_to_top">Move to top</string>
     <string name="action_move_to_bottom">Move to bottom</string>
@@ -275,32 +268,40 @@
         <item quantity="one">%d subfolder</item>
         <item quantity="other">%d subfolders</item>
     </plurals>
-    <string name="folders_scan_title">Scanned folders</string>
-    <string name="folders_scan_summary">%1$d of %2$d folders included</string>
     <string name="folders_search">Search folder (e.g. WhatsApp)</string>
     <string name="folders_include_all">Include all</string>
     <string name="folders_exclude_all">Remove all</string>
-    <string name="folders_exclude_small">Remove those with fewer than %1$d songs</string>
-    <string name="folders_include_results">Include %1$d results</string>
-    <string name="folders_exclude_results">Remove %1$d results</string>
-    <string name="folders_group_summary">%1$d of %2$d folders · %3$s</string>
+    <string name="folders_exclude_small" tools:ignore="PluralsCandidate">Remove those with fewer than %1$d songs</string>
+    <plurals name="folders_include_results">
+        <item quantity="one">Include %1$d result</item>
+        <item quantity="other">Include %1$d results</item>
+    </plurals>
+    <plurals name="folders_exclude_results">
+        <item quantity="one">Remove %1$d result</item>
+        <item quantity="other">Remove %1$d results</item>
+    </plurals>
     <string name="settings_refresh_rate">Screen smoothness</string>
     <string name="settings_refresh_rate_hz">%1$d Hz</string>
     <string name="settings_refresh_rate_smoothest">Smoothest</string>
     <string name="settings_refresh_rate_saver">Uses less battery</string>
     <string name="artist_album_online">Online album</string>
     <string name="artist_download_all">Download ALL albums</string>
-    <string name="artist_download_all_desc">%1$d albums · %2$d songs by this artist to your phone</string>
+    <string name="artist_download_all_desc" tools:ignore="PluralsCandidate">%1$d albums · %2$d songs by this artist to your phone</string>
     <string name="artist_download_all_preparing">Preparing the catalog download…</string>
-    <string name="artist_download_all_queued">%1$d songs queued: follow them in Downloads</string>
+    <plurals name="artist_download_all_queued">
+        <item quantity="one">%1$d song queued: follow it in Downloads</item>
+        <item quantity="other">%1$d songs queued: follow them in Downloads</item>
+    </plurals>
     <string name="artist_download_all_done">You already have everything downloaded</string>
-    <string name="search_artist_online">Artist · see their albums</string>
     <string name="action_save_to_playlist_short">Save</string>
     <string name="action_delete_download_short">Delete download</string>
     <string name="mix_infinite">Infinite mix: more songs are added while you listen</string>
     <string name="mix_download_next">Download 50</string>
     <string name="mix_download">Download mix (next 50 songs)</string>
-    <string name="mix_download_queued">Downloading %1$d songs from the mix</string>
+    <plurals name="mix_download_queued">
+        <item quantity="one">Downloading %1$d song from the mix</item>
+        <item quantity="other">Downloading %1$d songs from the mix</item>
+    </plurals>
     <string name="mix_download_nothing">The next songs of the mix are already on your phone</string>
     <string name="folders_up">Up one level</string>
     <string name="folders_all">Go to all folders</string>

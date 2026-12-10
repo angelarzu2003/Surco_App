@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
@@ -12,56 +12,20 @@
     <string name="settings_crossfade">Crossfade</string>
     <string name="settings_crossfade_off">Off: no gaps between songs</string>
     <string name="settings_crossfade_seconds">%d s fade between songs</string>
-    <string name="settings_folders_desc">Choose which folders are part of your library</string>
     <string name="settings_folders_empty">No folders with music found yet.</string>
     <string name="settings_library">Library</string>
     <string name="settings_scanning">Scanning…</string>
     <string name="settings_scan_failed">Could not read the library</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %s</string>
-    <string name="settings_online">Online sources</string>
-    <string name="settings_audius_desc">Open catalog of independent artists</string>
-    <string name="settings_jamendo_desc">Creative Commons music in FLAC</string>
-    <string name="settings_jamendo_client_id">Jamendo client ID (optional)</string>
-    <string name="settings_youtube_desc">Self-healing A–D fallback chain</string>
-    <string name="settings_newpipe">Plan A · NewPipe (in the app)</string>
-    <string name="settings_ytdlp">Plan B · yt-dlp on your PC or Invidious</string>
-    <string name="settings_ytdlp_url">Address (https://…)</string>
-    <string name="settings_ytdlp_token">Token</string>
-    <string name="settings_not_set">Not set</string>
-    <string name="settings_must_be_https">Must start with https://</string>
     <string name="settings_wifi_only">Download on Wi-Fi only</string>
-    <string name="settings_cache">Streaming cache</string>
-    <string name="settings_cache_value">%d MB · applies after restarting the app</string>
-    <string name="settings_diagnostics">Diagnostics</string>
-    <string name="settings_diagnostics_desc">Status of each plan in the chain</string>
-    <string name="settings_advanced">Advanced</string>
-    <string name="settings_technical_mode">Technical mode</string>
-    <string name="settings_technical_mode_desc">Shows servers, API keys and advanced audio options</string>
     <string name="settings_find_artwork">Find artwork for all songs</string>
     <string name="settings_find_artwork_desc">Recognizes your songs and adds their cover and original name</string>
     <string name="settings_find_artwork_starting">Preparing the list of songs…</string>
     <string name="settings_find_artwork_running">Song %1$d of %2$d: %3$s</string>
-    <string name="settings_find_artwork_done">Done: %1$d with cover · %2$d with their own picture · %3$d without cover</string>
-    <string name="settings_find_artwork_done_pending">Done: %1$d with cover · %2$d with their own picture · %3$d without cover · %4$d pending (tap to retry)</string>
+    <string name="settings_find_artwork_done" tools:ignore="PluralsCandidate">Done: %1$d with cover · %2$d with their own picture · %3$d without cover</string>
+    <string name="settings_find_artwork_done_pending" tools:ignore="PluralsCandidate">Done: %1$d with cover · %2$d with their own picture · %3$d without cover · %4$d pending (tap to retry)</string>
     <string name="settings_find_artwork_paused">Paused (%1$d of %2$d): no internet. It resumes by itself, or tap to retry</string>
-    <string name="diag_off">Off</string>
-    <string name="diag_closed">Working</string>
-    <string name="diag_open">Paused after failures</string>
-    <string name="diag_half_open">Retrying</string>
-    <string name="diag_stats">Successes: %1$d · Failures: %2$d · 24 h</string>
-    <string name="diag_latency">p95 %d ms</string>
-    <string name="diag_score">Score %s</string>
-    <string name="diag_last_error">Last failure: %s</string>
-    <string name="diag_startups_title">How long songs take to start</string>
-    <string name="diag_startups_hint">The latest online songs of this session, newest first. Cleared when the app closes.</string>
-    <string name="diag_startup_sound">Started after %d ms</string>
-    <string name="diag_startup_url_ready">address ready (%d ms)</string>
-    <string name="diag_startup_url_asked">address fetched in %d ms</string>
-    <string name="diag_startup_audio_ready">audio preloaded</string>
-    <string name="diag_startup_audio_network">audio from the network</string>
-    <string name="diag_startup_cold">plan\'s first</string>
-    <string name="diag_empty">No data yet: play something online.</string>
     <string name="settings_offline_mode">Downloaded only</string>
     <string name="settings_offline_mode_desc">Doesn’t use data to stream; everything else is dimmed</string>
     <string name="settings_audio_quality">Audio quality</string>
@@ -81,8 +45,6 @@
     <string name="settings_equalizer_off">Off</string>
     <string name="settings_normalize">Normalize volume</string>
     <string name="settings_normalize_desc">Uses the file’s ReplayGain so every song plays at a similar volume</string>
-    <string name="settings_bit_perfect">Bit-perfect USB output</string>
-    <string name="settings_bit_perfect_desc">With a USB DAC (Android 14+): unprocessed audio; pauses the equalizer</string>
     <string name="eq_enabled">Enable equalizer</string>
     <string name="eq_preamp">Preamp</string>
     <string name="eq_reset">Reset</string>
@@ -110,7 +72,7 @@
     <string name="your_data_top_artists">Artists that weigh the most</string>
     <string name="your_data_seeds">Picked at the start</string>
     <string name="your_data_analysis">Audio analysis</string>
-    <string name="your_data_analysis_progress">%1$d of %2$d songs analyzed</string>
+    <string name="your_data_analysis_progress" tools:ignore="PluralsCandidate">%1$d of %2$d songs analyzed</string>
     <string name="your_data_analysis_failed">%d could not be analyzed (no decoder for the format)</string>
     <string name="your_data_analyze_now">Analyze now</string>
     <string name="your_data_analysis_hint">It also runs by itself while the phone is charging and idle.</string>
@@ -135,20 +97,6 @@
     <string name="settings_your_data_summary">Recommendations, history and privacy</string>
     <string name="settings_automix">Automix (DJ-style mixing)</string>
     <string name="settings_automix_desc">Blends songs with no silence, on the beat</string>
-    <string name="settings_ytdlp_pinned">Service certificate pinned</string>
-    <string name="settings_ytdlp_forget_pin">Tap to forget it (only if you renewed it)</string>
-    <string name="diag_security">Security</string>
-    <string name="diag_security_ok">All good</string>
-    <string name="diag_security_limited">Limited features</string>
-    <string name="diag_signature_verified">Signature: matches the original build</string>
-    <string name="diag_signature_mismatch">Signature: differs from the original (modified APK)</string>
-    <string name="diag_signature_dev">Signature: development build (no expected fingerprint)</string>
-    <string name="diag_rooted">Root: detected</string>
-    <string name="diag_not_rooted">Root: not detected</string>
-    <string name="diag_hooked">Injection (Frida/Xposed): detected</string>
-    <string name="diag_not_hooked">Injection (Frida/Xposed): not detected</string>
-    <string name="diag_credentials_off">Your yt-dlp service with token and Jamendo are turned off on this device</string>
-    <string name="diag_cert">Certificate: %1$s…</string>
     <string name="settings_encrypt_downloads">Encrypt downloads</string>
     <string name="settings_encrypt_downloads_desc">Encrypts new downloads (uses a bit more battery)</string>
     <string name="theme_pink">Pink</string>
@@ -167,17 +115,6 @@
     <string name="settings_offload">Battery saver while listening</string>
     <string name="settings_offload_desc">Saves battery with the screen off (if your phone supports it)</string>
     <string name="settings_offload_blocked">On hold: turn off the equalizer and normalization to use it</string>
-    <string name="settings_lastfm">Last.fm (API key, optional)</string>
-    <string name="settings_lastfm_desc">More similar artists for your recommendations</string>
-    <string name="settings_acoustid">AcoustID (application key, optional)</string>
-    <string name="settings_key_included">Included with Surco · tap to use your own</string>
-    <string name="settings_acoustid_desc">Recognize songs by their sound to fix tags</string>
-    <string name="settings_ytdlp_auto">Automatic: public Invidious servers</string>
-    <string name="settings_archive_desc">Creative Commons music and live concerts · no key needed</string>
-    <string name="settings_public_servers">Volunteer servers (Invidious)</string>
-    <string name="settings_public_servers_desc">Used when YouTube does not respond directly. These servers see which song you request</string>
-    <string name="settings_innertube">Plan C · Direct YouTube</string>
-    <string name="settings_innertube_desc">Asks YouTube for the audio like the iPhone app; no third-party servers</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_summary">Save your likes and playlists on this phone</string>
     <string name="data_folder_title">%1$s folder</string>
@@ -197,13 +134,13 @@
     <string name="backup_export">Export likes and playlists</string>
     <string name="backup_export_desc">To move them to another Surco version or phone</string>
     <string name="backup_import">Import likes and playlists</string>
-    <string name="backup_exported">Backup saved: %1$d likes and %2$d playlists</string>
+    <string name="backup_exported" tools:ignore="PluralsCandidate">Backup saved: %1$d likes and %2$d playlists</string>
     <string name="settings_reorder_locked">Lock playlist order</string>
     <string name="settings_reorder_locked_desc">No dragging songs; move them from their ⋮ menu</string>
     <string name="duplicates_title">Duplicate songs</string>
     <string name="duplicates_desc">Files that are on the phone more than once</string>
     <string name="duplicates_none">No duplicate songs.</string>
-    <string name="duplicates_summary">%1$d duplicated songs · %2$d extra copies</string>
+    <string name="duplicates_summary" tools:ignore="PluralsCandidate">%1$d duplicated songs · %2$d extra copies</string>
     <string name="duplicates_delete_all">Delete the extra copies</string>
     <string name="duplicates_keep">Kept</string>
     <string name="backup_auto">Weekly automatic backup</string>
@@ -223,12 +160,6 @@
     <string name="settings_performance_eco_desc">Smoother and easier on the battery: no glass effect, blurred backgrounds or transitions. Audio analysis waits until the phone is charging.</string>
     <string name="settings_performance_full">All effects</string>
     <string name="settings_performance_full_desc">Liquid glass and animations even on a modest phone.</string>
-    <string name="settings_technical_already">Technical mode is already on</string>
-    <string name="settings_technical_unlocked">Technical mode on. Find it under Advanced</string>
-    <plurals name="settings_technical_taps_left">
-        <item quantity="one">%d more tap for technical mode</item>
-        <item quantity="other">%d more taps for technical mode</item>
-    </plurals>
     <string name="folders_choose_title">Choose folders</string>
     <string name="folders_choose_hint">What is checked makes up your library. Tap a folder to see what is inside; the checkbox adds or removes it with everything inside.</string>
     <string name="folders_root">Storage</string>
@@ -267,14 +198,14 @@
     <string name="headphones_explain">Online music arrives at about 110–160 kbps (Opus): any Bluetooth codec carries all of it. LDAC or aptX HD make a difference with your lossless songs (FLAC). With a weak signal, Android may lower the Bluetooth quality for a moment.</string>
     <string name="headphones_phone_codecs">Your phone supports: %s</string>
     <string name="headphones_seen">Headphones you\'ve connected</string>
-    <string name="headphones_resolution">%1$d bits / %2$s kHz</string>
+    <string name="headphones_resolution" tools:ignore="PluralsCandidate">%1$d bits / %2$s kHz</string>
     <string name="headphones_khz">%s kHz</string>
     <string name="headphones_up_to_kbps">up to %d kbps</string>
     <string name="service_import">Import from YouTube Music or Spotify</string>
-    <string name="service_import_desc">Pick the Google Takeout .zip (YouTube and YouTube Music) or Spotify\'s \"Download your data\" one: creates your playlists and brings your likes</string>
+    <string name="service_import_desc">Pick the Google Takeout .zip (YouTube and YouTube Music) or Spotify\'s \"Download your data\" one: creates your playlists and brings your likes and your YouTube Music history</string>
     <string name="service_import_reading">Reading the file… (one of several GB takes a few minutes)</string>
     <string name="service_import_matching">Finding your songs: %1$d of %2$d (you can leave, it keeps going)</string>
-    <string name="service_import_done">Done: %1$d of %2$d songs, %3$d playlists and %4$d likes. Tap to import another</string>
+    <string name="service_import_done" tools:ignore="PluralsCandidate">Done: %1$d of %2$d songs, %3$d playlists, %4$d likes and %5$d plays from your history. Tap to import another</string>
     <string name="service_import_not_export">That file isn\'t a YouTube Music or Spotify export</string>
     <string name="service_import_unreadable">The file couldn\'t be read. Try downloading it again</string>
     <string name="service_import_offline">Internet is needed to find your songs</string>
@@ -288,6 +219,7 @@
     <string name="import_choice_none">None</string>
     <string name="import_choice_show">See songs in %1$s</string>
     <string name="import_choice_liked">Add to Liked songs</string>
+    <string name="import_choice_history">Listening history (for your recommendations)</string>
     <string name="import_choice_cancel">Cancel</string>
     <string name="import_choice_confirm">Import (%1$d)</string>
     <string name="import_choice_loading">Finding the songs…</string>
@@ -295,6 +227,10 @@
     <plurals name="import_choice_songs">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="import_choice_plays">
+        <item quantity="one">%d play</item>
+        <item quantity="other">%d plays</item>
     </plurals>
     <string name="diagnostics_title">Diagnostic log</string>
     <string name="diagnostics_switch">Record how the app works</string>

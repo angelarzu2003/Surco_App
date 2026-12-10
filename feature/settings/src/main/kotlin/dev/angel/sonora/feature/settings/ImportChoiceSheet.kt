@@ -47,7 +47,8 @@ import dev.angel.sonora.feature.settings.R as SettingsR
 
 /**
  * Lo que trae el archivo, antes de importar: cada lista con su casilla (marcadas las sugeridas; "Ver más tarde" no),
- * "Todas" / "Ninguna", su contenido al tocar la flecha y "Me gusta" aparte. Solo se crea lo marcado.
+ * "Todas" / "Ninguna", su contenido al tocar la flecha, y "Me gusta" y el historial de escuchas aparte. Solo se crea lo
+ * marcado.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,13 +56,14 @@ internal fun ImportChoiceSheet(
     choosing: ExportImportState.Choosing,
     previews: Map<Int, List<SongPreview?>?>,
     onPreview: (Int) -> Unit,
-    onConfirm: (playlists: Set<Int>, liked: Boolean) -> Unit,
+    onConfirm: (playlists: Set<Int>, liked: Boolean, history: Boolean) -> Unit,
     onCancel: () -> Unit,
 ) {
     var selected by rememberSaveable(choosing) {
         mutableStateOf(choosing.playlists.filter { it.suggested }.map { it.index }.toSet())
     }
     var liked by rememberSaveable(choosing) { mutableStateOf(choosing.liked > 0) }
+    var history by rememberSaveable(choosing) { mutableStateOf(choosing.history > 0) }
     var open by rememberSaveable(choosing) { mutableStateOf<Int?>(null) }
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     val service = stringResource(
@@ -126,6 +128,19 @@ internal fun ImportChoiceSheet(
                     )
                 }
             }
+            if (choosing.history > 0) {
+                item(key = "history") {
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.import_choice_history)) },
+                        supportingContent = {
+                            Text(pluralStringResource(SettingsR.plurals.import_choice_plays, choosing.history, choosing.history))
+                        },
+                        leadingContent = { Checkbox(checked = history, onCheckedChange = { history = it }) },
+                        colors = transparent,
+                        modifier = Modifier.clickable(role = Role.Checkbox) { history = !history },
+                    )
+                }
+            }
         }
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(Dimens.ScreenPadding),
@@ -134,7 +149,7 @@ internal fun ImportChoiceSheet(
         ) {
             TextButton(onClick = onCancel) { Text(stringResource(SettingsR.string.import_choice_cancel)) }
             val count = selected.size
-            PrimaryButton(onClick = { onConfirm(selected, liked) }, enabled = count > 0 || liked) {
+            PrimaryButton(onClick = { onConfirm(selected, liked, history) }, enabled = count > 0 || liked || history) {
                 Text(stringResource(SettingsR.string.import_choice_confirm, count))
             }
         }

@@ -13,15 +13,15 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 290
-        versionName = "2.0.90"
-        // Clave de aplicaciÃ³n de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
+        versionCode = 291
+        versionName = "2.0.91"
+        // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
-        // API key de Last.fm (artistas similares), tambiÃ©n desde secrets.properties.
+        // API key de Last.fm (artistas similares), también desde secrets.properties.
         buildConfigField("String", "LASTFM_API_KEY", "\"${sonoraSecret("lastFmApiKey")}\"")
-        // Client ID de Jamendo (mÃºsica Creative Commons), tambiÃ©n desde secrets.properties.
+        // Client ID de Jamendo (música Creative Commons), también desde secrets.properties.
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"${sonoraSecret("jamendoClientId")}\"")
-        // URL pÃºblica del catÃ¡logo FLAC propio; vacÃ­a = usar el buscador FLAC integrado.
+        // URL pública del catálogo FLAC propio; vacía = usar el buscador FLAC integrado.
         buildConfigField("String", "OWNED_FLAC_CATALOG_URL", "\"${sonoraSecret("ownedFlacCatalogUrl")}\"")
     }
 
@@ -31,7 +31,7 @@ android {
     }
 
     lint {
-        // Revisa tambiÃ©n todos los mÃ³dulos de los que depende la app.
+        // Revisa también todos los módulos de los que depende la app.
         checkDependencies = true
         abortOnError = true
     }
@@ -40,8 +40,8 @@ android {
         buildConfig = true
     }
 
-    // Llave de producciÃ³n: si existe keystore.properties (fuera de git), el release sale firmado y su huella se usa para
-    // la verificaciÃ³n de firma y el bloqueo del motor (ver build-logic/ReleaseSigning.kt y ADR 0011).
+    // Llave de producción: si existe keystore.properties (fuera de git), el release sale firmado y su huella se usa para
+    // la verificación de firma y el bloqueo del motor (ver build-logic/ReleaseSigning.kt y ADR 0011).
     val release = releaseSigning()
     signingConfigs {
         if (release != null) {
@@ -62,17 +62,17 @@ android {
             buildConfigField("String", "RELEASE_CERT_SHA256", "\"\"")
         }
         release {
-            // Huella SHA-256 del certificado de producciÃ³n (pÃºblica, no es un secreto): `-Psonora.certSha256=AB:CD:â€¦`.
+            // Huella SHA-256 del certificado de producción (pública, no es un secreto): `-Psonora.certSha256=AB:CD:…`.
             // Si una copia modificada se vuelve a firmar con otra llave, la app lo detecta (ADR 0011).
             buildConfigField("String", "RELEASE_CERT_SHA256", "\"${sonoraCertSha256()}\"")
             signingConfig = signingConfigs.findByName("release")
-            // R8 en modo completo (por defecto en AGP 8+): ofusca, elimina cÃ³digo muerto y los logs.
+            // R8 en modo completo (por defecto en AGP 8+): ofusca, elimina código muerto y los logs.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        // Igual que release pero firmada con la llave de depuraciÃ³n y "profileable": la usan Macrobenchmark y el
-        // generador del Baseline Profile (mÃ³dulo :baselineprofile). Sin huella esperada: no es la de producciÃ³n.
+        // Igual que release pero firmada con la llave de depuración y "profileable": la usan Macrobenchmark y el
+        // generador del Baseline Profile (módulo :baselineprofile). Sin huella esperada: no es la de producción.
         create("benchmark") {
             initWith(getByName("release"))
             buildConfigField("String", "RELEASE_CERT_SHA256", "\"\"")
@@ -80,8 +80,8 @@ android {
             matchingFallbacks += "release"
             proguardFile("benchmark-rules.pro")
         }
-        // VersiÃ³n experimental (rama experimental/ui): igual que release, pero otra app en el telÃ©fono ("Surco Exp",
-        // dev.angel.sonora.experimental) que se instala junto a la estable. Volver atrÃ¡s = desinstalarla.
+        // Versión experimental (rama experimental/ui): igual que release, pero otra app en el teléfono ("Surco Exp",
+        // dev.angel.sonora.experimental) que se instala junto a la estable. Volver atrás = desinstalarla.
         create("experimental") {
             initWith(getByName("release"))
             applicationIdSuffix = ".experimental"
@@ -98,7 +98,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
-    // Instala el Baseline Profile (rutas precompiladas: arranque y desplazamiento mÃ¡s rÃ¡pidos).
+    // Instala el Baseline Profile (rutas precompiladas: arranque y desplazamiento más rápidos).
     implementation(libs.androidx.profileinstaller)
     implementation(project(":core:domain"))
     implementation(project(":core:ui"))
@@ -107,7 +107,7 @@ dependencies {
     implementation(project(":core:security"))
     implementation(project(":engine:playback"))
     implementation(project(":engine:streaming"))
-    // Plan A de YouTube (GPLv3). Quitar esta lÃ­nea deja la cadena con los planes B, C y D.
+    // Plan A de YouTube (GPLv3). Quitar esta línea deja la cadena con los planes B, C y D.
     implementation(project(":engine:youtube"))
     implementation(project(":engine:audio-analysis"))
     implementation(project(":engine:recommender"))

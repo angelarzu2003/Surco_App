@@ -7,11 +7,12 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.47-exp` (versionCode 247). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.91-exp` (versionCode 291). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
+- **Última estable publicada: 2.0.89** (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
+  experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
 
@@ -1279,6 +1280,59 @@ Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se
 Battle for Atlantis* llegó un MP3 de 3.8 MB. La idea: pegar un link de la página en Surco y que descargue el álbum o
 la canción, sin tocar las descargas que ya existen.
 
+### 2.0.91 (experimental): videos más livianos y en GB, historial de YouTube Music, Lint y la IA concluida (10/12)
+
+Hecho el 1/12 como 2.0.53 sin commit; el 10/12 se pasó encima de la 2.0.90 (rama local `trabajo-2.0.53`).
+
+- **La IA de recomendaciones se da por concluida** (pedido del dueño). Está en la app desde la 2.0.48 (ADR 0035);
+  después vinieron "Descubre con IA" y el identificador de canciones (2.0.55–2.0.59) y la firma de los modelos (2.0.87). Evaluación del 1/12 en `docs/plan-ia.md` → "Resultado": el modelo del
+  teléfono (paso 596 mil) acierta la siguiente canción entre 10 el 19.8 % de las veces (lo más popular: 0 %); la 2.ª
+  pasada (paso 640 mil, en pausa desde el 29/11) salió 1.1 puntos peor, así que no se termina. Si un día se rehace el
+  modelo del teléfono, usar `paso_498k.pt` (igual en total y mejor con las canciones poco conocidas).
+- **Importar el historial de YouTube Music** (pedido del 24/11, punto 1). Al importar un Takeout, "Historial de escuchas
+  (para tus recomendaciones)" sale como casilla aparte con cuántas escuchas trae. Cada entrada de YouTube Music de
+  `watch-history.json` con fecha (`time`) se vuelve una escucha de Surco de esa canción en ese momento
+  (`ServiceExport.history`, `ExportedPlay`, `PlaybackHistoryRepository.importPlays`):
+  - Cuenta como escucha a medias (fracción 0.6, `STOPPED`, origen `IMPORTED`): suma al gusto sin pesar más que lo
+    escuchado en Surco, y Takeout no dice si se saltó.
+  - Reimportar el mismo archivo no repite escuchas (misma canción y mismo momento). Con el historial en pausa no se
+    guarda nada.
+  - Tope: las 5 000 canciones más escuchadas del historial, con todas sus escuchas.
+  - Las escuchas importadas también salen en "Tus datos" y en los resúmenes del mes y del año.
+  - No hace falta internet de más: las entradas traen título y artista, así que no se busca cada canción.
+  - Límite que queda: un `watch-history.json` de más de 20 MB (unas 50 000 entradas) se corta y no se lee. El historial
+    de Spotify (`StreamingHistory`) no se importa todavía. Los puntos 2 (Drive automático) y 3 (historial propio, que
+    ya existe: las escuchas de Surco) no se hacen.
+- **Descargar videos: tamaño real y formato más liviano** (pedido del dueño, 10/12: "un video de 40 minutos en 1440p
+  pesa 7 GB"). Medido con `LiveVideoSizesTest` (`-Psonora.liveVideos=<ids o buscar:texto>`) en 3 videos de 30–60 min:
+  - **El tamaño estaba inflado:** YouTube no da el promedio de bits, así que la app usaba el pico (3–4 veces lo que se
+    baja). En un video de 41.6 min a 1440p decía ~6.8 GB y el archivo real pesa 1.59 GB (VP9) o 1.42 GB (AV1). Ahora usa
+    el tamaño exacto que YouTube sí da (`contentLength`: `VideoStream.sizeBytes`, `VideoAudio.sizeBytes`); sin él, dice
+    "hasta" con el pico.
+  - **De cada calidad, el formato más liviano** (`VideoDownloadOptions`): antes 1080p iba en H.264 (el más pesado). VP9
+    pesa 30–45 % menos que H.264 en 1080p; AV1, 10–26 % menos que VP9 en 1440p y 4K. AV1 va en MP4 con AAC y solo si el
+    teléfono tiene Android 14+ y decodificador AV1 por hardware que llegue a 1440p (`VideoCodecSupport`).
+  - **Siempre en GB** (pedido del dueño: "aunque sea 0.3 GB"): "Descargar" y la lista de videos descargados
+    (`formatGigabytes`, GB de 10⁹ bytes como Android). "MB/min" de Opciones de calidad también usa el tamaño exacto.
+  - Falta probar en el Vivo: descargar un 1440p en AV1 y en VP9, que se vea y que el tamaño final sea el que dijo.
+- **Fecha de los videos en español** (anotado el 7/11): YouTube a veces la manda en inglés ("17 years ago") aunque se
+  pida en español. `UploadDates.localize` la traduce ("hace 17 años", "Transmitido hace 2 semanas") con el teléfono en
+  español. Prueba: `UploadDatesTest`.
+- **ADR 0038**: el registro de diagnóstico (estaba "ADR pendiente" desde la 2.0.46).
+- **Lint:**
+  - Se borraron 79 textos sin usar, en español e inglés: casi todos de lo que se quitó en la 2.0.26 (modo técnico,
+    proveedores, diagnóstico viejo) en `feature/settings` y `core/ui`.
+  - 7 textos con un solo número pasan a plural ("1 canción" / "3 canciones"): resultados de carpetas, descargas del
+    artista y del mix, y exportar, actualizar y quitar repetidas de una lista.
+  - Los 15 que llevan varios números ("X de Y canciones") o uno que nunca es 1 ("16 bits") quedan con
+    `tools:ignore="PluralsCandidate"`: ahí el plural no tiene sentido.
+- Revisado y ya resuelto antes: los canales como artista ("Ryuu Music", "Daily Earfood") y Explorar → Rock (2.0.46),
+  y la sección "Avanzado" que no aparecía (el modo técnico se quitó en la 2.0.26).
+- Pruebas nuevas: `ImportedPlaysTest` (fracción, duración, no repetir, historial en pausa) y el historial con fechas en
+  `ServiceExportParserTest`.
+- **Falta probar en el Vivo:** importar el Takeout real con la casilla del historial, ver que "Tus datos" sume las
+  escuchas y que reimportar no las repita; la fecha de un video viejo en los relacionados.
+
 ## Pendiente
 
 ### Rama de respaldo
@@ -1287,9 +1341,9 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 
 ### Opcional (Lint)
 
-- 82 textos deberían usar plurales. Hay que cambiar cada llamada a `pluralStringResource`.
-- Hay librerías con versión nueva. Hay que probar bien antes de subirlas.
-- Hay 5 textos sin usar. No se borraron porque probablemente regresan con la rama de respaldo.
+- ~~Plurales y textos sin usar~~: hechos en la 2.0.91 (ver esa sección).
+- Hay librerías con versión nueva (la tanda 2: Compose BOM, Material3 1.5). Hay que probar bien antes de subirlas.
+- Quedan avisos menores: `UseKtx` (50, estilo), `Typos` (6), `UsableSpace` (4) y otros sueltos.
 - El aviso `ExportedService` del video es un falso positivo: los servicios de sesión multimedia deben ser exportados.
 
 ### Siguiente sesión (dejado el 7 de noviembre de 2026)
@@ -1298,9 +1352,8 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
   videos (1080p) y la radio sin noticias. El Vivo se conecta por USB con depuración activada (Android 17, OriginOS 7).
 - **Falta probar**: el widget (el usuario lo agrega a mano: mantener presionada la pantalla de inicio → Widgets → Surco
   Exp) y Android Auto con el simulador de pantalla de auto de Google (DHU) en la PC.
-- **Arreglar**: en Ajustes, al tocar 5 veces "Versión" el modo técnico sí se guarda, pero la sección "Avanzado" no
-  aparece hasta salir y volver a entrar (y vuelve a decir "activado"). En Videos, la fecha sale en inglés
-  ("17 years ago").
+- ~~**Arreglar**: la sección "Avanzado" que no aparecía tras el modo técnico~~ (el modo técnico se quitó en la 2.0.26)
+  ~~y la fecha en inglés en Videos~~ (traducida en la 2.0.91).
 - **Transmitir**: con el teléfono real en el Wi-Fi, la Xbox simulada de la PC no recibió la búsqueda; seguramente el
   firewall de Windows (no se confirmó). Falta probar con la Xbox One S real con "Permitir Play To".
 - Roku: no se hizo; la documentación de Roku no permite mandar una canción por URL. Opciones en la conversación (app de
@@ -1320,6 +1373,34 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 
 - La 2.0 en el teléfono: el nombre al instalar, el explorador de carpetas con la música real y que no salgan
   pódcasts en Selecciones rápidas durante unos días.
+
+### Importar el historial de YouTube Music (pedido el 24 de noviembre de 2026)
+
+**El punto 1 está hecho en la 2.0.91** (casilla "Historial de escuchas" al importar un Takeout). El 2 (Drive
+automático) no se hace; el 3 ya existe (Surco guarda cada escucha, salto y Me gusta). La idea original:
+
+Para que la IA de Surco (ver `docs/plan-ia.md`) aprenda el gusto del usuario con lo que escuchó fuera de Surco. Va
+junto con la integración del modelo en la app.
+
+1. **Botón "Importar historial de YouTube Music"** (primero). El usuario elige el `.zip` de Google Takeout con el
+   selector de archivos de Android (SAF). La app lee `Takeout/YouTube y YouTube Music/historial/watch-history.json`
+   (o `.html` si se exportó así). Se queda con las entradas cuyo `header` es "YouTube Music" y saca el id del video de
+   `titleUrl` (`watch?v=…`). Con ese id reconoce la canción en el catálogo de la IA (`youtube_id` de LAION-DISCO en
+   `F:\IA\limpio\unido\canciones.parquet`); si no está, por artista (`subtitles[0].name`, quitando " - Topic") y
+   título (`title`, quitando "Watched "/"Has visto "). Guarda fecha y hora (`time`). Debe poder reimportarse sin
+   duplicar.
+2. **Automático con Google Drive** (opcional, solo si el usuario sigue usando la app oficial de YouTube Music). En
+   Takeout: destino "Añadir a Drive" y "Exportar cada 2 meses" (dura 1 año, 6 exportaciones; luego hay que volver a
+   programarlo). Surco se conecta a Drive con OAuth, detecta el `.zip` nuevo en la carpeta "Takeout", lo baja e
+   importa como en el punto 1. El permiso de solo lectura de Drive es "restringido" para apps públicas; para uso
+   personal con la cuenta propia como usuario de prueba funciona.
+3. **Historial propio de Surco** (lo mejor a largo plazo). Registrar cada reproducción, skip (cuánto se escuchó),
+   repetición y "me gusta". Es más rico que Takeout (que no trae skips) y hace innecesario el punto 2 si se escucha
+   desde Surco.
+
+Descartado: la Data Portability API oficial de Google (hasta donde se sabe solo está disponible en la Unión Europea;
+verificar antes de descartarla del todo) y leer el historial con la sesión por la API interna de YouTube (solo da lo
+reciente, se rompe seguido y va contra los términos de YouTube).
 
 ### Pedidos ya resueltos (2.0.1)
 

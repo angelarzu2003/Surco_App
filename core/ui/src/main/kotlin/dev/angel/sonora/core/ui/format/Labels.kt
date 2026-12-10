@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.ui.R
+import java.math.RoundingMode
 import java.text.DecimalFormat
 
 /** Nombres visibles de los servicios (solo en "Estado del servicio") y de los géneros. */
@@ -55,3 +56,16 @@ fun formatStorage(bytes: Long): String {
 }
 
 private const val MB_PER_GB = 1024.0
+
+/**
+ * Siempre en GB, como pidió el dueño para los videos (10/12): "0.3 GB", "1.6 GB"; lo muy chico con dos decimales
+ * ("0.04 GB"). GB de 1 000 000 000 bytes, como los cuenta Android en Almacenamiento.
+ */
+fun formatGigabytes(bytes: Long): String {
+    val gigabytes = bytes / BYTES_PER_GB
+    val format = DecimalFormat(if (gigabytes < SMALL_GB) "0.0#" else "0.0").apply { roundingMode = RoundingMode.HALF_UP }
+    return format.format(gigabytes) + " GB"
+}
+
+private const val BYTES_PER_GB = 1_000_000_000.0
+private const val SMALL_GB = 0.1

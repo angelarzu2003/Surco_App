@@ -39,7 +39,7 @@ class ServiceImportViewModel @Inject constructor(private val importer: ServiceEx
         }
     }
 
-    fun confirm(playlists: Set<Int>, liked: Boolean) = importer.confirm(playlists, liked)
+    fun confirm(playlists: Set<Int>, liked: Boolean, history: Boolean) = importer.confirm(playlists, liked, history)
 
     /** Al tocar el resultado o cancelar la elección: lo quita (no corta una importación en curso). */
     fun dismiss() {

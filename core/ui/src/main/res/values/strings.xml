@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Comunes -->
     <string name="unknown_artist">Artista desconocido</string>
     <string name="unknown_album">Álbum desconocido</string>
@@ -97,18 +97,12 @@
     <string name="download_running">Descargando…</string>
     <string name="download_size">%s MB</string>
     <string name="action_download">Descargar</string>
-    <string name="action_remove_download">Quitar descarga</string>
     <string name="download_started">Descargando “%s”</string>
     <string name="download_removed">Descarga eliminada</string>
     <string name="action_find_artwork">Buscar carátula</string>
     <string name="artwork_found">Carátula de “%s” descargada</string>
     <string name="artwork_not_found">No se encontró la carátula de “%s”</string>
     <string name="settings_find_artwork_offline">Sin conexión: conéctate a internet para buscar carátulas.</string>
-    <string name="provider_audius">Audius</string>
-    <string name="provider_jamendo">Jamendo</string>
-    <string name="provider_newpipe">A · NewPipe</string>
-    <string name="provider_ytdlp">B · yt-dlp</string>
-    <string name="provider_fallback">D · Misma canción en otra fuente</string>
     <string name="offline_unavailable">Sin conexión: esta canción no está descargada</string>
     <string name="action_playing_quality">Calidad de lo que suena</string>
     <string name="action_quality_options">Opciones de calidad</string>
@@ -186,7 +180,7 @@
     <string name="link_import_action">Importar</string>
     <string name="link_import_reading">Leyendo la lista…</string>
     <string name="link_import_matching">Buscando canciones: %1$d de %2$d</string>
-    <string name="link_import_done">“%1$s” lista: %2$d de %3$d canciones</string>
+    <string name="link_import_done" tools:ignore="PluralsCandidate">“%1$s” lista: %2$d de %3$d canciones</string>
     <string name="link_import_open">Abrir lista</string>
     <string name="link_import_download">Descargar todas</string>
     <string name="link_import_background">Puedes cerrar esto: sigue en segundo plano.</string>
@@ -194,7 +188,6 @@
     <string name="link_import_offline">Sin conexión: conéctate para importar la lista.</string>
     <string name="link_import_unreadable">No se pudo leer la lista: puede ser privada o ya no existir.</string>
     <string name="link_import_empty">No se encontró ninguna de sus canciones.</string>
-    <string name="provider_innertube">C · YouTube directo</string>
     <string name="artwork_picker_title">Elegir carátula…</string>
     <string name="artwork_picker_hint">Cómo se llama (artista y canción)</string>
     <string name="artwork_picker_failed">No se pudo buscar: revisa tu conexión.</string>
@@ -227,7 +220,7 @@
     </plurals>
     <string name="restore_folder_choose">Dar acceso</string>
     <string name="restore_folder_skip">Solo las de internet</string>
-    <string name="backup_imported">Importados: %1$d Me gusta y %2$d listas (%3$d canciones no se encontraron)</string>
+    <string name="backup_imported" tools:ignore="PluralsCandidate">Importados: %1$d Me gusta y %2$d listas (%3$d canciones no se encontraron)</string>
     <string name="backup_failed">No se pudo: el archivo no es una copia de Surco o no se pudo leer.</string>
     <string name="action_move_to_top">Mover al principio</string>
     <string name="action_move_to_bottom">Mover al final</string>
@@ -280,32 +273,44 @@
         <item quantity="many">%d subcarpetas</item>
         <item quantity="other">%d subcarpetas</item>
     </plurals>
-    <string name="folders_scan_title">Carpetas escaneadas</string>
-    <string name="folders_scan_summary">%1$d de %2$d carpetas incluidas</string>
     <string name="folders_search">Buscar carpeta (p. ej. WhatsApp)</string>
     <string name="folders_include_all">Incluir todas</string>
     <string name="folders_exclude_all">Quitar todas</string>
-    <string name="folders_exclude_small">Quitar las de menos de %1$d canciones</string>
-    <string name="folders_include_results">Incluir %1$d resultados</string>
-    <string name="folders_exclude_results">Quitar %1$d resultados</string>
-    <string name="folders_group_summary">%1$d de %2$d carpetas · %3$s</string>
+    <string name="folders_exclude_small" tools:ignore="PluralsCandidate">Quitar las de menos de %1$d canciones</string>
+    <plurals name="folders_include_results">
+        <item quantity="one">Incluir %1$d resultado</item>
+        <item quantity="many">Incluir %1$d resultados</item>
+        <item quantity="other">Incluir %1$d resultados</item>
+    </plurals>
+    <plurals name="folders_exclude_results">
+        <item quantity="one">Quitar %1$d resultado</item>
+        <item quantity="many">Quitar %1$d resultados</item>
+        <item quantity="other">Quitar %1$d resultados</item>
+    </plurals>
     <string name="settings_refresh_rate">Fluidez de la pantalla</string>
     <string name="settings_refresh_rate_hz">%1$d Hz</string>
     <string name="settings_refresh_rate_smoothest">La más fluida</string>
     <string name="settings_refresh_rate_saver">Gasta menos batería</string>
     <string name="artist_album_online">Álbum en línea</string>
     <string name="artist_download_all">Descargar TODOS los álbumes</string>
-    <string name="artist_download_all_desc">%1$d álbumes · %2$d canciones del artista al teléfono</string>
+    <string name="artist_download_all_desc" tools:ignore="PluralsCandidate">%1$d álbumes · %2$d canciones del artista al teléfono</string>
     <string name="artist_download_all_preparing">Preparando la descarga del catálogo…</string>
-    <string name="artist_download_all_queued">%1$d canciones en cola: puedes seguirlas en Descargas</string>
+    <plurals name="artist_download_all_queued">
+        <item quantity="one">%1$d canción en cola: puedes seguirla en Descargas</item>
+        <item quantity="many">%1$d canciones en cola: puedes seguirlas en Descargas</item>
+        <item quantity="other">%1$d canciones en cola: puedes seguirlas en Descargas</item>
+    </plurals>
     <string name="artist_download_all_done">Ya tienes todo descargado</string>
-    <string name="search_artist_online">Artista · ver sus álbumes</string>
     <string name="action_save_to_playlist_short">Guardar</string>
     <string name="action_delete_download_short">Borrar descarga</string>
     <string name="mix_infinite">Mix infinito: se agregan más canciones mientras escuchas</string>
     <string name="mix_download_next">Descargar 50</string>
     <string name="mix_download">Descargar mix (las próximas 50 canciones)</string>
-    <string name="mix_download_queued">Descargando %1$d canciones del mix</string>
+    <plurals name="mix_download_queued">
+        <item quantity="one">Descargando %1$d canción del mix</item>
+        <item quantity="many">Descargando %1$d canciones del mix</item>
+        <item quantity="other">Descargando %1$d canciones del mix</item>
+    </plurals>
     <string name="mix_download_nothing">Las próximas canciones del mix ya están en el teléfono</string>
     <string name="folders_up">Subir un nivel</string>
     <string name="folders_all">Ir a todas las carpetas</string>

@@ -54,7 +54,7 @@ import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.format.formatDuration
-import dev.angel.sonora.core.ui.format.formatStorage
+import dev.angel.sonora.core.ui.format.formatGigabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -145,7 +145,7 @@ private fun DownloadedRow(video: DownloadedVideo, onOpen: () -> Unit, onDelete: 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(video.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                joinSubtitle(video.durationMs.takeIf { it > 0 }?.let(::formatDuration), formatStorage(video.sizeBytes)).orEmpty(),
+                joinSubtitle(video.durationMs.takeIf { it > 0 }?.let(::formatDuration), formatGigabytes(video.sizeBytes)).orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

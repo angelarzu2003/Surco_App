@@ -355,8 +355,9 @@ private fun Tools(
                     stringResource(R.string.folders_exclude_small, FEW_TRACKS),
                 )
             } else {
-                GlassChip(false, { onSet(targets, true) }, stringResource(R.string.folders_include_results, targets.size))
-                GlassChip(false, { onSet(targets, false) }, stringResource(R.string.folders_exclude_results, targets.size))
+                val count = targets.size
+                GlassChip(false, { onSet(targets, true) }, pluralStringResource(R.plurals.folders_include_results, count, count))
+                GlassChip(false, { onSet(targets, false) }, pluralStringResource(R.plurals.folders_exclude_results, count, count))
             }
         }
     }

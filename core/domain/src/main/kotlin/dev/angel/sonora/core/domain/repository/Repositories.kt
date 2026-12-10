@@ -12,6 +12,7 @@ import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.MusicFolder
@@ -148,6 +149,12 @@ interface SearchHistoryRepository {
 
 interface PlaybackHistoryRepository {
     suspend fun record(event: PlayEvent)
+
+    /**
+     * Guarda escuchas de otra app. Las que ya estaban (misma canción y mismo momento) no se repiten, así que se puede
+     * importar el mismo archivo otra vez. Con el historial en pausa no guarda nada. Devuelve cuántas se agregaron.
+     */
+    suspend fun importPlays(plays: List<ImportedPlay>): Int
 }
 
 /** Resumen mensual y anual sobre el historial de escuchas. */

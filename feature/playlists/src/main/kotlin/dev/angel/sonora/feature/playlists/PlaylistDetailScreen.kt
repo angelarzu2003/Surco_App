@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -118,18 +119,22 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     val undoLabel = stringResource(PlaylistsR.string.action_undo)
     val coverFailedText = stringResource(PlaylistsR.string.playlist_cover_failed)
 
-    val exportedText = stringResource(PlaylistsR.string.playlist_exported)
-    val refreshedText = stringResource(PlaylistsR.string.playlist_refreshed)
+    // Plurales: se eligen con el número, así que se piden en el momento ("1 canción", "3 canciones").
+    val resources = LocalContext.current.resources
     val upToDateText = stringResource(PlaylistsR.string.playlist_up_to_date)
     val refreshFailedText = stringResource(R.string.link_import_unreadable)
-    val duplicatesRemovedText = stringResource(PlaylistsR.string.playlist_duplicates_removed)
     val noDuplicatesText = stringResource(PlaylistsR.string.playlist_no_duplicates)
     val exportFailedText = stringResource(PlaylistsR.string.playlist_export_failed)
     fun exportTo(format: PlaylistFormat, uri: Uri?) {
         if (uri == null) return
         scope.launch {
             val count = viewModel.export(format, uri.toString())
-            messenger.show(if (count == null) exportFailedText else exportedText.format(count))
+            val message = if (count == null) {
+                exportFailedText
+            } else {
+                resources.getQuantityString(PlaylistsR.plurals.playlist_exported, count, count)
+            }
+            messenger.show(message)
         }
     }
     // Un selector por formato: el tipo del archivo se fija al crear el contrato.
@@ -208,7 +213,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                                 when (added) {
                                                     null -> refreshFailedText
                                                     0 -> upToDateText
-                                                    else -> refreshedText.format(added)
+                                                    else -> resources.getQuantityString(PlaylistsR.plurals.playlist_refreshed, added, added)
                                                 },
                                             )
                                         }
@@ -222,7 +227,10 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                     menuOpen = false
                                     scope.launch {
                                         val removed = viewModel.removeDuplicates()
-                                        messenger.show(if (removed == 0) noDuplicatesText else duplicatesRemovedText.format(removed))
+                                        val plural = PlaylistsR.plurals.playlist_duplicates_removed
+                                        messenger.show(
+                                            if (removed == 0) noDuplicatesText else resources.getQuantityString(plural, removed, removed),
+                                        )
                                     }
                                 },
                             )

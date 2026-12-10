@@ -83,7 +83,6 @@
     <string name="player_queue_discover">Música por descubrir</string>
     <string name="player_queue_save">Guardar</string>
     <string name="player_downloaded">Descargada</string>
-    <string name="player_queue_close">Cerrar la lista</string>
     <string name="player_queue_filter_empty">No hay canciones con este filtro</string>
     <string name="player_playing_from">Reproduciendo de</string>
     <string name="player_queue_discover_hint">Parecida a las canciones de tu lista, de la más a la menos cercana. Toca una para que suene ya; + la agrega al final.</string>

@@ -306,7 +306,7 @@ fun SonoraAppUi(
                 is ActionEvent.MixDownloadQueued -> if (event.count == 0) {
                     resources.getString(R.string.mix_download_nothing)
                 } else {
-                    resources.getString(R.string.mix_download_queued, event.count)
+                    resources.getQuantityString(R.plurals.mix_download_queued, event.count, event.count)
                 }
 
                 is ActionEvent.Artwork -> when (event.result) {

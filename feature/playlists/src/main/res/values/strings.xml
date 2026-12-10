@@ -26,12 +26,24 @@
         <item quantity="other">%1$d canciones ya están en “%2$s”.</item>
     </plurals>
     <string name="playlist_export">Exportar como %1$s</string>
-    <string name="playlist_exported">Lista exportada (%1$d canciones)</string>
+    <plurals name="playlist_exported">
+        <item quantity="one">Lista exportada (%1$d canción)</item>
+        <item quantity="many">Lista exportada (%1$d canciones)</item>
+        <item quantity="other">Lista exportada (%1$d canciones)</item>
+    </plurals>
     <string name="playlist_export_failed">No se pudo guardar el archivo</string>
     <string name="playlist_refresh">Actualizar desde el enlace</string>
-    <string name="playlist_refreshed">Lista al día: %d canciones nuevas</string>
+    <plurals name="playlist_refreshed">
+        <item quantity="one">Lista al día: %1$d canción nueva</item>
+        <item quantity="many">Lista al día: %1$d canciones nuevas</item>
+        <item quantity="other">Lista al día: %1$d canciones nuevas</item>
+    </plurals>
     <string name="playlist_up_to_date">La lista ya estaba al día</string>
     <string name="playlist_remove_duplicates">Quitar repetidas</string>
-    <string name="playlist_duplicates_removed">Se quitaron %d repetidas</string>
+    <plurals name="playlist_duplicates_removed">
+        <item quantity="one">Se quitó %1$d repetida</item>
+        <item quantity="many">Se quitaron %1$d repetidas</item>
+        <item quantity="other">Se quitaron %1$d repetidas</item>
+    </plurals>
     <string name="playlist_no_duplicates">La lista no tiene repetidas</string>
 </resources>

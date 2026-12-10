@@ -6,7 +6,6 @@
     <string name="filter_online">Online</string>
     <string name="search_online_failed">Some online results didn’t load.</string>
     <string name="search_in_library">In your library</string>
-    <string name="search_more_songs">More songs</string>
     <string name="search_offline">Offline: only what’s on this phone is shown.</string>
     <string name="options_title">Quality options</string>
     <string name="options_searching">Looking for the same song on every source…</string>

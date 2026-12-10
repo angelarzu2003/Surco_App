@@ -24,12 +24,21 @@
         <item quantity="other">%1$d songs are already in “%2$s”.</item>
     </plurals>
     <string name="playlist_export">Export as %1$s</string>
-    <string name="playlist_exported">Playlist exported (%1$d songs)</string>
+    <plurals name="playlist_exported">
+        <item quantity="one">Playlist exported (%1$d song)</item>
+        <item quantity="other">Playlist exported (%1$d songs)</item>
+    </plurals>
     <string name="playlist_export_failed">Couldn\'t save the file</string>
     <string name="playlist_refresh">Update from the link</string>
-    <string name="playlist_refreshed">Playlist updated: %d new songs</string>
+    <plurals name="playlist_refreshed">
+        <item quantity="one">Playlist updated: %1$d new song</item>
+        <item quantity="other">Playlist updated: %1$d new songs</item>
+    </plurals>
     <string name="playlist_up_to_date">The playlist was already up to date</string>
     <string name="playlist_remove_duplicates">Remove duplicates</string>
-    <string name="playlist_duplicates_removed">Removed %d duplicates</string>
+    <plurals name="playlist_duplicates_removed">
+        <item quantity="one">Removed %1$d duplicate</item>
+        <item quantity="other">Removed %1$d duplicates</item>
+    </plurals>
     <string name="playlist_no_duplicates">The playlist has no duplicates</string>
 </resources>

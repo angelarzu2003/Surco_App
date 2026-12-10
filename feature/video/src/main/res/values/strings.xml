@@ -14,6 +14,7 @@
     <string name="videos_quality_auto_desc">Hasta 1080p con Wi-Fi; 480p con datos móviles</string>
     <string name="videos_quality_auto_short">Auto · %s</string>
     <string name="videos_mb_per_minute">≈ %d MB/min</string>
+    <string name="videos_mb_per_minute_max">hasta %d MB/min</string>
     <string name="videos_related">Relacionados</string>
     <string name="videos_views">%s vistas</string>
     <string name="videos_live">EN VIVO</string>
@@ -46,7 +47,7 @@
     <string name="videos_download_title">Descargar video</string>
     <string name="videos_download_where">Se guarda en Películas/Surco, con el audio que estás escuchando</string>
     <string name="videos_download_none">Este video no se puede descargar</string>
-    <string name="videos_download_size">≈ %d MB</string>
+    <string name="videos_download_size_max">hasta %s</string>
     <string name="videos_cast">Transmitir</string>
     <string name="videos_casting">Transmitiendo</string>
     <string name="videos_cast_title">Transmitir a la TV o la Xbox</string>

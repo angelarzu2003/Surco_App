@@ -14,6 +14,7 @@
     <string name="videos_quality_auto_desc">Up to 1080p on Wi-Fi; 480p on mobile data</string>
     <string name="videos_quality_auto_short">Auto · %s</string>
     <string name="videos_mb_per_minute">≈ %d MB/min</string>
+    <string name="videos_mb_per_minute_max">up to %d MB/min</string>
     <string name="videos_related">Related</string>
     <string name="videos_views">%s views</string>
     <string name="videos_live">LIVE</string>
@@ -46,7 +47,7 @@
     <string name="videos_download_title">Download video</string>
     <string name="videos_download_where">Saved to Movies/Surco, with the audio you\'re listening to</string>
     <string name="videos_download_none">This video can\'t be downloaded</string>
-    <string name="videos_download_size">≈ %d MB</string>
+    <string name="videos_download_size_max">up to %s</string>
     <string name="videos_cast">Cast</string>
     <string name="videos_casting">Casting</string>
     <string name="videos_cast_title">Cast to TV or Xbox</string>

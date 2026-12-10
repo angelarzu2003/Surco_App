@@ -30,6 +30,10 @@ interface SignalDao {
     @Insert
     suspend fun insertPlayEvents(events: List<PlayEventEntity>)
 
+    /** Cuándo sonó cada una de estas canciones (para no repetir escuchas al importar el mismo historial otra vez). */
+    @Query("SELECT trackId, startedAt FROM play_events WHERE trackId IN (:trackIds)")
+    suspend fun playTimes(trackIds: List<Long>): List<PlayTime>
+
     @Upsert
     suspend fun upsertFeedback(feedback: FeedbackEntity)
 
@@ -52,3 +56,6 @@ interface SignalDao {
         trackIds.forEachIndexed { index, id -> setLikedPosition(id, index.toDouble()) }
     }
 }
+
+/** Una escucha por canción y momento. */
+data class PlayTime(val trackId: Long, val startedAt: Long)
