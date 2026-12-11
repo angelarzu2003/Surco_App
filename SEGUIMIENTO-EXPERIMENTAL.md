@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.92-exp` (versionCode 292). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `2.0.93-exp` (versionCode 293). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -1419,6 +1419,35 @@ Del mismo prompt (5.2–5.4). Sin versión ni commit. Detalle y decisiones en el
 - **Publicada el 10/12** con `bash app/release/publicar-2.0.92.sh`: `ia-completo-v2` y `v2.0.92` (APK sha256
   `3652dcb4…87d1`).
 
+### 2.0.93 (estable y experimental, 11/12): mantenimiento y seguridad
+
+Pedido del dueño: "enfocarnos en mantenimiento" y "que nadie descompile la app".
+- **Que la música no se corte** (`BackgroundPlayViewModel`): la primera vez que algo suena, si Android puede cerrar la
+  app en segundo plano, un cuadro lleva al permiso del sistema (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; sin él, la
+  página de la app en Ajustes). Una sola vez.
+- **Radio de artista con más variedad:** suma la radio de YouTube Music de su canción más conocida. En el emulador,
+  sin modelo, antes salía casi solo Café Tacvba entre Soda Stereo; ahora Cerati, Héroes del Silencio, The Cure,
+  Charly García. Las mezclas con la IA pasaron a `IaMixes` (`DefaultRecommender` superaba el tamaño de detekt).
+- **Radio más rápida:** las vecinas del mapa se recuerdan (las últimas 32 búsquedas) mientras el modelo está abierto.
+- **Espacio libre real:** `DownloadFiles.freeBytes` cuenta la caché que Android puede borrar (`getAllocatableBytes`) y
+  `reserve` la pide antes de escribir (`allocateBytes`). La descarga mira la carpeta donde escribe (antes siempre la
+  privada).
+- **Restos de la IA:** al abrir, se borran `.parcial` sin descarga pendiente y `.viejo` de actualizaciones cortadas (si
+  el nuevo no llegó, el viejo vuelve).
+- **Análisis de audio:** "cargando y batería no baja" en vez de "cargando e inactivo" (combinación que el Vivo casi no
+  da), con `ExistingPeriodicWorkPolicy.UPDATE`.
+- Lint: `StaticFieldLeak` (contexto de la app, falso positivo), `ApplySharedPref` (el `commit` es a propósito) y
+  `EnqueueWork` (la cadena sí se encola) anotados.
+- **Seguridad (ADR 0041):** copia modificada o depurador en la de producción → solo la pantalla "Esta copia de Surco
+  fue modificada"; claves escondidas con la huella de la firma (`HiddenSecrets`; comprobado: 0 claves legibles en el
+  APK); reglas de R8 fijas (ya lo hacía en modo completo: solo ~160 clases con nombre, las que Android busca).
+- Ya estaban hechos (el pendiente estaba viejo): el filtro de comerciales ("cindys Florida LLC") y la etiqueta de Opus
+  (≥100 kbps = Alta).
+- Probado en el emulador con el APK final (ofuscado y firmado): abre, conserva datos, suena, aparece el cuadro de
+  segundo plano y abre el permiso del sistema, la búsqueda en línea y la radio de artista.
+- APK: `app/release/Surco-2.0.93.apk`, `Surco-Exp-2.0.93.apk` y `mapping-2.0.93.txt` (para leer cierres). Notas en
+  `notas-2.0.93.md`; publicar con `bash app/release/publicar-2.0.93.sh`.
+
 ## Pendiente
 
 ### Rama de respaldo
@@ -1429,7 +1458,7 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 
 - ~~Plurales y textos sin usar~~: hechos en la 2.0.91 (ver esa sección).
 - Hay librerías con versión nueva (la tanda 2: Compose BOM, Material3 1.5). Hay que probar bien antes de subirlas.
-- Quedan avisos menores: `UseKtx` (50, estilo), `Typos` (6), `UsableSpace` (4) y otros sueltos.
+- Quedan avisos menores: `UseKtx` (53, estilo), `Typos` (6) y otros sueltos. `UsableSpace` hecho en la 2.0.93.
 - El aviso `ExportedService` del video es un falso positivo: los servicios de sesión multimedia deben ser exportados.
 
 ### Siguiente sesión (dejado el 7 de noviembre de 2026)

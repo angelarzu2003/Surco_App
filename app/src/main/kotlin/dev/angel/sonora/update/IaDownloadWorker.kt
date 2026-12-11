@@ -152,7 +152,7 @@ class IaDownloadWorker @AssistedInject constructor(
     private fun moveIntoPlace(variant: IaVariant, published: IaReleases.Published, partial: File, ok: Check.Ok): String? {
         File(partial, IaModelManager.RELEASE_FILE).writeText(published.release.version.toString())
         val target = models.targetDir(variant)
-        val old = File(target.parentFile, target.name + OLD_SUFFIX)
+        val old = File(target.parentFile, target.name + IaModelManager.OLD_SUFFIX)
         old.deleteRecursively()
         if (target.exists() && !target.renameTo(old)) return "no se pudo apartar el modelo anterior"
         if (!partial.renameTo(target)) {
@@ -236,7 +236,6 @@ class IaDownloadWorker @AssistedInject constructor(
         const val KEY_DONE = "hecho"
         const val KEY_TOTAL = "total"
         private const val MANIFEST = "manifiesto.json"
-        private const val OLD_SUFFIX = ".viejo"
 
         /** El manifiesto real pesa unos KB: más que esto no se lee a memoria. */
         private const val MAX_MANIFEST_BYTES = 1L * 1024 * 1024

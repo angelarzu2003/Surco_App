@@ -12,8 +12,9 @@ enum class SignatureState {
 }
 
 /**
- * Estado del dispositivo (plan, Seguridad: "Inyección en tiempo de ejecución… o dispositivo rooteado"). No bloquea la
- * app (es tuya): solo apaga las funciones que usan credenciales (servicio yt-dlp con token, client_id de Jamendo).
+ * Estado del dispositivo (plan, Seguridad: "Inyección en tiempo de ejecución… o dispositivo rooteado"). Root o un
+ * framework de inyección no bloquean la app (el teléfono es tuyo): solo apagan las funciones que usan credenciales. Una
+ * copia modificada (otra firma) o la versión de producción con un depurador sí se bloquean ([blocked], ADR 0041).
  */
 data class IntegrityReport(
     val signature: SignatureState,
@@ -22,8 +23,16 @@ data class IntegrityReport(
     val hooked: Boolean,
     /** Huella SHA-256 del certificado con que está firmada esta instalación (hex). */
     val certSha256: String,
+    /** La versión de producción con un depurador conectado o marcada como depurable (alguien la está desarmando). */
+    val debugged: Boolean = false,
 ) {
-    val credentialsAllowed: Boolean get() = signature != SignatureState.MISMATCH && !rooted && !hooked
+    val credentialsAllowed: Boolean get() = signature != SignatureState.MISMATCH && !rooted && !hooked && !debugged
+
+    /**
+     * La app no abre: copia modificada y vuelta a firmar, o la de producción bajo un depurador. Si la huella propia no
+     * se pudo leer (vacía) no se bloquea: mejor no dejar fuera a quien tiene la original por un fallo del teléfono.
+     */
+    val blocked: Boolean get() = (signature == SignatureState.MISMATCH && certSha256.isNotBlank()) || debugged
 }
 
 interface DeviceIntegrity {

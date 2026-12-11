@@ -29,7 +29,7 @@ class DeviceDownloadSpace @Inject constructor(
     private fun storageOf(downloads: List<Download>, limitMb: Int, directory: File) = DownloadStorage(
         usedBytes = downloads.filter { it.state == DownloadState.DONE }.sumOf { it.downloadedBytes },
         limitBytes = DownloadStorage.limitOf(limitMb),
-        freeBytes = directory.usableSpace,
+        freeBytes = files.freeBytes(directory),
         reserveBytes = config.downloadReserveBytes,
     )
 }

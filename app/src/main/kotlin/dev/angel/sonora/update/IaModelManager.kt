@@ -1,5 +1,6 @@
 package dev.angel.sonora.update
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -83,6 +85,7 @@ class IaModelManager @Inject constructor(
             listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + readAiList()
             refreshAiList()
         }
+        scope.launch { cleanLeftovers() }
         // La llave del modelo elegido (ADR 0039), para mostrarla en Ajustes.
         scope.launch { keys.status.collect { key -> _state.update { it.copy(key = key) } } }
         refreshKey()
@@ -194,13 +197,46 @@ class IaModelManager @Inject constructor(
         val busy = state.value.download is IaDownload.Running || state.value.download is IaDownload.Waiting
         if (pending.isEmpty() || busy) return
         val requests = pending.map(::request)
+        enqueueChain(requests)
+        _state.update { it.copy(download = IaDownload.Waiting(pending.first())) }
+        diagnostics.event(AREA, "actualización automática: ${pending.joinToString { "${it.key} v${found.getValue(it).release.version}" }}")
+    }
+
+    /** Uno tras otro (no a la vez: cada modelo pesa 0.6–1.5 GB). Lint no ve el `enqueue` tras el `fold`. */
+    @SuppressLint("EnqueueWork")
+    private fun enqueueChain(requests: List<androidx.work.OneTimeWorkRequest>) {
         requests.drop(1).fold(work.beginUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, requests.first())) { chain, next ->
             chain.then(next)
         }
             .enqueue()
-        _state.update { it.copy(download = IaDownload.Waiting(pending.first())) }
-        diagnostics.event(AREA, "actualización automática: ${pending.joinToString { "${it.key} v${found.getValue(it).release.version}" }}")
     }
+
+    /**
+     * Lo que queda de descargas que no terminaron (cada modelo pesa 0.6–1.5 GB): una carpeta `.parcial` sin descarga
+     * pendiente que la siga, o un `.viejo` de una actualización cortada (si el modelo nuevo no llegó a su lugar, el viejo
+     * vuelve). Se mira al abrir la app.
+     */
+    private suspend fun cleanLeftovers() {
+        val pending = work.getWorkInfosForUniqueWorkFlow(WORK_NAME).first().any { !it.state.isFinished }
+        var freed = 0L
+        roots().forEach { root ->
+            IaVariant.entries.forEach { variant ->
+                val target = File(root, variant.key)
+                val old = File(root, variant.key + OLD_SUFFIX)
+                if (old.isDirectory) {
+                    if (!target.exists()) old.renameTo(target) else freed += sizeOf(old).also { old.deleteRecursively() }
+                }
+                val partial = File(root, variant.key + PARTIAL_SUFFIX)
+                if (partial.isDirectory && !pending) freed += sizeOf(partial).also { partial.deleteRecursively() }
+            }
+        }
+        if (freed > 0) {
+            diagnostics.event(AREA, "restos de descargas de la IA borrados: ${freed / BYTES_PER_MB} MB")
+            _state.update { it.copy(installedInfo = scanInstalled()) }
+        }
+    }
+
+    private fun sizeOf(dir: File): Long = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     /** La descarga que cuenta de la cadena: la que corre, si no la que espera, si no la última. */
     private fun current(infos: List<WorkInfo>): WorkInfo? = infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
@@ -266,7 +302,11 @@ class IaModelManager @Inject constructor(
         refreshKey()
     }
 
-    /** Se eligió "Descargar con modelo ligero" al actualizar: al abrir la versión nueva se elige la IA ligera. */
+    /**
+     * Se eligió "Descargar con modelo ligero" al actualizar: al abrir la versión nueva se elige la IA ligera. `commit`
+     * a propósito: enseguida empieza la instalación y Android cierra la app; con `apply` podía no llegar a guardarse.
+     */
+    @SuppressLint("ApplySharedPref")
     fun chooseLightAfterUpdate() {
         prefs.edit().putBoolean(KEY_LIGHT_AFTER_UPDATE, true).commit()
     }
@@ -339,6 +379,8 @@ class IaModelManager @Inject constructor(
         const val WORK_NAME = "ia_descarga"
         const val RELEASE_FILE = "release.txt"
         const val PARTIAL_SUFFIX = ".parcial"
+        const val OLD_SUFFIX = ".viejo"
+        private const val BYTES_PER_MB = 1024L * 1024L
         private const val TAG_PREFIX = "ia:"
         private const val IA_DIR = "ia"
         private const val PREFS = "ia_modelos"

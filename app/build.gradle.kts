@@ -1,5 +1,6 @@
 ﻿import dev.angel.sonora.buildlogic.releaseSigning
 import dev.angel.sonora.buildlogic.sonoraCertSha256
+import dev.angel.sonora.buildlogic.sonoraHiddenSecret
 import dev.angel.sonora.buildlogic.sonoraSecret
 
 plugins {
@@ -8,13 +9,21 @@ plugins {
     alias(libs.plugins.sonora.android.hilt)
 }
 
+/** Campos de BuildConfig con claves de servicios y su nombre en `secrets.properties`. */
+val secretFields = mapOf(
+    "ACOUSTID_CLIENT_KEY" to "acoustIdClientKey",
+    "LASTFM_API_KEY" to "lastFmApiKey",
+    "JAMENDO_CLIENT_ID" to "jamendoClientId",
+    "OWNED_FLAC_CATALOG_URL" to "ownedFlacCatalogUrl",
+)
+
 android {
     namespace = "dev.angel.sonora"
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 292
-        versionName = "2.0.92"
+        versionCode = 293
+        versionName = "2.0.93"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
@@ -65,6 +74,8 @@ android {
             // Huella SHA-256 del certificado de producción (pública, no es un secreto): `-Psonora.certSha256=AB:CD:…`.
             // Si una copia modificada se vuelve a firmar con otra llave, la app lo detecta (ADR 0011).
             buildConfigField("String", "RELEASE_CERT_SHA256", "\"${sonoraCertSha256()}\"")
+            // Las claves, escondidas con la huella de la firma (ADR 0041): no se leen a simple vista en el APK.
+            secretFields.forEach { (field, key) -> buildConfigField("String", field, "\"${sonoraHiddenSecret(key, sonoraCertSha256())}\"") }
             signingConfig = signingConfigs.findByName("release")
             // R8 en modo completo (por defecto en AGP 8+): ofusca, elimina código muerto y los logs.
             isMinifyEnabled = true
@@ -76,6 +87,8 @@ android {
         create("benchmark") {
             initWith(getByName("release"))
             buildConfigField("String", "RELEASE_CERT_SHA256", "\"\"")
+            // Firmada con la llave de depuración: las claves van tal cual (escondidas con otra huella serían basura).
+            secretFields.forEach { (field, key) -> buildConfigField("String", field, "\"${sonoraSecret(key)}\"") }
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
             proguardFile("benchmark-rules.pro")

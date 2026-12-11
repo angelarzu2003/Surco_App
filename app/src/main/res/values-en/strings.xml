@@ -36,4 +36,12 @@
     <string name="ia_offer_message">Surco can now recommend music with an AI that runs on your phone: no internet needed and your history never leaves it. It\'s optional. The light model is about 645 MB and only downloads over Wi-Fi. You can also pick it later in Settings → Recommendation algorithm.</string>
     <string name="ia_offer_download">Get light model</string>
     <string name="ia_offer_later">Not now</string>
+    <string name="background_play_title">Keep the music playing</string>
+    <string name="background_play_message">Some phones close apps in the background and the music stops with the screen off. Let Surco run in the background to listen without interruptions.</string>
+    <string name="background_play_allow">Allow</string>
+    <string name="background_play_later">Not now</string>
+    <string name="tampered_title">This copy of Surco was modified</string>
+    <string name="tampered_message">For your safety it will not open. Download Surco from its official page: it is free and gets updates.</string>
+    <string name="tampered_download">Go to the official download</string>
+    <string name="tampered_close">Close</string>
 </resources>

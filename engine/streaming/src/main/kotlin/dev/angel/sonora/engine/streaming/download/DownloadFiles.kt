@@ -1,12 +1,14 @@
 package dev.angel.sonora.engine.streaming.download
 
 import android.content.Context
+import android.os.storage.StorageManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.security.DownloadCipher
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -18,6 +20,36 @@ class DownloadFiles @Inject constructor(@ApplicationContext private val context:
 
     /** La carpeta privada (siempre disponible). */
     val directory: File get() = File(context.filesDir, DIRECTORY).apply { mkdirs() }
+
+    /**
+     * Lo que de verdad se puede usar en [dir]: lo libre más la caché de otras apps que Android puede borrar
+     * (`StorageManager.getAllocatableBytes`). Con solo lo libre, a veces decía "sin espacio" con caché de sobra.
+     */
+    fun freeBytes(dir: File = directory): Long = try {
+        val storage = context.getSystemService(StorageManager::class.java)
+        maxOf(dir.usableSpace, storage.getAllocatableBytes(storage.getUuidForPath(dir)))
+    } catch (_: IOException) {
+        dir.usableSpace
+    } catch (_: IllegalArgumentException) {
+        dir.usableSpace
+    }
+
+    /**
+     * Antes de escribir: que haya [bytes] libres en [dir]. Si no alcanza con lo libre, Android borra caché de otras apps
+     * hasta tenerlos (`allocateBytes`); false si ni así.
+     */
+    fun reserve(dir: File, bytes: Long): Boolean {
+        if (dir.usableSpace >= bytes) return true
+        return try {
+            val storage = context.getSystemService(StorageManager::class.java)
+            storage.allocateBytes(storage.getUuidForPath(dir), bytes)
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
 
     /** Dónde va la próxima descarga. */
     suspend fun current(): File = folder.downloadsDirectory() ?: directory
@@ -48,7 +80,7 @@ class DownloadFiles @Inject constructor(@ApplicationContext private val context:
         val from = File(path)
         val mine = from.canonicalFile.parentFile == directory.canonicalFile
         if (!mine || !from.isFile || DownloadCipher.isEncrypted(path)) return null
-        if (target.usableSpace < from.length() + reserveBytes) return null
+        if (!reserve(target, from.length() + reserveBytes)) return null
         val partial = File(target, "${from.name}.$MOVING")
         val done = File(target, from.name)
         try {

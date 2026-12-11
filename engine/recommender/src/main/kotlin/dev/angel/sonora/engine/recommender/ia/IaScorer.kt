@@ -210,7 +210,13 @@ internal class LiteRtIaScorer @Inject constructor(
     override suspend fun near(seeds: List<Track>, limit: Int, rows: List<Int>, minSeeds: Int): List<IaSong>? =
         withOpen("vecinas en el mapa") { model ->
             val seedRows = (seeds.mapNotNull(model.index::row) + rows).distinct()
-            if (seedRows.size < minSeeds) null else clean(model, model.engine.near(seedRows, limit * NEAR_POOL)).take(limit)
+            if (seedRows.size < minSeeds) {
+                null
+            } else {
+                // Recorrer el mapa entero tarda (4 M de filas): la misma radio (más canciones, repetirla) no lo repite.
+                val key = seedRows.sorted().joinToString(",") + "|" + limit
+                nearCache.getOrPut(key) { clean(model, model.engine.near(seedRows, limit * NEAR_POOL)).take(limit) }
+            }
         }
 
     override suspend fun artistTop(artist: String, limit: Int): List<IaSong> = withOpen("canciones del artista") { model ->
@@ -231,6 +237,11 @@ internal class LiteRtIaScorer @Inject constructor(
                 (count < IaDiscovery.PER_ARTIST).also { if (it) perArtist[main] = count + 1 }
             }.take(limit)
         }.orEmpty()
+
+    /** Vecinas ya buscadas en el mapa abierto (las últimas [NEAR_CACHE]); se olvidan al cerrarlo. */
+    private val nearCache = object : LinkedHashMap<String, List<IaSong>>(NEAR_CACHE, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<IaSong>>?) = size > NEAR_CACHE
+    }
 
     /** Lo que se puede proponer de [rows]: con nombre, sin las hechas con IA ni las de sus artistas. */
     private fun clean(model: Loaded, rows: List<Int>): List<IaSong> {
@@ -454,6 +465,7 @@ internal class LiteRtIaScorer @Inject constructor(
     }
 
     private fun release() {
+        nearCache.clear()
         loaded?.close()
         loaded = null
         filterOnly?.close()
@@ -496,6 +508,10 @@ internal class LiteRtIaScorer @Inject constructor(
 
         /** Vecinas de más que se buscan para la radio y la playlist: algunas se descartan (hechas con IA). */
         const val NEAR_POOL = 2
+
+        /** Búsquedas de vecinas que se recuerdan (radios recientes, sugerencias de una lista). */
+        const val NEAR_CACHE = 32
+        const val LOAD_FACTOR = 0.75f
         val REQUIRED = listOf(MANIFEST, USER, SONG, MAP, DB)
 
         /** Por cada lote de candidatas: más que esto y esa vez se usa el algoritmo de siempre (meta: 500 en menos de 50 ms). */

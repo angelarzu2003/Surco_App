@@ -38,4 +38,12 @@
     <string name="ia_offer_message">Surco ya puede recomendarte música con una IA que corre en tu teléfono: sin internet y sin que tu historial salga de él. Es opcional. El modelo ligero pesa unos 645 MB y se baja solo con Wi-Fi. También puedes elegirlo después en Ajustes → Algoritmo de recomendación.</string>
     <string name="ia_offer_download">Bajar modelo ligero</string>
     <string name="ia_offer_later">Ahora no</string>
+    <string name="background_play_title">Que la música no se corte</string>
+    <string name="background_play_message">Algunos teléfonos cierran las apps en segundo plano y la música se detiene con la pantalla apagada. Deja que Surco funcione en segundo plano para escuchar sin cortes.</string>
+    <string name="background_play_allow">Permitir</string>
+    <string name="background_play_later">Ahora no</string>
+    <string name="tampered_title">Esta copia de Surco fue modificada</string>
+    <string name="tampered_message">Por seguridad no se abre. Descarga Surco desde su página oficial: es gratis y recibe las actualizaciones.</string>
+    <string name="tampered_download">Ir a la descarga oficial</string>
+    <string name="tampered_close">Cerrar</string>
 </resources>

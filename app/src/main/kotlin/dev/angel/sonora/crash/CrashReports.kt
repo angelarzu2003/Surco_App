@@ -1,6 +1,7 @@
 package dev.angel.sonora.crash
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -128,7 +129,11 @@ object CrashReports {
 
     private const val MAX_EXTERNAL = 10
 
-    /** El contexto de la app para el manejador de cierres (se guarda en [install]). */
+    /**
+     * El contexto de la app para el manejador de cierres (se guarda en [install]). Es el de la aplicación, que vive lo
+     * mismo que el proceso: no retiene ninguna pantalla (el aviso de Lint no distingue).
+     */
+    @SuppressLint("StaticFieldLeak")
     private object ContextHolder {
         @Volatile var context: Context? = null
     }

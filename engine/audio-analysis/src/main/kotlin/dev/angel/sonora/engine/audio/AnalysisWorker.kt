@@ -126,11 +126,15 @@ class WorkManagerAnalysisScheduler @Inject constructor(@ApplicationContext priva
 
     private val workManager get() = WorkManager.getInstance(context)
 
-    /** Plan: "solo cargando y con pantalla apagada". */
+    /**
+     * Plan: "solo cargando". Antes también pedía el teléfono inactivo, y esa combinación algunos fabricantes (el Vivo
+     * entre ellos) casi nunca la dan: el análisis no corría. UPDATE: a quien ya lo tenía programado le cambia las
+     * condiciones sin reiniciar la cuenta.
+     */
     override fun schedulePeriodic() {
-        val constraints = Constraints.Builder().setRequiresCharging(true).setRequiresDeviceIdle(true).build()
+        val constraints = Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build()
         val request = PeriodicWorkRequestBuilder<AnalysisWorker>(PERIOD_HOURS, TimeUnit.HOURS).setConstraints(constraints).build()
-        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** "Analizar ahora" en Tus datos y el primer uso: sin esperar a la carga. */

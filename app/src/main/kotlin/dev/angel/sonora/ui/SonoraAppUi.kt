@@ -527,6 +527,7 @@ fun SonoraAppUi(
             )
         }
         IaOfferDialog(iaOffer)
+        BackgroundPlayDialog()
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
         val context = LocalContext.current
