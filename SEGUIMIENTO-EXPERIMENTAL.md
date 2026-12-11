@@ -11,8 +11,8 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- **Estable 2.0.92 compilada y lista para publicar (10/12)** con `bash app/release/publicar-2.0.92.sh` (sube antes la
-  IA completa v2). **Última estable publicada: 2.0.89** (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
+- **Última estable publicada: 2.0.92** (10/12, `v2.0.92-instalar` en sonora-releases), junto con `ia-completo-v2`.
+  Antes: 2.0.89 (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
   experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
@@ -1416,7 +1416,8 @@ Del mismo prompt (5.2–5.4). Sin versión ni commit. Detalle y decisiones en el
   ligera queda en v1.
 - APK: `app/release/Surco-2.0.92.apk` (comprobado con `comprobar_apk.py`) y `Surco-Exp-2.0.92.apk`. Notas en
   `app/release/notas-2.0.92.md` y `notas-ia-completo-v2.md`. Revisión: 904 pruebas sin fallas, ktlint, detekt y Lint.
-- **Publicar** (lo corre el dueño, usa su token): `bash app/release/publicar-2.0.92.sh`.
+- **Publicada el 10/12** con `bash app/release/publicar-2.0.92.sh`: `ia-completo-v2` y `v2.0.92` (APK sha256
+  `3652dcb4…87d1`).
 
 ## Pendiente
 
