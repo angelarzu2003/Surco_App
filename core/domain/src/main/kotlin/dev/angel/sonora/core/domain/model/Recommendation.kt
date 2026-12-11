@@ -119,8 +119,24 @@ data class Mix(val id: String, val kind: MixKind, val label: String, val items: 
     val tracks: List<Track> get() = items.map { it.track }
 }
 
-/** [AI_DISCOVERIES]: "Descubre con IA" (ADR 0035). */
-enum class MixKind { FOR_YOU, CLUSTER, SIMILAR_TO, DISCOVERIES, RADIO, MOOD, SUPERMIX, REPLAY, AI_DISCOVERIES }
+/**
+ * [AI_DISCOVERIES]: "Descubre con IA" (ADR 0035). [LANGUAGE]: estación de un idioma ([Mix.label] = código ISO 639-3);
+ * [SUGGESTIONS]: "Sugerir canciones" de una playlist ([Mix.label] = su nombre); [ARTIST_RADIO]: radio de un artista.
+ */
+enum class MixKind {
+    FOR_YOU,
+    CLUSTER,
+    SIMILAR_TO,
+    DISCOVERIES,
+    RADIO,
+    MOOD,
+    SUPERMIX,
+    REPLAY,
+    AI_DISCOVERIES,
+    LANGUAGE,
+    SUGGESTIONS,
+    ARTIST_RADIO,
+}
 
 /** Estados de ánimo de Inicio: rangos de energía y tempo (la tabla misma es la configuración). */
 @Suppress("MagicNumber")

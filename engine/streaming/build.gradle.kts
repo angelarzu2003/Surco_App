@@ -21,3 +21,8 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.okhttp.tls)
 }
+
+// Herramienta de desarrollo: ./gradlew :engine:streaming:testDebugUnitTest -Psonora.liveFlac=true (LiveFlacIntegrationTempTest).
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("sonora.liveFlac").orNull?.let { systemProperty("sonora.liveFlac", it) }
+}

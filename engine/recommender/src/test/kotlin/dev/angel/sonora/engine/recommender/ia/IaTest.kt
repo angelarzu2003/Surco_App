@@ -245,7 +245,8 @@ class IaRankingTest {
         Mix("m", MixKind.FOR_YOU, "", tracks.map { Recommendation(it, RecommendationReason.SimilarTo("t", "a"), 1f) })
 
     private class Scorer(private val scores: IaScores?, private val ai: Set<TrackId>) : IaScorer {
-        override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long): IaScores? = scores
+        override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long, explainFrom: List<Track>): IaScores? =
+            scores
 
         override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> =
             ai.filterTo(HashSet()) { id -> candidates.any { it.id == id } }

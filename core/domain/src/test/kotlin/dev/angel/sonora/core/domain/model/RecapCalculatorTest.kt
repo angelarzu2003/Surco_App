@@ -51,6 +51,22 @@ class RecapCalculatorTest {
     }
 
     @Test
+    fun `minutes are what really played, never more than the song and nothing imported`() {
+        val events = listOf(
+            // El reproductor se quedó "sonando" 9 horas con una canción de 3 minutos: cuenta 3.
+            RecapEvent(1, at(2, 10), 9 * 3_600_000L, 1f, "Faros", "Rock", null, durationMs = 180_000),
+            // Sin duración conocida: como mucho 30 minutos.
+            RecapEvent(2, at(3, 10), 5 * 3_600_000L, 1f, "Faros", "Rock", null),
+            // Importada de YouTube Music: es una escucha, pero sus minutos no se conocen.
+            RecapEvent(3, at(4, 10), 126_000, 0.6f, "Ruta", "Pop", null, durationMs = 210_000, imported = true),
+        )
+        val stats = RecapCalculator.compute(events, emptyMap(), october.range(zone), zone)
+        assertEquals(3L + 30L, stats.minutes)
+        assertEquals(3, stats.plays)
+        assertEquals(0L, stats.topArtists.first { it.name == "Ruta" }.minutes)
+    }
+
+    @Test
     fun `top artists and genres rank by plays and genres merge spelling and split lists`() {
         val events = listOf(
             event(1, at(2, 10), artist = "Faros", genre = "Rock; Pop"),

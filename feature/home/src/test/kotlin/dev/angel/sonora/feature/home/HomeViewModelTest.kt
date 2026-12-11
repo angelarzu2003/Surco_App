@@ -19,6 +19,7 @@ import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakeRecommender
+import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
 import kotlinx.coroutines.flow.flowOf
@@ -48,7 +49,16 @@ class HomeViewModelTest {
         }
     }
     private val viewModel by lazy {
-        HomeViewModel(library, FakePlaylistRepository(), scanner, recommender, LibraryConfig(), resolver, quickAccess)
+        HomeViewModel(
+            library,
+            FakePlaylistRepository(),
+            scanner,
+            recommender,
+            LibraryConfig(),
+            resolver,
+            quickAccess,
+            FakeSettingsRepository(),
+        )
     }
 
     @Test

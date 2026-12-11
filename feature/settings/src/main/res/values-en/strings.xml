@@ -260,6 +260,13 @@
     <string name="ia_close">Close</string>
     <string name="ia_not_installed">Not downloaded</string>
     <string name="ia_download">Download</string>
+    <string name="ia_rarity">Lesser-known songs</string>
+    <string name="ia_rarity_normal">Normal (recommended): corrects the AI leaning toward the most popular</string>
+    <string name="ia_rarity_more_unknown">More unknown: fewer hits, more hidden gems</string>
+    <string name="ia_rarity_off">No adjustment: the AI as is, to compare</string>
+    <string name="ia_key_ready">Model key: ready</string>
+    <string name="ia_key_pending">Model key: pending (no network or waiting for the server). Meanwhile, the usual algorithm</string>
+    <string name="ia_key_rejected">Model key: rejected (%1$s). The AI stays off; everything else works the same</string>
     <string name="ia_installed_detail">Installed v%1$d · %2$s in %3$s</string>
     <string name="ia_app_folder">the app folder</string>
     <string name="ia_low_memory">Your phone has %1$s of memory: we recommend the light AI. The full one works, but Android may close the app more often.</string>

@@ -39,7 +39,18 @@ class RoomRecapRepository @Inject constructor(
         val range = period.range(zone)
         val end = range.last + 1
         val events = recapDao.events(range.first, end).map {
-            RecapEvent(it.trackId, it.startedAt, it.listenedMs, it.fraction, it.artist, it.genre, it.bpm)
+            RecapEvent(
+                it.trackId,
+                it.startedAt,
+                it.listenedMs,
+                it.fraction,
+                it.artist,
+                it.genre,
+                it.bpm,
+                durationMs = it.durationMs,
+                // Del historial de YouTube Music: se sabe que sonó, no cuánto (los minutos no las cuentan).
+                imported = it.origin == RoomPlaybackHistoryRepository.IMPORTED_ORIGIN,
+            )
         }
         val firstPlays = recapDao.firstPlaysBetween(range.first, end).associate { it.trackId to it.at }
         val stats = RecapCalculator.compute(events, firstPlays, range, zone)

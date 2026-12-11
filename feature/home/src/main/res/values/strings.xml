@@ -22,9 +22,14 @@
     <string name="onboarding_save">Listo</string>
     <string name="onboarding_skip">Omitir</string>
     <plurals name="recap_minutes">
-        <item quantity="one">minuto escuchado</item>
-        <item quantity="many">minutos escuchados</item>
-        <item quantity="other">minutos escuchados</item>
+        <item quantity="one">minuto de música</item>
+        <item quantity="many">minutos de música</item>
+        <item quantity="other">minutos de música</item>
+    </plurals>
+    <plurals name="recap_hours">
+        <item quantity="one">≈ %1$s hora</item>
+        <item quantity="many">≈ %1$s horas</item>
+        <item quantity="other">≈ %1$s horas</item>
     </plurals>
     <plurals name="recap_new_songs_value">
         <item quantity="one">%1$d canción</item>
@@ -60,4 +65,8 @@
     <string name="home_mix_afternoon">Tus tardes</string>
     <string name="home_mix_night">Tus noches</string>
     <string name="home_mix_rediscover">Redescubre</string>
+    <string name="home_language_add">+ Idioma</string>
+    <string name="home_language_pick">Estaciones por idioma</string>
+    <string name="home_language_done">Listo</string>
+    <string name="home_language_empty">Por ahora no encontré canciones nuevas para ti en ese idioma</string>
 </resources>

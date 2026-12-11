@@ -262,6 +262,13 @@
     <string name="ia_close">Cerrar</string>
     <string name="ia_not_installed">Sin bajar</string>
     <string name="ia_download">Bajar</string>
+    <string name="ia_rarity">Canciones menos conocidas</string>
+    <string name="ia_rarity_normal">Normal (recomendado): corrige que la IA prefiera lo más popular</string>
+    <string name="ia_rarity_more_unknown">Más desconocidas: menos éxitos, más joyas escondidas</string>
+    <string name="ia_rarity_off">Sin ajuste: la IA tal cual, para comparar</string>
+    <string name="ia_key_ready">Llave del modelo: lista</string>
+    <string name="ia_key_pending">Llave del modelo: pendiente (sin red o esperando al servidor). Mientras tanto, el algoritmo de siempre</string>
+    <string name="ia_key_rejected">Llave del modelo: rechazada (%1$s). La IA queda apagada; lo demás funciona igual</string>
     <string name="ia_installed_detail">Instalado v%1$d · %2$s en %3$s</string>
     <string name="ia_app_folder">la carpeta de la app</string>
     <string name="ia_low_memory">Tu teléfono tiene %1$s de memoria: te recomendamos la IA ligera. La completa funciona, pero Android podría cerrar la app más seguido.</string>

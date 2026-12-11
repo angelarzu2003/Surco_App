@@ -8,6 +8,7 @@ import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.ui.R
+import java.util.Locale
 
 /** "Porque escuchas Faros, Ruta", "Se parece a «Marea alta»"… */
 @Composable
@@ -69,4 +70,21 @@ fun mixTitle(mix: Mix, index: Int = 0): String = when (mix.kind) {
     MixKind.REPLAY -> stringResource(R.string.home_replay)
 
     MixKind.AI_DISCOVERIES -> stringResource(R.string.home_ai_discoveries)
+
+    MixKind.LANGUAGE -> stringResource(R.string.mix_language, languageName(mix.label, chip = false))
+
+    MixKind.SUGGESTIONS -> stringResource(R.string.mix_suggestions, mix.label)
+
+    MixKind.ARTIST_RADIO -> stringResource(R.string.radio_started, mix.label)
+}
+
+/**
+ * El nombre de un idioma ISO 639-3 ("jpn" → "japonés") en el idioma del teléfono; con [chip], con mayúscula inicial
+ * ("Japonés"), y si no, como va dentro de una frase ("Mezcla en japonés"). `Locale` acepta los códigos de 3 letras; si
+ * no conoce uno, devuelve el mismo código y se muestra tal cual.
+ */
+fun languageName(code: String, chip: Boolean = true, display: Locale = Locale.getDefault()): String {
+    @Suppress("DEPRECATION") // Locale.of es de Java 19; en Android, el constructor.
+    val name = Locale(code).getDisplayLanguage(display).takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) } ?: return code
+    return if (chip) name.replaceFirstChar { it.titlecase(display) } else name
 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
@@ -108,6 +109,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val canSuggest by viewModel.canSuggest.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val actions = LocalTrackActions.current
     val scope = rememberCoroutineScope()
@@ -220,6 +223,17 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                                     },
                                 )
                             }
+                            // Con la IA de recomendaciones (mejora 5.3): canciones que encajan con la lista.
+                            if (canSuggest && state.entries.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(PlaylistsR.string.playlist_suggest)) },
+                                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        viewModel.suggest()
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(PlaylistsR.string.playlist_remove_duplicates)) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
@@ -282,6 +296,10 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
             onShuffle = { actions.play(state.entries.map { it.track }, shuffle = true, from = playlist.name) },
             modifier = Modifier.padding(padding),
         )
+    }
+
+    suggestions?.let { current ->
+        PlaylistSuggestionsSheet(current, onAdd = viewModel::addSuggestions, onDismiss = viewModel::closeSuggestions)
     }
 
     val playlist = state.playlist

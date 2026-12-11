@@ -197,11 +197,20 @@ data class RecommenderConfig(
     /** Canciones en línea ya escuchadas que se analizan por ejecución (bajando ~45 s de cada una, sin datos móviles). */
     val onlineAnalysisPerRun: Int = 20,
     /** Pesos base de la fórmula de ranking (los ajusta el bandido multibrazo). */
-    val baseWeights: RankWeights = RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f, ia = 0.35f),
+    val baseWeights: RankWeights =
+        RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f, ia = 0.35f, mood = 0.30f),
 )
 
 /**
  * score = largo·sim_largo + sesión·sim_sesión + popularidad·pop + novedad·nov + ia·sim_ia − penalizaciones. [ia] es el
- * peso de la IA de recomendaciones (ADR 0035): solo cuenta cuando hay puntajes de la IA.
+ * peso de la IA de recomendaciones (ADR 0035): solo cuenta cuando hay puntajes de la IA. [mood] pesa cuánto encaja una
+ * canción con el ánimo pedido según AcousticBrainz (mejora B): solo en las mezclas por ánimo y con el modelo nuevo.
  */
-data class RankWeights(val longTerm: Float, val session: Float, val popularity: Float, val novelty: Float, val ia: Float = 0f)
+data class RankWeights(
+    val longTerm: Float,
+    val session: Float,
+    val popularity: Float,
+    val novelty: Float,
+    val ia: Float = 0f,
+    val mood: Float = 0f,
+)

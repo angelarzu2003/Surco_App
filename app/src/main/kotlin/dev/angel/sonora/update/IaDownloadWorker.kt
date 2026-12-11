@@ -19,6 +19,7 @@ import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.engine.recommender.ia.IaIntegrity
+import dev.angel.sonora.engine.recommender.ia.IaModelKeys
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
 import java.io.FileOutputStream
@@ -46,6 +47,7 @@ class IaDownloadWorker @AssistedInject constructor(
     private val diagnostics: Diagnostics,
     private val integrity: IaIntegrity,
     private val config: StreamingConfig,
+    private val keys: IaModelKeys,
 ) : CoroutineWorker(context, params) {
 
     private val requested = IaVariant.entries.firstOrNull { it.key == inputData.getString(KEY_VARIANT) }
@@ -117,6 +119,9 @@ class IaDownloadWorker @AssistedInject constructor(
         }
         if (problem != null) return retryOrFail(problem)
         models.onInstalled(variant, published.release.version)
+        // Si el modelo va cifrado (ADR 0039), su llave se pide ya, con la red que acaba de servir. Si no llega, la IA
+        // la pide en el primer uso; mientras tanto, lo de siempre.
+        keys.ensure(models.targetDir(variant))
         return Result.success()
     }
 

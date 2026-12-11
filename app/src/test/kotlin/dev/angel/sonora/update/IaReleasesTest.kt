@@ -69,4 +69,16 @@ class IaReleasesTest {
         val json = "[" + release("ia-ligero-v4", files = IaReleases.FILES) + "]"
         assertEquals(emptyMap<IaVariant, Any>(), IaReleases.parse(json))
     }
+
+    @Test
+    fun `only the models on the phone update by themselves, both if both are there, none without a model`() {
+        val published = mapOf(IaVariant.LIGHT to 1, IaVariant.FULL to 2)
+        assertEquals(listOf(IaVariant.FULL), IaReleases.updatesFor(mapOf(IaVariant.FULL to 1), published))
+        assertEquals(emptyList<IaVariant>(), IaReleases.updatesFor(mapOf(IaVariant.LIGHT to 1), published))
+        val both = mapOf(IaVariant.LIGHT to 1, IaVariant.FULL to 1)
+        assertEquals(listOf(IaVariant.LIGHT, IaVariant.FULL), IaReleases.updatesFor(both, published + (IaVariant.LIGHT to 2)))
+        assertEquals(emptyList<IaVariant>(), IaReleases.updatesFor(emptyMap(), published))
+        // Copiado a mano (versión 0): no se toca.
+        assertEquals(emptyList<IaVariant>(), IaReleases.updatesFor(mapOf(IaVariant.FULL to 0), published))
+    }
 }

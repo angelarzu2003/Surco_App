@@ -34,4 +34,5 @@
     <string name="online_album_downloading">Saved to Playlists; downloading the album</string>
     <string name="online_album_failed">Could not save the album</string>
     <string name="online_album_load_failed">Could not open it. Check your connection.</string>
+    <string name="artist_radio">Radio</string>
 </resources>

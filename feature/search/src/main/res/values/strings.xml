@@ -34,4 +34,5 @@
     <string name="online_album_downloading">Guardado en Listas; descargando el álbum</string>
     <string name="online_album_failed">No se pudo guardar el álbum</string>
     <string name="online_album_load_failed">No se pudo abrir. Revisa tu conexión.</string>
+    <string name="artist_radio">Radio</string>
 </resources>

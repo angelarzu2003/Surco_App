@@ -17,10 +17,12 @@ import dev.angel.sonora.core.domain.recommendation.IaDownload
 import dev.angel.sonora.core.domain.recommendation.IaInstalled
 import dev.angel.sonora.core.domain.recommendation.IaModels
 import dev.angel.sonora.core.domain.recommendation.IaModelsState
+import dev.angel.sonora.core.domain.recommendation.IaRarity
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.UserDataFolder
+import dev.angel.sonora.engine.recommender.ia.IaModelKeys
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
 import java.io.IOException
@@ -50,6 +52,7 @@ class IaModelManager @Inject constructor(
     private val client: OkHttpClient,
     private val userData: UserDataFolder,
     private val diagnostics: Diagnostics,
+    private val keys: IaModelKeys,
 ) : IaModels {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -57,7 +60,12 @@ class IaModelManager @Inject constructor(
     private val work by lazy { WorkManager.getInstance(context) }
 
     private val _state = MutableStateFlow(
-        IaModelsState(algorithm = savedAlgorithm(), installedInfo = scanInstalled(), wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, true)),
+        IaModelsState(
+            algorithm = savedAlgorithm(),
+            installedInfo = scanInstalled(),
+            wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, true),
+            rarity = IaRarity.entries.firstOrNull { it.name == prefs.getString(KEY_RARITY, null) } ?: IaRarity.NORMAL,
+        ),
     )
     override val state: StateFlow<IaModelsState> = _state.asStateFlow()
 
@@ -69,11 +77,20 @@ class IaModelManager @Inject constructor(
     @Volatile private var listedAiArtists: Set<String> = IaReleases.BUILT_IN_AI_ARTISTS
 
     init {
-        scope.launch { work.getWorkInfosForUniqueWorkFlow(WORK_NAME).collect { infos -> onWork(infos.firstOrNull()) } }
+        // Con una actualización de los dos modelos hay una cadena: cuenta la que corre (o la siguiente que espera).
+        scope.launch { work.getWorkInfosForUniqueWorkFlow(WORK_NAME).collect { infos -> onWork(current(infos)) } }
         scope.launch {
             listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + readAiList()
             refreshAiList()
         }
+        // La llave del modelo elegido (ADR 0039), para mostrarla en Ajustes.
+        scope.launch { keys.status.collect { key -> _state.update { it.copy(key = key) } } }
+        refreshKey()
+    }
+
+    /** Lo que se sabe de la llave del modelo elegido, sin preguntar al portero. */
+    private fun refreshKey() {
+        scope.launch { keys.refresh(activeDir()) }
     }
 
     override fun aiArtists(): Set<String> = listedAiArtists
@@ -131,24 +148,64 @@ class IaModelManager @Inject constructor(
     override fun choose(algorithm: RecommendationAlgorithm) {
         prefs.edit().putString(KEY_ALGORITHM, algorithm.name).apply()
         _state.update { it.copy(algorithm = algorithm) }
+        refreshKey()
         diagnostics.event(AREA, "algoritmo elegido: ${algorithm.name}")
         val variant = IaVariant.entries.firstOrNull { it.algorithm == algorithm } ?: return
         if (installedDir(variant) == null) download(variant)
     }
 
     override fun download(variant: IaVariant) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (state.value.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-            .setRequiresStorageNotLow(true)
-            .build()
-        val request = OneTimeWorkRequestBuilder<IaDownloadWorker>()
-            .setConstraints(constraints)
-            .setInputData(workDataOf(IaDownloadWorker.KEY_VARIANT to variant.key))
-            .addTag(TAG_PREFIX + variant.key)
-            .build()
-        work.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        work.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request(variant))
         _state.update { it.copy(download = IaDownload.Waiting(variant)) }
     }
+
+    private fun request(variant: IaVariant) = OneTimeWorkRequestBuilder<IaDownloadWorker>()
+        .setConstraints(
+            Constraints.Builder()
+                .setRequiredNetworkType(if (state.value.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .setRequiresStorageNotLow(true)
+                .build(),
+        )
+        .setInputData(workDataOf(IaDownloadWorker.KEY_VARIANT to variant.key))
+        .addTag(TAG_PREFIX + variant.key)
+        .build()
+
+    /** Al abrir la app: [checkForUpdates] en segundo plano. */
+    fun autoUpdate() {
+        scope.launch { checkForUpdates() }
+    }
+
+    /**
+     * La IA se actualiza sola (pedido del dueño, 10/12), junto con la revisión de versiones de la app (al abrirla y una
+     * vez al día): cada modelo que ya está en el teléfono y tiene versión nueva se baja en segundo plano (con Wi-Fi si así
+     * se eligió), uno tras otro si son los dos. El anterior sigue funcionando hasta que el nuevo está completo y
+     * comprobado. Sin ningún modelo no se baja nada: el primero se elige en Ajustes.
+     */
+    internal suspend fun checkForUpdates() {
+        val installed = scanInstalled().mapValues { it.value.version }
+        if (installed.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(KEY_AUTO_CHECKED, 0) < AUTO_EVERY_MS) return
+        val found = fetch()
+        if (found.isEmpty()) return
+        prefs.edit().putLong(KEY_AUTO_CHECKED, now).apply()
+        val pending = IaReleases.updatesFor(installed, found.mapValues { it.value.release.version })
+        // Si ya se baja algo (lo pidió el usuario), no se interrumpe: se revisa otra vez la próxima.
+        val busy = state.value.download is IaDownload.Running || state.value.download is IaDownload.Waiting
+        if (pending.isEmpty() || busy) return
+        val requests = pending.map(::request)
+        requests.drop(1).fold(work.beginUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, requests.first())) { chain, next ->
+            chain.then(next)
+        }
+            .enqueue()
+        _state.update { it.copy(download = IaDownload.Waiting(pending.first())) }
+        diagnostics.event(AREA, "actualización automática: ${pending.joinToString { "${it.key} v${found.getValue(it).release.version}" }}")
+    }
+
+    /** La descarga que cuenta de la cadena: la que corre, si no la que espera, si no la última. */
+    private fun current(infos: List<WorkInfo>): WorkInfo? = infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
+        ?: infos.firstOrNull { !it.state.isFinished }
+        ?: infos.lastOrNull()
 
     override fun cancelDownload() {
         val variant = (state.value.download as? IaDownload.Running)?.variant ?: (state.value.download as? IaDownload.Waiting)?.variant
@@ -161,6 +218,12 @@ class IaModelManager @Inject constructor(
                 partialDir(variant).deleteRecursively()
             }
         }
+    }
+
+    override fun setRarity(rarity: IaRarity) {
+        prefs.edit().putString(KEY_RARITY, rarity.name).apply()
+        _state.update { it.copy(rarity = rarity) }
+        diagnostics.event(AREA, "rareza: ${rarity.name}")
     }
 
     override fun setWifiOnly(wifiOnly: Boolean) {
@@ -200,6 +263,7 @@ class IaModelManager @Inject constructor(
     internal fun onInstalled(variant: IaVariant, version: Int) {
         diagnostics.event(AREA, "modelo ${variant.key} v$version instalado")
         _state.update { it.copy(installedInfo = scanInstalled()) }
+        refreshKey()
     }
 
     /** Se eligió "Descargar con modelo ligero" al actualizar: al abrir la versión nueva se elige la IA ligera. */
@@ -280,11 +344,16 @@ class IaModelManager @Inject constructor(
         private const val PREFS = "ia_modelos"
         private const val KEY_ALGORITHM = "algoritmo"
         private const val KEY_WIFI_ONLY = "solo_wifi"
+        private const val KEY_RARITY = "rareza"
         private const val KEY_LIGHT_AFTER_UPDATE = "ligero_al_actualizar"
         private const val KEY_OFFERED = "ofrecida"
         private const val RELEASES_PER_PAGE = 50
         private const val STOP_WAIT_MS = 3_000L
         private const val KEY_LIST_CHECKED = "lista_ia_revisada"
+        private const val KEY_AUTO_CHECKED = "actualizacion_revisada"
+
+        /** Como mucho una revisión automática de modelos cada 6 horas (al abrir la app varias veces no se repite). */
+        private const val AUTO_EVERY_MS = 6 * 60 * 60 * 1000L
         private const val AI_LIST_FILE = "artistas-ia.txt"
         private const val LIST_EVERY_MS = 24 * 60 * 60 * 1000L
     }

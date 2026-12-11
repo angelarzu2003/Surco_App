@@ -11,6 +11,7 @@ import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TasteSeed
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSort
@@ -32,6 +33,10 @@ import dev.angel.sonora.core.testing.FakeTrackFeaturesStore
 import dev.angel.sonora.core.testing.FakeVectorEngine
 import dev.angel.sonora.core.testing.testFeatures
 import dev.angel.sonora.core.testing.testTrack
+import dev.angel.sonora.engine.recommender.ia.IaPlay
+import dev.angel.sonora.engine.recommender.ia.IaScorer
+import dev.angel.sonora.engine.recommender.ia.IaScores
+import dev.angel.sonora.engine.recommender.ia.IaSong
 import java.time.ZoneOffset
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
@@ -119,34 +124,120 @@ class DefaultRecommenderTest {
         signals.feedback[TrackId(11)] = Feedback.DISLIKE to now - day
     }
 
-    private fun TestScope.recommender(online: Boolean = false, scope: CoroutineScope = backgroundScope) = DefaultRecommender(
-        loader = TasteModelLoader(
-            library,
-            features,
-            signals,
-            taste,
-            vectors,
-            FakeAudioAnalyzer(),
-            RecommenderConfig(minClusters = 2, maxClusters = 2),
-            FakeNetworkStatus(online),
-            RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
-            genres,
-            backgroundScope,
-        ),
-        catalog = catalog,
-        similarArtists = similar,
-        relatedTracks = setOf(related),
-        network = FakeNetworkStatus(online),
-        signals = signals,
-        taste = taste,
-        featureStore = features,
-        analyzer = FakeAudioAnalyzer(),
-        settings = settings,
-        config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6),
-        environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
-        scope = scope,
-        blockedArtists = blocked,
-    )
+    private fun TestScope.recommender(online: Boolean = false, scope: CoroutineScope = backgroundScope, ia: IaScorer = IaScorer.NONE) =
+        DefaultRecommender(
+            loader = TasteModelLoader(
+                library,
+                features,
+                signals,
+                taste,
+                vectors,
+                FakeAudioAnalyzer(),
+                RecommenderConfig(minClusters = 2, maxClusters = 2),
+                FakeNetworkStatus(online),
+                RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+                genres,
+                backgroundScope,
+            ),
+            catalog = catalog,
+            similarArtists = similar,
+            relatedTracks = setOf(related),
+            network = FakeNetworkStatus(online),
+            signals = signals,
+            taste = taste,
+            featureStore = features,
+            analyzer = FakeAudioAnalyzer(),
+            settings = settings,
+            config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6),
+            environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            scope = scope,
+            blockedArtists = blocked,
+            ia = ia,
+        )
+
+    /** La IA con respuestas fijas para las funciones nuevas (mejoras 5.2–5.4); no ordena ni filtra nada más. */
+    private class MapScorer(
+        private val near: List<IaSong>? = null,
+        private val top: List<IaSong> = emptyList(),
+        private val languages: List<String>? = null,
+        private val station: List<IaSong> = emptyList(),
+    ) : IaScorer {
+        override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long, explainFrom: List<Track>): IaScores? =
+            null
+
+        override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> = emptySet()
+
+        override suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = emptyList()
+
+        override suspend fun near(seeds: List<Track>, limit: Int, rows: List<Int>, minSeeds: Int): List<IaSong>? = near
+
+        override suspend fun artistTop(artist: String, limit: Int): List<IaSong> = top
+
+        override suspend fun languages(history: List<IaPlay>, nowMs: Long): List<String>? = languages
+
+        override suspend fun station(code: String, history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = station
+    }
+
+    private fun song(row: Int, artist: String, title: String, video: String? = "v$row") = IaSong(row, artist, title, video, aiMade = false)
+
+    @Test
+    fun `a song radio adds its map neighbours, without other versions of the seed, songs you have or without a video`() = runTest {
+        listenToRock()
+        val seed = rock[0]
+        val near = listOf(
+            song(1, "Otra Banda", "Canción A"),
+            song(2, seed.artist, "${seed.title} (Remastered 2011)"),
+            song(3, "Lluvia", "Lofi 11"),
+            song(4, "Nadie", "Sin video", video = null),
+        )
+        // Internet no responde para la semilla: la radio sale igual con lo del mapa.
+        val radio = recommender(online = true, ia = MapScorer(near = near)).radio(seed)
+        val titles = radio.tracks.map { it.title }
+        assertTrue("Canción A" in titles)
+        assertFalse(titles.any { it.startsWith("${seed.title} (") || it == "Lofi 11" || it == "Sin video" })
+        val neighbour = radio.items.first { it.track.title == "Canción A" }
+        assertEquals(RecommendationReason.SimilarTo(seed.title, seed.artist), neighbour.reason)
+    }
+
+    @Test
+    fun `an artist radio is mostly similar artists, at most one of every three songs is theirs`() = runTest {
+        listenToRock()
+        val top = (1..4).map { song(it, "Kenia Os", "Kenia $it") }
+        val near = (10..17).map { song(it, "Parecida $it", "Tema $it") } + song(20, "Kenia Os", "Kenia 20")
+        val mix = recommender(online = true, ia = MapScorer(near = near, top = top)).artistRadio("Kenia Os")
+        assertEquals(MixKind.ARTIST_RADIO, mix.kind)
+        val own = mix.tracks.map { it.artist == "Kenia Os" }
+        assertTrue(mix.tracks.size >= 4)
+        assertTrue(own.windowed(3).all { window -> window.count { it } <= 1 })
+        assertTrue(mix.items.filter { it.track.artist != "Kenia Os" }.all { it.reason is RecommendationReason.RelatedArtist })
+    }
+
+    @Test
+    fun `suggestions for a playlist never repeat its songs, and need the AI to know enough of them`() = runTest {
+        listenToRock()
+        val inList = testTrack(50, title = "Tema X", artist = "Banda").copy(
+            source = TrackSource.YOUTUBE,
+            uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "yx"),
+        )
+        assertEquals(null, recommender(online = true, ia = MapScorer(near = null)).playlistSuggestions("Mi lista", listOf(inList)))
+        val near = listOf(song(1, "Banda", "Tema X (Remastered 2011)"), song(2, "Banda", "Tema X", video = "yx"), song(3, "Otra", "Tema Y"))
+        val mix = recommender(online = true, ia = MapScorer(near = near)).playlistSuggestions("Mi lista", listOf(inList))
+        assertEquals(MixKind.SUGGESTIONS, mix?.kind)
+        assertEquals(listOf("Tema Y"), mix?.tracks?.map { it.title })
+    }
+
+    @Test
+    fun `language stations only exist with the AI and bring its songs`() = runTest {
+        listenToRock()
+        assertEquals(null, recommender(online = true).languageStations())
+        val ia = MapScorer(languages = listOf("jpn"), station = listOf(song(1, "Aimer", "Kataomoi"), song(2, "YOASOBI", "Idol")))
+        val recommender = recommender(online = true, ia = ia)
+        assertEquals(listOf("jpn"), recommender.languageStations())
+        val mix = recommender.languageMix("jpn")
+        assertEquals(MixKind.LANGUAGE, mix.kind)
+        assertEquals("jpn", mix.label)
+        assertEquals(setOf("Kataomoi", "Idol"), mix.tracks.map { it.title }.toSet())
+    }
 
     /** Artistas bloqueados en memoria (en la app van en la base). */
     private val blocked = object : BlockedArtists {

@@ -36,6 +36,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -92,6 +95,12 @@ fun HomeRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val allLanguages by viewModel.allLanguages.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking) {
+        val chosen by viewModel.chosenLanguages.collectAsStateWithLifecycle()
+        LanguagePicker(allLanguages, chosen, onToggle = viewModel::toggleLanguage, onDismiss = { picking = false })
+    }
     HomeScreen(
         state = state,
         refreshing = refreshing,
@@ -101,6 +110,11 @@ fun HomeRoute(
         onOpenPlaylist = onOpenPlaylist,
         onRescan = viewModel::rescan,
         onSelectMood = viewModel::selectMood,
+        onSelectLanguage = viewModel::selectLanguage,
+        onAddLanguage = {
+            viewModel.loadAllLanguages()
+            picking = true
+        },
         onOpenOnboarding = onOpenOnboarding,
         onOpenRecap = onOpenRecap,
         onOpenVideos = onOpenVideos,
@@ -117,6 +131,8 @@ fun HomeScreen(
     onOpenPlaylist: (PlaylistId) -> Unit,
     onRescan: () -> Unit,
     onSelectMood: (Mood) -> Unit = {},
+    onSelectLanguage: (String) -> Unit = {},
+    onAddLanguage: () -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
     onOpenVideos: () -> Unit = {},
@@ -184,7 +200,7 @@ fun HomeScreen(
                     HomeContent(
                         state,
                         onOpenPlaylist,
-                        onSelectMood,
+                        HomeChipActions(onSelectMood, onSelectLanguage, onAddLanguage),
                         onOpenOnboarding,
                         onOpenRecap,
                         onOpenQuickAccess,
@@ -200,7 +216,7 @@ fun HomeScreen(
 private fun HomeContent(
     state: HomeUiState,
     onOpenPlaylist: (PlaylistId) -> Unit,
-    onSelectMood: (Mood) -> Unit,
+    chips: HomeChipActions,
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenQuickAccess: (QuickAccessTarget) -> Unit,
@@ -218,8 +234,13 @@ private fun HomeContent(
         modifier.fillMaxSize().fadeUnderTopBar(topPadding),
         contentPadding = PaddingValues(top = topPadding, bottom = LocalFloatingBarsPadding.current + 24.dp),
     ) {
-        item(key = "moods") { MoodChips(state.mood?.mood, onSelectMood) }
-        state.mood?.let { mood -> item(key = "mood_mix") { MoodSection(mood) } }
+        item(key = "moods") {
+            HomeChips(state.mood?.mood, state.language?.code, state.languages, chips.onMood, chips.onLanguage, chips.onAddLanguage)
+        }
+        state.mood?.let { mood -> item(key = "mood_mix") { StationSection(mood.mix, stringResource(HomeR.string.mood_empty)) } }
+        state.language?.let { language ->
+            item(key = "language_mix") { StationSection(language.mix, stringResource(HomeR.string.home_language_empty)) }
+        }
         if (recs.needsOnboarding) {
             item(key = "onboarding") { OnboardingCard(onOpenOnboarding) }
         }
@@ -380,3 +401,6 @@ private val QUICK_PICK_MAX_WIDTH = 420.dp
 private const val MAX_QUICK_PICKS = 20
 
 private const val DIMMED_ALPHA = 0.38f
+
+/** Lo que hacen los chips de arriba de Inicio: estado de ánimo, idioma y "+ Idioma". */
+internal class HomeChipActions(val onMood: (Mood) -> Unit, val onLanguage: (String) -> Unit, val onAddLanguage: () -> Unit)

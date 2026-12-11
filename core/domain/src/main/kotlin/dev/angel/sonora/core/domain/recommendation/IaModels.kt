@@ -45,6 +45,31 @@ sealed interface IaDownload {
  */
 data class IaInstalled(val version: Int, val bytes: Long, val folder: String?)
 
+/**
+ * La llave del modelo elegido (ADR 0039). Las torres de los modelos nuevos van cifradas y la llave la entrega el
+ * portero solo a la app original en un teléfono sin modificar; sin ella se usa el algoritmo de siempre.
+ */
+sealed interface IaKeyStatus {
+    /** El modelo no va cifrado (o no hay modelo): no hace falta llave. */
+    data object NotNeeded : IaKeyStatus
+
+    data object Ready : IaKeyStatus
+
+    /** Todavía no llega: sin red, el portero no respondió o se está pidiendo. */
+    data object Pending : IaKeyStatus
+
+    /** El portero no la dio; [reason] es lo que respondió ("teléfono modificado (bootloader o arranque)"). */
+    data class Rejected(val reason: String) : IaKeyStatus
+}
+
+/**
+ * Cuánto se corrige la inclinación del modelo hacia lo popular (mejora A, 10/12): al puntaje IA se le resta
+ * `alfa · log10(escuchas)`. Medido en la PC con 6 654 usuarios: con "Normal" acierta más en todo y duplica los aciertos
+ * en canciones poco conocidas; "Más desconocidas" acierta algo menos, pero el top 10 típico baja de ~71 mil a ~5 mil
+ * escuchas. "Sin ajuste" es el modelo tal cual, solo para comparar.
+ */
+enum class IaRarity { NORMAL, MORE_UNKNOWN, OFF }
+
 data class IaModelsState(
     val algorithm: RecommendationAlgorithm = RecommendationAlgorithm.CURRENT,
     /** Los modelos que están en el teléfono. */
@@ -54,6 +79,9 @@ data class IaModelsState(
     val download: IaDownload = IaDownload.Idle,
     /** Bajar solo con Wi-Fi (de fábrica sí: pesan cientos de MB). */
     val wifiOnly: Boolean = true,
+    /** La llave del modelo elegido, si va cifrado. */
+    val key: IaKeyStatus = IaKeyStatus.NotNeeded,
+    val rarity: IaRarity = IaRarity.NORMAL,
 ) {
     /** Versión instalada de cada modelo (si está). */
     val installed: Map<IaVariant, Int> get() = installedInfo.mapValues { it.value.version }
@@ -85,6 +113,9 @@ interface IaModels {
 
     /** Borra un modelo del teléfono; si era el elegido, vuelve el algoritmo de siempre. */
     fun remove(variant: IaVariant)
+
+    /** "Normal", "Más desconocidas" o "Sin ajuste" (Ajustes → Algoritmo de recomendación). */
+    fun setRarity(rarity: IaRarity) = Unit
 
     /** La carpeta del modelo a usar ahora; null = el algoritmo de siempre. */
     fun activeDir(): File?

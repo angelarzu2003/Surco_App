@@ -18,6 +18,7 @@ import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
+import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -46,6 +47,10 @@ data class HomeUiState(
     val scanning: Boolean = false,
     val recommendations: HomeRecommendations = HomeRecommendations(),
     val mood: MoodState? = null,
+    /** La estación por idioma elegida y su lista (mejora 5.4 de la IA). */
+    val language: LanguageState? = null,
+    /** Chips de idioma: los de tu historial y los que agregaste; null = no hay estaciones (sin IA o modelo viejo). */
+    val languages: List<String>? = null,
 ) {
     /** Sin canciones en el teléfono pero con recomendaciones en línea, Inicio igual tiene qué mostrar. */
     val isEmpty: Boolean
@@ -54,6 +59,12 @@ data class HomeUiState(
 
 /** Estado de ánimo elegido arriba de Inicio y su lista (null mientras se arma). */
 data class MoodState(val mood: Mood, val mix: Mix?)
+
+/** Estación por idioma elegida arriba de Inicio ([code] ISO 639-3) y su lista (null mientras se arma). */
+data class LanguageState(val code: String, val mix: Mix?)
+
+/** Lo que se eligió en los chips de arriba de Inicio: un estado de ánimo o un idioma (uno a la vez). */
+private data class Stations(val mood: MoodState?, val language: LanguageState?, val languages: List<String>?)
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -64,11 +75,33 @@ class HomeViewModel @Inject constructor(
     config: LibraryConfig,
     private val preloader: AudioPreloader,
     private val quickAccess: QuickAccessRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val size = config.homeSectionSize
     private val mood = MutableStateFlow<MoodState?>(null)
     private var moodJob: Job? = null
+    private val language = MutableStateFlow<LanguageState?>(null)
+
+    /** Idiomas de tu historial (se piden una vez al abrir Inicio); null = no hay estaciones. */
+    private val historyLanguages = MutableStateFlow<List<String>?>(null)
+    private val _allLanguages = MutableStateFlow<List<String>?>(null)
+
+    /** Los idiomas que agregaste a mano (los marcados en "+ Idioma"). */
+    val chosenLanguages: StateFlow<Set<String>> = settings.settings.map { it.recommendations.languages.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
+    /** Todos los idiomas del modelo, para "+ Idioma" (null mientras se leen). */
+    val allLanguages: StateFlow<List<String>?> = _allLanguages.asStateFlow()
+
+    private val stations = combine(
+        mood,
+        language,
+        combine(historyLanguages, settings.settings.map { it.recommendations.languages }) { yours, chosen ->
+            yours?.let { (it + chosen).distinct() }
+        },
+        ::Stations,
+    )
 
     /** Canciones cuya URL ya se pidió por adelantado: cada una una sola vez mientras Inicio está abierto. */
     private val prefetched = HashSet<String>()
@@ -105,14 +138,20 @@ class HomeViewModel @Inject constructor(
     /** Mientras se recalculan las recomendaciones al deslizar hacia abajo en Inicio. */
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    val uiState: StateFlow<HomeUiState> = combine(sections, scanner.state, recommendations, mood, refreshes) {
+    val uiState: StateFlow<HomeUiState> = combine(sections, scanner.state, recommendations, stations, refreshes) {
             state,
             scan,
             recs,
-            mood,
+            chosen,
             round,
         ->
-        round to state.copy(scanning = scan is ScanState.Scanning, recommendations = recs, mood = mood)
+        round to state.copy(
+            scanning = scan is ScanState.Scanning,
+            recommendations = recs,
+            mood = chosen.mood,
+            language = chosen.language,
+            languages = chosen.languages,
+        )
     }.scan(null as Pair<Int, HomeUiState>?) { previousPair, currentPair ->
         val (round, current) = currentPair
         // Al deslizar para actualizar (otra vuelta) sí se acepta el orden nuevo.
@@ -164,9 +203,58 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    init {
+        viewModelScope.launch { historyLanguages.value = quietly { recommender.languageStations() } }
+    }
+
+    /** Tocar el mismo idioma otra vez lo quita; elegir uno quita el estado de ánimo. */
+    fun selectLanguage(code: String) {
+        moodJob?.cancel()
+        mood.value = null
+        if (language.value?.code == code) {
+            language.value = null
+            return
+        }
+        language.value = LanguageState(code, null)
+        moodJob = viewModelScope.launch {
+            val mix = quietly { recommender.languageMix(code) }
+            language.value = LanguageState(code, mix ?: Mix("language-$code", MixKind.LANGUAGE, code, emptyList()))
+        }
+    }
+
+    /** "+ Idioma": la lista de todos (una vez). */
+    fun loadAllLanguages() {
+        if (_allLanguages.value != null) return
+        viewModelScope.launch { _allLanguages.value = quietly { recommender.allLanguages() }.orEmpty() }
+    }
+
+    /** Agrega un idioma a los chips (se guarda) y pone su estación; si ya estaba agregado, lo quita. */
+    fun toggleLanguage(code: String) {
+        viewModelScope.launch {
+            var added = false
+            settings.updateRecommendations { current ->
+                added = code !in current.languages
+                current.copy(languages = if (added) current.languages + code else current.languages - code)
+            }
+            if (added && language.value?.code != code) selectLanguage(code)
+            if (!added && language.value?.code == code) language.value = null
+        }
+    }
+
+    private suspend fun <T> quietly(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") _: Exception,
+    ) {
+        null
+    }
+
     /** Tocar el mismo estado de ánimo otra vez lo quita. */
     fun selectMood(selected: Mood) {
         moodJob?.cancel()
+        language.value = null
         if (mood.value?.mood == selected) {
             mood.value = null
             return
@@ -197,7 +285,8 @@ class HomeViewModel @Inject constructor(
         val quick = recs.forYou?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_QUICK_PICKS) +
             // La próxima actualización (al deslizar) también suena al instante.
             recs.upcoming.firstOrNull()?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_PER_SECTION)
-        val mixes = listOfNotNull(state.mood?.mix, recs.similarTo, recs.discoveries, recs.aiDiscoveries) + recs.clusterMixes
+        val mixes =
+            listOfNotNull(state.mood?.mix, state.language?.mix, recs.similarTo, recs.discoveries, recs.aiDiscoveries) + recs.clusterMixes
         val pending = (quick + mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) })
             .mapNotNull { RemoteTrack.parseUri(it.uri) }
             .distinct()

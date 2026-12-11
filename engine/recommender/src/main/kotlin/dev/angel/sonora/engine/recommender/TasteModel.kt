@@ -70,6 +70,9 @@ internal class TasteModel(
 
     fun position(id: TrackId): Int? = positions[id]
 
+    /** Lo que se salta o se termina en la sesión en curso (mejora C): baja o sube a un artista en las tandas siguientes. */
+    val sessionReaction: SessionReaction by lazy { SessionReaction.of(history, tracks, nowMs) }
+
     private val maxArtist = artistWeights.values.maxOrNull()?.takeIf { it > 0f } ?: 1f
     private val maxGenre = genreWeights.values.maxOrNull()?.takeIf { it > 0f } ?: 1f
 

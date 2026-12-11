@@ -7,11 +7,12 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.91-exp` (versionCode 291). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `2.0.92-exp` (versionCode 292). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- **Última estable publicada: 2.0.89** (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
+- **Estable 2.0.92 compilada y lista para publicar (10/12)** con `bash app/release/publicar-2.0.92.sh` (sube antes la
+  IA completa v2). **Última estable publicada: 2.0.89** (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
   experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
@@ -1332,6 +1333,90 @@ Hecho el 1/12 como 2.0.53 sin commit; el 10/12 se pasó encima de la 2.0.90 (ram
   `ServiceExportParserTest`.
 - **Falta probar en el Vivo:** importar el Takeout real con la casilla del historial, ver que "Tus datos" sume las
   escuchas y que reimportar no las repita; la fecha de un video viejo en los relacionados.
+
+### Sin versión todavía (experimental, 10/12): modelos de IA cifrados (ADR 0039)
+
+Del `prompt-agente-app-ia-cifrado.md` del dueño. Sin versión nueva ni commit, como pide el prompt.
+- Las torres (`usuario.tflite`, `cancion.tflite`) pueden venir cifradas (AES-256-GCM, sección `cifrado` del
+  manifiesto). La llave la da el portero de Cloudflare solo a la app original en un teléfono sin root ni bootloader
+  abierto, con la constancia de llave de Android (RSA 2048 en el Keystore, alias `surco_ia_portero`).
+- Código: `IaCrypto`, `IaDeviceKey`, `IaKeyBroker`, `IaModelKeys` e `IaPortero` (engine/recommender); `OkHttpIaPortero`
+  (app); `IaManifest.Encryption`; `LiteRtTowers.open` descifra en memoria; `LiteRtIaScorer` pide la llave si falta;
+  `IaDownloadWorker` la pide al terminar de bajar; Ajustes → Algoritmo muestra "Llave del modelo: …".
+- Un modelo sin `cifrado` se usa como siempre (los publicados siguen funcionando). Sin llave o ante cualquier error,
+  el algoritmo de siempre y el motivo al registro.
+- Pruebas JVM: `IaCryptoTest.kt` (13, con los vectores del portero en `src/test/resources/ia`). En el teléfono:
+  `IaDeviceKeyTest` (`:engine:recommender:connectedDebugAndroidTest`), sin correr todavía.
+- No se hicieron las mejoras de `prompt-agente-app-ia-mejoras.md` (rareza, AcousticBrainz, sesión, "Por qué te la
+  recomiendo", radio y completar lista): el prompt del cifrado permite hacerlo aparte.
+- **Falta en el Vivo:** `IaDeviceKeyTest`; después, con `Activar cifrado de modelos.cmd` en la PC, un modelo cifrado
+  real: que llegue la llave, que la IA recomiende, que pase `prueba.json` y el tiempo de descifrado en el registro.
+
+### Sin versión todavía (experimental, 10/12): mejoras de la IA, primera tanda, y "Tu resumen"
+
+Del `prompt-agente-app-ia-mejoras.md`. Sin versión ni commit.
+- **A. Rareza:** al puntaje IA se le resta `alfa · log10(escuchas)` (`IaEngine`, también en "Descubre con IA"); la
+  mediana de las candidatas fuera del mapa se calcula después. Alfas del manifiesto (`rareza`) o 0.02/0.04; tope 0.07.
+  Ajustes → Algoritmo de recomendación → "Canciones menos conocidas": Normal, Más desconocidas o Sin ajuste
+  (`IaModels.setRarity`, guardado en las preferencias de la IA).
+- **B. Audio de AcousticBrainz** (tabla `audio`, opcional): la radio ordena por tempo y tonalidad también lo que el
+  teléfono no analizó (`IaAudioFit.features`, confianza de tonalidad 0.5, solo en memoria; el análisis propio gana). Las
+  mezclas por ánimo suman `RankWeights.mood · (encaje − 0.5)` con los ánimos de catálogo; lo del teléfono sin análisis
+  entra si encaja ≥ 0.6. "Descubre con IA por ánimo" (opcional) no se hizo.
+- **C. Sesión** (`SessionReaction`): 2 saltos tempranos (< 30 s) del mismo artista principal en la última hora sin
+  terminar ninguna suya → −1 en el puntaje (no bloquea); 2 terminadas seguidas → +0.1. Una hora sin reproducir =
+  sesión nueva. También en la radio y en "Descubre con IA". No se guarda nada.
+- **5.1 "Por qué te la recomiendo":** la canción de tu historial más parecida (coseno de la torre de la canción ≥ 0.5,
+  sin rechazadas ni hechas con IA) como `SimilarTo`, solo si el motivo era genérico (Popular, Discovery, Session,
+  TimeOfDay). Más de 5 ms por tanda → esa tanda sin motivos.
+- **"Tu resumen":** los tres números (Reproducciones, Canciones, Artistas) reparten el ancho y se achican en vez de
+  partirse ("Artistas" salía hacia abajo); los minutos van en una línea que se achica si no cabe y, desde una hora,
+  también en horas. Los minutos son de música de verdad: nunca más que lo que dura la canción (30 min si no se sabe) y
+  sin las escuchas importadas de YouTube Music (`RecapCalculator.listenedMs`). La etiqueta dice "minutos de música".
+- Pruebas: `IaImprovementsTest.kt` (10) y una de minutos en `RecapCalculatorTest`.
+- APK: `app/release/Surco-Exp-2.0.91-ia-tanda1.apk` (lleva también el cifrado de modelos).
+- **Falta en el Vivo:** con el modelo nuevo (mapa de 4 M, tablas `audio` e `idioma`), medir "Descubre con IA" y la
+  RAM; ver la tarjeta del resumen con números grandes.
+
+### Sin versión todavía (experimental, 10/12): mejoras de la IA, segunda tanda
+
+Del mismo prompt (5.2–5.4). Sin versión ni commit. Detalle y decisiones en el ADR 0040.
+- **Radio de una canción:** suma las ~100 vecinas de la semilla en el mapa (solo las que tienen video de YouTube),
+  sin otras versiones de la semilla, rechazadas, lo del teléfono ni lo hecho con IA. Pesan como mucho 0.6, así que la
+  radio de YouTube Music sigue arriba. Sale aunque internet no responda para la semilla.
+- **Radio de artista:** botón "Radio" junto a "Reproducir" en la página del artista. Semillas: sus 5 más escuchadas
+  del mapa (por fila, escalón 10). Candidatas: sus vecinas, lo de internet del artista y sus parecidos. Como mucho 1
+  de cada 3 canciones es suya (`IaStations.artistShare`). Sin IA, con lo de internet.
+- **"Sugerir canciones":** en el menú ⋮ de la playlist, solo con una IA elegida. La lista hace de historial (escalón
+  10), y las candidatas son sus vecinas en el mapa, sin lo que ya tiene ni otras versiones. Muestra 20 en una hoja,
+  con motivo, "+" y "Agregar todas". Con menos de 3 canciones en el mapa, dice que no hay suficientes datos.
+- **Estaciones por idioma:** chips en Inicio detrás de los ánimos: los idiomas con ≥ 10 % de tu historial del mapa
+  (90 días, hasta 4) y los que agregues con "+ Idioma" (se guardan en los ajustes). Cada estación es la torre del
+  usuario más el mapa filtrado por `BitSet`, sin instrumentales ni lo ya escuchado, como mucho 2 por artista. Sin
+  tabla `idioma` o sin IA, no hay chips.
+- Pruebas: `IaStationsTest` (6), 4 en `DefaultRecommenderTest` y 1 en `PlaylistDetailViewModelTest`. Revisión
+  completa: 903 pruebas sin fallas, ktlint, detekt, Lint y los dos APK.
+- APK: `app/release/Surco-Exp-2.0.91-ia-tanda2.apk` (lleva todo: cifrado, tandas 1 y 2 y "Tu resumen").
+- **Falta en el Vivo:** el tiempo de la radio (ahora recorre el mapa en cada radio, en paralelo con internet) y de una
+  estación de inglés (la primera lectura de 3.1 M filas tarda 1.4 s en la PC).
+
+### 2.0.92 (estable y experimental, 10/12): todo lo anterior y la IA que se actualiza sola
+
+- Junta el cifrado de modelos (ADR 0039, todavía sin modelos cifrados publicados), las dos tandas de mejoras de la IA
+  (ADR 0040) y "Tu resumen".
+- **La IA se actualiza sola** (pedido del dueño): al abrir la app y en la revisión diaria de versiones
+  (`UpdateCheckWorker`), `IaModelManager.checkForUpdates` baja la versión nueva de cada modelo que ya está en el
+  teléfono (`IaReleases.updatesFor`): solo la ligera, solo la completa o las dos (una tras otra, en cadena de
+  WorkManager). Con Wi-Fi si así está elegido. Sin ningún modelo no baja nada; uno copiado a mano (versión 0) no se
+  toca. Como mucho una revisión cada 6 h. El modelo anterior sigue hasta que el nuevo está comprobado, y la IA abierta
+  se suelta al instalarse otro (`LiteRtIaScorer` mira `installedInfo`).
+- **Modelo nuevo:** `celular.rar` traía la ligera y la completa del 29/11, idénticas a `ia-ligero-v1` e
+  `ia-completo-v1` (manifiestos iguales). El nuevo es `F:\IA\celular\2026-12-10-paso640k-nuevas` (solo completa,
+  4,000,678 canciones, tablas `audio` e `idioma`, `rareza` en el manifiesto) → se publica como `ia-completo-v2`. La
+  ligera queda en v1.
+- APK: `app/release/Surco-2.0.92.apk` (comprobado con `comprobar_apk.py`) y `Surco-Exp-2.0.92.apk`. Notas en
+  `app/release/notas-2.0.92.md` y `notas-ia-completo-v2.md`. Revisión: 904 pruebas sin fallas, ktlint, detekt y Lint.
+- **Publicar** (lo corre el dueño, usa su token): `bash app/release/publicar-2.0.92.sh`.
 
 ## Pendiente
 

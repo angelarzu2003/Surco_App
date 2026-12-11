@@ -11,10 +11,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
 import dev.angel.sonora.core.domain.recommendation.IaModels
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import java.io.File
 import java.io.IOException
+import java.security.GeneralSecurityException
+import javax.crypto.AEADBadTagException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +25,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,8 +38,11 @@ import kotlinx.coroutines.withContext
  * null y todo sigue con el algoritmo de siempre.
  */
 internal interface IaScorer {
-    /** Puntajes de las candidatas según el historial; null = sin IA para esta petición. */
-    suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long): IaScores?
+    /**
+     * Puntajes de las candidatas según el historial; null = sin IA para esta petición. [explainFrom]: canciones de tu
+     * historial que se pueden mostrar como "Por qué te la recomiendo" (sin las rechazadas ni las hechas con IA).
+     */
+    suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long, explainFrom: List<Track> = emptyList()): IaScores?
 
     /** Las que son música hecha con IA (filtro duro: vale aunque no se use la IA para ordenar). */
     suspend fun aiMade(candidates: Collection<Track>): Set<TrackId>
@@ -41,9 +50,33 @@ internal interface IaScorer {
     /** "Descubre con IA": hasta [limit] canciones del mapa para ti, de artistas que no escuchas; vacío sin IA. */
     suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong>
 
+    /**
+     * Hasta [limit] canciones del mapa cerca del promedio de las direcciones de [seeds] (y de las filas [rows], ya
+     * conocidas), sin ellas ni las hechas con IA (radio, mejora 5.2; playlist, 5.3). null = sin IA o menos de
+     * [minSeeds] semillas en el mapa.
+     */
+    suspend fun near(seeds: List<Track>, limit: Int, rows: List<Int> = emptyList(), minSeeds: Int = 1): List<IaSong>? = null
+
+    /** Las [limit] más escuchadas de [artist] en el mapa (por su artista principal), sin las hechas con IA (5.2). */
+    suspend fun artistTop(artist: String, limit: Int): List<IaSong> = emptyList()
+
+    /** Los idiomas de tu historial para las estaciones (5.4); null = sin IA o un modelo sin la tabla `idioma`. */
+    suspend fun languages(history: List<IaPlay>, nowMs: Long): List<String>? = null
+
+    /** Todos los idiomas del modelo (para elegir otro); vacío sin IA. */
+    suspend fun allLanguages(): List<String> = emptyList()
+
+    /** Estación de un idioma: hasta [limit] canciones del mapa para ti, solo de ese idioma; vacío sin IA. */
+    suspend fun station(code: String, history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = emptyList()
+
     companion object {
         val NONE: IaScorer = object : IaScorer {
-            override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long): IaScores? = null
+            override suspend fun score(
+                history: List<IaPlay>,
+                candidates: Collection<Track>,
+                nowMs: Long,
+                explainFrom: List<Track>,
+            ): IaScores? = null
 
             override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> = emptySet()
 
@@ -64,6 +97,7 @@ internal class LiteRtIaScorer @Inject constructor(
     private val models: IaModels,
     private val diagnostics: Diagnostics,
     private val integrity: IaIntegrity,
+    private val keys: IaModelKeys,
 ) : IaScorer {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -73,6 +107,14 @@ internal class LiteRtIaScorer @Inject constructor(
     private var closing: Job? = null
     private var lastReason: String? = null
 
+    init {
+        // Un modelo nuevo instalado (actualización automática o a mano): se suelta el abierto y el siguiente uso abre el
+        // nuevo. Si no, mientras se usara seguido seguía el anterior (se cierra solo tras 3 min sin usarse).
+        scope.launch {
+            models.state.map { it.installedInfo }.distinctUntilChanged().drop(1).collect { lock.withLock { release() } }
+        }
+    }
+
     /** Lo abierto de un modelo: carpeta, versión y el motor (mapa, índice y torres). */
     private class Loaded(
         val dir: File,
@@ -81,6 +123,7 @@ internal class LiteRtIaScorer @Inject constructor(
         val index: SongIndex,
         val towers: IaTowers,
         val batch: Int,
+        val rarity: IaManifest.Rarity,
     ) {
         var coverageLogged = false
 
@@ -90,10 +133,11 @@ internal class LiteRtIaScorer @Inject constructor(
         }
     }
 
-    override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long): IaScores? =
+    override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long, explainFrom: List<Track>): IaScores? =
         withContext(Dispatchers.Default) {
             lock.withLock {
                 val model = open() ?: return@withLock null
+                model.engine.alpha = model.rarity.alpha(models.state.value.rarity)
                 // Primero se buscan las filas en canciones.db (quedan guardadas): el tiempo límite es solo el del cálculo.
                 try {
                     val known = history.distinctBy { it.track.id }.count { model.index.row(it.track) != null }
@@ -106,7 +150,7 @@ internal class LiteRtIaScorer @Inject constructor(
                 val start = SystemClock.elapsedRealtime()
                 try {
                     val user = model.engine.user(history, nowMs) ?: return@withLock skip("ninguna escucha del historial está en el mapa")
-                    val scores = model.engine.score(user, candidates)
+                    val scores = model.engine.score(user, candidates, explainFrom)
                     val took = SystemClock.elapsedRealtime() - start
                     val budget = BUDGET_MS * (1 + candidates.size / model.batch)
                     if (took > budget) return@withLock skip("tardó $took ms con ${candidates.size} candidatas (más de $budget)")
@@ -144,6 +188,7 @@ internal class LiteRtIaScorer @Inject constructor(
     override suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = withContext(Dispatchers.Default) {
         lock.withLock {
             val model = open() ?: return@withLock emptyList()
+            model.engine.alpha = model.rarity.alpha(models.state.value.rarity)
             val start = SystemClock.elapsedRealtime()
             try {
                 val rows = model.engine.discover(history, nowMs, limit * DISCOVERY_POOL)
@@ -156,6 +201,59 @@ internal class LiteRtIaScorer @Inject constructor(
                 skip("descubre con IA: ${e.message}") ?: emptyList()
             } catch (e: SQLException) {
                 skip("descubre con IA: ${e.message}") ?: emptyList()
+            } finally {
+                closeLater()
+            }
+        }
+    }
+
+    override suspend fun near(seeds: List<Track>, limit: Int, rows: List<Int>, minSeeds: Int): List<IaSong>? =
+        withOpen("vecinas en el mapa") { model ->
+            val seedRows = (seeds.mapNotNull(model.index::row) + rows).distinct()
+            if (seedRows.size < minSeeds) null else clean(model, model.engine.near(seedRows, limit * NEAR_POOL)).take(limit)
+        }
+
+    override suspend fun artistTop(artist: String, limit: Int): List<IaSong> = withOpen("canciones del artista") { model ->
+        clean(model, model.index.artistTop(IaKeys.mainArtist(artist), limit))
+    }.orEmpty()
+
+    override suspend fun languages(history: List<IaPlay>, nowMs: Long): List<String>? =
+        withOpen("idiomas del historial") { model -> model.engine.languages(history, nowMs) }
+
+    override suspend fun allLanguages(): List<String> = withOpen("idiomas del modelo") { model -> model.index.languages() }.orEmpty()
+
+    override suspend fun station(code: String, history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> =
+        withOpen("estación $code") { model ->
+            val perArtist = HashMap<String, Int>()
+            clean(model, model.engine.station(code, history, nowMs, limit * DISCOVERY_POOL)).filter { song ->
+                val main = IaKeys.mainArtist(song.artist)
+                val count = perArtist.getOrDefault(main, 0)
+                (count < IaDiscovery.PER_ARTIST).also { if (it) perArtist[main] = count + 1 }
+            }.take(limit)
+        }.orEmpty()
+
+    /** Lo que se puede proponer de [rows]: con nombre, sin las hechas con IA ni las de sus artistas. */
+    private fun clean(model: Loaded, rows: List<Int>): List<IaSong> {
+        val ai = aiArtistKeys(model.index)
+        return rows.mapNotNull(model.index::song).filterNot { song ->
+            song.aiMade || IaKeys.clave(song.artist) in ai || IaKeys.mainArtist(song.artist) in ai
+        }
+    }
+
+    /** [block] con el modelo abierto (y [lock] tomado); sin modelo, o ante un error (anotado), null. */
+    private suspend fun <T> withOpen(what: String, block: (Loaded) -> T?): T? = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val model = open() ?: return@withLock null
+            model.engine.alpha = model.rarity.alpha(models.state.value.rarity)
+            val start = SystemClock.elapsedRealtime()
+            try {
+                block(model).also { diagnostics.event(AREA, "$what: ${SystemClock.elapsedRealtime() - start} ms") }
+            } catch (e: IllegalArgumentException) {
+                skip("$what: ${e.message}")
+            } catch (e: IllegalStateException) {
+                skip("$what: ${e.message}")
+            } catch (e: SQLException) {
+                skip("$what: ${e.message}")
             } finally {
                 closeLater()
             }
@@ -197,6 +295,8 @@ internal class LiteRtIaScorer @Inject constructor(
             manifest == null -> "falta manifiesto.json o no se entiende"
 
             manifest.format != IaManifest.SUPPORTED_FORMAT -> "formato ${manifest.format} desconocido"
+
+            manifest.encryption?.problem() != null -> manifest.encryption.problem()
 
             missing.isNotEmpty() -> "faltan ${missing.joinToString()}"
 
@@ -245,18 +345,28 @@ internal class LiteRtIaScorer @Inject constructor(
         return true
     }
 
-    /** Abre la base, el mapa y las torres; si algo falla, cierra lo ya abierto y anota el motivo. */
+    /**
+     * Abre la base, el mapa y las torres; si algo falla, cierra lo ya abierto y anota el motivo. Un modelo cifrado
+     * (ADR 0039) necesita su llave: si no está, se pide en segundo plano y mientras tanto sigue lo de siempre.
+     */
     private fun load(dir: File, manifest: IaManifest): Loaded? {
         var index: SongIndex? = null
         fun fail(reason: String): Loaded? {
             index?.close()
             return skip(reason)
         }
+        val key = if (manifest.encryption == null) null else keys.aesKey(manifest) ?: return fail(missingKey(dir, manifest))
         return try {
             val songs = SqliteSongIndex(File(dir, DB)).also { index = it }
-            val towers = LiteRtTowers(File(dir, USER), File(dir, SONG), manifest)
+            val start = SystemClock.elapsedRealtime()
+            val towers = try {
+                LiteRtTowers.open(dir, manifest, key)
+            } finally {
+                key?.fill(0)
+            }
+            if (key != null) diagnostics.event(AREA, "torres descifradas en ${SystemClock.elapsedRealtime() - start} ms")
             val engine = IaEngine(SongMap.open(File(dir, MAP)), songs, towers, manifest)
-            Loaded(dir, manifest.version, engine, songs, towers, manifest.songBatch.coerceAtLeast(1)).also {
+            Loaded(dir, manifest.version, engine, songs, towers, manifest.songBatch.coerceAtLeast(1), manifest.rarity).also {
                 loaded = it
                 diagnostics.event(AREA, "modelo ${manifest.version} abierto")
                 selfTestOnce(it)
@@ -269,8 +379,30 @@ internal class LiteRtIaScorer @Inject constructor(
             fail("no se pudo abrir: ${e.message}")
         } catch (e: SQLException) {
             fail("canciones.db: ${e.message}")
+        } catch (_: AEADBadTagException) {
+            fail("modelo o llave no coinciden")
+        } catch (e: GeneralSecurityException) {
+            fail("no se pudo descifrar el modelo (${e.javaClass.simpleName})")
         }
     }
+
+    /** Por qué no hay llave; si se puede, se pide al portero en segundo plano (él mismo no repite tras un rechazo). */
+    private fun missingKey(dir: File, manifest: IaManifest): String = when (val status = keys.statusOf(manifest)) {
+        is IaKeyStatus.Rejected -> "llave del modelo rechazada: ${status.reason}"
+
+        else -> {
+            if (requesting != dir.path) {
+                requesting = dir.path
+                scope.launch {
+                    keys.ensure(dir)
+                    requesting = null
+                }
+            }
+            "llave del modelo pendiente"
+        }
+    }
+
+    @Volatile private var requesting: String? = null
 
     /**
      * Una vez por versión, en segundo plano: repite los casos de `prueba.json` y anota en el registro si el teléfono
@@ -361,6 +493,9 @@ internal class LiteRtIaScorer @Inject constructor(
 
         /** Vecinas que se buscan en el mapa por cada canción que se propone (se descartan las repetidas o de IA). */
         const val DISCOVERY_POOL = 8
+
+        /** Vecinas de más que se buscan para la radio y la playlist: algunas se descartan (hechas con IA). */
+        const val NEAR_POOL = 2
         val REQUIRED = listOf(MANIFEST, USER, SONG, MAP, DB)
 
         /** Por cada lote de candidatas: más que esto y esa vez se usa el algoritmo de siempre (meta: 500 en menos de 50 ms). */

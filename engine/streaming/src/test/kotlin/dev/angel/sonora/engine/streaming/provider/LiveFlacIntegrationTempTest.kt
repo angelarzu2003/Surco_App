@@ -17,12 +17,19 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
+/**
+ * Herramienta de desarrollo (no corre sola): busca y baja una canción FLAC real de internet. Dentro de la revisión de
+ * siempre tardaba hasta 43 min y fallaba si se cortaba la red (10/12), como las otras pruebas en vivo va a mano:
+ * `./gradlew :engine:streaming:testDebugUnitTest --tests '*LiveFlacIntegrationTempTest*' -Psonora.liveFlac=true`
+ */
 class LiveFlacIntegrationTempTest {
 
     @Test
     fun `FLAC quality search finds and downloads an available song`() = runBlocking {
+        assumeTrue("Solo a mano: -Psonora.liveFlac=true", System.getProperty("sonora.liveFlac") == "true")
         val config = StreamingConfig()
         val settingsRepository = FakeSettingsRepository()
         val settings = CurrentSettings(settingsRepository, FakeDeviceIntegrity(), config)

@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import java.io.File
+import java.util.BitSet
 
 /**
  * `canciones.db` de solo lectura (no es la base cifrada de la app). Una canción se busca, en orden: por su id de YouTube,
@@ -13,6 +14,11 @@ import java.io.File
 internal class SqliteSongIndex(file: File) : SongIndex {
     private val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
     private val rows = HashMap<String, Int?>()
+    private val plays = HashMap<Int, Long?>()
+    private val audios = HashMap<Int, IaAudio?>()
+
+    /** La tabla `audio` solo viene en los modelos nuevos (10/12). */
+    private val hasAudio: Boolean by lazy { hasTable("audio") }
 
     override val aiArtists: Set<String> by lazy {
         db.rawQuery("SELECT clave_artista FROM artista_ia", null).use { cursor ->
@@ -46,6 +52,74 @@ internal class SqliteSongIndex(file: File) : SongIndex {
         IaSong(row, cursor.getString(0), cursor.getString(1), cursor.getString(2)?.takeIf { it.isNotBlank() }, cursor.getInt(SONG_AI) == 1)
     }
 
+    override fun plays(row: Int): Long? = plays.getOrPut(row) {
+        db.rawQuery(PLAYS, arrayOf(row.toString())).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+    }
+
+    override fun audio(row: Int): IaAudio? {
+        if (!hasAudio) return null
+        return audios.getOrPut(row) {
+            db.rawQuery(AUDIO, arrayOf(row.toString())).use { c ->
+                if (!c.moveToFirst() || c.isNull(c.getColumnIndexOrThrow("bpm"))) return@use null
+                fun int(name: String) = c.getInt(c.getColumnIndexOrThrow(name))
+                IaAudio(
+                    bpm = c.getFloat(c.getColumnIndexOrThrow("bpm")),
+                    key = int("tono"),
+                    major = int("mayor") == 1,
+                    danceable = int("bailable"),
+                    happy = int("feliz"),
+                    sad = int("triste"),
+                    relaxed = int("relajada"),
+                    aggressive = int("agresiva"),
+                    party = int("fiesta"),
+                    acoustic = int("acustica"),
+                    electronic = int("electronica"),
+                    voice = int("voz"),
+                    bright = int("brillante"),
+                )
+            }
+        }
+    }
+
+    /** La tabla `idioma` solo viene en los modelos nuevos (10/12, mejora 5.4). */
+    override val hasLanguages: Boolean by lazy { hasTable("idioma") }
+    private val languageRowsCache = HashMap<String, BitSet>()
+    private var languageCodes: List<String>? = null
+
+    override fun artistTop(mainArtist: String, limit: Int): List<Int> {
+        if (mainArtist.isBlank()) return emptyList()
+        // El índice `i_base` empieza por clave_artista_principal: es rápida aunque sean 4 millones de filas.
+        return db.rawQuery(ARTIST_TOP, arrayOf(mainArtist, limit.toString())).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getInt(0)) }
+        }
+    }
+
+    override fun language(row: Int): String? {
+        if (!hasLanguages) return null
+        return db.rawQuery(LANGUAGE, arrayOf(row.toString())).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
+
+    /** Se lee una vez por idioma (con el índice `i_idioma`) y se guarda mientras el modelo esté abierto. */
+    override fun languageRows(code: String): BitSet? {
+        if (!hasLanguages) return null
+        return languageRowsCache.getOrPut(code) {
+            db.rawQuery(LANGUAGE_ROWS, arrayOf(code)).use { cursor ->
+                BitSet().apply { while (cursor.moveToNext()) set(cursor.getInt(0)) }
+            }
+        }
+    }
+
+    override fun languages(): List<String>? {
+        if (!hasLanguages) return null
+        languageCodes?.let { return it }
+        return db.rawQuery(LANGUAGE_CODES, null).use { cursor ->
+            buildList { while (cursor.moveToNext()) cursor.getString(0)?.takeIf { it.isNotBlank() }?.let(::add) }
+        }.also { languageCodes = it }
+    }
+
+    private fun hasTable(name: String): Boolean =
+        db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)).use { it.moveToFirst() }
+
     override fun aiMade(row: Int): Boolean =
         db.rawQuery("SELECT es_ia FROM cancion WHERE fila = ?", arrayOf(row.toString())).use { it.moveToFirst() && it.getInt(0) == 1 }
 
@@ -57,6 +131,13 @@ internal class SqliteSongIndex(file: File) : SongIndex {
     override fun close() = db.close()
 
     private companion object {
+        const val ARTIST_TOP = "SELECT fila FROM cancion WHERE clave_artista_principal = ? AND es_ia = 0 ORDER BY escuchas DESC LIMIT ?"
+        const val LANGUAGE = "SELECT idioma FROM idioma WHERE fila = ?"
+        const val LANGUAGE_ROWS = "SELECT fila FROM idioma WHERE idioma = ?"
+        const val LANGUAGE_CODES = "SELECT DISTINCT idioma FROM idioma"
+        const val PLAYS = "SELECT escuchas FROM cancion WHERE fila = ?"
+        const val AUDIO = "SELECT bpm, tono, mayor, bailable, feliz, triste, relajada, agresiva, fiesta, acustica, electronica, voz, " +
+            "brillante FROM audio WHERE fila = ?"
         const val BY_ROW = "SELECT artista, titulo, youtube_id, es_ia FROM cancion WHERE fila = ?"
         const val SONG_AI = 3
         const val BY_YOUTUBE = "SELECT fila FROM cancion WHERE youtube_id = ? ORDER BY escuchas DESC LIMIT 1"

@@ -52,7 +52,12 @@ data class StoredSettings(
 }
 
 @Serializable
-data class StoredRecommendations(val historyPaused: Boolean = false, val onboardingDone: Boolean = false, val mixSources: Int = 0)
+data class StoredRecommendations(
+    val historyPaused: Boolean = false,
+    val onboardingDone: Boolean = false,
+    val mixSources: Int = 0,
+    val languages: List<String> = emptyList(),
+)
 
 @Serializable
 data class StoredAudio(

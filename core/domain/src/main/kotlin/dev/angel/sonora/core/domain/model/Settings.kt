@@ -98,6 +98,8 @@ data class RecommendationSettings(
      * los "relacionados", que traían noticias), los mixes se rehacen de cero una vez en vez de cambiar poco a poco.
      */
     val mixSources: Int = 0,
+    /** Estaciones por idioma que el usuario agregó a mano en Inicio (ISO 639-3), además de las de su historial. */
+    val languages: List<String> = emptyList(),
 )
 
 /**

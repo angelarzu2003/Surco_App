@@ -46,4 +46,9 @@
         <item quantity="other">Se quitaron %1$d repetidas</item>
     </plurals>
     <string name="playlist_no_duplicates">La lista no tiene repetidas</string>
+    <string name="playlist_suggest">Sugerir canciones</string>
+    <string name="playlist_suggestions_not_enough">No hay suficientes datos: hacen falta al menos 3 canciones de la lista que la IA conozca.</string>
+    <string name="playlist_suggestions_add_all">Agregar todas</string>
+    <string name="playlist_suggestion_add">Agregar a la lista</string>
+    <string name="playlist_suggestion_added">Agregada</string>
 </resources>

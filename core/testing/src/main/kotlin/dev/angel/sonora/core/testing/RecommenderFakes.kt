@@ -22,6 +22,10 @@ import dev.angel.sonora.core.domain.recommendation.AnalysisResult
 import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
 import dev.angel.sonora.core.domain.recommendation.AudioAnalyzer
 import dev.angel.sonora.core.domain.recommendation.Clusters
+import dev.angel.sonora.core.domain.recommendation.IaModels
+import dev.angel.sonora.core.domain.recommendation.IaModelsState
+import dev.angel.sonora.core.domain.recommendation.IaVariant
+import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.recommendation.ServedRecommendation
 import dev.angel.sonora.core.domain.recommendation.SignalStore
@@ -34,6 +38,7 @@ import dev.angel.sonora.core.domain.repository.ArtistGenreStore
 import dev.angel.sonora.core.domain.repository.artistGenreKey
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
+import java.io.File
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -327,3 +332,24 @@ class FakeDeviceIntegrity(
     override var report: IntegrityReport =
         IntegrityReport(SignatureState.NOT_CONFIGURED, rooted = false, hooked = false, certSha256 = "ab12"),
 ) : DeviceIntegrity
+
+/** Modelos de IA para pruebas: solo el estado (elegir el algoritmo lo cambia); no baja nada. */
+class FakeIaModels(initial: IaModelsState = IaModelsState()) : IaModels {
+    override val state = MutableStateFlow(initial)
+
+    override fun refresh() = Unit
+
+    override fun choose(algorithm: RecommendationAlgorithm) {
+        state.value = state.value.copy(algorithm = algorithm)
+    }
+
+    override fun download(variant: IaVariant) = Unit
+
+    override fun cancelDownload() = Unit
+
+    override fun setWifiOnly(wifiOnly: Boolean) = Unit
+
+    override fun remove(variant: IaVariant) = Unit
+
+    override fun activeDir(): File? = null
+}

@@ -41,4 +41,9 @@
         <item quantity="other">Removed %1$d duplicates</item>
     </plurals>
     <string name="playlist_no_duplicates">The playlist has no duplicates</string>
+    <string name="playlist_suggest">Suggest songs</string>
+    <string name="playlist_suggestions_not_enough">Not enough data: at least 3 songs of the playlist must be known to the AI.</string>
+    <string name="playlist_suggestions_add_all">Add all</string>
+    <string name="playlist_suggestion_add">Add to playlist</string>
+    <string name="playlist_suggestion_added">Added</string>
 </resources>

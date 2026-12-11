@@ -18,11 +18,11 @@ internal class Bandit(base: RankWeights, private val random: Random) {
     val arms: Map<String, RankWeights> = linkedMapOf(
         BASE to base,
         // Sigue más el ánimo del momento.
-        "session" to RankWeights(longTerm = 0.30f, session = 0.50f, popularity = 0.05f, novelty = 0.15f, ia = 0.25f),
+        "session" to RankWeights(longTerm = 0.30f, session = 0.50f, popularity = 0.05f, novelty = 0.15f, ia = 0.25f, mood = 0.40f),
         // Más cosas que no has oído.
-        "discovery" to RankWeights(longTerm = 0.35f, session = 0.20f, popularity = 0.10f, novelty = 0.35f, ia = 0.20f),
+        "discovery" to RankWeights(longTerm = 0.35f, session = 0.20f, popularity = 0.10f, novelty = 0.35f, ia = 0.20f, mood = 0.20f),
         // Lo de siempre.
-        "familiar" to RankWeights(longTerm = 0.55f, session = 0.25f, popularity = 0.15f, novelty = 0.05f, ia = 0.30f),
+        "familiar" to RankWeights(longTerm = 0.55f, session = 0.25f, popularity = 0.15f, novelty = 0.05f, ia = 0.30f, mood = 0.30f),
     )
 
     fun choose(params: Map<String, Pair<Float, Float>>): String = arms.keys.maxBy { arm ->

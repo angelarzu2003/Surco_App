@@ -58,6 +58,15 @@ internal object IaReleases {
         )
     }
 
+    /**
+     * Los modelos que se actualizan solos: los que están en el teléfono, bajados desde Surco (versión 1 o más; uno
+     * copiado a mano, versión 0, no se toca) y con una versión publicada más nueva. En el orden de [IaVariant].
+     */
+    fun updatesFor(installed: Map<IaVariant, Int>, published: Map<IaVariant, Int>): List<IaVariant> = IaVariant.entries.filter { variant ->
+        val have = installed[variant] ?: return@filter false
+        have > 0 && (published[variant] ?: 0) > have
+    }
+
     /** Solo se baja lo adjunto a un Release del repositorio público de la app. */
     fun isOfficial(url: String): Boolean = url.startsWith("https://github.com/${GitHubUpdateNotice.REPOSITORY}/releases/download/")
 

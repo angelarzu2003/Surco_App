@@ -45,7 +45,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.recommendation.IaDownload
 import dev.angel.sonora.core.domain.recommendation.IaInstalled
+import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
 import dev.angel.sonora.core.domain.recommendation.IaModelsState
+import dev.angel.sonora.core.domain.recommendation.IaRarity
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.ui.R
@@ -128,6 +130,10 @@ fun IaAlgorithmRoute(onBack: () -> Unit, viewModel: IaAlgorithmViewModel = hiltV
                 item(key = option.algorithm.name) {
                     OptionCard(option, state, viewModel, onMore = { info = option.algorithm })
                 }
+            }
+            // Solo con una IA elegida: es un ajuste del modelo (mejora A).
+            if (state.algorithm != RecommendationAlgorithm.CURRENT) {
+                item(key = "rarity") { RarityCard(state.rarity, viewModel::setRarity) }
             }
             item(key = "wifi") {
                 GlassCard {
@@ -216,9 +222,60 @@ private fun ModelStatus(variant: IaVariant, state: IaModelsState, viewModel: IaA
                 Text(stringResource(SettingsR.string.ia_failed), color = MaterialTheme.colorScheme.error)
             }
 
-            else -> InstalledActions(variant, installed, update?.version, size(state, variant), viewModel)
+            else -> {
+                InstalledActions(variant, installed, update?.version, size(state, variant), viewModel)
+                // La llave del modelo elegido, si va cifrado (ADR 0039).
+                if (installed != null && state.algorithm == variant.algorithm) KeyLine(state.key)
+            }
         }
     }
+}
+
+/**
+ * Cuánto se corrige la inclinación del modelo hacia lo popular: "Normal" (de fábrica), "Más desconocidas" o "Sin ajuste"
+ * (para comparar). Opción de la experimental, sin pantalla nueva.
+ */
+@Composable
+private fun RarityCard(selected: IaRarity, onSelect: (IaRarity) -> Unit) {
+    GlassCard {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Text(
+                stringResource(SettingsR.string.ia_rarity),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            listOf(
+                IaRarity.NORMAL to SettingsR.string.ia_rarity_normal,
+                IaRarity.MORE_UNKNOWN to SettingsR.string.ia_rarity_more_unknown,
+                IaRarity.OFF to SettingsR.string.ia_rarity_off,
+            ).forEach { (rarity, label) ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = rarity == selected, role = Role.RadioButton) { onSelect(rarity) }
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = rarity == selected, onClick = null)
+                    Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+    }
+}
+
+/** "Llave del modelo: lista", "pendiente (sin red)" o "rechazada: <motivo>"; nada si el modelo no va cifrado. */
+@Composable
+private fun KeyLine(key: IaKeyStatus) {
+    val text = when (key) {
+        IaKeyStatus.NotNeeded -> return
+        IaKeyStatus.Ready -> stringResource(SettingsR.string.ia_key_ready)
+        IaKeyStatus.Pending -> stringResource(SettingsR.string.ia_key_pending)
+        is IaKeyStatus.Rejected -> stringResource(SettingsR.string.ia_key_rejected, key.reason)
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (key is IaKeyStatus.Rejected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

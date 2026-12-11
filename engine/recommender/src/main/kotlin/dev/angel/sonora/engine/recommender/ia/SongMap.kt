@@ -6,6 +6,7 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
+import java.util.BitSet
 
 /**
  * `mapa.bin`: el vector fijo de cada canción del mapa, en int8 con una escala por fila. Little-endian:
@@ -48,9 +49,10 @@ internal class SongMap(private val buffer: ByteBuffer) {
 
     /**
      * Las [limit] filas cuyo vector apunta más hacia [query] (coseno; la escala de cada fila no cambia la dirección), sin
-     * las de [skip]. Recorre todo el mapa por bloques: unos cientos de MB leídos de corrido, en segundo plano.
+     * las de [skip] y, con [only], solo entre sus filas (las de un idioma, mejora 5.4). Recorre todo el mapa por bloques:
+     * unos cientos de MB leídos de corrido, en segundo plano.
      */
-    fun nearest(query: FloatArray, limit: Int, skip: Set<Int>): List<Int> {
+    fun nearest(query: FloatArray, limit: Int, skip: Set<Int>, only: BitSet? = null): List<Int> {
         val queryNorm = kotlin.math.sqrt(query.fold(0f) { sum, v -> sum + v * v })
         if (queryNorm == 0f || rows == 0) return emptyList()
         val best = java.util.PriorityQueue<Pair<Int, Float>>(limit + 1, compareBy { it.second })
@@ -62,6 +64,7 @@ internal class SongMap(private val buffer: ByteBuffer) {
             reader.position(dataAt + row * dim)
             reader.get(block, 0, count * dim)
             for (i in 0 until count) {
+                if (only != null && !only.get(row + i)) continue
                 val similarity = cosine(query, queryNorm, block, i * dim)
                 val qualifies = best.size < limit || similarity > (best.peek()?.second ?: Float.NEGATIVE_INFINITY)
                 // [skip] se mira solo para las pocas filas que entrarían: preguntarlo en cada una de los millones de

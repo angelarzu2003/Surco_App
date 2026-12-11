@@ -1,18 +1,25 @@
 package dev.angel.sonora.feature.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +41,7 @@ import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
+import dev.angel.sonora.core.ui.format.languageName
 import dev.angel.sonora.core.ui.format.mixTitle
 import dev.angel.sonora.core.ui.format.moodLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
@@ -41,27 +49,95 @@ import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R
 
-/** Chips de estado de ánimo arriba de Inicio, como en YouTube Music. */
+/** Un chip de arriba de Inicio: un estado de ánimo, una estación por idioma o "+ Idioma". */
+private sealed interface HomeChip {
+    data class OfMood(val mood: Mood) : HomeChip
+
+    data class OfLanguage(val code: String) : HomeChip
+
+    data object AddLanguage : HomeChip
+}
+
+/**
+ * Chips de estado de ánimo arriba de Inicio, como en YouTube Music, y detrás las estaciones por idioma (mejora 5.4 de
+ * la IA): las de tu historial, las que agregaste y "+ Idioma". Sin estaciones ([languages] null) solo los ánimos.
+ */
 @Composable
-internal fun MoodChips(selected: Mood?, onSelect: (Mood) -> Unit) {
+internal fun HomeChips(
+    mood: Mood?,
+    language: String?,
+    languages: List<String>?,
+    onMood: (Mood) -> Unit,
+    onLanguage: (String) -> Unit,
+    onAddLanguage: () -> Unit,
+) {
+    val options = Mood.entries.map { HomeChip.OfMood(it) } +
+        languages.orEmpty().map { HomeChip.OfLanguage(it) } +
+        listOfNotNull(HomeChip.AddLanguage.takeIf { languages != null })
+    val selected = mood?.let { HomeChip.OfMood(it) } ?: language?.let { HomeChip.OfLanguage(it) }
     GlassChipGroup(
-        options = Mood.entries,
+        options = options,
         selected = selected,
-        onSelect = onSelect,
-        label = { moodLabel(it) },
+        onSelect = { chip ->
+            when (chip) {
+                is HomeChip.OfMood -> onMood(chip.mood)
+                is HomeChip.OfLanguage -> onLanguage(chip.code)
+                HomeChip.AddLanguage -> onAddLanguage()
+            }
+        },
+        label = { chip ->
+            when (chip) {
+                is HomeChip.OfMood -> moodLabel(chip.mood)
+                is HomeChip.OfLanguage -> languageName(chip.code)
+                HomeChip.AddLanguage -> stringResource(R.string.home_language_add)
+            }
+        },
         contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
     )
 }
 
+/**
+ * "+ Idioma": todos los idiomas del modelo, por nombre; los marcados son los que agregaste (tocar otra vez los quita).
+ * Los de tu historial ya salen solos.
+ */
 @Composable
-internal fun MoodSection(state: MoodState) {
+internal fun LanguagePicker(all: List<String>?, chosen: Set<String>, onToggle: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_language_pick)) },
+        text = {
+            if (all == null) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                val named = all.map { it to languageName(it) }.sortedBy { it.second.lowercase() }
+                LazyColumn(Modifier.heightIn(max = LANGUAGE_LIST_HEIGHT)) {
+                    items(named, key = { it.first }) { (code, name) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onToggle(code) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = code in chosen, onCheckedChange = { onToggle(code) })
+                            Text(name, Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_language_done)) } },
+    )
+}
+
+private val LANGUAGE_LIST_HEIGHT = 420.dp
+
+/** La lista del estado de ánimo o del idioma elegido arriba de Inicio (null mientras se arma). */
+@Composable
+internal fun StationSection(mix: Mix?, emptyText: String) {
     val actions = LocalTrackActions.current
-    val mix = state.mix
     when {
         mix == null -> SkeletonTrackList(rows = 3)
 
         mix.tracks.isEmpty() -> Text(
-            stringResource(R.string.mood_empty),
+            emptyText,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),

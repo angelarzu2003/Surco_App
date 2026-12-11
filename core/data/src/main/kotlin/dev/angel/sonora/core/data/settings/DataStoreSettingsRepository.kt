@@ -159,8 +159,9 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
     override suspend fun updateRecommendations(transform: (RecommendationSettings) -> RecommendationSettings) {
         store.updateData { stored ->
             val current = stored.recommendations
-            val next = transform(RecommendationSettings(current.historyPaused, current.onboardingDone, current.mixSources))
-            stored.copy(recommendations = StoredRecommendations(next.historyPaused, next.onboardingDone, next.mixSources))
+            val next =
+                transform(RecommendationSettings(current.historyPaused, current.onboardingDone, current.mixSources, current.languages))
+            stored.copy(recommendations = StoredRecommendations(next.historyPaused, next.onboardingDone, next.mixSources, next.languages))
         }
     }
 
@@ -224,7 +225,12 @@ internal fun StoredSettings.toDomain(): AppSettings {
         musicFolders = musicFolders,
         streaming = streaming.toDomain(),
         audio = audio.toDomain(),
-        recommendations = RecommendationSettings(recommendations.historyPaused, recommendations.onboardingDone, recommendations.mixSources),
+        recommendations = RecommendationSettings(
+            recommendations.historyPaused,
+            recommendations.onboardingDone,
+            recommendations.mixSources,
+            recommendations.languages,
+        ),
     )
 }
 

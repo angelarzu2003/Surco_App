@@ -58,6 +58,10 @@ data class RecapEvent(
     val artist: String,
     val genre: String?,
     val bpm: Float?,
+    /** Lo que dura la canción (0 = no se sabe). */
+    val durationMs: Long = 0,
+    /** Vino de otra app (historial de YouTube Music): sonó, pero no se sabe cuánto. */
+    val imported: Boolean = false,
 )
 
 /** Totales de un periodo con las canciones como ids; el repositorio las cambia por [Track]. */
@@ -77,7 +81,8 @@ data class RecapStats(
 
 /**
  * Cálculo del resumen sobre las escuchas de `play_events`. Una escucha cuenta como reproducción con 30 s o la mitad
- * de la canción (lo de menos se saltó enseguida); los minutos suman todo lo escuchado.
+ * de la canción (lo de menos se saltó enseguida); los minutos suman lo que de verdad sonó ([listenedMs]): solo música
+ * del reproductor (los videos no se anotan), nunca más que lo que dura la canción y sin lo importado de otras apps.
  */
 object RecapCalculator {
     const val TOP = 5
@@ -88,7 +93,21 @@ object RecapCalculator {
     /** Una etiqueta puede traer varios géneros ("Rock; Pop"); la barra no separa ("Hip-Hop/Rap" es uno). */
     private val GENRE_SEPARATORS = Regex("[;,]")
 
-    fun counts(event: RecapEvent): Boolean = event.listenedMs >= MIN_PLAY_MS || event.fraction >= MIN_PLAY_FRACTION
+    /** Lo que se considera una escucha larga sin saber cuánto dura la canción. */
+    private const val MAX_UNKNOWN_MS = 30 * MS_PER_MINUTE
+
+    /**
+     * Lo que de verdad sonó de una escucha (pedido del dueño, 10/12: "minutos 100 % fieles"). El reproductor mide el
+     * tiempo que suena, pero si se quedaba "sonando" sin avanzar (un stream trabado con la pantalla apagada) una escucha
+     * podía sumar más que la canción entera. Las importadas de YouTube Music no tienen tiempo real: 0.
+     */
+    fun listenedMs(event: RecapEvent): Long = when {
+        event.imported -> 0L
+        event.durationMs > 0 -> minOf(event.listenedMs, event.durationMs)
+        else -> minOf(event.listenedMs, MAX_UNKNOWN_MS)
+    }.coerceAtLeast(0L)
+
+    fun counts(event: RecapEvent): Boolean = listenedMs(event) >= MIN_PLAY_MS || event.fraction >= MIN_PLAY_FRACTION
 
     /** @param firstPlays primera escucha de cada canción en todo el historial (para los descubrimientos). */
     fun compute(events: List<RecapEvent>, firstPlays: Map<Long, Long>, range: LongRange, zone: ZoneId): RecapStats {
@@ -98,7 +117,7 @@ object RecapCalculator {
         val newIds = byTrack.keys.filter { id -> firstPlays[id]?.let { it in range } == true }
         val artists = played.filter { it.artist.isNotBlank() }.groupBy { it.artist.trim() }
         return RecapStats(
-            minutes = inRange.sumOf { it.listenedMs } / MS_PER_MINUTE,
+            minutes = inRange.sumOf { listenedMs(it) } / MS_PER_MINUTE,
             plays = played.size,
             distinctTracks = byTrack.size,
             distinctArtists = artists.size,
@@ -107,13 +126,13 @@ object RecapCalculator {
             topGenres = genres(played),
             averageBpm = averageBpm(inRange),
             favoriteHour = inRange.groupBy { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).hour }
-                .maxByOrNull { (_, list) -> list.sumOf { it.listenedMs } }?.key,
+                .maxByOrNull { (_, list) -> list.sumOf { listenedMs(it) } }?.key,
             discovery = newIds.map { it to byTrack.getValue(it) }.sortedWith(compareBy(RANKING) { it.second }).firstOrNull(),
             newTracks = newIds.size,
         )
     }
 
-    private fun tally(list: List<RecapEvent>) = RecapCount("", list.size, list.sumOf { it.listenedMs } / MS_PER_MINUTE)
+    private fun tally(list: List<RecapEvent>) = RecapCount("", list.size, list.sumOf { listenedMs(it) } / MS_PER_MINUTE)
 
     private fun genres(played: List<RecapEvent>): List<RecapCount> = played
         .flatMap { event -> event.genre.orEmpty().split(GENRE_SEPARATORS).map { it.trim() to event } }
@@ -128,10 +147,10 @@ object RecapCalculator {
         .take(TOP)
 
     private fun averageBpm(events: List<RecapEvent>): Float? {
-        val analyzed = events.filter { (it.bpm ?: 0f) > 0f && it.listenedMs > 0 }
-        val weight = analyzed.sumOf { it.listenedMs }
+        val analyzed = events.filter { (it.bpm ?: 0f) > 0f && listenedMs(it) > 0 }
+        val weight = analyzed.sumOf { listenedMs(it) }
         if (weight == 0L) return null
-        return (analyzed.sumOf { it.bpm!!.toDouble() * it.listenedMs } / weight).toFloat()
+        return (analyzed.sumOf { (it.bpm ?: 0f).toDouble() * listenedMs(it) } / weight).toFloat()
     }
 
     /** Más reproducciones primero; a igualdad, más minutos; luego por nombre para que el orden sea estable. */

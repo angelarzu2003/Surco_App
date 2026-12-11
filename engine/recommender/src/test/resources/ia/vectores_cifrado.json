@@ -1,0 +1,22 @@
+{
+ "nota": "Vectores de prueba (llaves desechables). La app debe: 1) descifrar oaep.cifrado_b64 con la privada (PKCS#8) usando OAEP SHA-256 + MGF1-SHA1 y obtener aes.llave_hex; 2) descifrar aes.archivo_b64 y obtener aes.claro_utf8.",
+ "hkdf": {
+  "maestra_hex": "0707070707070707070707070707070707070707070707070707070707070707",
+  "sal": "surco-ia-modelo",
+  "info": "modelo:2026-12-10-paso640k",
+  "llave_hex": "4cb670c6d68d8dfe0185b718dd263679c42e2c6af2ffa39b486706c842f8deb9"
+ },
+ "aes": {
+  "version": "2026-12-10-paso640k",
+  "archivo": "usuario.tflite",
+  "aad": "2026-12-10-paso640k/usuario.tflite",
+  "llave_hex": "4cb670c6d68d8dfe0185b718dd263679c42e2c6af2ffa39b486706c842f8deb9",
+  "archivo_b64": "U1VSQ09FTkMBAQEBAQEBAQEBAQEBgbfxFCa1MPxSpGGniKLyzMIdGDLA3imdij7C/hr7EguTCyxRVx9LhmB1g6EHQg==",
+  "claro_utf8": "TFL3 vector de prueba de Surco"
+ },
+ "oaep": {
+  "privada_pkcs8_b64": "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCfRCuaJxcsl+cgxHuBDF2GTinKB5X0qdPn+rJOUN9CgLrT25Y+7qhPpFM8f7AbF0eLE+ekao8KLP4aF0C6FRFIHMctC4t+wyhEpX8C91jmuopolMfBrh22VPxg66aYYcpddF0hPS3i6WPkntRV/gpzv8/cZ/BocXnnHmTYyfEU6i82qOv4v8s+JO0WR8B9nr3tsKKEozEo1ssz8v2a9YjuKqOja/ustdbpqPaYNK7kT0F5qyMYD6/4rcoDrDygJDFVcWNqjsmgOyimbA/ZRugTCCKc2a7d90bVcnL/FNiwblbZrCzNqhxHIU3mNjA3W+xGzxBYZFDDymP6LVHBlqZ/AgMBAAECggEAArzSvQsX+GHCDMujzdOPFfxo9nqL5tE2fcHO5863D7cTvwmCuyEyDnBmJ9+QAN81ERxt+mMEg2nDkmI88BXlnqYz/D+7DZpAKnHnzX6/7fNd5q9MAbXC9/vc/LOAQRVJO7MA2M3q6IAXgfoC71l3B4dQBNtahAkTTdg1Zo6OEMxwwy1l/tcX/MYF6lYM5qIeMIGlGBdLLOFBGU3WAtXY36IqHiLlDfKsRMtROLMGEsM8TldL+5OdM23Ue+K00TCoiuwxZTitQC1RsjtXvSexmLqnjfGuFA1LwVCbuy7X39qmRlvqw/XbpeKpmLw/qgbSs73PZb/OpRPKujg16c2ehQKBgQDLy3gl9QIal5nUewcolSEzbGhNeJNJG893kpTTD4YOYPewtx9h4U99O+evDOrlI91cf89KpGsi/twpIpWEsYIbCxQKA9ysivuZ9lp/+oxi7zSyPEQ209HhO+Ox9AoV5t2yGpQOgGi0lQetOSWWq+q75ES/HdY9zV5Cvabt9eCJQwKBgQDIEJgFQA5nZEv9mGtgarOq3DihAm3tsVkkdlF7aFtu2jqeURU4rghVBwuzfDvdHeOeZY2Y2YsmImBc4bouPZvl+x0T/rYYzGXg0/c1FUjWLEp0cgduVCU2paIPYQpLGBNI0iPLJ7sS/SLy9vUC7WQR6x3Fy7kMgxsonpk4um7MFQKBgAZT/BgZooYW3QT3CQLelphVLmvxaYlknq2U1KA1JDGAG1DWbtgIOgKmgIwz93tEANSld1dXAailh0qTs1baeDLExkuFUS3eZu+h8a91pTRRPy6lpmyZaTP4OxrEfCev8oRcROqqXBX3ZrSfSKaEEhbhgKz6jTOAFAQ4hV1wPBenAoGBAMEh079twPnqhrk/BJlFKECO61PzZm+JPwbF+Y7qhSmUHfZrS9M1nfGHJbKVAa1Jh0yHuJOPnpanpOLFPdgZvX/cVIvS3bM+zjKmLQTfkTq/8vhKhAXr0SjZ6IJ0KV2o1iT8R3V820lPeQeXg5rZ1DrAADPLoM4FWphx0nRC9WapAoGBAIE6aLJXXVq0vRWKfXnofmiewpgSgif0E/1f9ovdpIQTKu2D9m9Y9Dop4hrh1P70WISmFPyAzkUyjSwFY0wDdx9EDCdE/lGPmpdEhHtwsSYmEY4wwzirw09Fzr1P5+ZpyHKbcTJ4gmvMdJMb9u6Qs81uV/qXn0yxs+ixjyV3S7dx",
+  "cifrado_b64": "DvsADqR8CqWuZ1ANEuZ6ERkPzCCB7L9e53VhVhIMF4KXBk0zTSb9HWwvQo5YULed8lyRbtWuURZO65laDdTgEEJ+Bjz2oy5RiPjjy9P256SNO9bySaFkUQYZhydTpOXXqbq3cJiHOnWfRVNQsAJY0J4AZJAnKqZuNJTVEcHm3OtwTloOpD8pppa+OnX5xf+ZrX7VNcQ7TOkO9kC5ziaf21VaIRJ+EPR+3r15HQp7yuvOaSbWHoOEpyDGYSVYnF2bkVyYJK7IqY2vL80SsXoOUSJZzMlzYRb7lOgJuyKAub/LfwxD4sTWSlmkG8WkwSp54YA0dwVvQlrD3+XthC13SQ==",
+  "claro_hex": "4cb670c6d68d8dfe0185b718dd263679c42e2c6af2ffa39b486706c842f8deb9"
+ }
+}

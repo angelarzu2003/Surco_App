@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
+import dev.angel.sonora.engine.recommender.ia.IaAudioFit
 import dev.angel.sonora.engine.recommender.ia.IaScores
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -73,9 +74,21 @@ internal class MixBuilder(
         return if (model.nowMs - last < config.recentPenaltyWindow.inWholeMilliseconds) config.recentPenalty else 0f
     }
 
-    private fun combine(id: TrackId, simLong: Float, simSession: Float, popularity: Float, novelty: Float, penalty: Float) =
+    /** Lo de siempre, la IA si ordenó esta tanda y lo que saltas o terminas en esta sesión (mejora C). */
+    private fun combine(track: Track, simLong: Float, simSession: Float, popularity: Float, novelty: Float, penalty: Float) =
         weights.longTerm * simLong + weights.session * simSession + weights.popularity * popularity + weights.novelty * novelty +
-            (ia?.let { weights.ia * it.of(id) } ?: 0f) - penalty
+            (ia?.let { weights.ia * it.of(track.id) } ?: 0f) + model.sessionReaction.adjust(track.artist) - penalty
+
+    /**
+     * "Por qué te la recomiendo" (mejora 5.1): si la IA encontró en tu historial una canción que se le parece, ese es el
+     * motivo, salvo que ya traiga uno más específico (tu artista, una semilla, la radio, un artista parecido…).
+     */
+    private fun explained(id: TrackId, reason: RecommendationReason): RecommendationReason {
+        val like = ia?.similarTo?.get(id) ?: return reason
+        val generic = reason is RecommendationReason.Popular || reason is RecommendationReason.Discovery ||
+            reason is RecommendationReason.Session || reason is RecommendationReason.TimeOfDay
+        return if (generic) RecommendationReason.SimilarTo(like.title, like.artist) else reason
+    }
 
     /** Se recomendó hace poco y no la tocaste: que le toque a otra (así Inicio no repite lo mismo). */
     private fun fatigue(id: TrackId): Float {
@@ -92,8 +105,8 @@ internal class MixBuilder(
         val metadata = model.metadataSimilarity(track)
         val simLong = if (position != null && long != null) long.first[position] else metadata
         val simSession = position?.let { sessionScores?.get(it) } ?: simLong
-        val score = combine(track.id, simLong, simSession, popularity(track.id), novelty(track.id), penalty(track.id))
-        Recommendation(track, localReason(track, position, simLong, simSession), score)
+        val score = combine(track, simLong, simSession, popularity(track.id), novelty(track.id), penalty(track.id))
+        Recommendation(track, explained(track.id, localReason(track, position, simLong, simSession)), score)
     }
 
     private fun localReason(track: Track, position: Int?, simLong: Float, simSession: Float): RecommendationReason {
@@ -125,8 +138,8 @@ internal class MixBuilder(
         val sounds = position?.let { p -> longTerm?.first?.get(p) } ?: 0f
         val sim = maxOf(model.metadataSimilarity(track), related, following, sounds).coerceAtLeast(0f)
         val session = maxOf(sim, sessionAffinity(track, reason), position?.let { sessionScores?.get(it) } ?: 0f)
-        val score = combine(track.id, sim, session, candidate.evidence, novelty(track.id), penalty(track.id) + fatigue(track.id))
-        return Recommendation(track, reason, score)
+        val score = combine(track, sim, session, candidate.evidence, novelty(track.id), penalty(track.id) + fatigue(track.id))
+        return Recommendation(track, explained(track.id, reason), score)
     }
 
     /** Sin análisis no hay vector de sesión: basta con que sea de un artista (o pariente) de lo que oyes ahora. */
@@ -385,19 +398,25 @@ internal class MixBuilder(
             // música de meditación ("Heart Chakra Association"). Sin red, el sonido sigue mandando.
             if (remote.isNotEmpty() && !model.sharesArtistOrGenre(seed, track)) return@mapNotNull null
             val sim = byVector ?: model.metadataSimilarityTo(seed, track)
-            Recommendation(track, reason, SEED_SIM * sim + SEED_NOVELTY * novelty(track.id) - penalty(track.id))
+            Recommendation(track, reason, SEED_SIM * sim + SEED_NOVELTY * novelty(track.id) - penalty(track.id) + sessionAdjust(track))
         }
         // Aquí manda la canción semilla, no tu gusto general: lo que más consultas sugieren después de ella va primero.
         val online = remote.map {
-            Recommendation(it.track, reason, SEED_SIM * it.evidence + SEED_NOVELTY * novelty(it.track.id) - penalty(it.track.id))
+            val score = SEED_SIM * it.evidence + SEED_NOVELTY * novelty(it.track.id) - penalty(it.track.id) + sessionAdjust(it.track)
+            Recommendation(it.track, reason, score)
         }
         return finish(diversify(local + online, config.mixSize, RADIO_LAMBDA))
     }
 
+    private fun sessionAdjust(track: Track) = model.sessionReaction.adjust(track.artist)
+
     fun radio(seed: Track, remote: List<RemoteCandidate>): Mix {
         val items = similarToSeed(seed, remote)
         val first = Recommendation(seed, RecommendationReason.SimilarTo(seed.title, seed.artist), 1f)
-        val features = model.features.mapKeys { it.key.value }
+        // Lo que el teléfono no analizó pero está en el mapa con datos de AcousticBrainz (mejora B) también se ordena por
+        // tempo y tonalidad; el análisis propio siempre gana.
+        val catalog = ia?.audio.orEmpty().filterKeys { it !in model.features }.mapValues { (id, audio) -> IaAudioFit.features(id, audio) }
+        val features = (catalog + model.features).mapKeys { it.key.value }
         // Las transiciones suaves solo se pueden medir desde una semilla analizada. Sin eso, ordenarlas ponía primero lo
         // ya analizado de tu historial (sin parecido a la semilla) y la canción que seguía "no tenía nada que ver": manda
         // el parecido con la semilla (la radio de YouTube Music va arriba).
@@ -417,10 +436,21 @@ internal class MixBuilder(
         return va.indices.sumOf { (va[it] * vb[it]).toDouble() }.toFloat()
     }
 
+    /**
+     * Mezcla por ánimo: lo del teléfono que encaja por su análisis y lo de internet por el género. Con el modelo nuevo
+     * (mejora B), los ánimos de AcousticBrainz suman o restan con el peso [RankWeights.mood] del brazo del bandido, y lo
+     * del teléfono sin análisis entra si encaja según ellos. Sin esos datos queda como antes.
+     */
     fun mood(mood: Mood, remote: List<RemoteCandidate>): Mix {
-        val local = scoreLibrary().filter { rec -> model.features[rec.track.id]?.let(mood::matches) == true }
+        val audio = ia?.audio.orEmpty()
+        val local = scoreLibrary().filter { rec ->
+            model.features[rec.track.id]?.let(mood::matches) ?: audio[rec.track.id]?.let { IaAudioFit.mood(mood, it) >= MOOD_FIT } ?: false
+        }
         val online = remote.map(::scoreRemote)
-        val items = finish(diversify(local + online, config.mixSize))
+        val scored = (local + online).map { rec ->
+            audio[rec.track.id]?.let { rec.copy(score = rec.score + weights.mood * (IaAudioFit.mood(mood, it) - MOOD_NEUTRAL)) } ?: rec
+        }
+        val items = finish(diversify(scored, config.mixSize))
         return Mix("mood-${mood.name}", MixKind.MOOD, mood.name, items)
     }
 
@@ -505,5 +535,11 @@ internal class MixBuilder(
         private const val SAME_ARTIST = 0.5f
         private const val SAME_GENRE = 0.3f
         private const val METADATA_SHARE = 0.2f
+
+        /** Lo del teléfono sin análisis entra a una mezcla por ánimo si encaja al menos esto según AcousticBrainz. */
+        private const val MOOD_FIT = 0.6f
+
+        /** Encajar a medias no suma ni resta. */
+        private const val MOOD_NEUTRAL = 0.5f
     }
 }
