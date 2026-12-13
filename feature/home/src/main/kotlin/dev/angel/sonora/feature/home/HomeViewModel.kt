@@ -208,9 +208,10 @@ class HomeViewModel @Inject constructor(
 
     init {
         // Antes se pedían solo al abrir: si la IA se actualizaba sola con la app abierta (de un modelo sin idiomas a
-        // uno con idiomas), las estaciones no salían hasta cerrar y abrir Surco.
+        // uno con idiomas), las estaciones no salían hasta cerrar y abrir Surco. Con un modelo cifrado, además, la
+        // llave llega unos segundos después de instalarlo: hasta entonces no hay IA (ni idiomas).
         viewModelScope.launch {
-            iaModels.state.map { it.algorithm to it.installedInfo }.distinctUntilChanged().collect {
+            iaModels.state.map { Triple(it.algorithm, it.installedInfo, it.key) }.distinctUntilChanged().collect {
                 _allLanguages.value = null
                 historyLanguages.value = quietly { recommender.languageStations() }
             }
