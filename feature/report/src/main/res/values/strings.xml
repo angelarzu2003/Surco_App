@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="report_title">Reportar un problema</string>
     <string name="report_step">Paso %1$d de %2$d</string>
     <string name="report_kind_question">¿Qué pasó?</string>

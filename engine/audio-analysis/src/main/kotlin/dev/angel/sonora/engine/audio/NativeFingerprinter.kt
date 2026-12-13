@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.audio
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.AcousticFingerprint
 import dev.angel.sonora.core.domain.model.TagSuggestion
@@ -33,7 +34,7 @@ class NativeFingerprinter @Inject constructor(@ApplicationContext private val co
 
     override suspend fun fingerprint(track: Track): AcousticFingerprint = withContext(Dispatchers.Default) {
         unlock.ensure()
-        val uri = Uri.parse(track.uri)
+        val uri = track.uri.toUri()
         val descriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: throw FileNotFoundException("no se pudo abrir")
         val result = try {
             native { fingerprintFd(descriptor.detachFd(), NativeAudioAnalyzer.extensionFor(track.mimeType)) }
@@ -58,7 +59,7 @@ class NativeFingerprinter @Inject constructor(@ApplicationContext private val co
     override suspend fun writeTags(track: Track, tags: TagSuggestion) = withContext(Dispatchers.IO) {
         unlock.ensure()
         // "rw" sin truncar: lofty reescribe solo la cabecera de etiquetas.
-        val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(track.uri), "rw")
+        val descriptor = context.contentResolver.openFileDescriptor(track.uri.toUri(), "rw")
             ?: throw FileNotFoundException("no se pudo abrir para escribir")
         native { writeTagsFd(descriptor.detachFd(), TagEdit(tags.title, tags.artist, tags.album)) }
     }

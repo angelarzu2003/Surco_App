@@ -84,6 +84,7 @@ internal class SqliteSongIndex(file: File) : SongIndex {
     /** La tabla `idioma` solo viene en los modelos nuevos (10/12, mejora 5.4). */
     override val hasLanguages: Boolean by lazy { hasTable("idioma") }
     private val languageRowsCache = HashMap<String, BitSet>()
+    private val playableRowsCache = HashMap<String, BitSet>()
     private var languageCodes: List<String>? = null
 
     override fun artistTop(mainArtist: String, limit: Int): List<Int> {
@@ -104,6 +105,19 @@ internal class SqliteSongIndex(file: File) : SongIndex {
         if (!hasLanguages) return null
         return languageRowsCache.getOrPut(code) {
             db.rawQuery(LANGUAGE_ROWS, arrayOf(code)).use { cursor ->
+                BitSet().apply { while (cursor.moveToNext()) set(cursor.getInt(0)) }
+            }
+        }
+    }
+
+    /**
+     * En la ligera solo 1 de cada 5 canciones en japonés tiene video: si la estación las tomara de todas, casi todas se
+     * caerían después (no suenan) y la mezcla quedaba con 2 o 3. Se lee una vez por idioma, como [languageRows].
+     */
+    override fun playableLanguageRows(code: String): BitSet? {
+        if (!hasLanguages) return null
+        return playableRowsCache.getOrPut(code) {
+            db.rawQuery(PLAYABLE_LANGUAGE_ROWS, arrayOf(code)).use { cursor ->
                 BitSet().apply { while (cursor.moveToNext()) set(cursor.getInt(0)) }
             }
         }
@@ -134,6 +148,8 @@ internal class SqliteSongIndex(file: File) : SongIndex {
         const val ARTIST_TOP = "SELECT fila FROM cancion WHERE clave_artista_principal = ? AND es_ia = 0 ORDER BY escuchas DESC LIMIT ?"
         const val LANGUAGE = "SELECT idioma FROM idioma WHERE fila = ?"
         const val LANGUAGE_ROWS = "SELECT fila FROM idioma WHERE idioma = ?"
+        const val PLAYABLE_LANGUAGE_ROWS = "SELECT i.fila FROM idioma i JOIN cancion c ON c.fila = i.fila " +
+            "WHERE i.idioma = ? AND c.youtube_id IS NOT NULL AND c.youtube_id <> ''"
         const val LANGUAGE_CODES = "SELECT DISTINCT idioma FROM idioma"
         const val PLAYS = "SELECT escuchas FROM cancion WHERE fila = ?"
         const val AUDIO = "SELECT bpm, tono, mayor, bailable, feliz, triste, relajada, agresiva, fiesta, acustica, electronica, voz, " +

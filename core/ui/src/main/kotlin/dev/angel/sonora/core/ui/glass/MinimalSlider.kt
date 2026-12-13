@@ -14,7 +14,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,19 +54,20 @@ fun MinimalSlider(
     val dragged by interaction.collectIsDraggedAsState()
     val pressed by interaction.collectIsPressedAsState()
     val thumbSize by animateDpAsState(if (dragged || pressed) 18.dp else 10.dp, label = "sliderThumb")
+    // Material3 1.5: el slider con punto y pista propios va con un SliderState. El valor lo sigue mandando quien lo usa.
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    SideEffect { if (state.value != value) state.value = value }
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        valueRange = valueRange,
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         interactionSource = interaction,
         // Punto y pista van en cajas de la misma altura, centrados: Material los acomoda por separado y, con alturas
         // distintas (10 dp contra 4 dp), el punto quedaba montado arriba de la línea.
-        thumb = {
+        thumb = { _ ->
             Box(Modifier.size(SLOT_HEIGHT), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(thumbSize).background(if (enabled) content else Color.Transparent, CircleShape))
             }

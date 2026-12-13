@@ -9,6 +9,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.core.ktx)
     implementation(project(":core:domain"))
     implementation(project(":core:security"))
     // UniFFI llama a Rust con JNA: en Android el AAR trae libjnidispatch por ABI; en la JVM, el JAR.

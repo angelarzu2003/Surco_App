@@ -55,6 +55,9 @@ internal interface SongIndex : Closeable {
     /** Las filas de un idioma; null si el modelo no trae la tabla `idioma` (modelo viejo: no hay estaciones). */
     fun languageRows(code: String): BitSet? = null
 
+    /** Las filas de un idioma que suenan sin buscarlas (con su video de YouTube): las candidatas de su estación. */
+    fun playableLanguageRows(code: String): BitSet? = languageRows(code)
+
     /** Todos los idiomas del modelo; null sin tabla `idioma`. */
     fun languages(): List<String>? = null
 }
@@ -218,11 +221,11 @@ internal class LiteRtTowers(
          * escriben a disco); las demás se mapean del archivo, como siempre. Lanza `AEADBadTagException` si la llave,
          * la versión o el archivo no coinciden.
          */
-        fun open(dir: File, manifest: IaManifest, key: ByteArray?): LiteRtTowers {
+        fun open(dir: File, manifest: IaManifest, key: ByteArray?, encryptedFile: (String) -> File = { File(dir, it) }): LiteRtTowers {
             val encrypted = manifest.encryption?.files.orEmpty().toSet()
             fun model(name: String): ByteBuffer = if (name in encrypted) {
                 val aesKey = checkNotNull(key) { "falta la llave del modelo" }
-                IaCrypto.decrypt(File(dir, name).readBytes(), aesKey, IaCrypto.aad(manifest.version, name))
+                IaCrypto.decrypt(encryptedFile(name).readBytes(), aesKey, IaCrypto.aad(manifest.version, name))
             } else {
                 map(File(dir, name))
             }

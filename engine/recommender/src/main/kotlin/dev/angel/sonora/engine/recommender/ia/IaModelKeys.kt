@@ -18,9 +18,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * La llave de los modelos cifrados (ADR 0039). La pide el bajador al terminar ([ensure]) y la IA en el primer uso; el
- * estado ([status], del modelo elegido) se muestra en Ajustes. Un modelo sin sección `cifrado` no necesita llave y se
- * usa como siempre. Nada descifrado se escribe a disco ni al registro.
+ * Las torres de los modelos cifrados (ADR 0039 y 0042): cada teléfono las pide al portero, que las manda cifradas con una
+ * llave solo para él. Las pide el bajador al terminar ([ensure]) y la IA en el primer uso; el estado ([status], del
+ * modelo elegido) se muestra en Ajustes. Un modelo sin sección `cifrado` no necesita nada y se usa como siempre. Nada
+ * descifrado se escribe a disco ni al registro.
  */
 @Singleton
 class IaModelKeys internal constructor(private val broker: IaKeyBroker, private val diagnostics: Diagnostics) {
@@ -56,7 +57,8 @@ class IaModelKeys internal constructor(private val broker: IaKeyBroker, private 
 
                 else -> {
                     val portero = encryption.portero.orEmpty()
-                    val outcome = withTimeoutOrNull(TIMEOUT_MS) { broker.fetch(manifest.version, portero) }
+                    val tag = tagOf(dir).orEmpty()
+                    val outcome = withTimeoutOrNull(TIMEOUT_MS) { broker.fetch(manifest.version, portero, tag) }
                     val log = outcome?.log ?: "el portero tardó más de ${TIMEOUT_MS / MS_PER_SECOND} s"
                     if (outcome !is IaKeyBroker.Fetch.Skipped) diagnostics.event(AREA, "llave del modelo ${manifest.version}: $log")
                     broker.status(manifest.version)
@@ -74,8 +76,17 @@ class IaModelKeys internal constructor(private val broker: IaKeyBroker, private 
         return broker.status(manifest.version).also { _status.value = it }
     }
 
-    /** La llave AES del modelo para descifrar sus torres; quien la usa la llena con ceros. null si no hay. */
+    /** La llave AES de este teléfono para descifrar sus torres; quien la usa la llena con ceros. null si no hay. */
     internal fun aesKey(manifest: IaManifest): ByteArray? = broker.aesKey(manifest.version)
+
+    /** La torre [name] de este teléfono (la que se descifra), en su memoria privada. */
+    internal fun towerFile(manifest: IaManifest, name: String): File = broker.towerFile(manifest.version, name)
+
+    /** La publicación de GitHub del modelo de [dir]: `ia-<modelo>-v<versión>` (la carpeta y `release.txt`). */
+    private fun tagOf(dir: File): String? {
+        val number = runCatching { File(dir, RELEASE).readText().trim() }.getOrNull()?.toIntOrNull() ?: return null
+        return "ia-${dir.name}-v$number"
+    }
 
     private fun manifest(dir: File): IaManifest? = try {
         File(dir, MANIFEST).takeIf { it.isFile }?.readText()?.let(IaManifest::parse)
@@ -86,10 +97,11 @@ class IaModelKeys internal constructor(private val broker: IaKeyBroker, private 
     private companion object {
         const val DIR = "ia_llaves"
         const val MANIFEST = "manifiesto.json"
+        const val RELEASE = "release.txt"
         const val AREA = "ia"
 
-        /** Lo que espera la llave al portero, como pide el plan: luego sigue sin IA y reintenta más tarde. */
-        const val TIMEOUT_MS = 15_000L
+        /** Lo que se espera al portero (manda ~3.5 MB): luego sigue sin IA y reintenta más tarde. */
+        const val TIMEOUT_MS = 60_000L
         const val MS_PER_SECOND = 1000L
     }
 }

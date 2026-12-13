@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="app_name" translatable="false">Surco</string>
     <!-- Al instalar y en Ajustes → Apps; en el lanzador y dentro de la app solo "Surco". -->
     <string name="app_label_full">Surco: Reproductor Música</string>

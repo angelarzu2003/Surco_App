@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="videos_playback_channel">Videos en segundo plano</string>
     <string name="videos_download_channel">Descargas de videos</string>
     <string name="videos_download_running">Descargando…</string>

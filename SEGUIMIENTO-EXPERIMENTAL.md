@@ -7,7 +7,7 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.93-exp` (versionCode 293). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `2.0.94-exp` (versionCode 294). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -1448,6 +1448,41 @@ Pedido del dueño: "enfocarnos en mantenimiento" y "que nadie descompile la app"
 - APK: `app/release/Surco-2.0.93.apk`, `Surco-Exp-2.0.93.apk` y `mapping-2.0.93.txt` (para leer cierres). Notas en
   `notas-2.0.93.md`; publicar con `bash app/release/publicar-2.0.93.sh`.
 
+### 2.0.94 (estable y experimental, 13/12): IA ligera v2, librerías al día, Lint y llave única por teléfono
+
+La 2.0.93 nunca llegó a publicarse en GitHub: la 2.0.94 la incluye (sus notas también).
+- **IA ligera v2** publicada (`ia-ligero-v2`): `2026-12-13-paso640k-ligero` (paso 640k, 2,000,272 canciones, tablas
+  `audio` 66 % e `idioma`, 715 MB), hecha con `exportar_celular.py --modelo celular_paso_640k --canciones 2000000
+  --sufijo ligero` + `convertir_tflite.py`. Sin cifrar (como la completa v2).
+- **Rama `surco-2.0`** igualada con `experimental/ui` (commit de unión `b5dff67`; solo difería el README, igual en las dos).
+- **Librerías:**
+  - Compose BOM 2026.12 (Material3 1.5), Coil 3.7, Hilt 2.61, SQLCipher 4.21, JNA 5.19.1, Backdrop 2.0.2,
+    Roborazzi 1.81, jsoup 1.24.1, AGP 9.5.3, detekt alpha.7 y Gradle 9.9.4;
+  - compileSdk 37.2 (`compileSdkMinor` en el catálogo; plataforma instalada con sdkmanager);
+  - huellas nuevas en `verification-metadata.xml`.
+  - **Kotlin se queda en 2.4.21:** Hilt 2.61 no lee metadatos de 2.5.
+  - **El plugin de ktlint se queda en 14:** el 15 es versión mayor y cambia reglas.
+  - `MinimalSlider` pasó a `SliderState` (Material3 1.5 quitó el `Slider` con `thumb`/`track` sin estado); probado en
+    el ecualizador del emulador.
+  - detekt alpha.7 trae `StringShouldBeRawString` (68 expresiones regulares): apagada en `detekt.yml`.
+- **Lint:**
+  - `tools:locale="es"` en los `strings.xml` en español ("momento" ya no sale como errata);
+  - 5 textos a plural ("se corrigió 1 canción"), más el `many` que faltaba en 3;
+  - 38 `UseKtx` (`toUri`, `edit { }`, `scale`), con `core-ktx` en audio-analysis, recommender y report.
+- **Cifrado formato 2 (ADR 0042):**
+  - el portero vuelve a cifrar las torres con una llave al azar por teléfono (`POST /torres`); `/llave` da 410;
+  - registro de teléfonos en KV `TELEFONOS` (10 pedidos al día por teléfono, 300 nuevos al día, bloqueo);
+  - scripts `F:\IA\Ver telefonos.cmd` y `Bloquear telefono.cmd`;
+  - `cifrar_modelo.mjs` escribe formato 2;
+  - portero desplegado y probado desde la PC (vivo, 410, rechaza constancias falsas).
+  - Costo medido en la PC: AES 6.6 ms y ~10 ms con WebCrypto; en Cloudflare debería caber en los 10 ms gratis, pero
+    hay que confirmarlo con el primer pedido real.
+  - **No publicar modelos cifrados hasta que los teléfonos tengan la 2.0.94.**
+- Revisión: 909 pruebas sin fallas, ktlint, detekt, Lint y APK. Probado en el emulador: abre, suena, reproductor y
+  ecualizador con los deslizadores nuevos.
+- APK: `app/release/Surco-2.0.94.apk`, `Surco-Exp-2.0.94.apk` y `mapping-2.0.94.txt`; publicar con
+  `bash app/release/publicar-2.0.94.sh`.
+
 ## Pendiente
 
 ### Rama de respaldo
@@ -1458,7 +1493,7 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 
 - ~~Plurales y textos sin usar~~: hechos en la 2.0.91 (ver esa sección).
 - Hay librerías con versión nueva (la tanda 2: Compose BOM, Material3 1.5). Hay que probar bien antes de subirlas.
-- Quedan avisos menores: `UseKtx` (53, estilo), `Typos` (6) y otros sueltos. `UsableSpace` hecho en la 2.0.93.
+- Hechos en la 2.0.93 y la 2.0.94: `UseKtx`, `Typos`, `UsableSpace` y plurales. Quedan avisos sueltos de librerías.
 - El aviso `ExportedService` del video es un falso positivo: los servicios de sesión multimedia deben ser exportados.
 
 ### Siguiente sesión (dejado el 7 de noviembre de 2026)

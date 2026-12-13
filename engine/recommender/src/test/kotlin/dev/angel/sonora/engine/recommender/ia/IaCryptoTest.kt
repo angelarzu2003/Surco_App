@@ -94,7 +94,7 @@ class IaManifestEncryptionTest {
             "escalones_tiempo": 64, "lote_canciones": 500}${encryption?.let { ", \"cifrado\": $it" }.orEmpty()}}""",
     )
 
-    private fun cifrado(formato: Int = 1, portero: String = "https://surco-portero.cuenta.workers.dev/llave") =
+    private fun cifrado(formato: Int = 2, portero: String = "https://surco-portero.cuenta.workers.dev/torres") =
         """{"formato": $formato, "archivos": ["usuario.tflite", "cancion.tflite"], "portero": "$portero"}"""
 
     @Test
@@ -111,15 +111,16 @@ class IaManifestEncryptionTest {
 
     @Test
     fun `an unknown format or a portero that is not workers dev is not used`() {
-        assertTrue(manifest(cifrado(formato = 2))!!.encryption!!.problem()!!.contains("formato 2"))
+        // El formato 1 (la llave del modelo a cada teléfono) se retiró sin publicarse.
+        assertTrue(manifest(cifrado(formato = 1))!!.encryption!!.problem()!!.contains("formato 1"))
         val bad = listOf(
-            "http://surco-portero.cuenta.workers.dev/llave",
-            "https://surco-portero.cuenta.workers.dev/otra",
-            "https://evil.example.com/llave",
-            "https://workers.dev.example.com/llave",
-            "https://surco-portero.cuenta.workers.dev:8443/llave",
-            "https://user@surco-portero.cuenta.workers.dev/llave",
-            "https://surco-portero.cuenta.workers.dev/llave?x=1",
+            "http://surco-portero.cuenta.workers.dev/torres",
+            "https://surco-portero.cuenta.workers.dev/llave",
+            "https://evil.example.com/torres",
+            "https://workers.dev.example.com/torres",
+            "https://surco-portero.cuenta.workers.dev:8443/torres",
+            "https://user@surco-portero.cuenta.workers.dev/torres",
+            "https://surco-portero.cuenta.workers.dev/torres?x=1",
         )
         bad.forEach { assertTrue(it, manifest(cifrado(portero = it))!!.encryption!!.problem() != null) }
     }
@@ -129,7 +130,42 @@ class IaKeyBrokerTest {
     private val dir: File = Files.createTempDirectory("ia_llaves").toFile()
     private var now = 1_000_000_000L
     private val sent = mutableListOf<String>()
-    private var reply: () -> IaPorteroReply = { IaPorteroReply(200, """{"version":"v1","llave":"${Vectors.wrappedB64}"}""") }
+    private var reply: () -> IaPorteroReply = { IaPorteroReply(200, bundle("v1")) }
+
+    /** Lo que manda el portero: la llave envuelta de los vectores y las dos torres cifradas con ella para [version]. */
+    private fun bundle(
+        version: String,
+        towers: List<String> = IaKeyBroker.TOWERS,
+        wrapped: ByteArray = Base64.getDecoder().decode(Vectors.wrappedB64),
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val data = java.io.DataOutputStream(out)
+        data.write("SURCOTOR".toByteArray())
+        data.writeByte(1)
+        data.writeInt(wrapped.size)
+        data.write(wrapped)
+        data.writeByte(towers.size)
+        towers.forEach { name ->
+            data.writeByte(name.length)
+            data.write(name.toByteArray())
+            val tower = encrypt("torre $name".toByteArray(), IaCrypto.aad(version, name))
+            data.writeInt(tower.size)
+            data.write(tower)
+        }
+        return out.toByteArray()
+    }
+
+    private fun encrypt(plain: ByteArray, aad: String): ByteArray {
+        val nonce = ByteArray(12) { it.toByte() }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(Vectors.aesKey, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, nonce),
+        )
+        cipher.updateAAD(aad.toByteArray())
+        return "SURCOENC".toByteArray() + byteArrayOf(1) + nonce + cipher.doFinal(plain)
+    }
 
     private val device = object : IaDeviceKey {
         var resets = 0
@@ -161,18 +197,21 @@ class IaKeyBrokerTest {
         dir.deleteRecursively()
     }
 
-    private fun fetch() = runBlocking { broker.fetch("v1", "https://p.cuenta.workers.dev/llave") }
+    private fun fetch() = runBlocking { broker.fetch("v1", "https://p.cuenta.workers.dev/torres", "ia-completo-v2") }
 
     @Test
-    fun `the key arrives, is kept wrapped and opens with the phone key`() {
+    fun `the phone gets its own towers and key, kept encrypted, that open with its chip`() {
         assertTrue(fetch() is IaKeyBroker.Fetch.Ready)
         assertEquals(IaKeyStatus.Ready, broker.status("v1"))
         assertArrayEquals(Vectors.aesKey, broker.aesKey("v1"))
-        // Se guarda tal cual llegó: sigue cifrada para el chip.
+        // La llave se guarda tal cual llegó (sigue cifrada para el chip) y las torres, cifradas con ella.
         assertEquals(Vectors.wrappedB64, File(dir, "v1.llave").readText())
-        // Lo que se mandó: la versión y la cadena en base64, hoja primero.
+        val tower = IaCrypto.decrypt(broker.towerFile("v1", "usuario.tflite").readBytes(), Vectors.aesKey, "v1/usuario.tflite")
+        assertEquals("torre usuario.tflite", ByteArray(tower.remaining()).also { tower.get(it) }.toString(Charsets.UTF_8))
+        // Lo que se mandó: la versión, la publicación y la cadena en base64, hoja primero.
         val body = Json.parseToJsonElement(sent.single()).jsonObject
         assertEquals("v1", body.getValue("version").jsonPrimitive.content)
+        assertEquals("ia-completo-v2", body.getValue("etiqueta").jsonPrimitive.content)
         assertEquals(listOf("AQID", "BAU="), body.getValue("cadena").jsonArray.map { it.jsonPrimitive.content })
         // Con la llave guardada no se vuelve a preguntar.
         assertTrue(fetch() is IaKeyBroker.Fetch.Skipped)
@@ -216,13 +255,26 @@ class IaKeyBrokerTest {
     }
 
     @Test
-    fun `an answer that does not open or is for another version is not kept`() {
-        reply = { IaPorteroReply(200, """{"version":"otra","llave":"${Vectors.wrappedB64}"}""") }
-        assertTrue(fetch() is IaKeyBroker.Fetch.Failed)
-        now += IaKeyBroker.RETRY_MS
-        reply = { IaPorteroReply(200, """{"version":"v1","llave":"AAAA"}""") }
-        assertTrue(fetch() is IaKeyBroker.Fetch.Failed)
+    fun `towers for another version, a missing tower or garbage are not kept`() {
+        for (answer in listOf(bundle("otra"), bundle("v1", towers = listOf("usuario.tflite")), "no es un paquete".toByteArray())) {
+            reply = { IaPorteroReply(200, answer) }
+            assertTrue(fetch() is IaKeyBroker.Fetch.Failed)
+            now += IaKeyBroker.RETRY_MS
+        }
         assertFalse(File(dir, "v1.llave").exists())
+        assertFalse(broker.towerFile("v1", "usuario.tflite").exists())
+        assertEquals(IaKeyStatus.Pending, broker.status("v1"))
+    }
+
+    @Test
+    fun `too many requests today is retried later and an unknown release is never asked`() {
+        reply = { IaPorteroReply(429, """{"motivo":"demasiados pedidos de este teléfono hoy"}""") }
+        val outcome = fetch()
+        assertTrue(outcome is IaKeyBroker.Fetch.Failed && "demasiados pedidos" in outcome.log)
+        assertEquals(IaKeyStatus.Pending, broker.status("v1"))
+        now += IaKeyBroker.RETRY_MS
+        assertTrue(runBlocking { broker.fetch("v1", "https://p.cuenta.workers.dev/torres", "otra-cosa") } is IaKeyBroker.Fetch.Failed)
+        assertEquals(1, sent.size)
     }
 
     @Test
@@ -230,7 +282,7 @@ class IaKeyBrokerTest {
         assertFalse(IaKeyBroker.validVersion(".."))
         assertFalse(IaKeyBroker.validVersion("a/b"))
         assertTrue(IaKeyBroker.validVersion("2026-12-10-paso640k"))
-        assertTrue(runBlocking { broker.fetch("../x", "https://p.cuenta.workers.dev/llave") } is IaKeyBroker.Fetch.Failed)
+        assertTrue(runBlocking { broker.fetch("../x", "https://p.cuenta.workers.dev/torres", "ia-ligero-v1") } is IaKeyBroker.Fetch.Failed)
         assertTrue(sent.isEmpty())
     }
 }

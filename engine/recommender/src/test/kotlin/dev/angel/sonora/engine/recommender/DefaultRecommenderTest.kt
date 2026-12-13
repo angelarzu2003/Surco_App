@@ -227,6 +227,19 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `suggestions for a playlist bring at most two songs of each artist`() = runTest {
+        listenToRock()
+        val inList = testTrack(50, title = "Tema X", artist = "Banda").copy(
+            source = TrackSource.YOUTUBE,
+            uri = RemoteTrack.remoteUri(TrackSource.YOUTUBE, "yx"),
+        )
+        val near = (1..6).map { song(it, "Eve", "Eve $it") } + (7..9).map { song(it, "Otra $it", "Tema $it") }
+        val mix = recommender(online = true, ia = MapScorer(near = near)).playlistSuggestions("Mi lista", listOf(inList))
+        assertEquals(2, mix?.tracks?.count { it.artist == "Eve" })
+        assertEquals(5, mix?.tracks?.size)
+    }
+
+    @Test
     fun `language stations only exist with the AI and bring its songs`() = runTest {
         listenToRock()
         assertEquals(null, recommender(online = true).languageStations())

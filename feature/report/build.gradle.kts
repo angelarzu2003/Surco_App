@@ -7,6 +7,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.core.ktx)
     // Elegir la captura con el selector de fotos y "atrás" entre pasos.
     implementation(libs.androidx.activity.compose)
 }

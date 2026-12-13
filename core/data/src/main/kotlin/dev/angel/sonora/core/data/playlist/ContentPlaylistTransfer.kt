@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.playlist
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.domain.model.PlaylistFiles
@@ -35,13 +36,13 @@ class ContentPlaylistTransfer @Inject constructor(
         val playlist = playlists.observePlaylist(id).first() ?: throw IOException("La lista ya no existe")
         val tracks = playlists.getEntries(id).map { it.track }
         val text = PlaylistFiles.export(playlist.name, tracks, format)
-        val output = context.contentResolver.openOutputStream(Uri.parse(destination), "wt") ?: throw IOException("No se pudo escribir")
+        val output = context.contentResolver.openOutputStream(destination.toUri(), "wt") ?: throw IOException("No se pudo escribir")
         output.bufferedWriter().use { it.write(text) }
         tracks.size
     }
 
     override suspend fun import(source: String, defaultName: String): PlaylistImportResult = withContext(io) {
-        val uri = Uri.parse(source)
+        val uri = source.toUri()
         val size = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
         }

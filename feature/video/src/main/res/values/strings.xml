@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="videos_search_hint">Nombre o enlace de YouTube</string>
     <string name="videos_paste">Pegar enlace</string>
     <string name="videos_empty_title">Mira videos de YouTube</string>

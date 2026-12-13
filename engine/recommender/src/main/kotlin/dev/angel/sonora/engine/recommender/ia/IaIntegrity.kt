@@ -5,6 +5,7 @@ import android.os.Build
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -131,7 +132,7 @@ class IaIntegrity internal constructor(private val store: Store, private val sta
         override fun get(key: String): String? = prefs.getString(key, null)
 
         override fun set(key: String, value: String?) {
-            prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+            prefs.edit { if (value == null) remove(key) else putString(key, value) }
         }
     }
 

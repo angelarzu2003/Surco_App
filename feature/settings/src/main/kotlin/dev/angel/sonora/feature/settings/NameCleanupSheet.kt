@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
@@ -106,7 +107,7 @@ fun NameCleanupSheet(onDismiss: () -> Unit, viewModel: NameCleanupViewModel = hi
 @Composable
 private fun Status(state: NameCleanupState) {
     val text = when {
-        state.applied != null -> stringResource(SettingsR.string.names_done, state.applied)
+        state.applied != null -> pluralStringResource(SettingsR.plurals.names_done, state.applied, state.applied)
 
         state.total == 0 && !state.searching -> stringResource(SettingsR.string.names_none)
 
@@ -115,7 +116,15 @@ private fun Status(state: NameCleanupState) {
         else -> {
             val percent = state.identified * PERCENT / state.total
             val result = stringResource(SettingsR.string.names_result, state.identified, state.total, percent)
-            val fixable = if (state.proposals.isNotEmpty()) stringResource(SettingsR.string.names_found, state.proposals.size) else null
+            val fixable = if (state.proposals.isNotEmpty()) {
+                pluralStringResource(
+                    SettingsR.plurals.names_found,
+                    state.proposals.size,
+                    state.proposals.size,
+                )
+            } else {
+                null
+            }
             listOfNotNull(result, fixable).joinToString(LINE_BREAK)
         }
     }

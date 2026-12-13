@@ -60,6 +60,7 @@ private object Toy {
         private val plays: Map<Int, Long> = emptyMap(),
         private val audio: Map<Int, IaAudio> = emptyMap(),
         private val languages: Map<Int, String>? = null,
+        private val playable: Set<Int>? = null,
     ) : SongIndex {
         override val hasLanguages: Boolean get() = languages != null
 
@@ -67,6 +68,9 @@ private object Toy {
 
         override fun languageRows(code: String): BitSet? =
             languages?.let { all -> BitSet().apply { all.filterValues { it == code }.keys.forEach(::set) } }
+
+        override fun playableLanguageRows(code: String): BitSet? =
+            languageRows(code)?.apply { playable?.let { keep -> (0 until length()).filterNot(keep::contains).forEach(::clear) } }
 
         override fun languages(): List<String>? = languages?.values?.distinct()
 
@@ -273,6 +277,14 @@ class IaStationsTest {
         val engine = IaEngine(Toy.map(), index, Toy.Towers, Toy.manifest)
         // Escuchaste la fila 0 (japonés): queda la 2; la 1 es instrumental y la 3 es en español.
         assertEquals(listOf(2), engine.station("jpn", listOf(play(1, now - day)), now, 10))
+    }
+
+    @Test
+    fun `a station only brings songs that play without searching, but its seeds are all of the language`() {
+        val index = Toy.Index(languages = mapOf(0 to "jpn", 1 to "jpn", 2 to "jpn", 3 to "spa"), playable = setOf(1))
+        val engine = IaEngine(Toy.map(), index, Toy.Towers, Toy.manifest)
+        // La fila 0 que escuchaste no tiene video pero cuenta como japonés; la 2 tampoco tiene: solo queda la 1.
+        assertEquals(listOf(1), engine.station("jpn", listOf(play(1, now - day)), now, 10))
     }
 
     @Test

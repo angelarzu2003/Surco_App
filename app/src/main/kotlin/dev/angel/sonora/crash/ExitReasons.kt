@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.core.content.edit
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -52,7 +53,7 @@ object ExitReasons {
                 CrashReports.offer(context, report)
             }
         }
-        exits.maxOfOrNull { it.timestamp }?.let { prefs.edit().putLong(LAST_SEEN, it).apply() }
+        exits.maxOfOrNull { it.timestamp }?.let { prefs.edit { putLong(LAST_SEEN, it) } }
     }
 
     /** La traza que guarda Android de un congelamiento (texto); de los cierres nativos no hay texto legible. */

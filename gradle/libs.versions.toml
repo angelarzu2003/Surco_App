@@ -1,12 +1,14 @@
 [versions]
 # Toolchain
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 javaTarget = "17"
 
 # SDK
 compileSdk = "37"
+# La versión menor de la API con que se compila (37.2).
+compileSdkMinor = "2"
 targetSdk = "37"
 minSdk = "26"
 # NDK para el motor en Rust (cargo-ndk)
@@ -15,7 +17,7 @@ ndk = "30.0.16248370"
 # AndroidX
 coreKtx = "1.19.1"
 activityCompose = "1.13.0"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 materialIconsExtended = "1.7.8"
 lifecycle = "2.11.1"
 navigation = "2.10.2"
@@ -30,17 +32,17 @@ hiltWork = "1.4.0"
 desugarJdkLibs = "2.1.5"
 
 # Terceros
-jna = "5.17.0"
-hilt = "2.60.1"
+jna = "5.19.1"
+hilt = "2.61"
 hiltLifecycleViewModelCompose = "1.4.0"
 coroutines = "1.11.0"
-coil = "3.6.3"
+coil = "3.7.0"
 reorderable = "3.1.0"
 
 serialization = "1.13.0"
-backdrop = "2.0.1"
+backdrop = "2.0.2"
 tink = "1.24.0"
-sqlcipher = "4.20.0"
+sqlcipher = "4.21.0"
 okhttp = "5.5.1"
 # YouTube Plan A (GPLv3, módulo aislado :engine:youtube). Se actualiza seguido: YouTube cambia su web.
 newpipeExtractor = "v0.27.0"
@@ -54,7 +56,7 @@ profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
 robolectric = "4.18.1"
 # Capturas de pantalla en las pruebas (Robolectric), para ver los componentes en los 4 temas.
-roborazzi = "1.79.0"
+roborazzi = "1.81.0"
 turbine = "1.2.1"
 # IA de recomendaciones en el teléfono (ADR 0035)
 litert = "2.4.1"
@@ -64,10 +66,10 @@ androidxTestExtJunit = "1.3.0"
 # Calidad
 ktlintGradle = "14.2.0"
 ktlint = "1.8.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 
 [libraries]
-jsoup = { group = "org.jsoup", name = "jsoup", version = "1.23.2" }
+jsoup = { group = "org.jsoup", name = "jsoup", version = "1.24.1" }
 guava = { group = "com.google.guava", name = "guava", version = "33.8.0-android" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

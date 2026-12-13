@@ -85,8 +85,15 @@ internal class IaMixes(
             val like = scores?.similarTo?.get(candidate.track.id)
             val reason = like?.let { RecommendationReason.SimilarTo(it.title, it.artist) } ?: RecommendationReason.AiDiscovery
             Recommendation(candidate.track, reason, scores?.of(candidate.track.id) ?: candidate.evidence)
-        }.sortedByDescending { it.score }.take(SUGGESTIONS)
-        return Mix("suggestions-${name.key()}", MixKind.SUGGESTIONS, name, items)
+        }.sortedByDescending { it.score }
+        // Las vecinas de una lista se juntan en pocos artistas (en el Vivo, 9 de 20 eran de Eve): como mucho 2 de cada uno.
+        val perArtist = HashMap<String, Int>()
+        val varied = items.filter { item ->
+            val main = IaKeys.mainArtist(item.track.artist)
+            val count = perArtist.getOrDefault(main, 0)
+            (count < SUGGESTIONS_PER_ARTIST).also { if (it) perArtist[main] = count + 1 }
+        }.take(SUGGESTIONS)
+        return Mix("suggestions-${name.key()}", MixKind.SUGGESTIONS, name, varied)
     }
 
     /** La estación de un idioma: lo que la IA calcula para ti, solo de ese idioma, sin instrumentales ni lo ya escuchado. */
@@ -140,8 +147,9 @@ internal class IaMixes(
         const val MAP_EVIDENCE = 0.6f
 
         /** "Sugerir canciones": vecinas que se buscan y sugerencias que se muestran (mejora 5.3). */
-        const val SUGGESTION_POOL = 60
+        const val SUGGESTION_POOL = 150
         const val SUGGESTIONS = 20
+        const val SUGGESTIONS_PER_ARTIST = 2
 
         /** Canciones de una estación por idioma (mejora 5.4). */
         const val LANGUAGE_MIX = 30

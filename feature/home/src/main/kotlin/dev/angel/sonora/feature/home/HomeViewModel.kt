@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.IaModels
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -76,6 +78,7 @@ class HomeViewModel @Inject constructor(
     private val preloader: AudioPreloader,
     private val quickAccess: QuickAccessRepository,
     private val settings: SettingsRepository,
+    private val iaModels: IaModels,
 ) : ViewModel() {
 
     private val size = config.homeSectionSize
@@ -83,7 +86,7 @@ class HomeViewModel @Inject constructor(
     private var moodJob: Job? = null
     private val language = MutableStateFlow<LanguageState?>(null)
 
-    /** Idiomas de tu historial (se piden una vez al abrir Inicio); null = no hay estaciones. */
+    /** Idiomas de tu historial (al abrir Inicio y cada vez que cambia la IA); null = no hay estaciones. */
     private val historyLanguages = MutableStateFlow<List<String>?>(null)
     private val _allLanguages = MutableStateFlow<List<String>?>(null)
 
@@ -204,7 +207,14 @@ class HomeViewModel @Inject constructor(
     }
 
     init {
-        viewModelScope.launch { historyLanguages.value = quietly { recommender.languageStations() } }
+        // Antes se pedían solo al abrir: si la IA se actualizaba sola con la app abierta (de un modelo sin idiomas a
+        // uno con idiomas), las estaciones no salían hasta cerrar y abrir Surco.
+        viewModelScope.launch {
+            iaModels.state.map { it.algorithm to it.installedInfo }.distinctUntilChanged().collect {
+                _allLanguages.value = null
+                historyLanguages.value = quietly { recommender.languageStations() }
+            }
+        }
     }
 
     /** Tocar el mismo idioma otra vez lo quita; elegir uno quita el estado de ánimo. */

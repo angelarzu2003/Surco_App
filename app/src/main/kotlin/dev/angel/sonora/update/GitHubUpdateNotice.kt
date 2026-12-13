@@ -2,8 +2,9 @@ package dev.angel.sonora.update
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -112,7 +113,7 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     private fun rolloutBucket(): Int {
         val prefs = context.getSharedPreferences(ROLLOUT_PREFS, Context.MODE_PRIVATE)
         return prefs.getInt(KEY_BUCKET, -1).takeIf { it >= 0 }
-            ?: kotlin.random.Random.nextInt(PERCENT).also { prefs.edit().putInt(KEY_BUCKET, it).apply() }
+            ?: kotlin.random.Random.nextInt(PERCENT).also { prefs.edit { putInt(KEY_BUCKET, it) } }
     }
 
     /** Sin límite total (con internet lento el APK tarda minutos); solo se corta si deja de llegar. */
@@ -167,7 +168,7 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
         // Desde Android 8 (el mínimo de la app) hace falta este permiso.
         if (!context.packageManager.canRequestPackageInstalls()) {
             _progress.value = UpdateProgress.NeedsPermission
-            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
             context.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
@@ -181,7 +182,7 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     }
 
     private fun openPage(url: String) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     internal companion object {

@@ -2,6 +2,7 @@ package dev.angel.sonora.update
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.core.content.edit
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -111,7 +112,7 @@ class IaModelManager @Inject constructor(
             null
         } ?: return
         File(context.filesDir, AI_LIST_FILE).writeText(text)
-        prefs.edit().putLong(KEY_LIST_CHECKED, now).apply()
+        prefs.edit { putLong(KEY_LIST_CHECKED, now) }
         listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + IaReleases.parseAiList(text)
         diagnostics.event(AREA, "lista de artistas IA: ${listedAiArtists.size}")
     }
@@ -149,7 +150,7 @@ class IaModelManager @Inject constructor(
     }
 
     override fun choose(algorithm: RecommendationAlgorithm) {
-        prefs.edit().putString(KEY_ALGORITHM, algorithm.name).apply()
+        prefs.edit { putString(KEY_ALGORITHM, algorithm.name) }
         _state.update { it.copy(algorithm = algorithm) }
         refreshKey()
         diagnostics.event(AREA, "algoritmo elegido: ${algorithm.name}")
@@ -191,7 +192,7 @@ class IaModelManager @Inject constructor(
         if (now - prefs.getLong(KEY_AUTO_CHECKED, 0) < AUTO_EVERY_MS) return
         val found = fetch()
         if (found.isEmpty()) return
-        prefs.edit().putLong(KEY_AUTO_CHECKED, now).apply()
+        prefs.edit { putLong(KEY_AUTO_CHECKED, now) }
         val pending = IaReleases.updatesFor(installed, found.mapValues { it.value.release.version })
         // Si ya se baja algo (lo pidió el usuario), no se interrumpe: se revisa otra vez la próxima.
         val busy = state.value.download is IaDownload.Running || state.value.download is IaDownload.Waiting
@@ -257,13 +258,13 @@ class IaModelManager @Inject constructor(
     }
 
     override fun setRarity(rarity: IaRarity) {
-        prefs.edit().putString(KEY_RARITY, rarity.name).apply()
+        prefs.edit { putString(KEY_RARITY, rarity.name) }
         _state.update { it.copy(rarity = rarity) }
         diagnostics.event(AREA, "rareza: ${rarity.name}")
     }
 
     override fun setWifiOnly(wifiOnly: Boolean) {
-        prefs.edit().putBoolean(KEY_WIFI_ONLY, wifiOnly).apply()
+        prefs.edit { putBoolean(KEY_WIFI_ONLY, wifiOnly) }
         _state.update { it.copy(wifiOnly = wifiOnly) }
         // Una descarga esperando el Wi-Fi sigue ya con datos (o al revés), sin perder lo bajado.
         when (val download = state.value.download) {
@@ -308,13 +309,13 @@ class IaModelManager @Inject constructor(
      */
     @SuppressLint("ApplySharedPref")
     fun chooseLightAfterUpdate() {
-        prefs.edit().putBoolean(KEY_LIGHT_AFTER_UPDATE, true).commit()
+        prefs.edit(commit = true) { putBoolean(KEY_LIGHT_AFTER_UPDATE, true) }
     }
 
     /** Al abrir la app: lo pedido al actualizar se hace ahora (la descarga espera el Wi-Fi). */
     fun applyAfterUpdate() {
         if (!prefs.getBoolean(KEY_LIGHT_AFTER_UPDATE, false)) return
-        prefs.edit().remove(KEY_LIGHT_AFTER_UPDATE).putBoolean(KEY_OFFERED, true).apply()
+        prefs.edit { remove(KEY_LIGHT_AFTER_UPDATE).putBoolean(KEY_OFFERED, true) }
         choose(RecommendationAlgorithm.IA_LIGHT)
     }
 
@@ -323,7 +324,7 @@ class IaModelManager @Inject constructor(
         !prefs.getBoolean(KEY_OFFERED, false) && state.value.algorithm == RecommendationAlgorithm.CURRENT && state.value.installed.isEmpty()
 
     fun markOffered() {
-        prefs.edit().putBoolean(KEY_OFFERED, true).apply()
+        prefs.edit { putBoolean(KEY_OFFERED, true) }
     }
 
     private fun onWork(info: WorkInfo?) {

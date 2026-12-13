@@ -73,7 +73,10 @@
     <string name="your_data_seeds">Picked at the start</string>
     <string name="your_data_analysis">Audio analysis</string>
     <string name="your_data_analysis_progress" tools:ignore="PluralsCandidate">%1$d of %2$d songs analyzed</string>
-    <string name="your_data_analysis_failed">%d could not be analyzed (no decoder for the format)</string>
+    <plurals name="your_data_analysis_failed">
+        <item quantity="one">%d could not be analyzed (no decoder for the format)</item>
+        <item quantity="other">%d could not be analyzed (no decoder for the format)</item>
+    </plurals>
     <string name="your_data_analyze_now">Analyze now</string>
     <string name="your_data_analysis_hint">It also runs by itself while the phone is charging and idle.</string>
     <string name="your_data_pause">Pause history</string>
@@ -289,11 +292,17 @@
     <string name="names_title">Clean up song names</string>
     <string name="names_summary">Looks up the right title and artist for songs with odd names</string>
     <string name="names_desc">For your phone songs with names like \"ed_sheeran_shape_on_you_(vmuzice.com)_1\": each one is looked up online and its real name is suggested. What you apply is saved in Surco (your files aren\'t touched) and the AI recognizes them better.</string>
-    <string name="names_searching">Searching… %1$d of %2$d · %3$d with their real name</string>
-    <string name="names_found">%1$d can be fixed: uncheck the ones that look wrong.</string>
+    <string name="names_searching" tools:ignore="PluralsCandidate">Searching… %1$d of %2$d · %3$d with their real name</string>
+    <plurals name="names_found">
+        <item quantity="one">%1$d can be fixed: uncheck it if it looks wrong.</item>
+        <item quantity="other">%1$d can be fixed: uncheck the ones that look wrong.</item>
+    </plurals>
     <string name="names_none">Your songs already have clean names.</string>
     <string name="names_apply">Apply (%1$d)</string>
-    <string name="names_done">Done: %1$d songs fixed.</string>
+    <plurals name="names_done">
+        <item quantity="one">Done: %1$d song fixed.</item>
+        <item quantity="other">Done: %1$d songs fixed.</item>
+    </plurals>
     <string name="ia_req_title">Phone requirements</string>
     <string name="ia_req_any">Works on any phone: downloads nothing and uses no extra memory.</string>
     <string name="ia_req_storage">Free space: %1$s (you have %2$s)</string>
@@ -312,12 +321,18 @@
     <string name="restore_names_summary">Gives your songs back the name stored in their file</string>
     <string name="restore_names_desc">On top, the name in your file; crossed out, the one it has in Surco now. Songs changed by Clean up song names are already checked. Unchecked ones may have been changed by you or by the cover search.</string>
     <string name="restore_names_loading">Working…</string>
-    <string name="restore_names_found">%1$d songs have a different name in Surco.</string>
+    <plurals name="restore_names_found">
+        <item quantity="one">%1$d song has a different name in Surco.</item>
+        <item quantity="other">%1$d songs have a different name in Surco.</item>
+    </plurals>
     <string name="restore_names_empty">All your songs have the name from their file.</string>
     <string name="restore_names_check">Check all</string>
     <string name="restore_names_uncheck">Uncheck all</string>
     <string name="restore_names_apply">Restore (%1$d)</string>
-    <string name="restore_names_done">Done: %1$d songs restored.</string>
+    <plurals name="restore_names_done">
+        <item quantity="one">Done: %1$d song restored.</item>
+        <item quantity="other">Done: %1$d songs restored.</item>
+    </plurals>
     <string name="settings_lyrics">Lyrics</string>
     <string name="settings_lyrics_lrclib">LRCLIB</string>
     <string name="settings_lyrics_lrclib_desc">Open lyrics database</string>

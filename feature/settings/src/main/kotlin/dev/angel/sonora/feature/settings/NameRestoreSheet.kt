@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -72,7 +73,7 @@ fun NameRestoreSheet(onDismiss: () -> Unit, viewModel: NameRestoreViewModel = hi
 @Composable
 private fun statusOf(state: NameRestoreState): String = when {
     state.loading || state.restoring -> stringResource(SettingsR.string.restore_names_loading)
-    state.restored != null -> stringResource(SettingsR.string.restore_names_done, state.restored)
+    state.restored != null -> pluralStringResource(SettingsR.plurals.restore_names_done, state.restored, state.restored)
     state.proposals.isEmpty() -> stringResource(SettingsR.string.restore_names_empty)
-    else -> stringResource(SettingsR.string.restore_names_found, state.proposals.size)
+    else -> pluralStringResource(SettingsR.plurals.restore_names_found, state.proposals.size, state.proposals.size)
 }

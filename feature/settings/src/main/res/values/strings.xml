@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="settings_title">Ajustes</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_theme">Tema</string>
@@ -73,7 +73,11 @@
     <string name="your_data_seeds">Elegidos al empezar</string>
     <string name="your_data_analysis">Análisis de audio</string>
     <string name="your_data_analysis_progress" tools:ignore="PluralsCandidate">%1$d de %2$d canciones analizadas</string>
-    <string name="your_data_analysis_failed">%d no se pudieron analizar (formato sin decodificador)</string>
+    <plurals name="your_data_analysis_failed">
+        <item quantity="one">%d no se pudo analizar (formato sin decodificador)</item>
+        <item quantity="many">%d no se pudieron analizar (formato sin decodificador)</item>
+        <item quantity="other">%d no se pudieron analizar (formato sin decodificador)</item>
+    </plurals>
     <string name="your_data_analyze_now">Analizar ahora</string>
     <string name="your_data_analysis_hint">También se analiza sola mientras el teléfono carga y no lo usas.</string>
     <string name="your_data_pause">Pausar historial</string>
@@ -292,10 +296,18 @@
     <string name="names_summary">Busca en internet el nombre y artista correctos de las canciones con nombres raros</string>
     <string name="names_desc">Para tus canciones del teléfono con nombres como \"ed_sheeran_shape_on_you_(vmuzice.com)_1\": se busca cada una en internet y se propone su nombre de verdad. Lo que apliques se guarda en Surco (tus archivos no se tocan) y la IA las reconoce mejor.</string>
     <string name="names_searching">Buscando… %1$d de %2$d · %3$d con nombre real</string>
-    <string name="names_found">%1$d se pueden corregir: desmarca las que no estén bien.</string>
+    <plurals name="names_found">
+        <item quantity="one">%1$d se puede corregir: desmárcala si no está bien.</item>
+        <item quantity="many">%1$d se pueden corregir: desmarca las que no estén bien.</item>
+        <item quantity="other">%1$d se pueden corregir: desmarca las que no estén bien.</item>
+    </plurals>
     <string name="names_none">Tus canciones ya tienen nombres limpios.</string>
     <string name="names_apply">Aplicar (%1$d)</string>
-    <string name="names_done">Listo: se corrigieron %1$d canciones.</string>
+    <plurals name="names_done">
+        <item quantity="one">Listo: se corrigió %1$d canción.</item>
+        <item quantity="many">Listo: se corrigieron %1$d canciones.</item>
+        <item quantity="other">Listo: se corrigieron %1$d canciones.</item>
+    </plurals>
     <string name="ia_req_title">Requisitos de tu teléfono</string>
     <string name="ia_req_any">Funciona en cualquier teléfono: no baja nada ni usa memoria extra.</string>
     <string name="ia_req_storage">Espacio libre: %1$s (tienes %2$s)</string>
@@ -314,12 +326,20 @@
     <string name="restore_names_summary">Devuelve a tus canciones el nombre que trae su archivo</string>
     <string name="restore_names_desc">Arriba, el nombre de tu archivo; tachado, el que tiene ahora en Surco. Vienen marcadas las que cambió Limpiar nombres. Las que no están marcadas pudiste cambiarlas tú o Buscar carátulas.</string>
     <string name="restore_names_loading">Trabajando…</string>
-    <string name="restore_names_found">%1$d canciones tienen otro nombre en Surco.</string>
+    <plurals name="restore_names_found">
+        <item quantity="one">%1$d canción tiene otro nombre en Surco.</item>
+        <item quantity="many">%1$d canciones tienen otro nombre en Surco.</item>
+        <item quantity="other">%1$d canciones tienen otro nombre en Surco.</item>
+    </plurals>
     <string name="restore_names_empty">Todas tus canciones tienen el nombre de su archivo.</string>
     <string name="restore_names_check">Marcar todas</string>
     <string name="restore_names_uncheck">Desmarcar todas</string>
     <string name="restore_names_apply">Restaurar (%1$d)</string>
-    <string name="restore_names_done">Listo: se restauraron %1$d canciones.</string>
+    <plurals name="restore_names_done">
+        <item quantity="one">Listo: se restauró %1$d canción.</item>
+        <item quantity="many">Listo: se restauraron %1$d canciones.</item>
+        <item quantity="other">Listo: se restauraron %1$d canciones.</item>
+    </plurals>
     <string name="settings_lyrics">Letras</string>
     <string name="settings_lyrics_lrclib">LRCLIB</string>
     <string name="settings_lyrics_lrclib_desc">Base abierta de letras</string>

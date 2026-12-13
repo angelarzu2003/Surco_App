@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="action_sort">Ordenar</string>
     <string name="action_grid_view">Vista de cuadrícula</string>
     <string name="action_list_view">Vista de lista</string>

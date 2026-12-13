@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.video
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -51,7 +52,7 @@ class VideoSources(private val holder: VideoPlayerHolder, private val subtitleLa
     private fun progressive(url: String): MediaSource =
         ProgressiveMediaSource.Factory(holder.chunked).createMediaSource(MediaItem.fromUri(url))
 
-    private fun subtitle(subtitle: VideoSubtitle) = MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
+    private fun subtitle(subtitle: VideoSubtitle) = MediaItem.SubtitleConfiguration.Builder(subtitle.url.toUri())
         .setMimeType(MimeTypes.TEXT_VTT)
         .setLanguage(subtitle.languageCode)
         .setLabel(subtitleLabel(subtitle))
