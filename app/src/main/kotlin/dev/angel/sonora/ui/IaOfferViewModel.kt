@@ -34,6 +34,8 @@ class IaOfferViewModel @Inject constructor(@ApplicationContext context: Context,
 
     init {
         models.applyAfterUpdate()
+        // Al abrir la app, junto con el aviso de versión nueva: los modelos que ya tiene se actualizan solos.
+        models.autoUpdate()
         _offer.value = models.shouldOffer() && wasUpdated(context)
     }
 

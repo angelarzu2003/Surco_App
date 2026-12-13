@@ -205,11 +205,12 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
 
     internal fun StreamInfoItem.toRemote(): RemoteTrack? {
         val videoId = YouTubeCommon.videoIdFromUrl(url) ?: return null
+        val artist = YouTubeCommon.creditedArtist(uploaderName.orEmpty(), name.orEmpty())
         return RemoteTrack(
             source = TrackSource.YOUTUBE,
             sourceId = videoId,
-            title = YouTubeCommon.cleanTitle(name),
-            artist = YouTubeCommon.creditedArtist(uploaderName.orEmpty(), name.orEmpty()),
+            title = YouTubeCommon.songTitle(YouTubeCommon.cleanTitle(name), artist),
+            artist = artist,
             durationMs = duration.coerceAtLeast(0) * MS_PER_SECOND,
             artworkUrl = YouTubeCommon.largerThumbnail(thumbnails.maxByOrNull { it.height }?.url),
             // La búsqueda de "canciones" de YouTube Music no las dice (-1); la de videos y los relacionados, sí.

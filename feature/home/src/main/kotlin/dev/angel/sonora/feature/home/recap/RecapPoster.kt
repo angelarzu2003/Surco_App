@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,17 +50,12 @@ internal fun RecapPoster(recap: Recap, modifier: Modifier = Modifier) {
             Label(stringResource(R.string.recap_brand))
             Text(periodLabel(recap.period, locale), style = TextStyle(color = INK, fontSize = 28.sp, fontWeight = FontWeight.Bold))
         }
-        Column {
-            Text(
-                number.format(recap.minutes),
-                style = TextStyle(color = INK, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 58.sp),
-            )
-            Label(pluralStringResource(R.plurals.recap_minutes, recap.minutes.toInt().coerceAtLeast(0)))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Stat(number.format(recap.plays), stringResource(R.string.recap_plays))
-            Stat(number.format(recap.distinctTracks), stringResource(R.string.recap_songs))
-            Stat(number.format(recap.distinctArtists), stringResource(R.string.recap_artists))
+        Minutes(recap.minutes, number)
+        // Los tres del mismo ancho: antes, con números grandes, "Artistas" se quedaba sin lugar y se escribía hacia abajo.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Stat(number.format(recap.plays), stringResource(R.string.recap_plays), Modifier.weight(1f))
+            Stat(number.format(recap.distinctTracks), stringResource(R.string.recap_songs), Modifier.weight(1f))
+            Stat(number.format(recap.distinctArtists), stringResource(R.string.recap_artists), Modifier.weight(1f))
         }
         if (recap.topArtists.isNotEmpty()) {
             Ranking(stringResource(R.string.recap_top_artists), recap.topArtists.map { it.name })
@@ -72,6 +68,32 @@ internal fun RecapPoster(recap: Recap, modifier: Modifier = Modifier) {
             )
         }
         Details(recap, locale)
+    }
+}
+
+/**
+ * Los minutos de música en grande. Siempre en una línea: si el número no cabe (un año con 12 345 minutos), se achica
+ * en vez de partirse. Desde una hora, también en horas.
+ */
+@Composable
+private fun Minutes(minutes: Long, number: NumberFormat) {
+    Column {
+        Text(
+            number.format(minutes),
+            style = TextStyle(color = INK, fontWeight = FontWeight.Black),
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = MIN_MINUTES_SP.sp, maxFontSize = MAX_MINUTES_SP.sp, stepSize = 2.sp),
+        )
+        Label(pluralStringResource(R.plurals.recap_minutes, minutes.toInt().coerceAtLeast(0)))
+        if (minutes >= MINUTES_PER_HOUR) {
+            val hours = (minutes / MINUTES_PER_HOUR).toInt()
+            Text(
+                pluralStringResource(R.plurals.recap_hours, hours, number.format(hours)),
+                style = TextStyle(color = INK_MUTED, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -115,31 +137,55 @@ private fun Ranking(title: String, lines: List<String>) {
     }
 }
 
+/** Un número con su nombre, cada uno en una línea: si no cabe, se achica (nunca se parte letra por letra). */
 @Composable
-private fun Stat(value: String, label: String) {
-    Column {
-        Text(value, style = TextStyle(color = INK, fontSize = 22.sp, fontWeight = FontWeight.Bold))
-        Label(label)
+private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            value,
+            style = TextStyle(color = INK, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = MIN_STAT_SP.sp, maxFontSize = MAX_STAT_SP.sp, stepSize = 1.sp),
+        )
+        Label(label, shrink = true)
     }
 }
 
 @Composable
 private fun Fact(label: String, value: String) {
-    Row {
-        Text("$label  ", style = TextStyle(color = INK_MUTED, fontSize = 14.sp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$label  ", style = TextStyle(color = INK_MUTED, fontSize = 14.sp), maxLines = 1)
         Text(
             value,
             style = TextStyle(color = INK, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
 
+/** Etiqueta en mayúsculas; con [shrink], se achica para caber en su columna en vez de partirse. */
 @Composable
-private fun Label(text: String) {
-    Text(text.uppercase(), style = TextStyle(color = INK_MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp))
+private fun Label(text: String, shrink: Boolean = false) {
+    val style = TextStyle(color = INK_MUTED, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    Text(
+        text.uppercase(),
+        style = if (shrink) style else style.copy(fontSize = 12.sp),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = if (shrink) TextAutoSize.StepBased(minFontSize = MIN_LABEL_SP.sp, maxFontSize = 12.sp, stepSize = 0.5.sp) else null,
+    )
 }
+
+private const val MINUTES_PER_HOUR = 60L
+private const val MAX_MINUTES_SP = 56
+private const val MIN_MINUTES_SP = 28
+private const val MAX_STAT_SP = 22
+private const val MIN_STAT_SP = 14
+private const val MIN_LABEL_SP = 8
 
 /** Del acento de la app hacia el violeta y la noche, como el resto de Sonora. */
 private val GRADIENT_TOP = Color(0xFFFF4F7B)

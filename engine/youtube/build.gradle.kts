@@ -33,4 +33,5 @@ tasks.withType<Test>().configureEach {
     providers.gradleProperty("sonora.liveSongs").orNull?.let { systemProperty("sonora.liveSongs", it) }
     providers.gradleProperty("sonora.liveStream").orNull?.let { systemProperty("sonora.liveStream", it) }
     providers.gradleProperty("sonora.liveWarmup").orNull?.let { systemProperty("sonora.liveWarmup", it) }
+    providers.gradleProperty("sonora.liveVideos").orNull?.let { systemProperty("sonora.liveVideos", it) }
 }

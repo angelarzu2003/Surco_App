@@ -3,6 +3,7 @@ package dev.angel.sonora.ui
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
@@ -40,9 +41,11 @@ class TrackActionsViewModelTest {
     private val scanner = FakeLibraryScanner()
     private val network = FakeNetworkStatus()
     private val downloaded = mutableListOf<Track>()
+    private var downloadedPreferred: StreamCandidate? = null
     private val downloader = object : Downloader {
         override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) {
             downloaded += tracks
+            downloadedPreferred = preferred
         }
         override suspend fun remove(track: Track) {
             downloaded -= track
@@ -175,6 +178,35 @@ class TrackActionsViewModelTest {
 
         assertEquals(listOf(track), downloaded)
         assertEquals(ActionEvent.DownloadStarted("Para el viaje"), model.events.first())
+    }
+
+    @Test
+    fun `downloading a FLAC option saves the source and queues the selected format`() = runTest {
+        val sourceId = "https://flacmusicfinder.top/s/hash/song.flac.html"
+        val remote = RemoteTrack(
+            source = TrackSource.OWNED_FLAC,
+            sourceId = sourceId,
+            title = "Song",
+            artist = "Artist",
+            durationMs = 180_000,
+            downloadable = true,
+        )
+        val flac = StreamCandidate(
+            provider = ProviderId.OWNED_FLAC,
+            url = "https://hostuje.info/f-123.html",
+            mimeType = "audio/flac",
+            sampleRateHz = 44_100,
+            bitDepth = 16,
+        )
+        val model = viewModel()
+
+        model.downloadOption(remote, flac)
+
+        val queued = downloaded.single()
+        assertEquals(TrackSource.OWNED_FLAC, queued.source)
+        assertEquals("sonora://owned_flac/$sourceId", queued.uri)
+        assertEquals(flac, downloadedPreferred)
+        assertEquals(ActionEvent.DownloadStarted("Song"), model.events.first())
     }
 
     @Test

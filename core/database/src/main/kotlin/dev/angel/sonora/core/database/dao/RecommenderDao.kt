@@ -47,6 +47,9 @@ interface RecommenderDao {
     @Upsert
     suspend fun upsertFailure(failure: AnalysisFailureEntity)
 
+    @Query("DELETE FROM analysis_failures WHERE trackId = :trackId")
+    suspend fun deleteFailure(trackId: Long)
+
     /** Canciones en el teléfono (locales o descargadas) sin características de esta versión ni fallos agotados. */
     @Query(
         "SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, ${TrackQueries.DOWNLOADED} " +

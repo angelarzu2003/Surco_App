@@ -61,6 +61,9 @@ interface TrackActions {
 
     /** La página del artista: sus álbumes y todas sus canciones (al tocar su nombre en una canción). */
     fun openArtist(name: String) = Unit
+
+    /** Radio de un artista: artistas parecidos y, como mucho, 1 de cada 3 canciones suyas (mejora 5.2 de la IA). */
+    fun startArtistRadio(name: String) = Unit
 }
 
 /** Para vistas previas y pruebas de UI. */

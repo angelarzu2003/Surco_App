@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.recommendation.IaModels
 import dev.angel.sonora.core.domain.recommendation.IaModelsState
+import dev.angel.sonora.core.domain.recommendation.IaRarity
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import javax.inject.Inject
@@ -27,4 +28,6 @@ class IaAlgorithmViewModel @Inject constructor(private val models: IaModels) : V
     fun setWifiOnly(wifiOnly: Boolean) = models.setWifiOnly(wifiOnly)
 
     fun remove(variant: IaVariant) = models.remove(variant)
+
+    fun setRarity(rarity: IaRarity) = models.setRarity(rarity)
 }

@@ -29,12 +29,15 @@ data class StoredSettings(
     val reorderLocked: Boolean = false,
     val hiddenVideos: Boolean = false,
     val skipSponsors: Boolean = true,
+    /** Claves de las fuentes de letras encendidas; null = las de siempre. */
+    val lyricsSources: List<String>? = null,
     val videoBackgroundAudio: Boolean = false,
     val autoBackupFolder: String? = null,
     val restoreOffered: Boolean = false,
     val phoneAccessAsked: Boolean = false,
     val dataFolderAsked: Boolean = false,
-    val downloadsInSonoraFolder: Boolean? = null,
+    // Nombre nuevo desde la 2.0.67: lo respondido antes ya no cuenta y las descargas pasan a la carpeta visible.
+    val downloadsInFolder: Boolean? = null,
     val historyInDataFolder: Boolean = true,
     val excludedFolders: Set<String> = emptySet(),
     val musicFolders: Set<String> = emptySet(),
@@ -49,7 +52,12 @@ data class StoredSettings(
 }
 
 @Serializable
-data class StoredRecommendations(val historyPaused: Boolean = false, val onboardingDone: Boolean = false, val mixSources: Int = 0)
+data class StoredRecommendations(
+    val historyPaused: Boolean = false,
+    val onboardingDone: Boolean = false,
+    val mixSources: Int = 0,
+    val languages: List<String> = emptyList(),
+)
 
 @Serializable
 data class StoredAudio(
@@ -66,6 +74,7 @@ data class StoredAudio(
 data class StoredStreaming(
     val audiusEnabled: Boolean = true,
     val archiveEnabled: Boolean = true,
+    val ownedFlacCatalogUrl: String = "",
     val jamendoEnabled: Boolean = true,
     val jamendoClientId: String = "",
     val lastFmApiKey: String = "",

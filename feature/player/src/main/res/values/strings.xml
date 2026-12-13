@@ -34,9 +34,9 @@
     <string name="quality_codecs_permission">Ver qué codecs soporta tu teléfono</string>
     <string name="quality_codec_help">Android elige el códec Bluetooth; Surco no puede forzarlo. Para LDAC: Opciones de desarrollador → Códec de audio Bluetooth.</string>
     <string name="quality_lossy_warning">La calidad real está limitada por el archivo: %s es con pérdida.</string>
-    <string name="action_find_better">Buscar mejor versión</string>
-    <string name="quality_tap_hint">Ver detalle de calidad</string>
+    <string name="action_find_better">Buscar más calidades</string>
     <string name="player_lyrics">Letra</string>
+    <string name="lyrics_retry">Buscar de nuevo</string>
     <string name="lyrics_none">No se encontró la letra de esta canción.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_translate">Traducir letra</string>
@@ -58,7 +58,6 @@
     <string name="sleep_active_track">Se pausa al terminar esta canción</string>
     <string name="speed_value">%s×</string>
     <string name="speed_hint">Cambia el ritmo sin cambiar el tono.</string>
-    <string name="quality_possible_conversion">posible conversión desde MP3</string>
     <string name="quality_authenticity">Autenticidad</string>
     <string name="authenticity_genuine">Contenido hasta %s kHz: sin señales de conversión</string>
     <string name="authenticity_mp3_low">Corte brusco en %s kHz: posible conversión desde un MP3 de 128 kbps</string>
@@ -84,7 +83,6 @@
     <string name="player_queue_discover">Música por descubrir</string>
     <string name="player_queue_save">Guardar</string>
     <string name="player_downloaded">Descargada</string>
-    <string name="player_queue_close">Cerrar la lista</string>
     <string name="player_queue_filter_empty">No hay canciones con este filtro</string>
     <string name="player_playing_from">Reproduciendo de</string>
     <string name="player_queue_discover_hint">Parecida a las canciones de tu lista, de la más a la menos cercana. Toca una para que suene ya; + la agrega al final.</string>
@@ -105,4 +103,17 @@
     <string name="cast_error_device">El aparato no respondió o no pudo reproducir las canciones.</string>
     <string name="quality_bt_codec">Códec Bluetooth</string>
     <string name="quality_bt_codec_below">%1$s (tus audífonos pueden %2$s)</string>
+    <string name="lyrics_source_plus">Letra de LyricsPlus</string>
+    <string name="lyrics_romanize">Ver cómo se pronuncia</string>
+    <string name="lyrics_romanize_off">Quitar pronunciación</string>
+    <string name="lyrics_romanizing">Preparando la pronunciación…</string>
+    <string name="lyrics_romanize_offline">Sin conexión para la pronunciación.</string>
+    <string name="lyrics_romanize_failed">No se pudo obtener la pronunciación.</string>
+    <string name="lyrics_card_title">Compartir letra</string>
+    <string name="lyrics_card_share">Compartir imagen</string>
+    <plurals name="lyrics_card_chosen">
+        <item quantity="one">%1$d línea elegida (máximo %2$d)</item>
+        <item quantity="many">%1$d líneas elegidas (máximo %2$d)</item>
+        <item quantity="other">%1$d líneas elegidas (máximo %2$d)</item>
+    </plurals>
 </resources>

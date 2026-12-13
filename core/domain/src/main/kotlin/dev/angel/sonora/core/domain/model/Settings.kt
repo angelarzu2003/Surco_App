@@ -49,6 +49,8 @@ data class AppSettings(
     val hiddenVideos: Boolean = false,
     /** En los videos, saltar patrocinios, autopromoción y "suscríbete" marcados en SponsorBlock. */
     val skipSponsors: Boolean = true,
+    /** Fuentes de letras encendidas, en el orden en que se prueban. */
+    val lyricsSources: List<LyricsSource> = LyricsSource.ONLINE,
     /** Videos: al apagar la pantalla o salir, sigue sonando el audio (con notificación) en vez de pausar. */
     val videoBackgroundAudio: Boolean = false,
     /** Carpeta (URI de árbol con permiso guardado) para la copia semanal de Me gusta y listas; null = apagada. */
@@ -59,7 +61,7 @@ data class AppSettings(
     val phoneAccessAsked: Boolean = false,
     /** Ya se pidió "Acceso a todos los archivos" para la carpeta Sonora/ (ADR 0029), dijera lo que dijera. */
     val dataFolderAsked: Boolean = false,
-    /** Descargas en Sonora/Descargas (visibles, sin cifrar, sobreviven a desinstalar); null = todavía no se preguntó. */
+    /** Lo elegido en Ajustes sobre las descargas en Surco/; null = sin tocar (ver [downloadsShared]). */
     val downloadsInSonoraFolder: Boolean? = null,
     /**
      * El historial de escuchas (con fecha y hora) también va a la carpeta Surco. Otras apps con acceso a archivos pueden
@@ -74,6 +76,9 @@ data class AppSettings(
     val audio: AudioEffectsSettings = AudioEffectsSettings(),
     val recommendations: RecommendationSettings = RecommendationSettings(),
 ) {
+    /** Las descargas van a la carpeta visible, salvo que se haya apagado o que se pidieran cifradas. */
+    val downloadsShared: Boolean get() = downloadsInSonoraFolder ?: !streaming.encryptDownloads
+
     companion object {
         const val MAX_CROSSFADE_SECONDS = 12
         const val DEFAULT_REFRESH_RATE = 120
@@ -93,6 +98,8 @@ data class RecommendationSettings(
      * los "relacionados", que traían noticias), los mixes se rehacen de cero una vez en vez de cambiar poco a poco.
      */
     val mixSources: Int = 0,
+    /** Estaciones por idioma que el usuario agregó a mano en Inicio (ISO 639-3), además de las de su historial. */
+    val languages: List<String> = emptyList(),
 )
 
 /**
@@ -104,6 +111,8 @@ data class StreamingSettings(
     val jamendoEnabled: Boolean = true,
     /** Internet Archive: música Creative Commons y conciertos, sin clave. */
     val archiveEnabled: Boolean = true,
+    /** Dirección HTTPS del catálogo FLAC propio. Vacía = la fuente no participa en las búsquedas. */
+    val ownedFlacCatalogUrl: String = "",
     /** Se obtiene gratis en devportal.jamendo.com. Sin él, Jamendo queda apagado. */
     val jamendoClientId: String = "",
     /** Clave de API de Last.fm (opcional): artistas similares cuando ListenBrainz no conoce al artista. */
@@ -142,11 +151,13 @@ data class StreamingSettings(
     val keepPlaylists: Set<Long> = emptySet(),
 ) {
     val jamendoReady: Boolean get() = jamendoEnabled && jamendoClientId.isNotBlank()
+    val ownedFlacCatalogReady: Boolean get() = ownedFlacCatalogUrl.startsWith("https://")
 
     /** Sin credenciales ni direcciones: si alguna vez se registra, no se filtran (hallazgo de MobSF, ADR 0011). */
     override fun toString(): String =
         "StreamingSettings(youtube=$youtubeEnabled, newPipe=$newPipeEnabled, audius=$audiusEnabled, jamendo=$jamendoEnabled, " +
             "archive=$archiveEnabled, " +
+            "catalogoFlac=${ownedFlacCatalogUrl.isNotBlank()}, " +
             "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, lastFm=${lastFmApiKey.isNotBlank()}, " +
             "acoustId=${acoustIdKey.isNotBlank()}, " +
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"

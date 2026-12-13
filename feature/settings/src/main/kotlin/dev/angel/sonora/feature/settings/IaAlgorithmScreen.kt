@@ -1,5 +1,6 @@
 package dev.angel.sonora.feature.settings
 
+import android.app.ActivityManager
 import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.recommendation.IaDownload
+import dev.angel.sonora.core.domain.recommendation.IaInstalled
+import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
 import dev.angel.sonora.core.domain.recommendation.IaModelsState
+import dev.angel.sonora.core.domain.recommendation.IaRarity
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.ui.R
@@ -126,6 +131,10 @@ fun IaAlgorithmRoute(onBack: () -> Unit, viewModel: IaAlgorithmViewModel = hiltV
                     OptionCard(option, state, viewModel, onMore = { info = option.algorithm })
                 }
             }
+            // Solo con una IA elegida: es un ajuste del modelo (mejora A).
+            if (state.algorithm != RecommendationAlgorithm.CURRENT) {
+                item(key = "rarity") { RarityCard(state.rarity, viewModel::setRarity) }
+            }
             item(key = "wifi") {
                 GlassCard {
                     Row(
@@ -171,6 +180,7 @@ private fun OptionCard(option: AlgorithmOption, state: IaModelsState, viewModel:
                 )
             }
         }
+        if (option.variant == IaVariant.FULL) LowMemoryNote()
         option.variant?.let { variant -> ModelStatus(variant, state, viewModel) }
     }
 }
@@ -179,7 +189,7 @@ private fun OptionCard(option: AlgorithmOption, state: IaModelsState, viewModel:
 @Composable
 private fun ModelStatus(variant: IaVariant, state: IaModelsState, viewModel: IaAlgorithmViewModel) {
     val context = LocalContext.current
-    val installed = state.installed[variant]
+    val installed = state.installedInfo[variant]
     val update = state.updates.firstOrNull { it.variant == variant }
     Column(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (val download = state.download.takeIf { it.variantOrNull() == variant }) {
@@ -212,20 +222,77 @@ private fun ModelStatus(variant: IaVariant, state: IaModelsState, viewModel: IaA
                 Text(stringResource(SettingsR.string.ia_failed), color = MaterialTheme.colorScheme.error)
             }
 
-            else -> InstalledActions(variant, installed, update?.version, size(state, variant), viewModel)
+            else -> {
+                InstalledActions(variant, installed, update?.version, size(state, variant), viewModel)
+                // La llave del modelo elegido, si va cifrado (ADR 0039).
+                if (installed != null && state.algorithm == variant.algorithm) KeyLine(state.key)
+            }
         }
     }
 }
 
+/**
+ * Cuánto se corrige la inclinación del modelo hacia lo popular: "Normal" (de fábrica), "Más desconocidas" o "Sin ajuste"
+ * (para comparar). Opción de la experimental, sin pantalla nueva.
+ */
 @Composable
-private fun InstalledActions(variant: IaVariant, installed: Int?, newer: Int?, size: String, viewModel: IaAlgorithmViewModel) {
+private fun RarityCard(selected: IaRarity, onSelect: (IaRarity) -> Unit) {
+    GlassCard {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Text(
+                stringResource(SettingsR.string.ia_rarity),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            listOf(
+                IaRarity.NORMAL to SettingsR.string.ia_rarity_normal,
+                IaRarity.MORE_UNKNOWN to SettingsR.string.ia_rarity_more_unknown,
+                IaRarity.OFF to SettingsR.string.ia_rarity_off,
+            ).forEach { (rarity, label) ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = rarity == selected, role = Role.RadioButton) { onSelect(rarity) }
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = rarity == selected, onClick = null)
+                    Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+    }
+}
+
+/** "Llave del modelo: lista", "pendiente (sin red)" o "rechazada: <motivo>"; nada si el modelo no va cifrado. */
+@Composable
+private fun KeyLine(key: IaKeyStatus) {
+    val text = when (key) {
+        IaKeyStatus.NotNeeded -> return
+        IaKeyStatus.Ready -> stringResource(SettingsR.string.ia_key_ready)
+        IaKeyStatus.Pending -> stringResource(SettingsR.string.ia_key_pending)
+        is IaKeyStatus.Rejected -> stringResource(SettingsR.string.ia_key_rejected, key.reason)
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (key is IaKeyStatus.Rejected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun InstalledActions(variant: IaVariant, installed: IaInstalled?, newer: Int?, size: String, viewModel: IaAlgorithmViewModel) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     if (installed == null) {
         Text(stringResource(SettingsR.string.ia_not_installed), style = MaterialTheme.typography.labelMedium)
         TextButton(onClick = { viewModel.download(variant) }) { Text(stringResource(SettingsR.string.ia_download)) }
         return
     }
-    Text(stringResource(SettingsR.string.ia_installed, installed), style = MaterialTheme.typography.labelMedium)
+    // Dónde está y cuánto ocupa: en la carpeta Surco no se suma al peso de la app (sí al almacenamiento del teléfono).
+    val onDisk = Formatter.formatShortFileSize(LocalContext.current, installed.bytes)
+    val where = installed.folder ?: stringResource(SettingsR.string.ia_app_folder)
+    Text(
+        stringResource(SettingsR.string.ia_installed_detail, installed.version, onDisk, where),
+        style = MaterialTheme.typography.labelMedium,
+    )
     if (newer != null) {
         Text(
             stringResource(SettingsR.string.ia_update_available, newer),
@@ -258,6 +325,29 @@ private fun InstalledActions(variant: IaVariant, installed: Int?, newer: Int?, s
     }
 }
 
+/**
+ * En un teléfono con poca memoria (menos de 4 GB, o que Android marca de pocos recursos) se recomienda la ligera: la
+ * completa funciona, pero ocupa más memoria y Android podría cerrar la app más seguido en segundo plano.
+ */
+@Composable
+private fun LowMemoryNote() {
+    val context = LocalContext.current
+    val memory = remember {
+        val manager = context.getSystemService(ActivityManager::class.java)
+        val info = ActivityManager.MemoryInfo().also { manager?.getMemoryInfo(it) }
+        info.totalMem.takeIf { manager?.isLowRamDevice == true || it in 1 until LOW_MEMORY_BYTES }
+    } ?: return
+    Text(
+        stringResource(SettingsR.string.ia_low_memory, Formatter.formatShortFileSize(context, memory)),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+    )
+}
+
+/** Un teléfono de 4 GB reporta un poco menos (lo que usa el sistema): por debajo de esto se recomienda la ligera. */
+private const val LOW_MEMORY_BYTES = 3_500_000_000L
+
 /** Cómo funciona cada opción, en palabras simples, y qué mejora la última versión publicada (sus notas). */
 @Composable
 private fun MoreInfoDialog(option: AlgorithmOption, state: IaModelsState, onDismiss: () -> Unit) {
@@ -271,6 +361,7 @@ private fun MoreInfoDialog(option: AlgorithmOption, state: IaModelsState, onDism
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(option.more))
+                IaRequirements(option.variant)
                 if (notes != null) {
                     Text(stringResource(SettingsR.string.ia_whats_new), style = MaterialTheme.typography.titleSmall)
                     Text(notes, style = MaterialTheme.typography.bodySmall)

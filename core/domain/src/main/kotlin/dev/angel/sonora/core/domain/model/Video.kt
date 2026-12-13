@@ -22,7 +22,10 @@ data class VideoStream(
     val codec: String,
     val url: String,
     val mimeType: String?,
+    /** El promedio si YouTube lo da; si no, el pico (que puede ser 3 o 4 veces lo que de verdad se baja). */
     val bitrateKbps: Int? = null,
+    /** El tamaño exacto del archivo que declara YouTube; null si no lo dice. */
+    val sizeBytes: Long? = null,
 ) {
     /** "1080p", "1080p60". */
     val label: String get() = if (fps > HIGH_FPS) "${height}p$fps" else "${height}p"
@@ -45,6 +48,8 @@ data class VideoAudio(
     val kind: AudioKind = AudioKind.ORIGINAL,
     /** "es", "en-US": el idioma de la pista; el de la original es el idioma del video. */
     val languageCode: String? = null,
+    /** El tamaño exacto del archivo que declara YouTube; null si no lo dice. */
+    val sizeBytes: Long? = null,
 )
 
 enum class AudioKind { ORIGINAL, DUBBED, DESCRIPTIVE, OTHER }
@@ -98,6 +103,9 @@ data class WatchedVideo(val video: VideoResult, val positionMs: Long, val watche
 
 /** Qué descargar: la imagen y el sonido elegidos se unen en un solo archivo. */
 data class VideoDownloadRequest(val id: String, val title: String, val channel: String, val video: VideoStream, val audio: VideoAudio)
+
+/** Un video ya guardado en el teléfono. */
+data class DownloadedVideo(val uri: String, val title: String, val durationMs: Long, val sizeBytes: Long)
 
 /** Reconoce un video de YouTube en un enlace o texto compartido. */
 object VideoLinks {

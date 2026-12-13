@@ -1,0 +1,26 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$0x7F</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$0xFF</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$1000L</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$18</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$1_000</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$1_000_000</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$3</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$4</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Companion$8</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$15_000</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$200</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$299</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$300</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$30_000</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$399</ID>
+    <ID>MagicNumber:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$4</ID>
+    <ID>NestedBlockDepth:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$fun streamToFile: FlacInfo?</ID>
+    <ID>NestedBlockDepth:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$suspend fun streamToOutput: StreamedDownload</ID>
+    <ID>ThrowsCount:FlacMusicFinderProvider.kt:FlacMusicFinderProvider.Http$suspend fun streamToOutput: StreamedDownload</ID>
+    <ID>TooManyFunctions:FlacMusicFinderProvider.kt:FlacMusicFinderProvider$Companion</ID>
+  </CurrentIssues>
+</SmellBaseline>

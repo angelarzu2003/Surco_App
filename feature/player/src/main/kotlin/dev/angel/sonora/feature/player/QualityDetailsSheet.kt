@@ -20,9 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.core.domain.model.AudioRoute
@@ -40,6 +42,18 @@ import dev.angel.sonora.core.ui.format.sourceLabel
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.player.R as PlayerR
+
+/** El detalle de lo que suena, abierto desde los ⋮ de la canción. */
+@Composable
+fun PlayingQualitySheet(viewModel: PlayerViewModel, onFindBetter: (Track) -> Unit, onDismiss: () -> Unit) {
+    val track by viewModel.displayTrack.collectAsStateWithLifecycle()
+    val authenticity by viewModel.authenticity.collectAsStateWithLifecycle()
+    val stream by viewModel.stream.collectAsStateWithLifecycle()
+    val route by viewModel.route.collectAsStateWithLifecycle()
+    track?.let {
+        QualityDetailsSheet(it, authenticity, stream, route, viewModel::refreshRoute, onFindBetter, onDismiss)
+    }
+}
 
 /**
  * Detalle de la calidad real (plan, "Al tocar la etiqueta"): formato, resolución, tamaño, de dónde viene y por

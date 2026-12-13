@@ -30,9 +30,12 @@ class UpdateCheckWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val updates: GitHubUpdateNotice,
+    private val models: IaModelManager,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // La IA se pone al día junto con la revisión de versiones de la app, en paralelo (solo los modelos que ya tiene).
+        models.autoUpdate()
         val update = updates.newer() ?: return Result.success()
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_NOTIFIED, null) == update.version) return Result.success()

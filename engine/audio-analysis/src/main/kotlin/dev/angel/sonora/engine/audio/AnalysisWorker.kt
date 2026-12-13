@@ -80,18 +80,27 @@ class AnalysisWorker @AssistedInject constructor(
         return analyzed
     }
 
-    /** true si quedó analizada. */
-    private suspend fun analyze(track: Track): Boolean = when (val result = analyzer.analyze(track)) {
-        is AnalysisResult.Done -> {
-            store.put(result.features)
-            true
-        }
+    /**
+     * true si quedó analizada. El intento se anota antes de llamar al motor: los fallos de Rust ya llegan como
+     * InternalException, pero si un archivo dañado tumba el proceso de otra forma (memoria, decodificador de Android), el
+     * intento ya contó y la canción deja de pedirse en vez de cerrar la app en cada
+     * ejecución.
+     */
+    private suspend fun analyze(track: Track): Boolean {
+        store.markAttempt(track.id, analyzer.version)
+        return when (val result = analyzer.analyze(track)) {
+            is AnalysisResult.Done -> {
+                store.put(result.features)
+                true
+            }
 
-        is AnalysisResult.Failed -> {
-            // Solo el id y el motivo (sin títulos ni rutas) para entender fallos con `adb logcat`.
-            Log.w(TAG, "Pista ${track.id.value} sin analizar: ${result.reason}")
-            store.markFailed(track.id, analyzer.version, result.permanent)
-            false
+            is AnalysisResult.Failed -> {
+                // Solo el id y el motivo (sin títulos ni rutas) para entender fallos con `adb logcat`.
+                Log.w(TAG, "Pista ${track.id.value} sin analizar: ${result.reason}")
+                // El intento normal ya quedó anotado; solo falta marcar los que no tiene caso repetir.
+                if (result.permanent) store.markFailed(track.id, analyzer.version, permanent = true)
+                false
+            }
         }
     }
 
@@ -117,11 +126,15 @@ class WorkManagerAnalysisScheduler @Inject constructor(@ApplicationContext priva
 
     private val workManager get() = WorkManager.getInstance(context)
 
-    /** Plan: "solo cargando y con pantalla apagada". */
+    /**
+     * Plan: "solo cargando". Antes también pedía el teléfono inactivo, y esa combinación algunos fabricantes (el Vivo
+     * entre ellos) casi nunca la dan: el análisis no corría. UPDATE: a quien ya lo tenía programado le cambia las
+     * condiciones sin reiniciar la cuenta.
+     */
     override fun schedulePeriodic() {
-        val constraints = Constraints.Builder().setRequiresCharging(true).setRequiresDeviceIdle(true).build()
+        val constraints = Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build()
         val request = PeriodicWorkRequestBuilder<AnalysisWorker>(PERIOD_HOURS, TimeUnit.HOURS).setConstraints(constraints).build()
-        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** "Analizar ahora" en Tus datos y el primer uso: sin esperar a la carga. */

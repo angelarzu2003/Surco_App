@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.FolderSelection
 import dev.angel.sonora.core.domain.model.FolderSummary
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.ScanProgress
@@ -18,6 +19,7 @@ import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.LyricsCache
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
@@ -25,6 +27,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -44,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     library: LibraryRepository,
     private val artworkFixer: ArtworkFixer,
     private val updates: UpdateNotice,
+    private val lyricsCache: LyricsCache,
 ) : ViewModel() {
 
     /** Versión nueva publicada: tarjeta arriba de Ajustes. */
@@ -90,6 +94,15 @@ class SettingsViewModel @Inject constructor(
 
     fun setHiddenVideos(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setHiddenVideos(enabled) }
+    }
+
+    /** Si se suma una fuente, las canciones recordadas "sin letra" se le preguntan la próxima vez que suenen. */
+    fun setLyricsSources(sources: List<LyricsSource>) {
+        viewModelScope.launch {
+            val before = settingsRepository.settings.first().lyricsSources
+            settingsRepository.setLyricsSources(sources)
+            if (sources.any { it !in before }) lyricsCache.forgetMissing()
+        }
     }
 
     fun setSkipSponsors(enabled: Boolean) {

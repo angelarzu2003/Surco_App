@@ -2,8 +2,10 @@ package dev.angel.sonora.core.security
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Debug
 import dev.angel.sonora.core.domain.model.DeviceIntegrity
 import dev.angel.sonora.core.domain.model.IntegrityReport
 import dev.angel.sonora.core.domain.model.SignatureState
@@ -25,7 +27,17 @@ class AndroidDeviceIntegrity(private val context: Context, private val expectedC
             actual.equals(normalize(expectedCertSha256), ignoreCase = true) -> SignatureState.VERIFIED
             else -> SignatureState.MISMATCH
         }
-        IntegrityReport(signature, rooted = isRooted(), hooked = isHooked(), certSha256 = actual)
+        IntegrityReport(signature, rooted = isRooted(), hooked = isHooked(), certSha256 = actual, debugged = isDebugged())
+    }
+
+    /**
+     * Solo en la versión de producción (con huella esperada): un depurador conectado o esperando, o el APK marcado como
+     * depurable (la de producción nunca lo está; solo una recompilada para desarmarla).
+     */
+    private fun isDebugged(): Boolean {
+        if (expectedCertSha256.isBlank()) return false
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        return debuggable || Debug.isDebuggerConnected() || Debug.waitingForDebugger()
     }
 
     @SuppressLint("PackageManagerGetSignatures") // Solo se lee la huella propia para compararla.

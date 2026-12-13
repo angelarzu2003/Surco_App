@@ -8,6 +8,8 @@ enum class ProviderId(val key: String, val source: TrackSource?, val plan: Strin
     AUDIUS("audius", TrackSource.AUDIUS, ""),
     JAMENDO("jamendo", TrackSource.JAMENDO, ""),
     ARCHIVE("archive", TrackSource.ARCHIVE, ""),
+    OWNED_FLAC("owned_flac", TrackSource.OWNED_FLAC, ""),
+    KHINSIDER("khinsider", TrackSource.KHINSIDER, ""),
     NEWPIPE("newpipe", TrackSource.YOUTUBE, "A"),
     YTDLP("ytdlp", TrackSource.YOUTUBE, "B"),
     INNERTUBE("innertube", TrackSource.YOUTUBE, "C"),
@@ -34,6 +36,14 @@ data class RemoteTrack(
     val licenseUrl: String? = null,
     /** Reproducciones según la plataforma, si las dice (no se guardan: solo sirven para ordenar al buscar). */
     val views: Long? = null,
+    /** Grabación de un concierto: no es la de estudio aunque el título coincida. */
+    val live: Boolean = false,
+    /**
+     * La plataforma verificó la cuenta que lo subió (Audius, la radio de YouTube Music). null = la fuente no lo dice.
+     * false = una cuenta sin verificar o un disco subido sin licencia (Internet Archive): suele ser alguien resubiendo
+     * canciones ajenas, y no se usa si está la versión oficial.
+     */
+    val official: Boolean? = null,
 ) {
     /** URI estable con la que se guarda; la URL real del audio se resuelve al reproducir porque caduca. */
     val uri: String get() = remoteUri(source, sourceId)

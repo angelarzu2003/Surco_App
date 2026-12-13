@@ -51,7 +51,7 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
     private val _hasAccess = MutableStateFlow(folder.hasAccess)
     val hasAccess: StateFlow<Boolean> = _hasAccess.asStateFlow()
 
-    val downloadsInFolder: StateFlow<Boolean> = settings.settings.map { it.downloadsInSonoraFolder == true }
+    val downloadsInFolder: StateFlow<Boolean> = settings.settings.map { it.downloadsShared }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     val historyInFolder: StateFlow<Boolean> = settings.settings.map { it.historyInDataFolder }

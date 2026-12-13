@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.domain.repository
 
+import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipSegment
 import dev.angel.sonora.core.domain.model.VideoDetails
 import dev.angel.sonora.core.domain.model.VideoDownloadRequest
@@ -50,4 +51,12 @@ interface VideoHistory {
 /** Descargar videos al teléfono (Películas/Sonora), con su notificación de progreso. */
 interface VideoDownloads {
     fun enqueue(request: VideoDownloadRequest)
+}
+
+/** Los videos que ya se bajaron, del más nuevo al más viejo. */
+interface DownloadedVideos {
+    fun observe(): Flow<List<DownloadedVideo>>
+
+    /** Borra el archivo; false si el sistema no lo permite. */
+    suspend fun delete(video: DownloadedVideo): Boolean
 }

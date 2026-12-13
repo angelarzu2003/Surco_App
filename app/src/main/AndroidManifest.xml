@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Controles de la música en la notificación (Android 13+; se pide al empezar a sonar). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Que la música no se corte": pedir una vez quedar fuera del ahorro de batería (BackgroundPlayPrompt). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- "Actualizar": instalar la versión nueva de Sonora que se descargó (Android pide permiso la primera vez). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

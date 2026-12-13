@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ internal fun VideoSearch(
     onRemove: (String) -> Unit,
     onClearHistory: () -> Unit,
     onBack: () -> Unit,
+    onDownloaded: () -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
@@ -76,6 +78,9 @@ internal fun VideoSearch(
             title = { TopBarTitle(stringResource(R.string.videos_title), fontWeight = FontWeight.SemiBold) },
             navigationIcon = {
                 LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+            },
+            actions = {
+                LiquidIconButton(Icons.Rounded.VideoLibrary, stringResource(VideoR.string.videos_downloaded), onClick = onDownloaded)
             },
         )
         SonoraTextField(

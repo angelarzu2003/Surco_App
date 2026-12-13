@@ -23,5 +23,6 @@ internal val OPEN_SOURCE = listOf(
     OpenSourceItem("RustFFT / RealFFT", "MIT / Apache-2.0", "github.com/HEnquist/realfft"),
     OpenSourceItem("Datos: MusicBrainz y ListenBrainz", "CC0", "metabrainz.org"),
     OpenSourceItem("Letras: LRCLIB", "Datos abiertos", "lrclib.net"),
+    OpenSourceItem("Letras: LyricsPlus", "Servicio de la comunidad", "github.com/ibratabian17/lyricsplus"),
     OpenSourceItem("Catálogos: Audius, Jamendo e Internet Archive", "Términos de cada API", "audius.co · jamendo.com · archive.org"),
 )

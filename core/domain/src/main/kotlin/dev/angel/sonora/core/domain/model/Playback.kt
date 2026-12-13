@@ -107,3 +107,9 @@ data class PlayEvent(
     val fraction: Float
         get() = if (durationMs > 0) (listenedMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
+
+/**
+ * Una escucha que viene de otra app (el historial de YouTube Music de Google Takeout): solo se sabe la canción y
+ * cuándo sonó, no cuánto se escuchó. [durationMs] 0 = no se sabe.
+ */
+data class ImportedPlay(val trackId: TrackId, val startedAtMs: Long, val durationMs: Long = 0)

@@ -10,9 +10,13 @@ enum class LyricsSource(val key: String) {
     /** Etiqueta LYRICS / USLT del propio archivo. */
     EMBEDDED("embedded"),
     LRCLIB("lrclib"),
+    LYRICS_PLUS("lyricsplus"),
     ;
 
     companion object {
+        /** Las de internet, en el orden en que se prueban si no se cambia en Ajustes. */
+        val ONLINE = listOf(LRCLIB, LYRICS_PLUS)
+
         fun fromKey(key: String): LyricsSource = entries.firstOrNull { it.key == key } ?: LRCLIB
     }
 }

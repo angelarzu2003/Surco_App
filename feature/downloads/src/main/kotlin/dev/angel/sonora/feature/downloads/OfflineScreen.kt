@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -65,15 +66,19 @@ fun OfflineRoute(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenVideos: () -> Unit,
     viewModel: OfflineViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val videos by viewModel.videos.collectAsStateWithLifecycle()
     OfflineScreen(
         state = state,
+        videos = videos,
         actions = OfflineActions(
             search = onOpenSearch,
             settings = onOpenSettings,
             downloads = onOpenDownloads,
+            videos = onOpenVideos,
             keepTopPlayed = viewModel::keepTopPlayed,
             keepLiked = viewModel::keepLiked,
             keepPlaylist = viewModel::keepPlaylist,
@@ -86,14 +91,16 @@ class OfflineActions(
     val search: () -> Unit,
     val settings: () -> Unit,
     val downloads: () -> Unit,
+    val videos: () -> Unit,
     val keepTopPlayed: (Boolean) -> Unit,
     val keepLiked: (Boolean) -> Unit,
     val keepPlaylist: (Long, Boolean) -> Unit,
 )
 
+/** [videos]: cuántos videos hay descargados; null = no se usan los videos y la fila no sale. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OfflineScreen(state: OfflineUiState, actions: OfflineActions) {
+fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? = null) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -126,6 +133,18 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions) {
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable(onClick = actions.downloads),
                 )
+            }
+            if (videos != null) {
+                item(key = "videos") {
+                    ListItem(
+                        headlineContent = { Text(stringResource(DownloadsR.string.offline_videos)) },
+                        supportingContent = { Text(pluralStringResource(DownloadsR.plurals.offline_videos_count, videos, videos)) },
+                        leadingContent = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable(onClick = actions.videos),
+                    )
+                }
             }
             item(key = "h_keep") { SectionHeader(stringResource(DownloadsR.string.offline_keep_title)) }
             item(key = "keep_hint") {

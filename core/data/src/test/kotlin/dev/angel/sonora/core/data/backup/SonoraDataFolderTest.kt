@@ -8,10 +8,12 @@ import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.model.Track
@@ -275,8 +277,8 @@ class SonoraDataFolderTest : DatabaseTest() {
         val folder = folder()
         assertNotNull(folder.saved())
         assertFalse(root.exists())
-        assertEquals(File(oldRoot, "Descargas").canonicalPath, folder.downloadsDirectory()?.canonicalPath)
-        assertTrue(folder.isInDownloads(File(oldRoot, "Descargas/youtube-abc.m4a")))
+        assertEquals(oldRoot.canonicalPath, folder.downloadsDirectory()?.canonicalPath)
+        assertTrue(folder.isInDownloads(File(oldRoot, "Descargas/youtube_abc.m4a")))
     }
 
     @Test
@@ -297,12 +299,15 @@ class SonoraDataFolderTest : DatabaseTest() {
     }
 
     @Test
-    fun `downloads go to the Sonora folder only when the user chose it`() = runTest {
+    fun `downloads go to the folder unless it was turned off or they are encrypted`() = runTest {
         val folder = folder()
+        settings.setDownloadsInSonoraFolder(false)
         assertNull(folder.downloadsDirectory())
-        settings.setDownloadsInSonoraFolder(true)
+        settings.current.value = AppSettings(streaming = StreamingSettings(encryptDownloads = true))
+        assertNull(folder.downloadsDirectory())
+        settings.current.value = AppSettings()
         val downloads = folder.downloadsDirectory()
-        assertEquals(File(root, "Descargas").canonicalPath, downloads?.canonicalPath)
+        assertEquals(root.canonicalPath, downloads?.canonicalPath)
         assertTrue(folder.isInDownloads(File(downloads, "youtube_x.m4a")))
         assertFalse(folder.isInDownloads(File(root, "datos/surco-datos.json")))
     }
@@ -324,6 +329,14 @@ class SonoraDataFolderTest : DatabaseTest() {
         val file = RoomDownloadStore(db.streamingDao(), Dispatchers.IO).file(liked.id)
         assertEquals(song.absolutePath, file?.path)
         assertEquals("audio/mp4", file?.mimeType)
+
+        File(root, "Descargas/nota.txt").writeText("del usuario")
+        folder().gatherDownloads()
+        val moved = File(root, song.name)
+        assertEquals(moved.absolutePath, RoomDownloadStore(db.streamingDao(), Dispatchers.IO).file(liked.id)?.path)
+        assertTrue(moved.isFile)
+        assertFalse(song.exists())
+        assertTrue("lo que no es una descarga no se toca", File(root, "Descargas/nota.txt").isFile)
     }
 
     private fun savedAt(): Long = SonoraDataFolder.JSON.decodeFromString(

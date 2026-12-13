@@ -1,11 +1,16 @@
 package dev.angel.sonora.feature.video
 
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
@@ -19,6 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -31,6 +37,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
+import dev.angel.sonora.engine.video.VideoPlaybackService
 import dev.angel.sonora.engine.video.VideoPlayerHolder
 import java.lang.ref.WeakReference
 import javax.inject.Inject
@@ -48,7 +55,19 @@ class VideoActivity : ComponentActivity() {
 
     private val viewModel: VideoViewModel by viewModels()
     private val searchViewModel: VideoSearchViewModel by viewModels()
+    private val downloadedViewModel: DownloadedVideosViewModel by viewModels()
     private var inPictureInPicture by mutableStateOf(false)
+    private var showDownloaded by mutableStateOf(false)
+
+    /** Los botones de la ventana flotante (✕ y pausa): llegan como avisos, dentro de la app. */
+    private val floatingActions = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                ACTION_CLOSE -> closeFloating()
+                ACTION_TOGGLE -> if (viewModel.player.isPlaying) viewModel.player.pause() else viewModel.player.play()
+            }
+        }
+    }
 
     /** Con Android 12+ la ventana flotante entra sola al salir (más fiable que esperar el aviso de "saliste"). */
     private val autoFloating = object : Player.Listener {
@@ -73,7 +92,16 @@ class VideoActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         current = WeakReference(this)
         enableEdgeToEdge()
-        if (savedInstanceState == null) intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
+        if (savedInstanceState == null) read(intent) else showDownloaded = savedInstanceState.getBoolean(EXTRA_DOWNLOADED)
+        ContextCompat.registerReceiver(
+            this,
+            floatingActions,
+            IntentFilter().apply {
+                addAction(ACTION_CLOSE)
+                addAction(ACTION_TOGGLE)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
             val dark = isAppInDarkTheme(settings)
@@ -86,6 +114,9 @@ class VideoActivity : ComponentActivity() {
                 VideoScreen(
                     viewModel = viewModel,
                     searchViewModel = searchViewModel,
+                    downloadedViewModel = downloadedViewModel,
+                    showDownloaded = showDownloaded,
+                    onShowDownloaded = { showDownloaded = it },
                     inPictureInPicture = inPictureInPicture,
                     onFinish = ::leaveToSonora,
                     onSystemBarsHidden = ::setSystemBarsHidden,
@@ -100,7 +131,28 @@ class VideoActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        read(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(EXTRA_DOWNLOADED, showDownloaded)
+    }
+
+    /** Un enlace abre ese video; "Videos descargados" deja el que se estaba viendo y muestra la lista. */
+    private fun read(intent: Intent) {
         intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
+        if (intent.getBooleanExtra(EXTRA_DOWNLOADED, false)) {
+            if (viewModel.state.value.opened != null) viewModel.close()
+            showDownloaded = true
+        }
+    }
+
+    /** La ✕ de la ventana flotante: se detiene y se quita, sin volver a abrir la app. */
+    private fun closeFloating() {
+        viewModel.close()
+        VideoPlaybackService.stop(this)
+        finish()
     }
 
     /** Botón de inicio o cambiar de app con un video sonando: ventana flotante (antes de Android 12). */
@@ -138,6 +190,7 @@ class VideoActivity : ComponentActivity() {
 
     override fun onDestroy() {
         orientationWatcher.disable()
+        unregisterReceiver(floatingActions)
         viewModel.player.removeListener(autoFloating)
         if (current?.get() === this) current = null
         super.onDestroy()
@@ -184,13 +237,29 @@ class VideoActivity : ComponentActivity() {
         }
         return PictureInPictureParams.Builder()
             .setAspectRatio(ratio)
+            .setActions(listOf(toggleAction(), closeAction()).takeLast(maxNumPictureInPictureActions.coerceAtLeast(1)))
             .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setCloseAction(closeAction())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     setAutoEnterEnabled(viewModel.player.isPlaying)
                     setSeamlessResizeEnabled(true)
                 }
             }
             .build()
+    }
+
+    private fun closeAction() = floatingAction(ACTION_CLOSE, R.drawable.ic_floating_close, R.string.videos_floating_close)
+
+    private fun toggleAction() = if (viewModel.player.isPlaying) {
+        floatingAction(ACTION_TOGGLE, R.drawable.ic_floating_pause, R.string.videos_cast_pause)
+    } else {
+        floatingAction(ACTION_TOGGLE, R.drawable.ic_floating_play, R.string.videos_cast_play)
+    }
+
+    private fun floatingAction(action: String, icon: Int, label: Int): RemoteAction {
+        val intent = PendingIntent.getBroadcast(this, 0, Intent(action).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
+        val text = getString(label)
+        return RemoteAction(Icon.createWithResource(this, icon), text, text, intent)
     }
 
     private fun setSystemBarsHidden(hidden: Boolean) {
@@ -215,6 +284,9 @@ class VideoActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_VIDEO_ID = "video_id"
+        private const val EXTRA_DOWNLOADED = "downloaded"
+        private const val ACTION_CLOSE = "dev.angel.sonora.video.CLOSE_FLOATING"
+        private const val ACTION_TOGGLE = "dev.angel.sonora.video.TOGGLE_FLOATING"
         private const val UPRIGHT_MARGIN = 25
         private const val FULL_TURN = 360
         private const val WIDE = 16
@@ -229,6 +301,13 @@ class VideoActivity : ComponentActivity() {
 
         /** Hay un video en la ventana flotante: cerrar Sonora no debe detenerlo. */
         internal val isFloating: Boolean get() = current?.get()?.let { !it.isFinishing && it.isInPictureInPictureMode } == true
+
+        /** Abre "Videos descargados" (desde Sin conexión). */
+        fun openDownloaded(context: Context) {
+            val intent = Intent(context, VideoActivity::class.java).putExtra(EXTRA_DOWNLOADED, true)
+            if (context !is ComponentActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
 
         /** Abre los videos; con [videoId], directo en ese video (p. ej. un enlace compartido a Sonora). */
         fun open(context: Context, videoId: String? = null) {

@@ -18,6 +18,8 @@ detekt {
     buildUponDefaultConfig.set(true)
     parallel.set(true)
     config.setFrom(files("config/detekt/detekt.yml"))
+    // Avisos aceptados del buscador FLAC (solo estilo: números sin nombre, funciones largas). Lo nuevo sí se marca.
+    baseline.set(file("config/detekt/detekt-baseline.xml"))
     source.setFrom(
         fileTree(rootDir) {
             include("**/src/main/kotlin/**/*.kt", "build-logic/convention/src/main/kotlin/**/*.kt")

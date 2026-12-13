@@ -27,4 +27,9 @@
         <item quantity="one">Downloading %d song…</item>
         <item quantity="other">Downloading %d songs…</item>
     </plurals>
+    <string name="offline_videos">Downloaded videos</string>
+    <plurals name="offline_videos_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
 </resources>

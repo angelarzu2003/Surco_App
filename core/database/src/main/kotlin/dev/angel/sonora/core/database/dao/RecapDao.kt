@@ -8,7 +8,7 @@ import androidx.room.Query
 interface RecapDao {
     @Query(
         """
-        SELECT e.trackId, e.startedAt, e.listenedMs, e.fraction, t.artist, t.genre, f.bpm
+        SELECT e.trackId, e.startedAt, e.listenedMs, e.fraction, e.origin, t.artist, t.genre, t.durationMs, f.bpm
         FROM play_events e
         JOIN tracks t ON t.id = e.trackId
         LEFT JOIN track_features f ON f.trackId = e.trackId
@@ -36,7 +36,9 @@ data class RecapEventRow(
     val startedAt: Long,
     val listenedMs: Long,
     val fraction: Float,
+    val origin: String,
     val artist: String,
     val genre: String?,
+    val durationMs: Long,
     val bpm: Float?,
 )

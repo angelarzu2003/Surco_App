@@ -15,7 +15,6 @@ import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -195,7 +194,7 @@ class FirstRunViewModelTest {
     }
 
     @Test
-    fun `using the saved data restores it, saves and then asks about downloads`() = runTest {
+    fun `using the saved data restores it and saves`() = runTest {
         folder.hasAccess = true
         folder.stored = saved
         val model = atOffer()
@@ -205,10 +204,6 @@ class FirstRunViewModelTest {
         assertEquals(RestoreResult.Done(BackupSummary(234, 12)), model.result.value)
         assertTrue(settings.current.value.restoreOffered)
         assertEquals("la carpeta ya es de esta instalación", 1, folder.saves)
-        assertEquals(FirstRunStep.AskDownloads, model.step.value)
-
-        model.onDownloadsAnswered(true)
-        assertEquals(true, settings.current.value.downloadsInSonoraFolder)
         assertEquals(FirstRunStep.Hidden, model.step.value)
         assertEquals("no se vuelve a preguntar", FirstRunStep.Hidden, viewModel().step.value)
     }
@@ -223,7 +218,7 @@ class FirstRunViewModelTest {
         assertEquals(1, folder.setAside)
         assertEquals(0, folder.restored)
         assertTrue(settings.current.value.restoreOffered)
-        assertEquals(FirstRunStep.AskDownloads, model.step.value)
+        assertEquals(FirstRunStep.Hidden, model.step.value)
     }
 
     @Test
@@ -235,20 +230,12 @@ class FirstRunViewModelTest {
     }
 
     @Test
-    fun `an app that already has data only asks where downloads go`() = runTest {
+    fun `an app that already has data is not asked anything`() = runTest {
         folder.hasAccess = true
         folder.stored = saved
         playlists.create("mi lista")
         val model = atOffer()
-        assertEquals(FirstRunStep.AskDownloads, model.step.value)
-        assertEquals(0, folder.restored)
-    }
-
-    @Test
-    fun `without files access the downloads question is skipped`() = runTest {
-        val model = atOffer()
-        model.skipRestore()
         assertEquals(FirstRunStep.Hidden, model.step.value)
-        assertNull(settings.current.value.downloadsInSonoraFolder)
+        assertEquals(0, folder.restored)
     }
 }

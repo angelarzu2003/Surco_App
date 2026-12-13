@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.angel.sonora.core.domain.config.PlaybackConfig
+import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.PlayEndReason
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.TrackId
@@ -35,6 +36,8 @@ class PlayEventRecorderTest {
         override suspend fun record(event: PlayEvent) {
             events += event
         }
+
+        override suspend fun importPlays(plays: List<ImportedPlay>): Int = 0
     }
 
     @Test

@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,12 +28,26 @@ import org.schabi.newpipe.extractor.stream.StreamType
  * proveedor; quitar este archivo deja al recomendador con sus otras fuentes.
  */
 @Singleton
-class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvider, private val settings: CurrentSettings) :
-    RelatedTracksSource {
+class NewPipeRelatedTracks @Inject constructor(
+    private val newPipe: NewPipeProvider,
+    private val settings: CurrentSettings,
+    private val musicRadio: YouTubeMusicRadio,
+) : RelatedTracksSource {
 
     override suspend fun relatedTo(track: Track, limit: Int): List<RemoteTrack> {
         if (!newPipe.isEnabled(settings.get())) return emptyList()
         val videoId = videoIdOf(track) ?: return emptyList()
+        // Primero la radio de music.youtube.com: nombres bien escritos y solo artistas oficiales. Si YouTube la cambia o
+        // falla, la de siempre (NewPipe) y, al final, "A continuación".
+        val official = try {
+            musicRadio.radio(videoId).filter { it.durationMs in 1..MAX_SONG_SECONDS * MS_PER_SECOND }
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: IllegalArgumentException) {
+            // Respuesta que no es JSON (YouTube cambió).
+            emptyList()
+        }
+        if (official.size >= MIN_OFFICIAL_RADIO) return official.take(limit)
         return newPipe.blocking {
             val radio = try {
                 musicRadio(videoId)
@@ -63,6 +78,7 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
             .filterIsInstance<StreamInfoItem>()
             .filter(::looksLikeSong)
             .filter(::looksLikeMusicVideo)
+            .filter(::uploadedByArtist)
             .filter { it.viewCount < 0 || it.viewCount >= MIN_VIEWS }
 
     private fun looksLikeSong(item: StreamInfoItem): Boolean =
@@ -77,6 +93,23 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
      */
     private fun looksLikeMusicVideo(item: StreamInfoItem): Boolean =
         MUSIC_TITLE.containsMatchIn(item.name.orEmpty()) || MUSIC_CHANNEL.containsMatchIn(item.uploaderName.orEmpty().trim())
+
+    /**
+     * Siempre el artista original (pedido del dueño, 05/12): en "A continuación" vienen canales de letras y de
+     * recopilaciones que resuben canciones ajenas ("Farruko - Pepas (Letra/Lyrics)" de 7clouds, "NUEVAYoL - Bad Bunny"
+     * de lyricer). Pasa lo de un canal "- Topic" o VEVO y lo que sube el propio artista (o su sello, si el título lo nombra).
+     */
+    private fun uploadedByArtist(item: StreamInfoItem): Boolean {
+        val channel = item.uploaderName.orEmpty().trim()
+        if (OFFICIAL_CHANNEL.containsMatchIn(channel)) return true
+        val name = item.name.orEmpty()
+        if (LYRICS.containsMatchIn(name) && !item.isUploaderVerified) return false
+        val artist = key(YouTubeCommon.creditedArtist(channel, name).substringBefore(" feat. "))
+        val uploader = key(channel)
+        return artist.isNotEmpty() && uploader.isNotEmpty() && (artist.contains(uploader) || uploader.contains(artist))
+    }
+
+    private fun key(text: String) = text.lowercase().replace(NOT_WORD, "")
 
     private suspend fun videoIdOf(track: Track): String? {
         RemoteTrack.parseUri(track.uri)?.let { (source, id) -> if (source == TrackSource.YOUTUBE) return id }
@@ -96,10 +129,21 @@ class NewPipeRelatedTracks @Inject constructor(private val newPipe: NewPipeProvi
         /** 12 min: más que casi cualquier canción; los programas, podcasts y recopilaciones duran más. */
         const val MAX_SONG_SECONDS = 12L * 60
 
+        const val MS_PER_SECOND = 1000L
+
+        /** Con menos, la radio oficial vino casi vacía: mejor la de siempre. */
+        const val MIN_OFFICIAL_RADIO = 5
+
         val MUSIC_TITLE = Regex(
             "\\s[-–—]\\s|\\b(official|oficial|lyrics?|letra|audio|visualizer|feat|ft|remix|cover|acoustic)\\b",
             RegexOption.IGNORE_CASE,
         )
+        val OFFICIAL_CHANNEL = Regex("""(\s-\s*topic|vevo)$""", RegexOption.IGNORE_CASE)
+        val LYRICS = Regex(
+            """\b(lyrics?|letra|testo|paroles|tradu[cç][aã]o|traducci[oó]n|sub espa[nñ]ol|8d|slowed|sped up|nightcore)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
         val MUSIC_CHANNEL = Regex("(-\\s*topic|vevo|records|recordings|music|musica|official)$", RegexOption.IGNORE_CASE)
     }
 }

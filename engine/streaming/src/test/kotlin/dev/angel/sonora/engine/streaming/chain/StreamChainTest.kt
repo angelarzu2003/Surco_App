@@ -231,6 +231,19 @@ class StreamChainTest {
     }
 
     @Test
+    fun `a song left ready ahead gets more time and does not block the plan`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolveCandidates(song)
+        // Más de los 3 s de la que suena, menos de los 10 s de la que se deja lista (radio, búsquedas y precarga a la vez).
+        newPipe.delayMs = 5_000
+        chain.prefetch(listOf(song.source to song.sourceId))
+
+        assertEquals(ProviderId.NEWPIPE, chain.lastServed(song.source, song.sourceId)?.candidate?.provider)
+        assertTrue("sin fallos de NewPipe", healthStore.events.value.none { it.provider == ProviderId.NEWPIPE && !it.success })
+    }
+
+    @Test
     fun `the provider with the best recent history goes first`() = runTest {
         saveSong()
         val chain = chain()

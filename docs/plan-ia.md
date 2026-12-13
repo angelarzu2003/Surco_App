@@ -1,6 +1,12 @@
-# IA de recomendaciones para Surco: plan (no empezado)
+# IA de recomendaciones para Surco: plan (concluido)
 
-Estado: **plan guardado, sin empezar** (21 de noviembre de 2026). Uso personal: la app no se publica.
+Estado: **concluido el 1 de diciembre de 2026.** La IA ya está en la app desde la 2.0.48 (ADR 0035: Ajustes →
+Algoritmo de recomendación, IA ligera o completa). El plan se escribió el 21/11; lo que se hizo de verdad está en
+"Resultado", al final de esta parte. Uso personal: la app no se publica.
+
+Después del plan también se hizo: "Descubre con IA" en Inicio (2.0.55: canciones vecinas en el mapa de las últimas 15
+que escuchaste, que suenan con su video de YouTube; es la fase 4 en pequeño), el identificador de canciones del
+teléfono (2.0.57–2.0.59) y la firma de los modelos (2.0.87). Quedaron fuera a propósito el Plan B y la Edición X300.
 
 ## Qué se quiere
 
@@ -241,6 +247,49 @@ Si una meta de la PC no se cumple, no se instala. Si en el teléfono empeora, se
 4. Canciones nuevas propuestas por la IA y buscadas en YouTube.
 
 Hasta la fase 2 todo pasa en la PC y la app no se toca.
+
+## Resultado (evaluado el 1 de diciembre de 2026)
+
+**Lo que se hizo** (hasta el 29/11, en la PC con la 5700 XT y DirectML):
+
+- Datos: ListenBrainz, MLHD+, LAION-DISCO, Last.fm/MSD, Deezer, Discogs, AcousticBrainz, Amazon y MPD, unidos en un
+  vocabulario de **4 millones de canciones** (`D:\IA\entreno`).
+- Modelo de **dos torres**: un transformer causal sobre las últimas 50 canciones y el tiempo entre escuchas (torre del
+  usuario) y una torre de la canción sobre vectores de co-escucha (96) y de contenido (32).
+- Filtro de música hecha con IA (`filtro_ia.parquet`, con la lista de la comunidad).
+- En el teléfono: `usuario.tflite`, `cancion.tflite`, `mapa.bin` (int8) y `canciones.db`. **Ligero** ~615–645 MB (2 M
+  canciones) y **completo** ~1.29 GB (4 M). Hoy el teléfono usa el del paso 595–596 mil.
+- Cómo usarlo, pausar o rehacer el modelo del teléfono: `F:\IA\LEEME-entrenamiento.txt`.
+
+**La medición.** 6 654 usuarios reservados (no se usaron para entrenar). A cada uno se le muestran sus últimas 50
+canciones y se mira si la que escuchó después está entre las 10 (o las 100) primeras que propone el modelo. No se
+cuentan las que ya estaban en esas 50.
+
+| Modelo | Acierto en 10 | En 100 | Raras (< 1 000 escuchas) | Medias | Populares |
+|---|---|---|---|---|---|
+| Lo más popular (referencia) | 0.0 % | 0.5 % | 0.0 % | 0.0 % | 0.0 % |
+| Vectores de co-escucha sin entrenar (referencia) | ~1.0 % | ~3.7 % | — | — | — |
+| Paso 447 mil (fin de la 1.ª pasada) | 19.4 % | 30.9 % | 5.3 % | 14.9 % | 21.9 % |
+| **Paso 498 mil (el mejor)** | **20.0 %** | **31.3 %** | **7.9 %** | **15.6 %** | **22.4 %** |
+| **Paso 596 mil (el que está en el teléfono)** | **19.8 %** | **30.9 %** | 5.5 % | 15.1 % | 22.3 % |
+| Paso 640 mil (2.ª pasada, en pausa desde el 29/11) | 18.6 % | 29.8 % | 5.7 % | 14.1 % | 21.1 % |
+
+Cómo leerla:
+
+- **Acierta la siguiente canción exacta 1 de cada 5 veces** entre 10 propuestas, sobre 4 millones posibles. Lo más
+  popular no acierta casi nunca, y los vectores sin entrenar, 1 de cada 100: el modelo es unas 20 veces mejor que los
+  métodos simples.
+- El 26 % de las veces la siguiente canción ya estaba en las últimas 50 (una repetición) y el modelo no la propone a
+  propósito. De las que sí se pueden acertar, acierta ~27 %.
+- **Las canciones poco conocidas son el punto débil** (5–8 %). Era lo siguiente que se iba a atacar (respaldo por
+  artista y más peso a lo poco conocido); queda fuera.
+- **La 2.ª pasada no mejoró:** el paso 640 mil es 1.1 puntos peor que el del teléfono (el ruido es ~0.9). Por eso se
+  da por concluido sin terminarla. El del teléfono está a 0.3 puntos del mejor (dentro del ruido); el de 498 mil es
+  mejor con las raras (+2.4 puntos, apenas por encima del ruido de ese grupo). Si un día se rehace el modelo del
+  teléfono, usar `paso_498k.pt`.
+- **Lo que esta medición no dice:** cuánto mejora contra el algoritmo de hoy de la app. Ese usa el sonido del motor
+  Rust y lo que propone YouTube, que no existen en estos datos. Eso se ve con uso real: los saltos y las escuchas
+  completas del registro de diagnóstico y de "Tus datos" (metas de arriba, "Con uso real").
 
 ---
 

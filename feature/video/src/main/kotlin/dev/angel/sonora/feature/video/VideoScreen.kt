@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,9 +35,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
 import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.core.ui.format.formatDuration
+import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.engine.video.VideoPlaybackService
 import dev.angel.sonora.engine.video.download.DownloadOption
 import dev.angel.sonora.feature.video.R
@@ -49,6 +53,10 @@ import kotlinx.coroutines.delay
 internal fun VideoScreen(
     viewModel: VideoViewModel,
     searchViewModel: VideoSearchViewModel,
+    downloadedViewModel: DownloadedVideosViewModel,
+    /** Se ve "Videos descargados" en vez de la búsqueda. */
+    showDownloaded: Boolean,
+    onShowDownloaded: (Boolean) -> Unit,
     inPictureInPicture: Boolean,
     onFinish: () -> Unit,
     onSystemBarsHidden: (Boolean) -> Unit,
@@ -90,10 +98,15 @@ internal fun VideoScreen(
     BackHandler(enabled = fullscreen, onBack = exitFullscreen)
     BackHandler(enabled = opened && !fullscreen) { if (cameFromList) viewModel.close() else onFinish() }
     // En la búsqueda, atrás vuelve a Sonora (la pantalla de videos tiene su propia tarea).
-    BackHandler(enabled = !opened, onBack = onFinish)
+    BackHandler(enabled = !opened) { if (showDownloaded) onShowDownloaded(false) else onFinish() }
     val openFromList: (String) -> Unit = { id ->
         cameFromList = true
         viewModel.open(id)
+    }
+
+    val openDownloaded: (DownloadedVideo) -> Unit = { video ->
+        cameFromList = true
+        viewModel.openDownloaded(video)
     }
 
     val qualityLabel = qualityLabel(state)
@@ -150,6 +163,11 @@ internal fun VideoScreen(
                         markers = markers,
                     )
                 }
+                val local = state.downloaded
+                if (local != null) {
+                    DownloadedPane(local, state.failed, downloadedViewModel, openDownloaded)
+                    return@Column
+                }
                 VideoDetailsPane(
                     state = state,
                     actions = DetailsActions(
@@ -170,6 +188,11 @@ internal fun VideoScreen(
                 )
             }
 
+            showDownloaded -> {
+                val videos by downloadedViewModel.videos.collectAsStateWithLifecycle()
+                DownloadedVideosScreen(videos, openDownloaded, downloadedViewModel::delete, onBack = { onShowDownloaded(false) })
+            }
+
             else -> VideoSearch(
                 state = search,
                 watched = watched,
@@ -181,6 +204,7 @@ internal fun VideoScreen(
                 onRemove = searchViewModel::removeFromHistory,
                 onClearHistory = searchViewModel::clearHistory,
                 onBack = onFinish,
+                onDownloaded = { onShowDownloaded(true) },
             )
         }
     }
@@ -224,6 +248,23 @@ internal fun VideoScreen(
 
         VideoSheet.NONE -> Unit
     }
+}
+
+/** Debajo de un video descargado: su nombre y los demás. */
+@Composable
+private fun DownloadedPane(
+    video: DownloadedVideo,
+    failed: Boolean,
+    viewModel: DownloadedVideosViewModel,
+    onOpen: (DownloadedVideo) -> Unit,
+) {
+    val videos by viewModel.videos.collectAsStateWithLifecycle()
+    Text(
+        if (failed) stringResource(R.string.videos_failed) else video.title,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(Dimens.ScreenPadding),
+    )
+    DownloadedVideoList(videos.orEmpty().filterNot { it.uri == video.uri }, onOpen, viewModel::delete)
 }
 
 private enum class VideoSheet { NONE, OPTIONS, DOWNLOAD, CAST }

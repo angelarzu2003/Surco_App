@@ -1,11 +1,13 @@
 package dev.angel.sonora.core.data.importer
 
 import dev.angel.sonora.core.domain.repository.ExportService
+import dev.angel.sonora.core.domain.repository.ExportedPlay
 import dev.angel.sonora.core.domain.repository.ExportedPlaylist
 import dev.angel.sonora.core.domain.repository.ExportedSong
 import dev.angel.sonora.core.domain.repository.ServiceExport
 import java.io.InputStream
 import java.text.Normalizer
+import java.time.Instant
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -124,6 +126,7 @@ object ServiceExportParser {
     private class TakeoutParts {
         val known = HashMap<String, ExportedSong>()
         val playlists = mutableListOf<ExportedPlaylist>()
+        val history = mutableListOf<ExportedPlay>()
         var recognized = false
     }
 
@@ -136,15 +139,24 @@ object ServiceExportParser {
         }
         if (!parts.recognized) return null
         val (liked, others) = parts.playlists.partition { normalize(it.name) in LIKED_MUSIC }
-        return ServiceExport(ExportService.YOUTUBE_MUSIC, others, liked.flatMap { it.songs }.distinctBy { it.youtubeId }, parts.known)
+        return ServiceExport(
+            ExportService.YOUTUBE_MUSIC,
+            others,
+            liked.flatMap { it.songs }.distinctBy { it.youtubeId },
+            parts.known,
+            parts.history.sortedBy { it.atMs },
+        )
     }
 
     private fun isHistoryPath(path: String): Boolean = "history" in path || "historial" in path
 
     private fun readHistory(text: String, parts: TakeoutParts) {
-        val songs = runCatching { historySongs(text) }.getOrNull() ?: return
-        if (songs.isNotEmpty()) parts.recognized = true
-        songs.forEach { song -> song.youtubeId?.let { id -> parts.known.putIfAbsent(id, song) } }
+        val plays = runCatching { historyPlays(text) }.getOrNull() ?: return
+        if (plays.isNotEmpty()) parts.recognized = true
+        plays.forEach { (song, atMs) ->
+            song.youtubeId?.let { id -> parts.known.putIfAbsent(id, song) }
+            atMs?.let { parts.history += ExportedPlay(song, it) }
+        }
     }
 
     /** La biblioteca de YouTube Music (con títulos) o una lista (solo IDs). Otros CSV (comentarios, canales) no. */
@@ -217,8 +229,11 @@ object ServiceExportParser {
         return ExportedPlaylist(oldTitle ?: fileName.ifBlank { DEFAULT_NAME }, songs)
     }
 
-    /** Lo escuchado en YouTube Music (para conocer títulos y artistas por ID). */
-    private fun historySongs(text: String): List<ExportedSong> {
+    /**
+     * Lo escuchado en YouTube Music: la canción (también sirve para conocer títulos y artistas por ID) y cuándo sonó
+     * ("time", "2024-05-01T12:34:56.789Z"; null si no viene o no se entiende).
+     */
+    private fun historyPlays(text: String): List<Pair<ExportedSong, Long?>> {
         val entries = json.parseToJsonElement(text) as? JsonArray ?: return emptyList()
         return entries.mapNotNull { element ->
             val o = element as? JsonObject ?: return@mapNotNull null
@@ -229,7 +244,8 @@ object ServiceExportParser {
             val raw = o.string("title").orEmpty()
             val title = HISTORY_PREFIXES.firstOrNull { raw.startsWith(it) }?.let { raw.removePrefix(it) } ?: raw
             val channel = (o["subtitles"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonObject)?.string("name") }
-            ExportedSong(title = title.ifBlank { null }, artist = channel?.let(::artistFromChannel), youtubeId = id)
+            val song = ExportedSong(title = title.ifBlank { null }, artist = channel?.let(::artistFromChannel), youtubeId = id)
+            song to o.string("time")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
         }
     }
 

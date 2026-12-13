@@ -13,6 +13,7 @@ import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.DownloadNames
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityClassifier
@@ -60,7 +61,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * La carpeta `Surco/` (o `Surco Exp/` en la versión experimental) en la raíz del almacenamiento: `datos/` con
- * Me gusta, listas, historial y ajustes, y `Descargas/` si el usuario lo eligió. Sobrevive a desinstalar la app; al
+ * Me gusta, listas, historial y ajustes, y las canciones descargadas, sueltas. Sobrevive a desinstalar la app; al
  * instalar desde cero se ofrece usar lo guardado (ADR 0029). Sin permiso no hace nada.
  */
 @Singleton
@@ -270,10 +271,11 @@ class SonoraDataFolder @Inject constructor(
         events.chunked(INSERT_CHUNK).forEach { signals.insertPlayEvents(it) }
     }
 
-    /** Las canciones en línea que ya estaban descargadas en `Surco/Descargas` vuelven a contar como descargadas. */
+    /** Las canciones en línea que ya estaban descargadas en la carpeta vuelven a contar como descargadas. */
     private suspend fun relinkDownloads(data: UserDataFile) {
-        val folder = File(root, DOWNLOADS_DIR).takeIf { it.isDirectory } ?: return
-        val files = folder.listFiles().orEmpty().filter { it.isFile }.associateBy { it.nameWithoutExtension }
+        val files = downloadDirs().flatMap {
+            it.listFiles().orEmpty().toList()
+        }.filter { it.isFile }.associateBy { it.nameWithoutExtension }
         if (files.isEmpty()) return
         val remote = (data.likes + data.playlists.flatMap { it.tracks } + data.tracks)
             .filter { files.containsKey(DownloadNames.baseName(TrackSource.fromKey(it.source), it.id)) }
@@ -317,11 +319,39 @@ class SonoraDataFolder @Inject constructor(
     }
 
     override suspend fun downloadsDirectory(): File? {
-        if (settings.settings.first().downloadsInSonoraFolder != true || !hasAccess) return null
-        return File(root, DOWNLOADS_DIR).takeIf { it.isDirectory || it.mkdirs() }
+        if (!hasAccess || !settings.settings.first().downloadsShared) return null
+        return root.takeIf { it.isDirectory || it.mkdirs() }
     }
 
-    override fun isInDownloads(file: File): Boolean = file.canonicalFile.parentFile == File(root, DOWNLOADS_DIR).canonicalFile
+    override fun isInDownloads(file: File): Boolean = DownloadNames.isDownload(file.name) &&
+        downloadDirs().any { it.canonicalFile == file.canonicalFile.parentFile }
+
+    private fun downloadDirs(): List<File> = OLD_DOWNLOAD_DIRS.map { File(root, it) } + root
+
+    /**
+     * Las subcarpetas de versiones anteriores quedan vacías: todo pasa directo a la carpeta. Primero se mueve y después
+     * se corrige el registro buscando por nombre, así que si la app se cierra a la mitad, el siguiente arranque lo termina.
+     */
+    override suspend fun gatherDownloads() {
+        if (!hasAccess) return
+        withContext(io) {
+            OLD_DOWNLOAD_DIRS.map { File(root, it) }.forEach { dir ->
+                dir.listFiles().orEmpty().filter { it.isFile && DownloadNames.isDownload(it.name) }.forEach { file ->
+                    val target = File(root, file.name)
+                    if (!target.exists()) file.renameTo(target)
+                }
+                // Solo si quedó vacía: delete() no borra una carpeta con algo dentro.
+                dir.delete()
+            }
+            downloads.observeAll().first().filter { it.state == DownloadState.DONE }.forEach { download ->
+                val file = downloads.file(download.track.id) ?: return@forEach
+                val moved = File(root, File(file.path).name)
+                if (!File(file.path).exists() && moved.isFile) {
+                    downloads.markDone(download.track.id, file.copy(path = moved.absolutePath))
+                }
+            }
+        }
+    }
 
     private fun read(): UserDataFile? = try {
         dataFile.takeIf {
@@ -378,7 +408,7 @@ class SonoraDataFolder @Inject constructor(
         val current = File(storageRoot(), if (isExperimental) EXPERIMENTAL_FOLDER else FOLDER)
         val old = File(storageRoot(), if (isExperimental) "Sonora Exp" else "Sonora")
         if (current.exists() || !old.isDirectory || !hasAccess) return current.also(::renameOldDataFile)
-        val hasDownloads = File(old, DOWNLOADS_DIR).listFiles().orEmpty().any { it.isFile }
+        val hasDownloads = (OLD_DOWNLOAD_DIRS.map { File(old, it) } + old).any { dir -> dir.listFiles().orEmpty().any { it.isFile } }
         val chosen = if (hasDownloads || !old.renameTo(current)) old else current
         return chosen.also(::renameOldDataFile)
     }
@@ -394,7 +424,7 @@ class SonoraDataFolder @Inject constructor(
         const val DATA_DIR = "datos"
         const val DATA_FILE = "surco-datos.json"
         const val OLD_DATA_FILE = "sonora-datos.json"
-        const val DOWNLOADS_DIR = "Descargas"
+        private val OLD_DOWNLOAD_DIRS = listOf("Descargas", "downloads")
         private const val READ_PROBLEM = "leer-datos"
         private const val PREVIOUS_DIR = "anteriores"
         private const val PREVIOUS_PREFIX = "surco-datos-"
@@ -466,7 +496,7 @@ internal data class SavedSettings(
     val hiddenVideos: Boolean? = null,
     val skipSponsors: Boolean? = null,
     val videoBackgroundAudio: Boolean? = null,
-    val downloadsInSonoraFolder: Boolean? = null,
+    val downloadsInFolder: Boolean? = null,
     val historyInDataFolder: Boolean? = null,
 ) {
     suspend fun applyTo(settings: SettingsRepository) {
@@ -478,7 +508,7 @@ internal data class SavedSettings(
         hiddenVideos?.let { settings.setHiddenVideos(it) }
         skipSponsors?.let { settings.setSkipSponsors(it) }
         videoBackgroundAudio?.let { settings.setVideoBackgroundAudio(it) }
-        downloadsInSonoraFolder?.let { settings.setDownloadsInSonoraFolder(it) }
+        downloadsInFolder?.let { settings.setDownloadsInSonoraFolder(it) }
         historyInDataFolder?.let { settings.setHistoryInDataFolder(it) }
     }
 
@@ -506,7 +536,7 @@ internal data class SavedSettings(
             hiddenVideos = settings.hiddenVideos,
             skipSponsors = settings.skipSponsors,
             videoBackgroundAudio = settings.videoBackgroundAudio,
-            downloadsInSonoraFolder = settings.downloadsInSonoraFolder,
+            downloadsInFolder = settings.downloadsInSonoraFolder,
             historyInDataFolder = settings.historyInDataFolder,
         )
     }

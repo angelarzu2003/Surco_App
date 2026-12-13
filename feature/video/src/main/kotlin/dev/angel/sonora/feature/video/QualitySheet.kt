@@ -54,7 +54,7 @@ internal fun QualitySheet(
             state.qualities.forEach { stream ->
                 QualityRow(
                     title = stream.label,
-                    detail = joinSubtitle(codecName(stream.codec), stream.bitrateKbps?.let { mbPerMinute(it) }),
+                    detail = joinSubtitle(codecName(stream.codec), dataPerMinute(stream, state.details?.durationMs ?: 0)),
                     selected = !state.auto && stream == state.quality,
                     onClick = { onChoose(stream) },
                 )
@@ -116,18 +116,28 @@ private fun audioKindLabel(kind: AudioKind): String = stringResource(
     },
 )
 
-private fun codecName(codec: String): String = when {
+internal fun codecName(codec: String): String = when {
     codec.startsWith("avc") -> "H.264"
     codec.startsWith("vp9") || codec.startsWith("vp09") -> "VP9"
     codec.startsWith("av01") -> "AV1"
     else -> codec
 }
 
-/** Cuánto gasta de datos: "≈ 18 MB/min". */
+/**
+ * Cuánto gasta de datos: "≈ 18 MB/min" con el tamaño exacto que da YouTube. Sin él, "hasta 50 MB/min": el bitrate
+ * de YouTube suele ser el pico, 3 o 4 veces lo que de verdad se baja (medido el 10/12).
+ */
 @Composable
-private fun mbPerMinute(kbps: Int): String =
-    stringResource(R.string.videos_mb_per_minute, (kbps * SECONDS_PER_MINUTE / BITS_PER_BYTE / KB_PER_MB).coerceAtLeast(1))
+private fun dataPerMinute(stream: VideoStream, durationMs: Long): String? {
+    val minutes = durationMs / MS_PER_MINUTE.toDouble()
+    val exact = stream.sizeBytes?.takeIf { minutes > 0 }?.let { (it / BYTES_PER_MB / minutes).toInt().coerceAtLeast(1) }
+    if (exact != null) return stringResource(R.string.videos_mb_per_minute, exact)
+    val kbps = stream.bitrateKbps ?: return null
+    return stringResource(R.string.videos_mb_per_minute_max, (kbps * SECONDS_PER_MINUTE / BITS_PER_BYTE / KB_PER_MB).coerceAtLeast(1))
+}
 
 private const val SECONDS_PER_MINUTE = 60
 private const val BITS_PER_BYTE = 8
 private const val KB_PER_MB = 1000
+private const val BYTES_PER_MB = 1_000_000.0
+private const val MS_PER_MINUTE = 60_000L

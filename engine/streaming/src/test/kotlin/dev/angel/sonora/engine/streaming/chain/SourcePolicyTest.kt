@@ -137,6 +137,20 @@ class SourcePolicyTest {
     }
 
     @Test
+    fun `the FLAC provider accepts only its configured catalog or finder hosts`() {
+        val settings = StreamingSettings(ownedFlacCatalogUrl = "https://catalog.example")
+
+        assertTrue(UrlPolicy.allows(ProviderId.OWNED_FLAC, "https://catalog.example/media/song.flac", settings))
+        assertFalse(UrlPolicy.allows(ProviderId.OWNED_FLAC, "https://flacmusicfinder.top/song.flac", settings))
+        assertFalse(UrlPolicy.allows(ProviderId.OWNED_FLAC, "https://hostuje.net/song.flac", settings))
+
+        val finderSettings = StreamingSettings()
+        assertTrue(UrlPolicy.allows(ProviderId.OWNED_FLAC, "https://flacmusicfinder.top/s/track.flac.html", finderSettings))
+        assertTrue(UrlPolicy.allows(ProviderId.OWNED_FLAC, "https://node.hostuje.info/f-123.html", finderSettings))
+        assertFalse(UrlPolicy.allows(ProviderId.OWNED_FLAC, "https://unrelated.example/song.flac", finderSettings))
+    }
+
+    @Test
     fun `volunteer servers can be turned off without touching your own service`() {
         val off = StreamingSettings(publicServersAllowed = false)
         assertFalse(UrlPolicy.allows(ProviderId.YTDLP, "https://yt-comp3.chocolatemoo53.com/a", off))

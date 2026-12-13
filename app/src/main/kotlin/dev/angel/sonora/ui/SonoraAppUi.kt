@@ -133,6 +133,7 @@ import dev.angel.sonora.feature.player.FullPlayer
 import dev.angel.sonora.feature.player.MiniPlayer
 import dev.angel.sonora.feature.player.PlayerScrim
 import dev.angel.sonora.feature.player.PlayerViewModel
+import dev.angel.sonora.feature.player.PlayingQualitySheet
 import dev.angel.sonora.feature.player.behindPlayer
 import dev.angel.sonora.feature.player.miniPlayerFade
 import dev.angel.sonora.feature.player.rememberPlayerSheetState
@@ -237,6 +238,8 @@ fun SonoraAppUi(
 
             override fun startRadio(track: Track) = actionsViewModel.startRadio(track)
 
+            override fun startArtistRadio(name: String) = actionsViewModel.startArtistRadio(name)
+
             override fun openArtist(name: String) {
                 playerExpanded = false
                 navController.navigateToOnlineArtist(OnlineArtist("", name))
@@ -305,7 +308,7 @@ fun SonoraAppUi(
                 is ActionEvent.MixDownloadQueued -> if (event.count == 0) {
                     resources.getString(R.string.mix_download_nothing)
                 } else {
-                    resources.getString(R.string.mix_download_queued, event.count)
+                    resources.getQuantityString(R.plurals.mix_download_queued, event.count, event.count)
                 }
 
                 is ActionEvent.Artwork -> when (event.result) {
@@ -414,21 +417,26 @@ fun SonoraAppUi(
                 FullPlayer(
                     onCollapse = { playerExpanded = false },
                     viewModel = playerViewModel,
-                    onFindBetterVersion = openQualityOptions,
                     onOpenArtist = { name ->
                         playerExpanded = false
                         navController.navigateToOnlineArtist(OnlineArtist("", name))
                     },
+                    onQualityOptions = openQualityOptions,
                     sheet = playerSheet,
                 )
             }
         }
 
         var tagFix by remember { mutableStateOf<Track?>(null) }
+        var playingQuality by remember { mutableStateOf(false) }
+        if (playingQuality) {
+            PlayingQualitySheet(playerViewModel, onFindBetter = openQualityOptions, onDismiss = { playingQuality = false })
+        }
         menuRequest.value?.let { request ->
             val track = request.track
             val download by remember(track.id) { actionsViewModel.observeDownload(track) }.collectAsStateWithLifecycle(null)
             val reason by produceState<RecommendationReason?>(null, track.id) { value = actionsViewModel.reason(track) }
+            val playing by playerViewModel.displayTrack.collectAsStateWithLifecycle()
             TrackMenuSheet(
                 track = track,
                 extraActions = request.extras,
@@ -455,6 +463,7 @@ fun SonoraAppUi(
                 onRemoveDownload = { trackActions.removeDownload(track) },
                 onQualityOptions = { openQualityOptions(track) },
                 onStartRadio = { trackActions.startRadio(track) },
+                onPlayingQuality = if (playing?.id == track.id) ({ playingQuality = true }) else null,
                 onFixTags = if (track.isRemote) null else ({ tagFix = track }),
                 onFindArtwork = if (track.isRemote) null else ({ actionsViewModel.findArtwork(track) }),
                 onPickArtwork = if (track.isRemote) null else ({ artworkPicker = track }),
@@ -518,6 +527,7 @@ fun SonoraAppUi(
             )
         }
         IaOfferDialog(iaOffer)
+        BackgroundPlayDialog()
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
         val context = LocalContext.current
@@ -595,6 +605,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenSearch = openSearch,
             onOpenSettings = openSettings,
             onOpenDownloaded = { navController.navigate(DOWNLOADED_LIST_ROUTE) },
+            onOpenVideos = { VideoActivity.openDownloaded(context) },
             onBack = back,
         )
         libraryScreens(

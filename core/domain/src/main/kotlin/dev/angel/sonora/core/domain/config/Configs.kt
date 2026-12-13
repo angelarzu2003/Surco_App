@@ -47,6 +47,12 @@ data class ResilienceConfig(
     val coldStartTimeout: Duration = 10.seconds,
     /** Descargas en segundo plano: nadie espera a que empiece a sonar, así que hay más margen. */
     val backgroundResolveTimeout: Duration = 20.seconds,
+    /**
+     * Las que se dejan listas por adelantado (las siguientes de la cola, lo de arriba en Inicio): todavía no suenan. Con
+     * los 3 s de la que suena, al tocar una de Selecciones rápidas (radio, búsquedas y precarga a la vez) se agotaban,
+     * tres seguidas bloqueaban YouTube 30 s y la 2.ª y la 3.ª canción de la radio fallaban.
+     */
+    val prefetchResolveTimeout: Duration = 10.seconds,
     val firstByteTimeout: Duration = 2.seconds,
     val failuresToOpenCircuit: Int = 3,
     val circuitCooldown: Duration = 15.minutes,
@@ -76,16 +82,20 @@ data class StreamingConfig(
     val suggestionLimit: Int = 6,
     val suggestionTimeoutMs: Long = 1_500,
     val requestTimeout: Duration = 10.seconds,
+    /** Internet Archive tarda más (buscar y leer varios discos pasó de 10 s): nadie más espera por él. */
+    val archiveTimeout: Duration = 20.seconds,
     /** Nombre con que la app se identifica ante Audius (lo pide su API). */
     val audiusAppName: String = "Surco",
     val audiusApiUrl: String = "https://api.audius.co",
     val jamendoApiUrl: String = "https://api.jamendo.com/v3.0",
+    /** Client ID incluido al compilar (`secrets.properties`); el escrito en Ajustes tiene prioridad. */
+    val jamendoBuiltInClientId: String = "",
     val archiveSearchUrl: String = "https://archive.org/advancedsearch.php",
     val archiveMetadataUrl: String = "https://archive.org/metadata",
     val archiveDownloadUrl: String = "https://archive.org/download",
     val archiveImageUrl: String = "https://archive.org/services/img",
-    /** Tamaño de portada pedido a los catálogos. */
-    val artworkSizePx: Int = 480,
+    /** Catálogo propio con `GET /v1/search` y `GET /v1/resolve`; se fija al compilar, no lleva credenciales. */
+    val ownedFlacCatalogUrl: String = "",
     /** Las pistas en línea que solo se abrieron se borran pasado este tiempo. */
     val orphanRetention: Duration = 7.days,
     /** Tope por descarga: una canción Hi-Res larga ronda los 200 MB; más que esto no es una canción. */
@@ -187,11 +197,20 @@ data class RecommenderConfig(
     /** Canciones en línea ya escuchadas que se analizan por ejecución (bajando ~45 s de cada una, sin datos móviles). */
     val onlineAnalysisPerRun: Int = 20,
     /** Pesos base de la fórmula de ranking (los ajusta el bandido multibrazo). */
-    val baseWeights: RankWeights = RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f, ia = 0.35f),
+    val baseWeights: RankWeights =
+        RankWeights(longTerm = 0.45f, session = 0.30f, popularity = 0.10f, novelty = 0.15f, ia = 0.35f, mood = 0.30f),
 )
 
 /**
  * score = largo·sim_largo + sesión·sim_sesión + popularidad·pop + novedad·nov + ia·sim_ia − penalizaciones. [ia] es el
- * peso de la IA de recomendaciones (ADR 0035): solo cuenta cuando hay puntajes de la IA.
+ * peso de la IA de recomendaciones (ADR 0035): solo cuenta cuando hay puntajes de la IA. [mood] pesa cuánto encaja una
+ * canción con el ánimo pedido según AcousticBrainz (mejora B): solo en las mezclas por ánimo y con el modelo nuevo.
  */
-data class RankWeights(val longTerm: Float, val session: Float, val popularity: Float, val novelty: Float, val ia: Float = 0f)
+data class RankWeights(
+    val longTerm: Float,
+    val session: Float,
+    val popularity: Float,
+    val novelty: Float,
+    val ia: Float = 0f,
+    val mood: Float = 0f,
+)

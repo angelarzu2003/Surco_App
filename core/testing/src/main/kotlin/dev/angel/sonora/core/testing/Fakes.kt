@@ -16,6 +16,7 @@ import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.PlayOrigin
@@ -251,6 +252,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setPerformanceMode(mode: PerformanceMode) = current.update { it.copy(performanceMode = mode) }
     override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }
     override suspend fun setHiddenVideos(enabled: Boolean) = current.update { it.copy(hiddenVideos = enabled) }
+    override suspend fun setLyricsSources(sources: List<LyricsSource>) = current.update { it.copy(lyricsSources = sources) }
     override suspend fun setSkipSponsors(enabled: Boolean) = current.update { it.copy(skipSponsors = enabled) }
     override suspend fun setVideoBackgroundAudio(enabled: Boolean) = current.update { it.copy(videoBackgroundAudio = enabled) }
     override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }

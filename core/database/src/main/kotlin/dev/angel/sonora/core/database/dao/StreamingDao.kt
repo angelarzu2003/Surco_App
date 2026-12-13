@@ -35,6 +35,15 @@ interface StreamingDao {
     @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE trackId = :trackId")
     suspend fun markFailed(trackId: Long, error: String?)
 
+    /** Canciones del teléfono con Me gusta (o No me gusta) o en una lista. */
+    @Query(
+        """
+        SELECT sourceId FROM tracks WHERE source = 'local'
+          AND (id IN (SELECT trackId FROM feedback) OR id IN (SELECT trackId FROM playlist_tracks))
+        """,
+    )
+    suspend fun keptLocalIds(): List<String>
+
     @Query("DELETE FROM downloads WHERE trackId = :trackId")
     suspend fun deleteDownload(trackId: Long)
 
@@ -43,6 +52,9 @@ interface StreamingDao {
 
     @Upsert
     suspend fun upsertLyrics(lyrics: LyricsEntity)
+
+    @Query("DELETE FROM lyrics WHERE found = 0")
+    suspend fun deleteMissingLyrics()
 
     @Insert
     suspend fun insertEvent(event: ProviderEventEntity)

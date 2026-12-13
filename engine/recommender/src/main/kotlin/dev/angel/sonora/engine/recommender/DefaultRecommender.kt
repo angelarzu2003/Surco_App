@@ -6,10 +6,12 @@ import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.PlayEndReason
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TasteSeed
@@ -21,6 +23,7 @@ import dev.angel.sonora.core.domain.recommendation.AudioAnalyzer
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.recommendation.ServedRecommendation
 import dev.angel.sonora.core.domain.recommendation.SignalStore
+import dev.angel.sonora.core.domain.recommendation.SongIdentities
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.repository.BlockedArtists
@@ -31,7 +34,12 @@ import dev.angel.sonora.core.domain.streaming.RelatedTracksSource
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.artistKeys
 import dev.angel.sonora.engine.recommender.TasteModel.Companion.key
+import dev.angel.sonora.engine.recommender.ia.IaKeys
+import dev.angel.sonora.engine.recommender.ia.IaPlay
 import dev.angel.sonora.engine.recommender.ia.IaScorer
+import dev.angel.sonora.engine.recommender.ia.IaSong
+import dev.angel.sonora.engine.recommender.ia.asSeed
+import dev.angel.sonora.engine.recommender.ia.toRemote
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -85,11 +93,12 @@ class DefaultRecommender @Inject internal constructor(
     private val environment: RecommenderEnvironment,
     @RecommenderScope private val scope: CoroutineScope,
     private val blockedArtists: BlockedArtists = BlockedArtists.NONE,
-    ia: IaScorer = IaScorer.NONE,
+    private val ia: IaScorer = IaScorer.NONE,
+    identities: SongIdentities = SongIdentities.NONE,
 ) : Recommender {
 
     /** La IA de recomendaciones si se eligió y está (ADR 0035); si no, todo sigue con el algoritmo de siempre. */
-    private val iaRanking = IaRanking(ia)
+    private val iaRanking = IaRanking(ia, identities)
 
     /** Claves de los artistas bloqueados; se leen al empezar cada recomendación. */
     @Volatile private var blocked: Set<String> = emptySet()
@@ -245,6 +254,11 @@ class DefaultRecommender @Inject internal constructor(
             ?.let { arm to it }
     }
 
+    /** El nombre real de tus canciones del teléfono, para que la IA las reconozca (unas cuantas por vez, con red). */
+    private fun identifyLater(model: TasteModel, iaActive: Boolean) {
+        if (iaActive && network.canStream.value) scope.launch { iaRanking.identifyHistory(model, IDENTIFY_PER_REFRESH) }
+    }
+
     /** Puntajes de la IA para la tanda: lo de internet o, sin nada en línea, lo del teléfono (null = sin IA). */
     private suspend fun iaScores(model: TasteModel, pool: RemotePool) =
         iaRanking.scores(model, if (pool.isEmpty) model.candidates else IaRanking.tracksOf(pool.affinity, pool.exploration, pool.similar))
@@ -282,6 +296,8 @@ class DefaultRecommender @Inject internal constructor(
                     home.value = HomeRecommendations(forYou = last, needsOnboarding = needsOnboarding, provisional = true)
                 }
             }
+            // "Descubre con IA" se busca en el mapa mientras responden los catálogos (sin IA no hace nada).
+            val aiFound = scope.async { iaRanking.discoveries(model, AI_DISCOVERIES) }
             val pool = remotePool(model, rotateSeeds = manual).also(::keepPool)
             val scores = iaScores(model, pool)
             if (newSources) startOver = true
@@ -292,8 +308,9 @@ class DefaultRecommender @Inject internal constructor(
             } else {
                 val fresh = externalHome(MixBuilder(model, weights, config, externalOnly = true, ia = scores), pool, needsOnboarding)
                 fresh.copy(forYou = nextForYou(model, manual, showing, previous, fresh.forYou))
-            }.musicOnly()
-            serve(arm, listOfNotNull(result.forYou, result.similarTo, result.discoveries) + result.clusterMixes, now)
+            }.copy(aiDiscoveries = aiMix(model, aiFound.await())).musicOnly()
+            val shown = listOfNotNull(result.forYou, result.similarTo, result.discoveries, result.aiDiscoveries) + result.clusterMixes
+            serve(arm, shown, now)
             home.value = settled(result, swipesAtStart)
             if (newSources && !pool.isEmpty) settings.updateRecommendations { it.copy(mixSources = MIX_SOURCES) }
             lastRefreshMs = now
@@ -303,6 +320,7 @@ class DefaultRecommender @Inject internal constructor(
             // Las próximas actualizaciones, ya listas para cuando se deslice en Inicio.
             scope.launch { refillUpcomingSafely() }
             if (untagged.isNotEmpty()) scope.launch { learnGenresSafely(untagged) }
+            identifyLater(model, iaActive = scores != null)
         }
     }
 
@@ -334,11 +352,80 @@ class DefaultRecommender @Inject internal constructor(
     }
 
     override suspend fun radio(seed: Track): Mix = withModel { model, arm, weights ->
-        val remote = if (network.canStream.value) coroutineScope { remoteForSeed(seed, Queries(model, this)) } else emptyList()
+        val remote = if (network.canStream.value) {
+            coroutineScope {
+                val online = async { remoteForSeed(seed, Queries(model, this)) }
+                // Las vecinas de la semilla en el mapa de la IA (mejora 5.2): la radio sale aunque internet no responda.
+                val reason = RecommendationReason.SimilarTo(seed.title, seed.artist)
+                val nearby =
+                    async {
+                        iaMixes.fromMap(model, ia.near(listOf(iaRanking.named(seed)), IaMixes.RADIO_NEIGHBORS).orEmpty(), setOf(seed)) {
+                            reason
+                        }
+                    }
+                val fromInternet = online.await()
+                val ids = fromInternet.mapTo(HashSet()) { it.track.id }
+                fromInternet + nearby.await().filterNot { it.track.id in ids }
+            }
+        } else {
+            emptyList()
+        }
         // Sin nada en línea (sin red o sin respuesta), el radio sigue con lo del teléfono.
-        val scores = iaRanking.scores(model, if (remote.isEmpty()) model.candidates else IaRanking.tracksOf(remote), extra = seed)
+        // La semilla también: así trae sus datos de audio del mapa para ordenar las transiciones (mejora B).
+        val scores = iaRanking.scores(model, (if (remote.isEmpty()) model.candidates else IaRanking.tracksOf(remote)) + seed, extra = seed)
         MixBuilder(model, weights, config, externalOnly = remote.isNotEmpty(), ia = scores).radio(seed, remote).musicOnly()
             .also { serve(arm, listOf(it), model.nowMs) }
+    }
+
+    /** Las mezclas nuevas con la IA (radio de artista, sugerencias, idiomas); aquí van internet, filtros y lo servido. */
+    private val iaMixes = IaMixes(ia, iaRanking, catalog, config) { block -> guarded(block) }
+
+    /**
+     * Radio de un artista (mejora 5.2): lo que internet da para él, para la radio de YouTube Music de su canción más
+     * conocida y para sus parecidos, más sus canciones del mapa y sus vecinas ([IaMixes]). Como mucho 1 de cada 3 es suya.
+     */
+    override suspend fun artistRadio(artist: String): Mix = withModel { model, arm, weights ->
+        val empty = Mix(IaMixes.artistMixId(artist), MixKind.ARTIST_RADIO, artist, emptyList())
+        if (artist.isBlank() || !network.canStream.value) return@withModel empty
+        val top = ia.artistTop(artist, IaMixes.ARTIST_SEEDS)
+        val candidates = coroutineScope {
+            val queries = Queries(model, this)
+            val own = async { SeedList(RecommendationReason.Artist(artist), ARTIST_WEIGHT, queries.artist(artist)) }
+            // La radio de YouTube Music de su canción más conocida: trae muchos artistas distintos (con solo los
+            // "parecidos" de ListenBrainz a veces salía uno solo, repetido).
+            val following = async {
+                own.await().tracks.firstOrNull()?.let { SeedList(RecommendationReason.Popular, FOLLOWING_WEIGHT, queries.following(it)) }
+            }
+            val related = async {
+                guarded { similarArtists.similarTo(artist, RELATED_PER_ARTIST) }
+                    .map { name -> async { SeedList(RecommendationReason.Popular, RELATED_WEIGHT, queries.artist(name)) } }
+                    .awaitAll()
+            }
+            val nearby = async { iaMixes.artistNearby(model, artist, top) }
+            val lists = listOf(own.await()) + listOfNotNull(following.await()) + related.await()
+            val online = CandidateFusion.fuse(lists).map { it.copy(reason = iaMixes.artistReason(it.track, artist)) }
+            val ids = online.mapTo(HashSet()) { it.track.id }
+            online + nearby.await().filterNot { it.track.id in ids }
+        }
+        if (candidates.isEmpty()) return@withModel empty
+        iaMixes.artistMix(model, weights, artist, top, candidates).musicOnly().also { serve(arm, listOf(it), model.nowMs) }
+    }
+
+    /** "Sugerir canciones" (mejora 5.3, [IaMixes.suggestions]); null si la IA no conoce al menos 3 de la playlist. */
+    override suspend fun playlistSuggestions(name: String, tracks: List<Track>): Mix? = withModel { model, arm, _ ->
+        iaMixes.suggestions(model, name, tracks)?.musicOnly()?.also { serve(arm, listOf(it), model.nowMs) }
+    }
+
+    /** Los idiomas de tu historial para las estaciones (mejora 5.4); null sin IA o con un modelo sin idiomas. */
+    override suspend fun languageStations(): List<String>? =
+        loader.load(environment.nowMs(), rebuildClusters = false).use { model -> ia.languages(iaRanking.history(model), model.nowMs) }
+
+    override suspend fun allLanguages(): List<String> = ia.allLanguages()
+
+    /** La estación de un idioma ([IaMixes.language]); sin red, vacía (sus canciones son de YouTube). */
+    override suspend fun languageMix(code: String): Mix = withModel { model, arm, _ ->
+        if (!network.canStream.value) return@withModel Mix(IaMixes.languageMixId(code), MixKind.LANGUAGE, code, emptyList())
+        iaMixes.language(model, code).musicOnly().also { serve(arm, listOf(it), model.nowMs) }
     }
 
     override suspend fun mood(mood: Mood): Mix = withModel { model, arm, weights ->
@@ -439,7 +526,25 @@ class DefaultRecommender @Inject internal constructor(
         clusterMixes = clusterMixes.map { it.musicOnly() }.filter { it.items.isNotEmpty() },
         similarTo = similarTo?.musicOnly()?.takeIf { it.items.isNotEmpty() },
         discoveries = discoveries?.musicOnly()?.takeIf { it.items.isNotEmpty() },
+        aiDiscoveries = aiDiscoveries?.musicOnly()?.takeIf { it.items.size >= MIN_ROUND },
     )
+
+    /**
+     * "Descubre con IA" con lo que la IA encontró: las que tienen su video de YouTube en el mapa suenan directo (sin
+     * buscarlas); nada de lo que ya tienes, rechazaste o escuchaste.
+     */
+    private suspend fun aiMix(model: TasteModel, songs: List<IaSong>): Mix? {
+        val remote = songs.mapNotNull { it.toRemote() }.filter { track ->
+            Recommendable.allows(track.title, 0, config, track.artist) && !model.phone.contains(track.title, track.artist) &&
+                !model.rejects(track.title, track.artist)
+        }
+        if (remote.size < MIN_ROUND) return null
+        val tracks = guarded { catalog.save(remote) }.filter { it.id !in model.disliked && model.lastPlayed[it.id] == null }
+        // Lo que saltaste en esta sesión baja al final (mejora C); el orden de la IA se mantiene entre las demás.
+        val items = tracks.map { Recommendation(it, RecommendationReason.AiDiscovery, 1f + model.sessionReaction.adjust(it.artist)) }
+            .sortedByDescending { it.score }
+        return Mix(AI_MIX_ID, MixKind.AI_DISCOVERIES, "", items).takeIf { items.size >= MIN_ROUND }
+    }
 
     private suspend fun serve(arm: String, mixes: List<Mix>, nowMs: Long) {
         val served = mixes.flatMap { it.items }.distinctBy { it.track.id }.map { ServedRecommendation(it.track.id, arm, it.reason, nowMs) }
@@ -637,7 +742,10 @@ class DefaultRecommender @Inject internal constructor(
             // nombre completo de cada persona, no "contiene": con "GENIAL" entraban "Grupo Genial Del Amor" y "Banda La
             // Genial" (prueba del 28/11).
             val wanted = personNames(artist)
-            results.filter { track -> personNames(track.artist).any { it in wanted } }
+            val byArtist = results.filter { track -> personNames(track.artist).any { it in wanted } }
+            // Siempre el artista original: si está en YouTube Music, una cuenta sin verificar con su nombre (en Audius,
+            // "Bad Bunny" era @BadBunnye) no es él.
+            if (byArtist.any { it.source == TrackSource.YOUTUBE }) byArtist.filter { it.official != false } else byArtist
         }
 
         suspend fun genre(genre: ExploreGenre): List<Track> = once("genre:${genre.name}") {
@@ -730,6 +838,13 @@ class DefaultRecommender @Inject internal constructor(
 
         /** Una tanda con menos canciones que esto (una columna de Selecciones rápidas) no vale: se piden más candidatas. */
         const val MIN_ROUND = 4
+
+        /** Canciones de "Descubre con IA". */
+        const val AI_DISCOVERIES = 20
+
+        /** Canciones del teléfono que se identifican en internet por actualización de Inicio. */
+        const val IDENTIFY_PER_REFRESH = 40
+        const val AI_MIX_ID = "ai_discoveries"
 
         /** Cuántas veces se piden candidatas nuevas a internet para completar las tandas. */
         const val MAX_POOL_FETCHES = 2

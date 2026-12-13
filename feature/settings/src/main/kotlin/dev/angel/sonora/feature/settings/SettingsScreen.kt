@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -257,6 +258,11 @@ fun SettingsRoute(
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
+            item { SectionHeader(stringResource(SettingsR.string.settings_lyrics)) }
+            item(key = "lyrics") {
+                GlassCard { LyricsSettings(state.settings.lyricsSources, viewModel::setLyricsSources) }
+            }
+
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
             item(key = "videos") {
                 GlassCard {
@@ -362,6 +368,24 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         modifier = Modifier.clickable { duplicates = true },
     )
     if (duplicates) DuplicatesSheet(onDismiss = { duplicates = false })
+    var names by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.names_title)) },
+        supportingContent = { Text(stringResource(SettingsR.string.names_summary)) },
+        leadingContent = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable { names = true },
+    )
+    if (names) NameCleanupSheet(onDismiss = { names = false })
+    var restoreNames by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.restore_names_title)) },
+        supportingContent = { Text(stringResource(SettingsR.string.restore_names_summary)) },
+        leadingContent = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable { restoreNames = true },
+    )
+    if (restoreNames) NameRestoreSheet(onDismiss = { restoreNames = false })
     ListItem(
         headlineContent = { Text(stringResource(SettingsR.string.settings_reorder_locked)) },
         supportingContent = { Text(stringResource(SettingsR.string.settings_reorder_locked_desc)) },
@@ -446,7 +470,7 @@ private fun FindArtworkRow(viewModel: SettingsViewModel) {
 }
 
 /** Las filas no llevan fondo propio: el vidrio de la tarjeta se ve a través. */
-private val TransparentItem: ListItemColors
+internal val TransparentItem: ListItemColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** Modo Eco: lo que cuesta el vidrio se nota en teléfonos modestos; se puede forzar en cualquier sentido. */

@@ -49,3 +49,12 @@ usuario guardados".
 - Pruebas: `SonoraDataFolderTest` (reinstalar y recuperar, historial sin duplicar, apartar sin borrar, rotación,
   copias v1, archivo dañado, sin permiso, descargas) y `FirstRunViewModelTest` (orden de las preguntas y no escribir
   antes de decidir).
+
+## Cambio en la 2.0.69
+
+El dueño pidió las canciones sueltas en la carpeta, sin subcarpeta: `Surco/` (estable) y `Surco Exp/` (experimental). Van
+ahí sin preguntar, salvo que se apague o se pidan cifradas. Al abrir, `DownloadMover` junta las de la memoria privada y
+las de `Descargas/` y `downloads/`.
+El ajuste guardado cambió de nombre (`downloadsInFolder`): lo respondido antes no cuenta. Las dos versiones pueden estar
+instaladas a la vez: cada una usa solo su carpeta y el escáner no muestra como música del teléfono las descargas de
+ninguna (salvo las que ya tengan Me gusta o estén en una lista), para que una no altere las pruebas de la otra.

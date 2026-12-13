@@ -117,6 +117,26 @@ class ServiceExportParserTest {
     }
 
     @Test
+    fun `youtube music history keeps every play with its time, oldest first`() {
+        val history = """
+            [{"header":"YouTube Music","title":"Watched Levitating","titleUrl":"https://music.youtube.com/watch?v=FFFFFFFFFFF",
+              "subtitles":[{"name":"Dua Lipa - Topic"}],"time":"2024-05-02T10:00:00.000Z"},
+             {"header":"YouTube Music","title":"Has visto Levitating","titleUrl":"https://music.youtube.com/watch?v=FFFFFFFFFFF",
+              "subtitles":[{"name":"Dua Lipa - Topic"}],"time":"2024-05-01T10:00:00Z"},
+             {"header":"YouTube Music","title":"Watched sin fecha","titleUrl":"https://music.youtube.com/watch?v=HHHHHHHHHHH"},
+             {"header":"YouTube","title":"Watched un video","titleUrl":"https://www.youtube.com/watch?v=GGGGGGGGGGG",
+              "time":"2024-05-03T10:00:00Z"}]
+        """.trimIndent()
+        val export = ServiceExportParser.read(zip("$base/historial/historial de reproducciones.json" to history), "t.zip")!!
+        assertEquals(listOf(1_714_557_600_000L, 1_714_644_000_000L), export.history.map { it.atMs })
+        assertEquals(listOf("FFFFFFFFFFF", "FFFFFFFFFFF"), export.history.map { it.song.youtubeId })
+        assertEquals("Dua Lipa", export.history.first().song.artist)
+        // Sin fecha no es una escucha que se pueda ubicar, pero el título sí sirve.
+        assertEquals("sin fecha", export.known.getValue("HHHHHHHHHHH").title)
+        assertEquals(false, export.isEmpty)
+    }
+
+    @Test
     fun `spotify playlists and saved songs`() {
         val playlists = """
             {"playlists":[{"name":"Gym","items":[

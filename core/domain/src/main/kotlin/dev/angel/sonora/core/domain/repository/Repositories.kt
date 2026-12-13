@@ -12,7 +12,9 @@ import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
+import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.PlayEvent
@@ -147,6 +149,12 @@ interface SearchHistoryRepository {
 
 interface PlaybackHistoryRepository {
     suspend fun record(event: PlayEvent)
+
+    /**
+     * Guarda escuchas de otra app. Las que ya estaban (misma canción y mismo momento) no se repiten, así que se puede
+     * importar el mismo archivo otra vez. Con el historial en pausa no guarda nada. Devuelve cuántas se agregaron.
+     */
+    suspend fun importPlays(plays: List<ImportedPlay>): Int
 }
 
 /** Resumen mensual y anual sobre el historial de escuchas. */
@@ -171,6 +179,7 @@ interface SettingsRepository {
     suspend fun setReorderLocked(locked: Boolean)
     suspend fun setHiddenVideos(enabled: Boolean)
     suspend fun setSkipSponsors(enabled: Boolean)
+    suspend fun setLyricsSources(sources: List<LyricsSource>)
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setRestoreOffered()
@@ -219,6 +228,9 @@ interface DownloadStore {
 interface LyricsCache {
     suspend fun get(id: TrackId): CachedLyrics?
     suspend fun put(id: TrackId, lyrics: CachedLyrics)
+
+    /** Olvida los "sin letra" recordados: al sumar una fuente de letras, se le pregunta sin esperar la semana. */
+    suspend fun forgetMissing()
 }
 
 /** Letra guardada dentro del archivo (etiquetas LYRICS / USLT), en LRC o texto plano. */
@@ -229,6 +241,9 @@ interface EmbeddedLyricsSource {
 /** Letra de una canción: primero la guardada, si no la pide en línea (LRCLIB) y la guarda. */
 interface LyricsRepository {
     suspend fun get(track: Track): Lyrics?
+
+    /** Como [get], pero pregunta a las fuentes en línea aunque hace poco no hubieran tenido letra ("Buscar de nuevo"). */
+    suspend fun refresh(track: Track): Lyrics? = get(track)
 }
 
 /** Eventos de cada proveedor de las últimas horas, para el puntaje de la cadena y el Diagnóstico. */

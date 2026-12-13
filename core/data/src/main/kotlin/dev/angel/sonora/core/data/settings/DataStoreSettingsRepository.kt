@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.EqBands
 import dev.angel.sonora.core.domain.model.EqPreset
+import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RecommendationSettings
@@ -81,6 +82,10 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(hiddenVideos = enabled) }
     }
 
+    override suspend fun setLyricsSources(sources: List<LyricsSource>) {
+        store.updateData { stored -> stored.copy(lyricsSources = sources.map { it.key }) }
+    }
+
     override suspend fun setSkipSponsors(enabled: Boolean) {
         store.updateData { it.copy(skipSponsors = enabled) }
     }
@@ -106,7 +111,7 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
     }
 
     override suspend fun setDownloadsInSonoraFolder(enabled: Boolean) {
-        store.updateData { it.copy(downloadsInSonoraFolder = enabled) }
+        store.updateData { it.copy(downloadsInFolder = enabled) }
     }
 
     override suspend fun setHistoryInDataFolder(enabled: Boolean) {
@@ -154,8 +159,9 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
     override suspend fun updateRecommendations(transform: (RecommendationSettings) -> RecommendationSettings) {
         store.updateData { stored ->
             val current = stored.recommendations
-            val next = transform(RecommendationSettings(current.historyPaused, current.onboardingDone, current.mixSources))
-            stored.copy(recommendations = StoredRecommendations(next.historyPaused, next.onboardingDone, next.mixSources))
+            val next =
+                transform(RecommendationSettings(current.historyPaused, current.onboardingDone, current.mixSources, current.languages))
+            stored.copy(recommendations = StoredRecommendations(next.historyPaused, next.onboardingDone, next.mixSources, next.languages))
         }
     }
 
@@ -206,18 +212,25 @@ internal fun StoredSettings.toDomain(): AppSettings {
         reorderLocked = reorderLocked,
         hiddenVideos = hiddenVideos,
         skipSponsors = skipSponsors,
+        lyricsSources = lyricsSources?.mapNotNull { key -> LyricsSource.ONLINE.firstOrNull { it.key == key } }?.distinct()
+            ?: defaults.lyricsSources,
         videoBackgroundAudio = videoBackgroundAudio,
         autoBackupFolder = autoBackupFolder,
         restoreOffered = restoreOffered,
         phoneAccessAsked = phoneAccessAsked,
         dataFolderAsked = dataFolderAsked,
-        downloadsInSonoraFolder = downloadsInSonoraFolder,
+        downloadsInSonoraFolder = downloadsInFolder,
         historyInDataFolder = historyInDataFolder,
         excludedFolders = excludedFolders,
         musicFolders = musicFolders,
         streaming = streaming.toDomain(),
         audio = audio.toDomain(),
-        recommendations = RecommendationSettings(recommendations.historyPaused, recommendations.onboardingDone, recommendations.mixSources),
+        recommendations = RecommendationSettings(
+            recommendations.historyPaused,
+            recommendations.onboardingDone,
+            recommendations.mixSources,
+            recommendations.languages,
+        ),
     )
 }
 
@@ -251,6 +264,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
     return StreamingSettings(
         audiusEnabled = audiusEnabled,
         archiveEnabled = archiveEnabled,
+        ownedFlacCatalogUrl = ownedFlacCatalogUrl.trim().trimEnd('/'),
         jamendoEnabled = jamendoEnabled,
         jamendoClientId = jamendoClientId.trim(),
         lastFmApiKey = lastFmApiKey.trim(),
@@ -278,6 +292,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
 internal fun StreamingSettings.toStored() = StoredStreaming(
     audiusEnabled = audiusEnabled,
     archiveEnabled = archiveEnabled,
+    ownedFlacCatalogUrl = ownedFlacCatalogUrl,
     jamendoEnabled = jamendoEnabled,
     jamendoClientId = jamendoClientId,
     lastFmApiKey = lastFmApiKey,

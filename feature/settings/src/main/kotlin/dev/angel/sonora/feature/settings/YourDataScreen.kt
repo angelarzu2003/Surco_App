@@ -476,6 +476,7 @@ private fun ServiceImportItem(state: ExportImportState, onPick: () -> Unit, onDi
             state.total,
             state.playlists,
             state.liked,
+            state.plays,
         )
 
         is ExportImportState.Failed -> stringResource(

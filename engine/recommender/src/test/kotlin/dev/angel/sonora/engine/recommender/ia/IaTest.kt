@@ -4,8 +4,12 @@ import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Recommendation
 import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.SongMatch
+import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.testTrack
 import dev.angel.sonora.engine.recommender.IaRanking
 import dev.angel.sonora.engine.recommender.TasteModel
@@ -94,6 +98,14 @@ class SongMapTest {
     fun `a cut file is rejected`() {
         SongMap(map(2, 3, floatArrayOf(1f, 1f), byteArrayOf(1, 2, 3)))
     }
+
+    @Test(expected = IOException::class)
+    fun `a row count that overflows the offsets is rejected instead of crashing later`() {
+        // 2^29 + 1 filas: `filas * 4` en Int da la vuelta a negativo y antes pasaba la comprobación de tamaño.
+        val buffer = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put("SURCOIA1".toByteArray(Charsets.US_ASCII)).putInt(1).putInt((1 shl 29) + 1).putInt(1)
+        SongMap(buffer)
+    }
 }
 
 class IaManifestTest {
@@ -172,6 +184,8 @@ class IaEngineTest {
 
         override fun aiMade(row: Int): Boolean = row in ai
 
+        override fun song(row: Int): IaSong? = IaSong(row, "Artista $row", "Canción $row", "yt$row", row in ai)
+
         override val aiArtists: Set<String> = setOf("bot musical")
 
         override fun close() = Unit
@@ -231,10 +245,13 @@ class IaRankingTest {
         Mix("m", MixKind.FOR_YOU, "", tracks.map { Recommendation(it, RecommendationReason.SimilarTo("t", "a"), 1f) })
 
     private class Scorer(private val scores: IaScores?, private val ai: Set<TrackId>) : IaScorer {
-        override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long): IaScores? = scores
+        override suspend fun score(history: List<IaPlay>, candidates: Collection<Track>, nowMs: Long, explainFrom: List<Track>): IaScores? =
+            scores
 
         override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> =
             ai.filterTo(HashSet()) { id -> candidates.any { it.id == id } }
+
+        override suspend fun discover(history: List<IaPlay>, nowMs: Long, limit: Int): List<IaSong> = emptyList()
     }
 
     @Test
@@ -268,5 +285,168 @@ class IaRankingTest {
         )
         assertNotNull(ranking.scores(model, tracks))
         assertEquals(listOf(1L), ranking.filter(mix(*tracks.toTypedArray())).items.map { it.track.id.value })
+    }
+}
+
+/** Los nombres de los archivos del teléfono, limpios para encontrarlos en el mapa (casos reales del 29/11). */
+class IaNamesTest {
+    private fun keys(artist: String, title: String) = SongNames.variants(artist, title).map { (a, t) -> IaKeys.clave(a) to IaKeys.clave(t) }
+
+    @Test
+    fun `track numbers and web pages are removed`() {
+        assertTrue("camila" to "dejarte de amar" in keys("Camila", "05.  Dejarte De Amar (Www.FlowActivo.Com)"))
+        assertTrue("camila" to "besame" in keys("Camila", "03.  Besame "))
+        assertTrue("metallica" to "enter sandman" in keys("Metallica", "Track 01 - Enter Sandman [www.musica.mx]"))
+        assertTrue("soda stereo" to "persiana americana" in keys("Soda Stereo", "(07) Persiana Americana"))
+    }
+
+    @Test
+    fun `the artist written in the title counts`() {
+        assertTrue("soda stereo" to "de musica ligera" in keys("<unknown>", "Soda_Stereo_-_De_Musica_Ligera"))
+        assertTrue("mana" to "oye mi amor" in keys("Desconocido", "Maná - Oye Mi Amor (Video Oficial)"))
+        assertTrue("camila" to "todo cambio" in keys("Camila", "Camila - Todo Cambió"))
+    }
+
+    @Test
+    fun `youtube channel names lose vevo and topic`() {
+        assertTrue("soda stereo" to "de musica ligera" in keys("SodaStereoVEVO", "De Música Ligera (Official Video)"))
+        assertTrue("camila" to "mientes" in keys("Camila - Topic", "Mientes"))
+    }
+
+    /** Casos reales de la biblioteca del dueño (29/11). */
+    @Test
+    fun `download sites, copies, feat and by are cleaned`() {
+        assertTrue("ed sheeran" to "shape on you" in keys("<unknown>", "ed_sheeran_shape_on_you_(vmuzice.com)_1"))
+        assertTrue("dnce" to "kissing strangers" in keys("<unknown>", "DNCE - Kissing Strangers (Audio) ft. Nicki Minaj"))
+        assertTrue("cliff richard" to "devil woman" in keys("<unknown>", "Devil Woman by Cliff Richard (Lyrics)_1"))
+        assertTrue("panic at the disco" to "la devotee" in keys("<unknown>", "Panic! At The Disco - LA Devotee (Lyrics Video) HD"))
+        assertTrue("kenshi yonezu" to "iris out" in keys("Kenshi Yonezu  米津玄師", "IRIS OUT"))
+        assertTrue("caro emerald" to "tangled up" in keys("Caro Emerald", "Tangled Up (128  kbps)_1"))
+        assertEquals("Amarte Te Dejo", SongNames.cleanTitle("y2mate.com - Amarte Te Dejo"))
+        assertEquals("amarte te dejo", IaKeys.clave(SongNames.cleanTitle("y2mate_amarte_te_dejo")))
+        assertEquals("carlos rivera quedarme aqui", SongNames.cleanTitle("carlos-rivera-quedarme-aqui-video-oficial_1").lowercase())
+    }
+
+    @Test
+    fun `youtube ids written in the name are found, plain words are not`() {
+        assertEquals(listOf("bFgkUKvlcXs"), SongNames.youtubeIds("Classical Music to Cure Brain Rot [bFgkUKvlcXs]"))
+        assertEquals(listOf("TtXMeMR81q4"), SongNames.youtubeIds("Electro_Swing_Peggy_Suave_-_Posin_TtXMeMR81q4_1"))
+        assertEquals(emptyList<String>(), SongNames.youtubeIds("ed_sheeran_shape_on_you"))
+    }
+
+    @Test
+    fun `the original goes first and titles that are numbers stay`() {
+        assertEquals("Camila" to "Mientes", SongNames.variants("Camila", "Mientes").first())
+        assertEquals("1979", SongNames.cleanTitle("1979"))
+        assertEquals("22", SongNames.cleanTitle("22"))
+        assertEquals("", SongNames.cleanArtist("<unknown>"))
+        assertEquals(emptyList<Pair<String, String>>(), SongNames.variants("", ""))
+    }
+}
+
+/** "Descubre con IA": las vecinas en el mapa y qué se queda de ellas. */
+class IaDiscoveryTest {
+    private fun map(vararg rows: ByteArray): SongMap {
+        val dim = rows.first().size
+        val buffer = ByteBuffer.allocate(8 + 12 + rows.size * 4 + rows.size * dim).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put("SURCOIA1".toByteArray()).putInt(1).putInt(rows.size).putInt(dim)
+        repeat(rows.size) { buffer.putFloat(1f) }
+        rows.forEach { buffer.put(it) }
+        return SongMap(buffer)
+    }
+
+    @Test
+    fun `the nearest rows point the same way, whatever their size`() {
+        val songs = map(byteArrayOf(10, 0), byteArrayOf(0, 10), byteArrayOf(100, 5), byteArrayOf(-10, 0), byteArrayOf(7, 7))
+        assertEquals(listOf(2, 4), songs.nearest(floatArrayOf(1f, 0f), limit = 2, skip = setOf(0)))
+        assertEquals(listOf(0, 2, 4), songs.nearest(floatArrayOf(1f, 0f), limit = 3, skip = emptySet()))
+        assertEquals(emptyList<Int>(), songs.nearest(floatArrayOf(0f, 0f), limit = 3, skip = emptySet()))
+    }
+
+    @Test
+    fun `discoveries skip ai music, artists you already hear and more than two per artist`() {
+        val history = listOf(IaPlay(testTrack(1, artist = "Soda Stereo"), 0, 0))
+        val songs = listOf(
+            IaSong(1, "Soda Stereo", "Persiana Americana", "a", aiMade = false),
+            IaSong(2, "La Ley", "Mentira", "b", aiMade = false),
+            IaSong(3, "La Ley", "El Duelo", "c", aiMade = false),
+            IaSong(4, "La Ley feat. Ivette", "Cielo Market", "d", aiMade = false),
+            IaSong(5, "Bot Musical", "Lluvia", "e", aiMade = false),
+            IaSong(6, "Otro", "Generada", "f", aiMade = true),
+            IaSong(7, "Jaguares", "Te Lo Pido Por Favor", "g", aiMade = false),
+        )
+        val picked = IaDiscovery.pick(songs, history, aiArtists = setOf("bot musical"), limit = 10)
+        assertEquals(listOf(2, 3, 7), picked.map { it.row })
+    }
+}
+
+/** Descifrar el nombre real con lo que devuelve internet (casos de la biblioteca del dueño, 29/11). */
+class SongMatchTest {
+    private fun yt(id: String, title: String, artist: String, seconds: Long) =
+        RemoteTrack(TrackSource.YOUTUBE, id, title, artist, durationMs = seconds * 1_000)
+
+    @Test
+    fun `a typo in the file name is accepted when the length matches`() {
+        val results = listOf(
+            yt("cover", "Shape of You (Cover)", "Canal Cualquiera", 201),
+            yt("JGwWNGJdvx8", "Ed Sheeran - Shape of You (Official Music Video)", "Ed Sheeran", 263),
+        )
+        val found = SongMatch.best("<unknown>", "ed_sheeran_shape_on_you_(vmuzice.com)_1", 263_500, results)
+        assertEquals("Ed Sheeran", found?.artist)
+        assertEquals("Shape of You", found?.title)
+        assertEquals("JGwWNGJdvx8", found?.youtubeId)
+    }
+
+    @Test
+    fun `a title without artist is accepted when it is complete and lasts the same`() {
+        val results = listOf(yt("a1", "Everything In Its Right Place", "Radiohead", 251))
+        assertEquals("Radiohead", SongMatch.best("<unknown>", "Everything In Its Right Place (1)", 251_000, results)?.artist)
+        assertNull("si dura otra cosa, no", SongMatch.best("<unknown>", "Everything In Its Right Place", 120_000, results))
+    }
+
+    @Test
+    fun `a cover from another channel is not taken as the song`() {
+        val results = listOf(yt("c1", "Misery (Cover)", "Fulano Covers", 215))
+        assertNull(SongMatch.best("<unknown>", "Maroon 5 - Misery (Lyrics)", 216_000, results))
+    }
+}
+
+/** Los que no se encontraban en la primera prueba en el teléfono (29/11). */
+class SongMatchTypoTest {
+    private fun yt(id: String, title: String, artist: String, seconds: Long) =
+        RemoteTrack(TrackSource.YOUTUBE, id, title, artist, durationMs = seconds * 1_000)
+
+    @Test
+    fun `typos and split artist names still match`() {
+        assertEquals("Pitbull", SongMatch.best("Pibull", "Fireball", 236_000, listOf(yt("p", "Fireball", "Pitbull", 236)))?.artist)
+        assertEquals("Coldplay", SongMatch.best("Cold Play", "Clocks", 307_000, listOf(yt("c", "Clocks", "Coldplay", 307)))?.artist)
+    }
+
+    @Test
+    fun `a one word title alone counts only when it lasts almost the same`() {
+        val results = listOf(yt("w", "Whistle", "Flo Rida", 225))
+        assertEquals("Flo Rida", SongMatch.best("<unknown>", "WHISTLE", 225_500, results)?.artist)
+        assertEquals("el primero admite 5 s", "Flo Rida", SongMatch.best("<unknown>", "WHISTLE", 228_000, results)?.artist)
+        assertNull(SongMatch.best("<unknown>", "WHISTLE", 231_000, results))
+        val second = listOf(yt("o", "Another Song", "Somebody", 100)) + results
+        assertNull("los demás, 1.5 s", SongMatch.best("<unknown>", "WHISTLE", 228_000, second))
+    }
+
+    @Test
+    fun `karaokes, similar titles and covers of others are rejected`() {
+        val karaoke = listOf(yt("k", "Whistle", "Karaoke Hits", 225))
+        assertNull(SongMatch.best("<unknown>", "WHISTLE", 225_000, karaoke))
+        assertNull(SongMatch.best("<unknown>", "JEALOUS", 200_000, listOf(yt("j", "Jealousy", "Somebody", 200))))
+        assertNull(SongMatch.best("<unknown>", "Misery cover", 215_000, listOf(yt("m", "Misery", "Maroon 5", 215))))
+    }
+
+    @Test
+    fun `quoted japanese titles and more download sites are cleaned`() {
+        val keys = SongNames.variants("ZUTOMAYO", "ずっと真夜中でいいのに。『ヒューマノイド』MV").map { it.second }
+        assertTrue("ヒューマノイド" in keys)
+        val heyBaby = SongNames.cleanTitle("Natural_Pro-Pitbull_Feat_T-Pain_-_Hey_Baby_-_Hey_Baby_(mp3flow.audio)")
+        assertTrue(heyBaby, heyBaby.endsWith("Hey Baby") && "mp3flow" !in heyBaby && "(" !in heyBaby)
+        assertEquals("TiK ToK - Kesha", SongNames.cleanTitle("TiK ToK - Ke\$ha_(mp3flow.audio)"))
+        assertEquals("Mad", SongNames.cleanTitle("Mad"))
     }
 }

@@ -7,11 +7,13 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.47-exp` (versionCode 247). La estable (`dev.angel.sonora`, 1.9.2, ramas `main` y `mejoras-1-8`) **no se toca**.
+  `2.0.93-exp` (versionCode 293). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- La 2.0 todavía **no se publicó** en Releases: el usuario la prueba y avisa cuándo pasarla a la estable.
+- **Última estable publicada: 2.0.92** (10/12, `v2.0.92-instalar` en sonora-releases), junto con `ia-completo-v2`.
+  Antes: 2.0.89 (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
+  experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
 
@@ -1242,6 +1244,210 @@ Archivos cambiados: `app/.../SonoraApp.kt`; `core/domain/.../streaming/{Streamin
 `feature/search/.../SearchViewModel.kt`; pruebas en `engine/streaming` (`StreamChainTest`, `MemoryStartupLogTest`,
 `StreamWarmupTest`), `engine/playback` (`StartupTimerTest`) y `feature/search` (`SearchViewModelTest`).
 
+### 2.0.72–2.0.74 (experimental): letras, videos descargados y TIDAL
+
+Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenieria-de-software.md`.
+
+- **2.0.72:**
+  - Tarjeta para compartir la letra.
+  - Fuentes de letras ordenables (LRCLIB y LyricsPlus).
+  - Pronunciación de letras en otro alfabeto.
+  - "Videos descargados" en Sin conexión y en Videos.
+  - ✕ y pausa en la ventana flotante.
+- **2.0.73:**
+  - La hoja de la tarjeta se abre completa y la tarjeta ya no sale negra.
+  - El nombre correcto en Ajustes → Letras.
+  - Tocar el título de una canción ya no abre al artista (fallo de la 2.0.47).
+- **2.0.74:** Ajustes → "Tus suscripciones" → TIDAL. Usa el SDK oficial; el inicio de sesión es en el navegador.
+- **2.0.75:** reglas de R8 para el SDK de TIDAL, que se cerraba al tocar una canción.
+- **2.0.76: TIDAL retirado.**
+  - En el teléfono solo dio la muestra de 30 s y se cerraba al adelantar (Media3 1.5 contra 1.11).
+  - El dueño quiere escuchar sin pagar plataformas, así que no le sirve.
+- **Probado en el emulador:**
+  - la tarjeta;
+  - el orden de las fuentes;
+  - letra por palabra;
+  - pronunciación (群青), sola y con traducción;
+  - videos descargados: lista, ver y borrar;
+  - la ✕ flotante;
+  - en TIDAL: que el SDK arranca y se conecta.
+- **Falta:**
+  - probar todo en el teléfono;
+
+### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
+
+Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:
+`/api/album?url=` → `/api/resolve?url=` (enlace mp3/flac) → `/api/download?url=`. Con "Main Menu" de *Aquaman:
+Battle for Atlantis* llegó un MP3 de 3.8 MB. La idea: pegar un link de la página en Surco y que descargue el álbum o
+la canción, sin tocar las descargas que ya existen.
+
+### 2.0.91 (experimental): videos más livianos y en GB, historial de YouTube Music, Lint y la IA concluida (10/12)
+
+Hecho el 1/12 como 2.0.53 sin commit; el 10/12 se pasó encima de la 2.0.90 (rama local `trabajo-2.0.53`).
+
+- **La IA de recomendaciones se da por concluida** (pedido del dueño). Está en la app desde la 2.0.48 (ADR 0035);
+  después vinieron "Descubre con IA" y el identificador de canciones (2.0.55–2.0.59) y la firma de los modelos (2.0.87). Evaluación del 1/12 en `docs/plan-ia.md` → "Resultado": el modelo del
+  teléfono (paso 596 mil) acierta la siguiente canción entre 10 el 19.8 % de las veces (lo más popular: 0 %); la 2.ª
+  pasada (paso 640 mil, en pausa desde el 29/11) salió 1.1 puntos peor, así que no se termina. Si un día se rehace el
+  modelo del teléfono, usar `paso_498k.pt` (igual en total y mejor con las canciones poco conocidas).
+- **Importar el historial de YouTube Music** (pedido del 24/11, punto 1). Al importar un Takeout, "Historial de escuchas
+  (para tus recomendaciones)" sale como casilla aparte con cuántas escuchas trae. Cada entrada de YouTube Music de
+  `watch-history.json` con fecha (`time`) se vuelve una escucha de Surco de esa canción en ese momento
+  (`ServiceExport.history`, `ExportedPlay`, `PlaybackHistoryRepository.importPlays`):
+  - Cuenta como escucha a medias (fracción 0.6, `STOPPED`, origen `IMPORTED`): suma al gusto sin pesar más que lo
+    escuchado en Surco, y Takeout no dice si se saltó.
+  - Reimportar el mismo archivo no repite escuchas (misma canción y mismo momento). Con el historial en pausa no se
+    guarda nada.
+  - Tope: las 5 000 canciones más escuchadas del historial, con todas sus escuchas.
+  - Las escuchas importadas también salen en "Tus datos" y en los resúmenes del mes y del año.
+  - No hace falta internet de más: las entradas traen título y artista, así que no se busca cada canción.
+  - Límite que queda: un `watch-history.json` de más de 20 MB (unas 50 000 entradas) se corta y no se lee. El historial
+    de Spotify (`StreamingHistory`) no se importa todavía. Los puntos 2 (Drive automático) y 3 (historial propio, que
+    ya existe: las escuchas de Surco) no se hacen.
+- **Descargar videos: tamaño real y formato más liviano** (pedido del dueño, 10/12: "un video de 40 minutos en 1440p
+  pesa 7 GB"). Medido con `LiveVideoSizesTest` (`-Psonora.liveVideos=<ids o buscar:texto>`) en 3 videos de 30–60 min:
+  - **El tamaño estaba inflado:** YouTube no da el promedio de bits, así que la app usaba el pico (3–4 veces lo que se
+    baja). En un video de 41.6 min a 1440p decía ~6.8 GB y el archivo real pesa 1.59 GB (VP9) o 1.42 GB (AV1). Ahora usa
+    el tamaño exacto que YouTube sí da (`contentLength`: `VideoStream.sizeBytes`, `VideoAudio.sizeBytes`); sin él, dice
+    "hasta" con el pico.
+  - **De cada calidad, el formato más liviano** (`VideoDownloadOptions`): antes 1080p iba en H.264 (el más pesado). VP9
+    pesa 30–45 % menos que H.264 en 1080p; AV1, 10–26 % menos que VP9 en 1440p y 4K. AV1 va en MP4 con AAC y solo si el
+    teléfono tiene Android 14+ y decodificador AV1 por hardware que llegue a 1440p (`VideoCodecSupport`).
+  - **Siempre en GB** (pedido del dueño: "aunque sea 0.3 GB"): "Descargar" y la lista de videos descargados
+    (`formatGigabytes`, GB de 10⁹ bytes como Android). "MB/min" de Opciones de calidad también usa el tamaño exacto.
+  - Falta probar en el Vivo: descargar un 1440p en AV1 y en VP9, que se vea y que el tamaño final sea el que dijo.
+- **Fecha de los videos en español** (anotado el 7/11): YouTube a veces la manda en inglés ("17 years ago") aunque se
+  pida en español. `UploadDates.localize` la traduce ("hace 17 años", "Transmitido hace 2 semanas") con el teléfono en
+  español. Prueba: `UploadDatesTest`.
+- **ADR 0038**: el registro de diagnóstico (estaba "ADR pendiente" desde la 2.0.46).
+- **Lint:**
+  - Se borraron 79 textos sin usar, en español e inglés: casi todos de lo que se quitó en la 2.0.26 (modo técnico,
+    proveedores, diagnóstico viejo) en `feature/settings` y `core/ui`.
+  - 7 textos con un solo número pasan a plural ("1 canción" / "3 canciones"): resultados de carpetas, descargas del
+    artista y del mix, y exportar, actualizar y quitar repetidas de una lista.
+  - Los 15 que llevan varios números ("X de Y canciones") o uno que nunca es 1 ("16 bits") quedan con
+    `tools:ignore="PluralsCandidate"`: ahí el plural no tiene sentido.
+- Revisado y ya resuelto antes: los canales como artista ("Ryuu Music", "Daily Earfood") y Explorar → Rock (2.0.46),
+  y la sección "Avanzado" que no aparecía (el modo técnico se quitó en la 2.0.26).
+- Pruebas nuevas: `ImportedPlaysTest` (fracción, duración, no repetir, historial en pausa) y el historial con fechas en
+  `ServiceExportParserTest`.
+- **Falta probar en el Vivo:** importar el Takeout real con la casilla del historial, ver que "Tus datos" sume las
+  escuchas y que reimportar no las repita; la fecha de un video viejo en los relacionados.
+
+### Sin versión todavía (experimental, 10/12): modelos de IA cifrados (ADR 0039)
+
+Del `prompt-agente-app-ia-cifrado.md` del dueño. Sin versión nueva ni commit, como pide el prompt.
+- Las torres (`usuario.tflite`, `cancion.tflite`) pueden venir cifradas (AES-256-GCM, sección `cifrado` del
+  manifiesto). La llave la da el portero de Cloudflare solo a la app original en un teléfono sin root ni bootloader
+  abierto, con la constancia de llave de Android (RSA 2048 en el Keystore, alias `surco_ia_portero`).
+- Código: `IaCrypto`, `IaDeviceKey`, `IaKeyBroker`, `IaModelKeys` e `IaPortero` (engine/recommender); `OkHttpIaPortero`
+  (app); `IaManifest.Encryption`; `LiteRtTowers.open` descifra en memoria; `LiteRtIaScorer` pide la llave si falta;
+  `IaDownloadWorker` la pide al terminar de bajar; Ajustes → Algoritmo muestra "Llave del modelo: …".
+- Un modelo sin `cifrado` se usa como siempre (los publicados siguen funcionando). Sin llave o ante cualquier error,
+  el algoritmo de siempre y el motivo al registro.
+- Pruebas JVM: `IaCryptoTest.kt` (13, con los vectores del portero en `src/test/resources/ia`). En el teléfono:
+  `IaDeviceKeyTest` (`:engine:recommender:connectedDebugAndroidTest`), sin correr todavía.
+- No se hicieron las mejoras de `prompt-agente-app-ia-mejoras.md` (rareza, AcousticBrainz, sesión, "Por qué te la
+  recomiendo", radio y completar lista): el prompt del cifrado permite hacerlo aparte.
+- **Falta en el Vivo:** `IaDeviceKeyTest`; después, con `Activar cifrado de modelos.cmd` en la PC, un modelo cifrado
+  real: que llegue la llave, que la IA recomiende, que pase `prueba.json` y el tiempo de descifrado en el registro.
+
+### Sin versión todavía (experimental, 10/12): mejoras de la IA, primera tanda, y "Tu resumen"
+
+Del `prompt-agente-app-ia-mejoras.md`. Sin versión ni commit.
+- **A. Rareza:** al puntaje IA se le resta `alfa · log10(escuchas)` (`IaEngine`, también en "Descubre con IA"); la
+  mediana de las candidatas fuera del mapa se calcula después. Alfas del manifiesto (`rareza`) o 0.02/0.04; tope 0.07.
+  Ajustes → Algoritmo de recomendación → "Canciones menos conocidas": Normal, Más desconocidas o Sin ajuste
+  (`IaModels.setRarity`, guardado en las preferencias de la IA).
+- **B. Audio de AcousticBrainz** (tabla `audio`, opcional): la radio ordena por tempo y tonalidad también lo que el
+  teléfono no analizó (`IaAudioFit.features`, confianza de tonalidad 0.5, solo en memoria; el análisis propio gana). Las
+  mezclas por ánimo suman `RankWeights.mood · (encaje − 0.5)` con los ánimos de catálogo; lo del teléfono sin análisis
+  entra si encaja ≥ 0.6. "Descubre con IA por ánimo" (opcional) no se hizo.
+- **C. Sesión** (`SessionReaction`): 2 saltos tempranos (< 30 s) del mismo artista principal en la última hora sin
+  terminar ninguna suya → −1 en el puntaje (no bloquea); 2 terminadas seguidas → +0.1. Una hora sin reproducir =
+  sesión nueva. También en la radio y en "Descubre con IA". No se guarda nada.
+- **5.1 "Por qué te la recomiendo":** la canción de tu historial más parecida (coseno de la torre de la canción ≥ 0.5,
+  sin rechazadas ni hechas con IA) como `SimilarTo`, solo si el motivo era genérico (Popular, Discovery, Session,
+  TimeOfDay). Más de 5 ms por tanda → esa tanda sin motivos.
+- **"Tu resumen":** los tres números (Reproducciones, Canciones, Artistas) reparten el ancho y se achican en vez de
+  partirse ("Artistas" salía hacia abajo); los minutos van en una línea que se achica si no cabe y, desde una hora,
+  también en horas. Los minutos son de música de verdad: nunca más que lo que dura la canción (30 min si no se sabe) y
+  sin las escuchas importadas de YouTube Music (`RecapCalculator.listenedMs`). La etiqueta dice "minutos de música".
+- Pruebas: `IaImprovementsTest.kt` (10) y una de minutos en `RecapCalculatorTest`.
+- APK: `app/release/Surco-Exp-2.0.91-ia-tanda1.apk` (lleva también el cifrado de modelos).
+- **Falta en el Vivo:** con el modelo nuevo (mapa de 4 M, tablas `audio` e `idioma`), medir "Descubre con IA" y la
+  RAM; ver la tarjeta del resumen con números grandes.
+
+### Sin versión todavía (experimental, 10/12): mejoras de la IA, segunda tanda
+
+Del mismo prompt (5.2–5.4). Sin versión ni commit. Detalle y decisiones en el ADR 0040.
+- **Radio de una canción:** suma las ~100 vecinas de la semilla en el mapa (solo las que tienen video de YouTube),
+  sin otras versiones de la semilla, rechazadas, lo del teléfono ni lo hecho con IA. Pesan como mucho 0.6, así que la
+  radio de YouTube Music sigue arriba. Sale aunque internet no responda para la semilla.
+- **Radio de artista:** botón "Radio" junto a "Reproducir" en la página del artista. Semillas: sus 5 más escuchadas
+  del mapa (por fila, escalón 10). Candidatas: sus vecinas, lo de internet del artista y sus parecidos. Como mucho 1
+  de cada 3 canciones es suya (`IaStations.artistShare`). Sin IA, con lo de internet.
+- **"Sugerir canciones":** en el menú ⋮ de la playlist, solo con una IA elegida. La lista hace de historial (escalón
+  10), y las candidatas son sus vecinas en el mapa, sin lo que ya tiene ni otras versiones. Muestra 20 en una hoja,
+  con motivo, "+" y "Agregar todas". Con menos de 3 canciones en el mapa, dice que no hay suficientes datos.
+- **Estaciones por idioma:** chips en Inicio detrás de los ánimos: los idiomas con ≥ 10 % de tu historial del mapa
+  (90 días, hasta 4) y los que agregues con "+ Idioma" (se guardan en los ajustes). Cada estación es la torre del
+  usuario más el mapa filtrado por `BitSet`, sin instrumentales ni lo ya escuchado, como mucho 2 por artista. Sin
+  tabla `idioma` o sin IA, no hay chips.
+- Pruebas: `IaStationsTest` (6), 4 en `DefaultRecommenderTest` y 1 en `PlaylistDetailViewModelTest`. Revisión
+  completa: 903 pruebas sin fallas, ktlint, detekt, Lint y los dos APK.
+- APK: `app/release/Surco-Exp-2.0.91-ia-tanda2.apk` (lleva todo: cifrado, tandas 1 y 2 y "Tu resumen").
+- **Falta en el Vivo:** el tiempo de la radio (ahora recorre el mapa en cada radio, en paralelo con internet) y de una
+  estación de inglés (la primera lectura de 3.1 M filas tarda 1.4 s en la PC).
+
+### 2.0.92 (estable y experimental, 10/12): todo lo anterior y la IA que se actualiza sola
+
+- Junta el cifrado de modelos (ADR 0039, todavía sin modelos cifrados publicados), las dos tandas de mejoras de la IA
+  (ADR 0040) y "Tu resumen".
+- **La IA se actualiza sola** (pedido del dueño): al abrir la app y en la revisión diaria de versiones
+  (`UpdateCheckWorker`), `IaModelManager.checkForUpdates` baja la versión nueva de cada modelo que ya está en el
+  teléfono (`IaReleases.updatesFor`): solo la ligera, solo la completa o las dos (una tras otra, en cadena de
+  WorkManager). Con Wi-Fi si así está elegido. Sin ningún modelo no baja nada; uno copiado a mano (versión 0) no se
+  toca. Como mucho una revisión cada 6 h. El modelo anterior sigue hasta que el nuevo está comprobado, y la IA abierta
+  se suelta al instalarse otro (`LiteRtIaScorer` mira `installedInfo`).
+- **Modelo nuevo:** `celular.rar` traía la ligera y la completa del 29/11, idénticas a `ia-ligero-v1` e
+  `ia-completo-v1` (manifiestos iguales). El nuevo es `F:\IA\celular\2026-12-10-paso640k-nuevas` (solo completa,
+  4,000,678 canciones, tablas `audio` e `idioma`, `rareza` en el manifiesto) → se publica como `ia-completo-v2`. La
+  ligera queda en v1.
+- APK: `app/release/Surco-2.0.92.apk` (comprobado con `comprobar_apk.py`) y `Surco-Exp-2.0.92.apk`. Notas en
+  `app/release/notas-2.0.92.md` y `notas-ia-completo-v2.md`. Revisión: 904 pruebas sin fallas, ktlint, detekt y Lint.
+- **Publicada el 10/12** con `bash app/release/publicar-2.0.92.sh`: `ia-completo-v2` y `v2.0.92` (APK sha256
+  `3652dcb4…87d1`).
+
+### 2.0.93 (estable y experimental, 11/12): mantenimiento y seguridad
+
+Pedido del dueño: "enfocarnos en mantenimiento" y "que nadie descompile la app".
+- **Que la música no se corte** (`BackgroundPlayViewModel`): la primera vez que algo suena, si Android puede cerrar la
+  app en segundo plano, un cuadro lleva al permiso del sistema (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; sin él, la
+  página de la app en Ajustes). Una sola vez.
+- **Radio de artista con más variedad:** suma la radio de YouTube Music de su canción más conocida. En el emulador,
+  sin modelo, antes salía casi solo Café Tacvba entre Soda Stereo; ahora Cerati, Héroes del Silencio, The Cure,
+  Charly García. Las mezclas con la IA pasaron a `IaMixes` (`DefaultRecommender` superaba el tamaño de detekt).
+- **Radio más rápida:** las vecinas del mapa se recuerdan (las últimas 32 búsquedas) mientras el modelo está abierto.
+- **Espacio libre real:** `DownloadFiles.freeBytes` cuenta la caché que Android puede borrar (`getAllocatableBytes`) y
+  `reserve` la pide antes de escribir (`allocateBytes`). La descarga mira la carpeta donde escribe (antes siempre la
+  privada).
+- **Restos de la IA:** al abrir, se borran `.parcial` sin descarga pendiente y `.viejo` de actualizaciones cortadas (si
+  el nuevo no llegó, el viejo vuelve).
+- **Análisis de audio:** "cargando y batería no baja" en vez de "cargando e inactivo" (combinación que el Vivo casi no
+  da), con `ExistingPeriodicWorkPolicy.UPDATE`.
+- Lint: `StaticFieldLeak` (contexto de la app, falso positivo), `ApplySharedPref` (el `commit` es a propósito) y
+  `EnqueueWork` (la cadena sí se encola) anotados.
+- **Seguridad (ADR 0041):** copia modificada o depurador en la de producción → solo la pantalla "Esta copia de Surco
+  fue modificada"; claves escondidas con la huella de la firma (`HiddenSecrets`; comprobado: 0 claves legibles en el
+  APK); reglas de R8 fijas (ya lo hacía en modo completo: solo ~160 clases con nombre, las que Android busca).
+- Ya estaban hechos (el pendiente estaba viejo): el filtro de comerciales ("cindys Florida LLC") y la etiqueta de Opus
+  (≥100 kbps = Alta).
+- Probado en el emulador con el APK final (ofuscado y firmado): abre, conserva datos, suena, aparece el cuadro de
+  segundo plano y abre el permiso del sistema, la búsqueda en línea y la radio de artista.
+- APK: `app/release/Surco-2.0.93.apk`, `Surco-Exp-2.0.93.apk` y `mapping-2.0.93.txt` (para leer cierres). Notas en
+  `notas-2.0.93.md`; publicar con `bash app/release/publicar-2.0.93.sh`.
+
 ## Pendiente
 
 ### Rama de respaldo
@@ -1250,9 +1456,9 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 
 ### Opcional (Lint)
 
-- 82 textos deberían usar plurales. Hay que cambiar cada llamada a `pluralStringResource`.
-- Hay librerías con versión nueva. Hay que probar bien antes de subirlas.
-- Hay 5 textos sin usar. No se borraron porque probablemente regresan con la rama de respaldo.
+- ~~Plurales y textos sin usar~~: hechos en la 2.0.91 (ver esa sección).
+- Hay librerías con versión nueva (la tanda 2: Compose BOM, Material3 1.5). Hay que probar bien antes de subirlas.
+- Quedan avisos menores: `UseKtx` (53, estilo), `Typos` (6) y otros sueltos. `UsableSpace` hecho en la 2.0.93.
 - El aviso `ExportedService` del video es un falso positivo: los servicios de sesión multimedia deben ser exportados.
 
 ### Siguiente sesión (dejado el 7 de noviembre de 2026)
@@ -1261,9 +1467,8 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
   videos (1080p) y la radio sin noticias. El Vivo se conecta por USB con depuración activada (Android 17, OriginOS 7).
 - **Falta probar**: el widget (el usuario lo agrega a mano: mantener presionada la pantalla de inicio → Widgets → Surco
   Exp) y Android Auto con el simulador de pantalla de auto de Google (DHU) en la PC.
-- **Arreglar**: en Ajustes, al tocar 5 veces "Versión" el modo técnico sí se guarda, pero la sección "Avanzado" no
-  aparece hasta salir y volver a entrar (y vuelve a decir "activado"). En Videos, la fecha sale en inglés
-  ("17 years ago").
+- ~~**Arreglar**: la sección "Avanzado" que no aparecía tras el modo técnico~~ (el modo técnico se quitó en la 2.0.26)
+  ~~y la fecha en inglés en Videos~~ (traducida en la 2.0.91).
 - **Transmitir**: con el teléfono real en el Wi-Fi, la Xbox simulada de la PC no recibió la búsqueda; seguramente el
   firewall de Windows (no se confirmó). Falta probar con la Xbox One S real con "Permitir Play To".
 - Roku: no se hizo; la documentación de Roku no permite mandar una canción por URL. Opciones en la conversación (app de
@@ -1283,6 +1488,34 @@ Ya está todo traído (1.9.9). `respaldo-experimental-local` queda solo como ref
 
 - La 2.0 en el teléfono: el nombre al instalar, el explorador de carpetas con la música real y que no salgan
   pódcasts en Selecciones rápidas durante unos días.
+
+### Importar el historial de YouTube Music (pedido el 24 de noviembre de 2026)
+
+**El punto 1 está hecho en la 2.0.91** (casilla "Historial de escuchas" al importar un Takeout). El 2 (Drive
+automático) no se hace; el 3 ya existe (Surco guarda cada escucha, salto y Me gusta). La idea original:
+
+Para que la IA de Surco (ver `docs/plan-ia.md`) aprenda el gusto del usuario con lo que escuchó fuera de Surco. Va
+junto con la integración del modelo en la app.
+
+1. **Botón "Importar historial de YouTube Music"** (primero). El usuario elige el `.zip` de Google Takeout con el
+   selector de archivos de Android (SAF). La app lee `Takeout/YouTube y YouTube Music/historial/watch-history.json`
+   (o `.html` si se exportó así). Se queda con las entradas cuyo `header` es "YouTube Music" y saca el id del video de
+   `titleUrl` (`watch?v=…`). Con ese id reconoce la canción en el catálogo de la IA (`youtube_id` de LAION-DISCO en
+   `F:\IA\limpio\unido\canciones.parquet`); si no está, por artista (`subtitles[0].name`, quitando " - Topic") y
+   título (`title`, quitando "Watched "/"Has visto "). Guarda fecha y hora (`time`). Debe poder reimportarse sin
+   duplicar.
+2. **Automático con Google Drive** (opcional, solo si el usuario sigue usando la app oficial de YouTube Music). En
+   Takeout: destino "Añadir a Drive" y "Exportar cada 2 meses" (dura 1 año, 6 exportaciones; luego hay que volver a
+   programarlo). Surco se conecta a Drive con OAuth, detecta el `.zip` nuevo en la carpeta "Takeout", lo baja e
+   importa como en el punto 1. El permiso de solo lectura de Drive es "restringido" para apps públicas; para uso
+   personal con la cuenta propia como usuario de prueba funciona.
+3. **Historial propio de Surco** (lo mejor a largo plazo). Registrar cada reproducción, skip (cuánto se escuchó),
+   repetición y "me gusta". Es más rico que Takeout (que no trae skips) y hace innecesario el punto 2 si se escucha
+   desde Surco.
+
+Descartado: la Data Portability API oficial de Google (hasta donde se sabe solo está disponible en la Unión Europea;
+verificar antes de descartarla del todo) y leer el historial con la sesión por la API interna de YouTube (solo da lo
+reciente, se rompe seguido y va contra los términos de YouTube).
 
 ### Pedidos ya resueltos (2.0.1)
 

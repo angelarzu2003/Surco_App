@@ -67,8 +67,10 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         val urls = PreferredUrls(visionOs(id))
         val streams = info.videoOnlyStreams
             .filter { it.isDirect() && it.height > 0 }
-            // El promedio (lo que de verdad se descarga); el "bitrate" de YouTube es el pico.
-            .map { VideoStream(it.height, it.fps, it.codec.orEmpty(), urls.of(it), it.format?.mimeType, it.averageBitrate()) }
+            // El promedio si lo hay (YouTube casi nunca lo da: queda el pico) y el tamaño exacto, que sí da (medido el 10/12).
+            .map {
+                VideoStream(it.height, it.fps, it.codec.orEmpty(), urls.of(it), it.format?.mimeType, it.averageBitrate(), it.exactSize())
+            }
             .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
         val directAudio = info.audioStreams.filter { it.isDirect() }
         val audioTracks = audioTracks(directAudio, urls)
@@ -176,6 +178,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         language = languageOf(this, phone),
         kind = kindOf(this),
         languageCode = audioLocale?.toLanguageTag(),
+        sizeBytes = exactSize(),
     )
 
     /** "Árabe", "Español (Latinoamérica)": en el idioma del teléfono. */
@@ -217,6 +220,9 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
 
     private fun Stream.isDirect() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !content.isNullOrBlank()
 
+    /** El tamaño exacto del archivo (contentLength de YouTube); null si no viene. */
+    private fun Stream.exactSize(): Long? = itagItem?.contentLength?.takeIf { it > 0 }
+
     private fun org.schabi.newpipe.extractor.stream.VideoStream.averageBitrate(): Int? =
         (itagItem?.averageBitrate?.takeIf { it > 0 } ?: bitrate.takeIf { it > 0 })?.let { it / BITS_PER_KBIT }
 
@@ -230,7 +236,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             durationMs = if (live) 0 else duration.coerceAtLeast(0) * MS_PER_SECOND,
             thumbnailUrl = thumbnails.maxByOrNull { it.height }?.url,
             views = viewCount.takeIf { it >= 0 },
-            uploaded = textualUploadDate,
+            uploaded = UploadDates.localize(textualUploadDate),
             isLive = live,
         )
     }

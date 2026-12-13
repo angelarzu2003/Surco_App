@@ -31,5 +31,7 @@ base64 = "0.23.1"
 opt-level = "z"
 lto = true
 codegen-units = 1
-panic = "abort"
+# "unwind": un fallo dentro del motor (un archivo dañado que rompe un decodificador) llega a Kotlin como
+# InternalException en vez de cerrar la app; UniFFI lo atrapa en cada llamada.
+panic = "unwind"
 strip = true

@@ -34,9 +34,9 @@
     <string name="quality_codecs_permission">See which codecs your phone supports</string>
     <string name="quality_codec_help">Android picks the Bluetooth codec; Surco can\'t force it. For LDAC: Developer options → Bluetooth audio codec.</string>
     <string name="quality_lossy_warning">The real quality is limited by the file: %s is lossy.</string>
-    <string name="action_find_better">Find a better version</string>
-    <string name="quality_tap_hint">Quality details</string>
+    <string name="action_find_better">Find more qualities</string>
     <string name="player_lyrics">Lyrics</string>
+    <string name="lyrics_retry">Search again</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_translate">Translate lyrics</string>
@@ -58,7 +58,6 @@
     <string name="sleep_active_track">Pauses when this song ends</string>
     <string name="speed_value">%s×</string>
     <string name="speed_hint">Changes the pace without changing the pitch.</string>
-    <string name="quality_possible_conversion">possible MP3 conversion</string>
     <string name="quality_authenticity">Authenticity</string>
     <string name="authenticity_genuine">Content up to %s kHz: no signs of conversion</string>
     <string name="authenticity_mp3_low">Sharp cutoff at %s kHz: possibly converted from a 128 kbps MP3</string>
@@ -84,7 +83,6 @@
     <string name="player_queue_discover">Discover</string>
     <string name="player_queue_save">Save</string>
     <string name="player_downloaded">Downloaded</string>
-    <string name="player_queue_close">Close the list</string>
     <string name="player_queue_filter_empty">No songs with this filter</string>
     <string name="player_playing_from">Playing from</string>
     <string name="player_queue_discover_hint">Close to the songs in your list, the closest first. Tap one to play it now; + adds it to the end.</string>
@@ -105,4 +103,16 @@
     <string name="cast_error_device">The device did not respond or could not play the songs.</string>
     <string name="quality_bt_codec">Bluetooth codec</string>
     <string name="quality_bt_codec_below">%1$s (your headphones can do %2$s)</string>
+    <string name="lyrics_source_plus">Lyrics from LyricsPlus</string>
+    <string name="lyrics_romanize">Show pronunciation</string>
+    <string name="lyrics_romanize_off">Hide pronunciation</string>
+    <string name="lyrics_romanizing">Getting the pronunciation…</string>
+    <string name="lyrics_romanize_offline">No connection for the pronunciation.</string>
+    <string name="lyrics_romanize_failed">Could not get the pronunciation.</string>
+    <string name="lyrics_card_title">Share lyrics</string>
+    <string name="lyrics_card_share">Share image</string>
+    <plurals name="lyrics_card_chosen">
+        <item quantity="one">%1$d line chosen (up to %2$d)</item>
+        <item quantity="other">%1$d lines chosen (up to %2$d)</item>
+    </plurals>
 </resources>

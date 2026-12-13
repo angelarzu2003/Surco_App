@@ -37,13 +37,19 @@ import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.StreamProbe
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
-import dev.angel.sonora.engine.streaming.lyrics.LrcLibLyricsRepository
+import dev.angel.sonora.engine.streaming.lyrics.ChainedLyricsRepository
+import dev.angel.sonora.engine.streaming.lyrics.LrcLibProvider
+import dev.angel.sonora.engine.streaming.lyrics.LyricsPlusProvider
+import dev.angel.sonora.engine.streaming.lyrics.OnlineLyricsProvider
 import dev.angel.sonora.engine.streaming.net.AndroidNetworkStatus
 import dev.angel.sonora.engine.streaming.provider.AudiusProvider
 import dev.angel.sonora.engine.streaming.provider.ConsentedYtDlpProvider
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinder
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider
 import dev.angel.sonora.engine.streaming.provider.InnerTubeProvider
 import dev.angel.sonora.engine.streaming.provider.InternetArchiveProvider
 import dev.angel.sonora.engine.streaming.provider.JamendoProvider
+import dev.angel.sonora.engine.streaming.provider.OwnedFlacProvider
 import dev.angel.sonora.engine.streaming.similar.AcoustIdTagLookup
 import dev.angel.sonora.engine.streaming.similar.CombinedSimilarArtists
 import dev.angel.sonora.engine.streaming.similar.OnlineArtistGenres
@@ -86,6 +92,13 @@ abstract class StreamingBindings {
     @Binds
     @IntoSet
     abstract fun archive(impl: InternetArchiveProvider): SourceProvider
+
+    @Binds
+    abstract fun flacMusicFinder(impl: FlacMusicFinderProvider): FlacMusicFinder
+
+    @Binds
+    @IntoSet
+    abstract fun ownedFlac(impl: OwnedFlacProvider): SourceProvider
 
     @Binds
     @IntoSet
@@ -134,7 +147,15 @@ abstract class StreamingBindings {
     abstract fun tagLookup(impl: AcoustIdTagLookup): TagLookup
 
     @Binds
-    abstract fun lyrics(impl: LrcLibLyricsRepository): LyricsRepository
+    abstract fun lyrics(impl: ChainedLyricsRepository): LyricsRepository
+
+    @Binds
+    @IntoSet
+    abstract fun lrcLib(impl: LrcLibProvider): OnlineLyricsProvider
+
+    @Binds
+    @IntoSet
+    abstract fun lyricsPlus(impl: LyricsPlusProvider): OnlineLyricsProvider
 
     @Binds
     abstract fun artworkSearch(impl: OnlineArtworkSearch): ArtworkSearch

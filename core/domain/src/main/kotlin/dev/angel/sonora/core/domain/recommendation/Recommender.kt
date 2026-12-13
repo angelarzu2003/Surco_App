@@ -5,6 +5,7 @@ import dev.angel.sonora.core.domain.model.AnalysisProgress
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.RecommendationReason
@@ -78,6 +79,13 @@ interface TrackFeaturesStore {
 
     /** [permanent]: no se volverá a intentar con esta versión (formato sin decodificador, archivo corto). */
     suspend fun markFailed(id: TrackId, version: Int, permanent: Boolean)
+
+    /**
+     * Cuenta un intento antes de llamar al motor nativo. Si un archivo dañado lo hace abortar, el proceso muere sin
+     * llegar a [markFailed]: sin esta marca, la misma canción se pedía primero en cada ejecución y la app se cerraba en
+     * bucle. Con ella, tras `maxAttempts` cierres deja de pedirse. [put] borra la marca si el análisis sale bien.
+     */
+    suspend fun markAttempt(id: TrackId, version: Int)
     suspend fun clearFailures()
     fun observeProgress(version: Int, maxAttempts: Int): Flow<AnalysisProgress>
 }
@@ -118,6 +126,8 @@ interface TasteStore {
 
 data class ServedRecommendation(val trackId: TrackId, val arm: String, val reason: RecommendationReason, val servedAtMs: Long)
 
+// Una función por cosa que la app pide al recomendador; partirla obligaría a cada pantalla a pedir varias interfaces.
+@Suppress("TooManyFunctions")
 interface Recommender {
     fun observeHome(): Flow<HomeRecommendations>
 
@@ -135,6 +145,30 @@ interface Recommender {
 
     /** Radio a partir de una canción: parecidas, con transiciones suaves de tempo y tonalidad. */
     suspend fun radio(seed: Track): Mix
+
+    /**
+     * Radio de un artista (mejora 5.2 de la IA): canciones de artistas parecidos, con como mucho 1 de cada 3 del propio
+     * artista. Sin IA, con lo que dé internet; vacía si no hay nada.
+     */
+    suspend fun artistRadio(artist: String): Mix = Mix("artist-radio", MixKind.ARTIST_RADIO, artist, emptyList())
+
+    /**
+     * "Sugerir canciones" para una playlist (mejora 5.3): canciones que encajan con [tracks] y no están en ella. null =
+     * no se puede (sin IA o menos de 3 canciones de la playlist en el mapa).
+     */
+    suspend fun playlistSuggestions(name: String, tracks: List<Track>): Mix? = null
+
+    /**
+     * Estaciones por idioma (mejora 5.4): los idiomas que pesan en tu historial (ISO 639-3). null = no hay estaciones
+     * (sin IA o un modelo sin idiomas).
+     */
+    suspend fun languageStations(): List<String>? = null
+
+    /** Todos los idiomas que se pueden elegir para una estación; vacío sin IA. */
+    suspend fun allLanguages(): List<String> = emptyList()
+
+    /** La estación de un idioma ([Mix.label] = el código). */
+    suspend fun languageMix(code: String): Mix = Mix("language-$code", MixKind.LANGUAGE, code, emptyList())
     suspend fun mood(mood: Mood): Mix
 
     /** Premia o castiga el brazo del bandido que recomendó la canción. */

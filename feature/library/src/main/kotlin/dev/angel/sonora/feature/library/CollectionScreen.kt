@@ -62,6 +62,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -433,7 +434,7 @@ private fun DownloadAllButton(
             Text(
                 when (state) {
                     DownloadAllState.Preparing -> stringResource(R.string.artist_download_all_preparing)
-                    is DownloadAllState.Queued -> stringResource(R.string.artist_download_all_queued, state.count)
+                    is DownloadAllState.Queued -> pluralStringResource(R.plurals.artist_download_all_queued, state.count, state.count)
                     DownloadAllState.NothingToDo -> stringResource(R.string.artist_download_all_done)
                     DownloadAllState.Idle -> stringResource(R.string.artist_download_all_desc, albumCount, songCount)
                 },

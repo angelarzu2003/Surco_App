@@ -83,6 +83,51 @@ pesa ~1.29 GB y conoce 4 millones (más canciones de nicho).
   una vez por versión, en segundo plano), si las formas no son las del manifiesto, si hay un error, o si tarda más de
   50 ms por cada 500 candidatas. Cada motivo se anota en el registro de diagnóstico (área "ia").
 
+### Reconocer tus canciones y "Descubre con IA" (2.0.54–2.0.55)
+
+- Antes de buscar una canción en el mapa se prueban también formas limpias del nombre (`IaNames`):
+  - sin número de pista ni páginas web ("05. Dejarte De Amar (Www.FlowActivo.Com)");
+  - "Artista - Canción" escrito en el título;
+  - canales "VEVO"/"- Topic" y nombres pegados ("SodaStereo");
+  - artistas "Desconocido".
+
+  El registro anota cuántas canciones del historial reconoce (solo el número).
+- "Descubre con IA" (sección de Inicio, `MixKind.AI_DISCOVERIES`):
+  1. Se promedian las direcciones de tus últimas 15 canciones que están en el mapa.
+  2. Se buscan las filas más parecidas (coseno) en todo `mapa.bin`.
+  3. Se ordenan con la torre del usuario y se quitan lo hecho con IA y tus artistas conocidos, con 2 por artista como
+     máximo.
+
+  Solo se proponen las que traen su video de YouTube en `canciones.db`, así que suenan sin buscarlas. Se calcula en
+  segundo plano mientras responden los catálogos.
+
+### Nombres sucios y "Limpiar nombres" (2.0.56)
+
+- `SongNames` (antes `IaNames`, ahora en `core/domain`) limpia además:
+  - páginas de descarga: y2mate, vmuzice…;
+  - calidad ("128 kbps", "MP3_320K");
+  - copias ("_1", "(1)");
+  - "ft." después del título y "Título by Artista";
+  - guiones en vez de espacios y artistas con nombre en dos alfabetos.
+
+  Si el código de un video de YouTube está en el nombre del archivo, se busca por él. Con la biblioteca del dueño (521
+  canciones) el reconocimiento pasa del 32 % al 45 % (ligera) y al 49 % (completa).
+- **Para la PC (próxima versión del modelo):** agregar a `canciones.db` un índice `CREATE INDEX i_titulo ON
+  cancion(clave_titulo)`. La app ya lo detecta y, con él, busca solo por título lo que no trae artista: +5 puntos en esa
+  biblioteca.
+- Ajustes → Biblioteca → **Limpiar nombres de canciones**:
+  1. Cada canción del teléfono con nombre sucio se busca en YouTube por su nombre limpio.
+  2. Se propone el resultado cuyo título (75 %) y artista (50 %) están en el nombre del archivo.
+  3. Lo aceptado se guarda con `TrackEditor`, igual que "Editar datos": no toca los archivos.
+
+### Restaurar nombres originales (2.0.61)
+
+- Ajustes → Biblioteca → **Restaurar nombres originales** vuelve a leer el nombre del archivo (`OriginalNames`) de cada
+  canción renombrada en Surco. Se elige cuáles restaurar.
+- Vienen marcadas las que cambió "Limpiar nombres": `identidades.json` guarda lo que se propuso para su nombre anterior.
+- El nombre restaurado se guarda con `TrackEditor`, así que "Buscar carátulas" no lo vuelve a cambiar.
+- Un archivo que no se puede leer no aparece.
+
 ### Comprobación interna
 
 Al abrir cada versión por primera vez se repiten los casos de `prueba.json`. El registro de diagnóstico anota el top

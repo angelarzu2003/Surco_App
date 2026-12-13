@@ -28,6 +28,8 @@ import dev.angel.sonora.engine.streaming.chain.toRemote
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -56,6 +58,7 @@ class DownloadWorker @AssistedInject constructor(
     private val network: NetworkStatus,
     private val cipher: DownloadCipher,
     private val space: DownloadSpace,
+    private val flacMusicFinder: FlacMusicFinderProvider,
 ) : CoroutineWorker(context, params) {
 
     private var lastProvider: ProviderId? = null
@@ -118,14 +121,28 @@ class DownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun download(track: Track, remote: RemoteTrack, candidate: StreamCandidate): DownloadedFile {
-        val directory = files.current()
+        val directory = files.current().also { writingTo = it }
         val partial = files.partial(remote.source, remote.sourceId, directory)
         val encrypt = settings.get().encryptDownloads && !files.isShared(directory)
         val written = withContext(Dispatchers.IO) {
             val file = partial.outputStream()
             // Cifrado al escribir (los bloques llegan en orden): el audio nunca queda en claro en el disco.
             val sink = if (encrypt) cipher.encrypting(file, DownloadFiles.baseName(remote.source, remote.sourceId)) else file
-            sink.use { downloadInChunks(candidate, it, track) }
+            sink.use { output ->
+                if (candidate.provider == ProviderId.OWNED_FLAC && flacMusicFinder.isFinderTrack(remote.sourceId)) {
+                    var lastReported = 0L
+                    val result = flacMusicFinder.downloadUrl(candidate.url, output, config.maxDownloadBytes) { bytes ->
+                        if (bytes - lastReported >= PROGRESS_STEP_BYTES) {
+                            store.updateProgress(track.id, bytes)
+                            lastReported = bytes
+                        }
+                    }
+                    store.updateProgress(track.id, result.bytesWritten)
+                    result.bytesWritten
+                } else {
+                    downloadInChunks(candidate, output, track)
+                }
+            }
         }
         if (AudioContent.isTooSmall(written, track.durationMs)) throw RejectedFileException("El archivo no es la canción completa")
         val mime = candidate.mimeType
@@ -194,6 +211,9 @@ class DownloadWorker @AssistedInject constructor(
         if (AudioContent.isClearlyNotAudio(head)) throw RejectedFileException("El archivo no es audio")
     }
 
+    /** La carpeta donde se escribe esta descarga (privada o `Surco/`): ahí se mira el espacio, no siempre en la privada. */
+    @Volatile private var writingTo: File? = null
+
     private suspend fun copy(input: InputStream, sink: OutputStream, id: TrackId, offset: Long): Long {
         var written = 0L
         var reported = 0L
@@ -209,7 +229,7 @@ class DownloadWorker @AssistedInject constructor(
                 if (offset + written > config.maxDownloadBytes) throw RejectedFileException("Archivo demasiado grande")
                 if (written - reported >= PROGRESS_STEP_BYTES) {
                     // Otra app pudo llenar el teléfono mientras baja: se corta antes de quedarse sin espacio.
-                    if (files.directory.usableSpace < config.downloadReserveBytes) throw NoSpaceException()
+                    if (!files.reserve(writingTo ?: files.directory, config.downloadReserveBytes)) throw NoSpaceException()
                     store.updateProgress(id, offset + written)
                     reported = written
                 }

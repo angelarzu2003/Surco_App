@@ -2,11 +2,16 @@ package dev.angel.sonora.feature.playlists
 
 import androidx.lifecycle.SavedStateHandle
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
+import dev.angel.sonora.core.testing.FakeIaModels
 import dev.angel.sonora.core.testing.FakePlaylistCoverStore
 import dev.angel.sonora.core.testing.FakePlaylistLinkImporter
 import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakePlaylistTransfer
+import dev.angel.sonora.core.testing.FakeRecommender
 import dev.angel.sonora.core.testing.MainDispatcherRule
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +28,7 @@ class PlaylistDetailViewModelTest {
     private val id = PlaylistId(1)
     private val repository = FakePlaylistRepository()
     private val covers = FakePlaylistCoverStore()
+    private val ia = FakeIaModels()
     private val viewModel by lazy {
         PlaylistDetailViewModel(
             SavedStateHandle(mapOf(PLAYLIST_ID_ARG to 1L)),
@@ -30,6 +36,8 @@ class PlaylistDetailViewModelTest {
             covers,
             FakePlaylistTransfer(),
             FakePlaylistLinkImporter(),
+            FakeRecommender(),
+            ia,
         )
     }
 
@@ -51,5 +59,20 @@ class PlaylistDetailViewModelTest {
         viewModel.removeCover()
         assertNull(repository.covers[id])
         assertEquals(listOf(id), covers.deleted)
+    }
+
+    @Test
+    fun `suggest songs is only offered with the recommendations AI, and says when there is not enough data`() = runTest {
+        backgroundScope.launch { viewModel.canSuggest.collect {} }
+        assertFalse(viewModel.canSuggest.value)
+        ia.choose(RecommendationAlgorithm.IA_LIGHT)
+        advanceUntilIdle()
+        assertTrue(viewModel.canSuggest.value)
+        // Sin la IA (el recomendador de prueba no sugiere nada): "no hay suficientes datos".
+        viewModel.suggest()
+        advanceUntilIdle()
+        assertEquals(SuggestionsState.NotEnough, viewModel.suggestions.value)
+        viewModel.closeSuggestions()
+        assertNull(viewModel.suggestions.value)
     }
 }

@@ -21,10 +21,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -45,6 +47,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalCanStream
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.TrackActions
 import dev.angel.sonora.core.ui.component.Artwork
@@ -83,10 +86,20 @@ fun OnlineArtistRoute(onBack: () -> Unit, onOpenAlbum: (OnlineAlbum) -> Unit, vi
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 12.dp),
                 )
-                if (state.songs.isNotEmpty()) {
-                    Button(onClick = { actions.playRemote(state.songs, 0, viewModel.name) }) {
-                        Icon(Icons.Rounded.PlayArrow, null)
-                        Text(stringResource(R.string.action_play), Modifier.padding(start = 6.dp))
+                // "Radio" junto a "Reproducir" (mejora 5.2 de la IA, ADR 0040): artistas parecidos y algo suyo. La página no
+                // tenía menú propio; con red siempre se ofrece (sin la IA, la arma con lo de internet).
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.songs.isNotEmpty()) {
+                        Button(onClick = { actions.playRemote(state.songs, 0, viewModel.name) }) {
+                            Icon(Icons.Rounded.PlayArrow, null)
+                            Text(stringResource(R.string.action_play), Modifier.padding(start = 6.dp))
+                        }
+                    }
+                    if (!state.loading && LocalCanStream.current) {
+                        OutlinedButton(onClick = { actions.startArtistRadio(viewModel.name) }) {
+                            Icon(Icons.Rounded.Radio, null)
+                            Text(stringResource(SearchR.string.artist_radio), Modifier.padding(start = 6.dp))
+                        }
                     }
                 }
             }

@@ -62,9 +62,6 @@ sealed interface FirstRunStep {
 
     data object Offer : FirstRunStep
 
-    /** ¿Las canciones descargadas van a Sonora/Descargas? */
-    data object AskDownloads : FirstRunStep
-
     /** El respaldo trae canciones del teléfono y sin acceso no se pueden enlazar. */
     data class NeedsAccess(val source: String, val phoneSongs: Int) : FirstRunStep
 
@@ -78,8 +75,8 @@ sealed interface RestoreResult {
 }
 
 /**
- * Al entrar por primera vez, cada cosa una sola vez y en este orden: acceso a la carpeta Sonora, acceso a la música,
- * recuperar datos si la app está vacía y dónde guardar las descargas. Con datos en la carpeta Sonora se ofrecen esos;
+ * Al entrar por primera vez, cada cosa una sola vez y en este orden: acceso a la carpeta Sonora, acceso a la música
+ * y recuperar datos si la app está vacía. Con datos en la carpeta Sonora se ofrecen esos;
  * si no, el respaldo manual (se abre el selector en la carpeta donde se guardó). Quien ya tiene datos no ve la oferta.
  */
 @HiltViewModel
@@ -110,7 +107,6 @@ class FirstRunViewModel @Inject constructor(
             !current.dataFolderAsked && !folder.hasAccess -> FirstRunStep.AskFiles
             !current.phoneAccessAsked && !scanner.phoneAccess.value -> FirstRunStep.AskAccess
             !current.restoreOffered -> restoreStep() ?: return next()
-            folder.hasAccess && current.downloadsInSonoraFolder == null -> FirstRunStep.AskDownloads
             else -> FirstRunStep.Hidden
         }
     }
@@ -192,14 +188,6 @@ class FirstRunViewModel @Inject constructor(
                 problems.record("apartar-datos", e)
             }
             decided()
-            next()
-        }
-    }
-
-    fun onDownloadsAnswered(inSonoraFolder: Boolean) {
-        _step.value = FirstRunStep.Hidden
-        viewModelScope.launch {
-            settings.setDownloadsInSonoraFolder(inSonoraFolder)
             next()
         }
     }
@@ -296,8 +284,6 @@ fun FirstRun(viewModel: FirstRunViewModel = hiltViewModel()) {
 
         is FirstRunStep.OfferSaved -> SavedDataDialog(current.saved, onUse = viewModel::useSaved, onFresh = viewModel::startFresh)
 
-        FirstRunStep.AskDownloads -> DownloadsFolderDialog(viewModel::onDownloadsAnswered)
-
         FirstRunStep.AskAccess -> {
             val ask = rememberPhoneAccessRequest(viewModel::onAccessAnswered)
             LaunchedEffect(Unit) { ask() }
@@ -363,16 +349,5 @@ private fun SavedDataDialog(saved: SavedUserData, onUse: () -> Unit, onFresh: ()
         text = { Text(stringResource(R.string.saved_data_message, likes, lists, date)) },
         confirmButton = { TextButton(onClick = onUse) { Text(stringResource(R.string.saved_data_use)) } },
         dismissButton = { TextButton(onClick = onFresh) { Text(stringResource(R.string.saved_data_fresh)) } },
-    )
-}
-
-@Composable
-private fun DownloadsFolderDialog(onAnswered: (Boolean) -> Unit) {
-    SonoraDialog(
-        onDismissRequest = { onAnswered(false) },
-        title = { Text(stringResource(R.string.downloads_folder_title)) },
-        text = { Text(stringResource(R.string.downloads_folder_message)) },
-        confirmButton = { TextButton(onClick = { onAnswered(true) }) { Text(stringResource(R.string.downloads_folder_yes)) } },
-        dismissButton = { TextButton(onClick = { onAnswered(false) }) { Text(stringResource(R.string.downloads_folder_no)) } },
     )
 }

@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TagSuggestion
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
@@ -26,6 +27,12 @@ interface SourceProvider {
 
     /** false si el usuario lo apagó o falta su configuración (clave, URL del servicio). */
     fun isEnabled(settings: StreamingSettings): Boolean
+
+    /** false si solo consigue el audio: no se le pregunta al buscar (su lista vacía parecería "no hay resultados"). */
+    val canSearch: Boolean get() = true
+
+    /** Cuánto se espera su búsqueda; null = lo normal. Para fuentes lentas que abren discos enteros al buscar. */
+    val searchTimeout: Duration? get() = null
 
     /** Solo los proveedores que también son catálogo devuelven resultados. */
     suspend fun search(query: String, limit: Int): List<RemoteTrack> = emptyList()
@@ -57,6 +64,12 @@ interface OnlineCatalog {
      * primero) y termina con el resultado completo. La última emisión es la definitiva.
      */
     fun searchProgressive(query: String): Flow<OnlineSearchResults> = flow { emit(search(query)) }
+
+    /**
+     * Solo en [source] (para identificar una canción basta YouTube: no se pregunta a los demás catálogos). Null si no
+     * respondió; vacía si no tiene nada.
+     */
+    suspend fun searchIn(source: TrackSource, query: String): List<RemoteTrack>? = search(query).bySource[source]
 
     /** Sugerencias para completar [query] del primer catálogo activo que las ofrezca; vacío sin red. */
     suspend fun suggestions(query: String): List<String> = emptyList()
@@ -138,6 +151,13 @@ data class QualityOption(
 /** Busca la misma canción en la biblioteca y en todas las fuentes activas, de mayor a menor calidad. */
 interface QualityOptionsFinder {
     suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption>
+
+    /** Lo mismo, entregado por partes: cada lista trae todo lo encontrado hasta ese momento, ya ordenado. */
+    fun findProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> =
+        flow { emit(find(title, artist, durationMs)) }
+
+    /** Busca la versión FLAC sin retrasar la carga inicial de las demás calidades. */
+    suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption>
 }
 
 /** Espacio de las descargas: lo que ocupan, el límite elegido y lo que queda libre en el teléfono. */

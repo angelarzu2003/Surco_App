@@ -44,8 +44,10 @@ tamaño, fuente (y plan de YouTube), salida de audio y, si el archivo es con pé
 
 ### Opciones de calidad ("Buscar mejor versión")
 `QualityOptionsFinder` busca la misma canción (título, artista y duración ±3 s con `TrackMatcher`) en la biblioteca
-y en cada fuente activa, resuelve sus formatos (uno por códec) y los ordena de mejor a peor. El peso sale de la
-fuente, de un `HEAD` (`Content-Length`) o se estima (≈). DESCARGAR guarda esa versión y la baja en ese formato.
+y en las fuentes activas, resuelve sus formatos (uno por códec) y los ordena de mejor a peor. FLAC se consulta
+por separado con el botón «Buscar en FLAC», para no retrasar la carga inicial de las demás calidades. Si se encuentra,
+se agrega a las opciones; si no, la pantalla lo indica. El peso sale de la fuente, de un `HEAD` (`Content-Length`) o
+se estima (≈). DESCARGAR guarda esa versión y la baja en ese formato.
 No se usa MusicBrainz para elegir la versión: los catálogos ya devuelven candidatos y el título muestra si es
 "en vivo" o "remaster".
 

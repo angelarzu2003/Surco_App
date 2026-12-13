@@ -58,8 +58,9 @@ class FullPlayerTest {
     private val mixer by lazy { QueueMixViewModel(controller, features, FakeSettingsRepository()) }
 
     @Test
-    fun `shows the song, the real quality and reacts to the controls`() {
+    fun `shows the song, opens the quality options of what plays and reacts to the controls`() {
         var collapsed = false
+        var qualityOf: TrackId? = null
         val viewModel =
             PlayerViewModel(
                 controller,
@@ -73,15 +74,24 @@ class FullPlayerTest {
         val visualizer = VisualizerViewModel(FakeSettingsRepository(), FakeAudioSpectrum())
         compose.setContent {
             SonoraTheme {
-                FullPlayer(onCollapse = {
-                    collapsed = true
-                }, viewModel = viewModel, visualizer = visualizer, mixer = mixer, queueTracks = queueTracks)
+                FullPlayer(
+                    onCollapse = { collapsed = true },
+                    viewModel = viewModel,
+                    visualizer = visualizer,
+                    mixer = mixer,
+                    queueTracks = queueTracks,
+                    onQualityOptions = { qualityOf = it.id },
+                )
             }
         }
 
         compose.onNodeWithText("Marea alta").assertIsDisplayed()
         compose.onNodeWithText("Faros").assertIsDisplayed()
-        compose.onNodeWithText("FLAC · 24-bit / 96 kHz · Hi-Res").assertIsDisplayed()
+        // Desde 2.0.67 la calidad no va bajo el artista: está en el botón de arriba (2.0.88) y en los ⋮ de la canción.
+        compose.onNodeWithText("FLAC · 24-bit / 96 kHz · Hi-Res").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Opciones de calidad").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals(tracks[0].id, qualityOf)
 
         // Pantalla pequeña por defecto de Robolectric (320×470 dp): los controles deben verse igual.
         compose.onNodeWithContentDescription("Reproducir").assertIsDisplayed().performClick()

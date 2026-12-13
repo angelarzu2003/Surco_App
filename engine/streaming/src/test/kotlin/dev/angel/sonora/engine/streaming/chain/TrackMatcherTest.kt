@@ -20,6 +20,14 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun `a video named artist - title is the same song only when that artist is the one before the dash`() {
+        assertTrue(TrackMatcher.sameSong(reference, "Faros - Luz de Neón (Official Video)", "FarosVEVO", 200_000, tolerance))
+        assertTrue(TrackMatcher.sameSong(reference, "Luz de Neón", "Faros", 200_000, tolerance))
+        assertFalse(TrackMatcher.sameSong(reference, "Otro Grupo - Luz de Neón", "Faros", 200_000, tolerance))
+        assertFalse(TrackMatcher.sameSong(reference, "Faros - Marea alta", "Faros", 200_000, tolerance))
+    }
+
+    @Test
     fun `rejects other songs and very different durations`() {
         assertFalse(TrackMatcher.sameSong(reference, "Marea alta", "Faros", 200_000, tolerance))
         assertFalse(TrackMatcher.sameSong(reference, "Luz de neón", "Faros", 260_000, tolerance))

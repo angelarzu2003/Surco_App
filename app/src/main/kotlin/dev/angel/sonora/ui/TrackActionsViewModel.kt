@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
@@ -81,10 +82,15 @@ class TrackActionsViewModel @Inject constructor(
     }
 
     /** La radio se arma en el teléfono (y con los catálogos abiertos si hay red); suena en cuanto está lista. */
-    fun startRadio(track: Track) {
+    fun startRadio(track: Track) = playRadio(track.title) { recommender.radio(track) }
+
+    /** Radio de un artista (página del artista): suena en cuanto está lista. */
+    fun startArtistRadio(name: String) = playRadio(name) { recommender.artistRadio(name) }
+
+    private fun playRadio(title: String, build: suspend () -> Mix) {
         viewModelScope.launch {
             val mix = try {
-                recommender.radio(track)
+                build()
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -96,7 +102,7 @@ class TrackActionsViewModel @Inject constructor(
                 _events.send(ActionEvent.RadioEmpty)
             } else {
                 play(mix.tracks, 0, shuffle = false, PlayOrigin.RECOMMENDATION)
-                _events.send(ActionEvent.RadioStarted(track.title))
+                _events.send(ActionEvent.RadioStarted(title))
             }
         }
     }

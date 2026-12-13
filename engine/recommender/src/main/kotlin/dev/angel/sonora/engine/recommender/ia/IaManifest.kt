@@ -1,5 +1,6 @@
 package dev.angel.sonora.engine.recommender.ia
 
+import dev.angel.sonora.core.domain.recommendation.IaRarity
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,8 +24,34 @@ internal data class IaManifest(
     val songBatch: Int,
     val files: Map<String, FileInfo>,
     val models: Map<String, ModelInfo>,
+    /** La sección `cifrado` (ADR 0039); null = modelo sin cifrar, que se usa como siempre. */
+    val encryption: Encryption? = null,
+    /** Los alfas de la corrección de popularidad (`rareza`); los modelos viejos no la traen y usan los medidos. */
+    val rarity: Rarity = Rarity(),
 ) {
+    /**
+     * `"rareza": {"normal": 0.02, "mas_desconocidas": 0.04}`. Lo que venga se limita a [MAX_RARITY]: desde 0.08 el
+     * modelo deja de servir (medido el 10/12).
+     */
+    data class Rarity(val normal: Float = DEFAULT_NORMAL, val moreUnknown: Float = DEFAULT_MORE_UNKNOWN) {
+        fun alpha(choice: IaRarity): Float = when (choice) {
+            IaRarity.NORMAL -> normal
+            IaRarity.MORE_UNKNOWN -> moreUnknown
+            IaRarity.OFF -> 0f
+        }.coerceIn(0f, MAX_RARITY)
+    }
+
     data class FileInfo(val sha256: String, val bytes: Long?)
+
+    /** Qué archivos van cifrados y a qué portero se le pide la llave. */
+    data class Encryption(val format: Int?, val files: List<String>, val portero: String?) {
+        /** Por qué no se puede usar el cifrado de este modelo; null si se puede. */
+        fun problem(): String? = when {
+            format != SUPPORTED_ENCRYPTION -> "cifrado de formato $format desconocido"
+            !allowedPortero(portero) -> "el portero del modelo no es https://….workers.dev/llave"
+            else -> null
+        }
+    }
 
     data class Tensor(val name: String, val shape: List<Int>)
 
@@ -32,6 +59,23 @@ internal data class IaManifest(
 
     companion object {
         const val SUPPORTED_FORMAT = 1
+        const val SUPPORTED_ENCRYPTION = 1
+        const val DEFAULT_NORMAL = 0.02f
+        const val DEFAULT_MORE_UNKNOWN = 0.04f
+        const val MAX_RARITY = 0.07f
+        private const val PORTERO_HOST = ".workers.dev"
+        private const val PORTERO_PATH = "/llave"
+
+        /**
+         * Solo `https://<algo>.workers.dev/llave`, sin usuario, puerto ni nada más. El manifiesto va firmado; esto es una
+         * defensa más por si un día no lo estuviera.
+         */
+        fun allowedPortero(url: String?): Boolean {
+            val uri = url?.let { runCatching { java.net.URI(it) }.getOrNull() } ?: return false
+            val host = uri.host?.lowercase() ?: return false
+            return uri.scheme == "https" && host.endsWith(PORTERO_HOST) && host.length > PORTERO_HOST.length &&
+                uri.rawPath == PORTERO_PATH && uri.rawQuery == null && uri.rawFragment == null && uri.port == -1 && uri.rawUserInfo == null
+        }
         const val USER_MODEL = "usuario"
         const val SONG_MODEL = "cancion"
 
@@ -57,7 +101,27 @@ internal data class IaManifest(
                     root,
                 ),
                 models(root),
+                encryption(root),
+                rarity(root),
             )
+        }
+
+        private fun rarity(root: JsonObject): Rarity {
+            val obj = root.pick("rareza", "rarity") as? JsonObject ?: return Rarity()
+            fun value(vararg names: String, default: Float) =
+                runCatching { obj.pick(*names)?.jsonPrimitive?.content?.toFloat() }.getOrNull()?.takeIf { it.isFinite() } ?: default
+            return Rarity(
+                normal = value("normal", default = DEFAULT_NORMAL),
+                moreUnknown = value("mas_desconocidas", "more_unknown", default = DEFAULT_MORE_UNKNOWN),
+            )
+        }
+
+        private fun encryption(root: JsonObject): Encryption? {
+            val obj = root.pick("cifrado", "encryption") as? JsonObject ?: return null
+            val files = (obj.pick("archivos", "files") as? JsonArray).orEmpty().mapNotNull {
+                runCatching { it.jsonPrimitive.takeIf { p -> p.isString }?.content }.getOrNull()
+            }
+            return Encryption(obj.int("formato", "format"), files, obj.text("portero", "gatekeeper"))
         }
 
         private fun files(root: JsonObject): Map<String, FileInfo> {

@@ -4,11 +4,17 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
 import dev.angel.sonora.core.domain.model.PlaylistFormat
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.PlaylistSnapshot
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
+import dev.angel.sonora.core.domain.recommendation.IaModels
+import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
+import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
@@ -16,11 +22,25 @@ import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** "Sugerir canciones" (mejora 5.3 de la IA): buscando, sin datos suficientes o las sugerencias con las ya agregadas. */
+sealed interface SuggestionsState {
+    data object Loading : SuggestionsState
+
+    data object NotEnough : SuggestionsState
+
+    data class Ready(val mix: Mix, val added: Set<TrackId> = emptySet()) : SuggestionsState
+}
 
 data class PlaylistDetailUiState(
     val loading: Boolean = true,
@@ -35,7 +55,52 @@ class PlaylistDetailViewModel @Inject constructor(
     private val coverStore: PlaylistCoverStore,
     private val transfer: PlaylistTransfer,
     private val linkImporter: PlaylistLinkImporter,
+    private val recommender: Recommender,
+    iaModels: IaModels,
 ) : ViewModel() {
+
+    /** "Sugerir canciones" solo con la IA de recomendaciones elegida (sin ella no hay de dónde sacarlas). */
+    val canSuggest: StateFlow<Boolean> = iaModels.state.map { it.algorithm != RecommendationAlgorithm.CURRENT }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private val _suggestions = MutableStateFlow<SuggestionsState?>(null)
+
+    /** null = la hoja de sugerencias está cerrada. */
+    val suggestions: StateFlow<SuggestionsState?> = _suggestions.asStateFlow()
+    private var suggesting: Job? = null
+
+    fun suggest() {
+        suggesting?.cancel()
+        _suggestions.value = SuggestionsState.Loading
+        suggesting = viewModelScope.launch {
+            val playlist = repository.observePlaylist(id).first()
+            val tracks = repository.getEntries(id).map { it.track }
+            val mix = try {
+                recommender.playlistSuggestions(playlist?.name.orEmpty(), tracks)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+                null
+            }
+            _suggestions.value = if (mix == null || mix.items.isEmpty()) SuggestionsState.NotEnough else SuggestionsState.Ready(mix)
+        }
+    }
+
+    fun closeSuggestions() {
+        suggesting?.cancel()
+        _suggestions.value = null
+    }
+
+    /** Agrega a la lista (lo mismo que "Guardar en lista") las sugerencias elegidas que no se agregaron todavía. */
+    fun addSuggestions(tracks: List<Track>) {
+        val ready = _suggestions.value as? SuggestionsState.Ready ?: return
+        val ids = tracks.map { it.id }.filterNot { it in ready.added }
+        if (ids.isEmpty()) return
+        _suggestions.value = ready.copy(added = ready.added + ids)
+        viewModelScope.launch { repository.addTracks(id, ids, allowDuplicates = false) }
+    }
 
     private val id = PlaylistId(checkNotNull(savedState.get<Long>(PLAYLIST_ID_ARG)))
 

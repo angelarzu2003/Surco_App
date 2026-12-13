@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "mi-cancion-001",
+      "title": "Mi canción",
+      "artist": "Mi artista",
+      "album": "Mi álbum",
+      "durationMs": 210000,
+      "file": "mi-cancion-001.flac",
+      "genre": "Rock"
+    }
+  ]
+}

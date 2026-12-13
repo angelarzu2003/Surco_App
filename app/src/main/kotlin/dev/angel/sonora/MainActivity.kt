@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.angel.sonora.core.domain.model.DeviceIntegrity
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
@@ -28,6 +29,7 @@ import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.SonoraAppUi
+import dev.angel.sonora.ui.TamperedScreen
 import dev.angel.sonora.ui.applyRefreshRate
 import dev.angel.sonora.update.UpdateCheckWorker
 import dev.angel.sonora.update.UpdateIntentToken
@@ -42,10 +44,17 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var userData: UserDataFolder
 
     @Inject lateinit var widgetUpdater: PlayerWidgetUpdater
+
+    @Inject lateinit var integrity: DeviceIntegrity
     private val lowEndDevice by lazy { isLowEndDevice(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Copia modificada o la de producción bajo un depurador (ADR 0041): solo el aviso y la descarga oficial.
+        if (integrity.report.blocked) {
+            setContent { TamperedScreen(onClose = ::finishAndRemoveTask) }
+            return
+        }
         // La app ya usa el reproductor: desde aquí el widget (si hay) sigue lo que suena.
         widgetUpdater.start()
         keepSplashUntilThemeIsKnown()

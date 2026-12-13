@@ -2,7 +2,9 @@ package dev.angel.sonora.engine.streaming.net
 
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import okhttp3.Call
@@ -22,12 +24,18 @@ val ApiJson = Json {
 /** Respuesta HTTP que no es 2xx. [code] permite distinguir 403/404/429 en el puntaje y el Diagnóstico. */
 class HttpStatusException(val code: Int, message: String) : IOException(message)
 
-/** GET que se cancela junto con la corrutina (la cadena corta cada intento a los 3 s). */
+/**
+ * GET que se cancela junto con la corrutina (la cadena corta cada intento a los 3 s). El cuerpo se lee en un hilo de red:
+ * leído en el de quien llama, una pantalla (hilo principal) recibía NetworkOnMainThreadException y esa fuente quedaba vacía.
+ */
 suspend fun OkHttpClient.get(url: HttpUrl, headers: Map<String, String> = emptyMap()): String {
     val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
-    return newCall(request).await().use { response ->
-        if (!response.isSuccessful) throw HttpStatusException(response.code, "HTTP ${response.code} en ${url.host}")
-        response.body.string()
+    val response = newCall(request).await()
+    return withContext(Dispatchers.IO) {
+        response.use {
+            if (!it.isSuccessful) throw HttpStatusException(it.code, "HTTP ${it.code} en ${url.host}")
+            it.body.string()
+        }
     }
 }
 

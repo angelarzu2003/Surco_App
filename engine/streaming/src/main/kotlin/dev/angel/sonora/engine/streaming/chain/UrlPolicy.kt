@@ -12,8 +12,23 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 object UrlPolicy {
     private val YOUTUBE_MEDIA = listOf("googlevideo.com", "youtube.com")
-    private val JAMENDO = listOf("jamendo.com")
-    private val ARCHIVE = listOf("archive.org")
+    private val FLAC_FINDER_DOMAINS = listOf(
+        "flacmusicfinder.top",
+        "flacmusicfinder.com",
+        "hostuje.net",
+        "hostuje.info",
+        "hostuje.org",
+    )
+
+    /**
+     * Fuentes con dominios fijos. archive.org redirige cada descarga a uno de sus servidores (ia800….us.archive.org);
+     * los archivos de la música de videojuegos están en vgmtreasurechest.com (y sus servidores).
+     */
+    private val FIXED_DOMAINS = mapOf(
+        ProviderId.JAMENDO to listOf("jamendo.com"),
+        ProviderId.ARCHIVE to listOf("archive.org"),
+        ProviderId.KHINSIDER to listOf("vgmtreasurechest.com", "khinsider.com", "squid.wtf"),
+    )
 
     fun allows(provider: ProviderId, url: String, settings: StreamingSettings, policy: SourcePolicy = SourcePolicy()): Boolean {
         // El Plan D puede devolver un archivo de la biblioteca local.
@@ -25,19 +40,25 @@ object UrlPolicy {
         return when (provider) {
             ProviderId.NEWPIPE, ProviderId.INNERTUBE -> host.isUnder(YOUTUBE_MEDIA)
 
-            // Sin servicio propio, el Plan B entrega el audio por el proxy de un servidor público de Invidious.
-            ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) ||
-                (settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host))
+            ProviderId.YTDLP -> host.isUnder(YOUTUBE_MEDIA) || isPublicProxy(host, settings)
 
-            ProviderId.JAMENDO -> host.isUnder(JAMENDO)
+            ProviderId.JAMENDO, ProviderId.ARCHIVE, ProviderId.KHINSIDER -> host.isUnder(FIXED_DOMAINS.getValue(provider))
 
-            // archive.org redirige cada descarga a uno de sus servidores (ia800….us.archive.org).
-            ProviderId.ARCHIVE -> host.isUnder(ARCHIVE)
+            // Con catálogo propio, solo se permite su host; sin él, se usa el buscador FLAC integrado.
+            ProviderId.OWNED_FLAC -> if (settings.ownedFlacCatalogReady) {
+                host == settings.ownedFlacCatalogUrl.toHttpUrlOrNull()?.host
+            } else {
+                host.isUnder(FLAC_FINDER_DOMAINS)
+            }
 
             // Audius es una red descentralizada: sus nodos de contenido cambian, así que basta con HTTPS.
             ProviderId.AUDIUS, ProviderId.FALLBACK -> true
         }
     }
+
+    /** Sin servicio propio, el Plan B entrega el audio por el proxy de un servidor público de Invidious. */
+    private fun isPublicProxy(host: String, settings: StreamingSettings): Boolean =
+        settings.ytDlpUrl.isBlank() && settings.publicServersAllowed && PublicInstances.isPublicInstanceHost(host)
 
     private fun String.isUnder(domains: List<String>): Boolean = domains.any { this == it || endsWith(".$it") }
 }

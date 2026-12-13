@@ -2,14 +2,17 @@ package dev.angel.sonora.core.ui
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.StreamFormat
 import dev.angel.sonora.core.domain.model.Track
@@ -77,6 +80,10 @@ class ComponentsTest {
         assertEquals("tocar el nombre no reproduce", 0, plays)
         compose.onNodeWithText("Starboy").performClick()
         assertEquals(1, plays)
+        // El borde de abajo del título, pegado al nombre: la zona de 48 dp del nombre lo tapaba y abría al artista.
+        compose.onNodeWithText("Starboy").performTouchInput { click(Offset(centerX, bottom - 2f)) }
+        assertEquals(2, plays)
+        assertEquals(listOf("The Weeknd"), opened)
     }
 
     /** Lo que ya tenías en el teléfono: el artista viene de sus etiquetas y puede no ser el nombre exacto. */

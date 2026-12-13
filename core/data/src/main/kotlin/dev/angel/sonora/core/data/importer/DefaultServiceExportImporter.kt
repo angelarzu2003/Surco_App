@@ -6,12 +6,14 @@ import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.ExportImportError
 import dev.angel.sonora.core.domain.repository.ExportImportState
 import dev.angel.sonora.core.domain.repository.ExportedSong
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistChoice
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.ServiceExport
@@ -41,8 +43,9 @@ import kotlinx.coroutines.withContext
 /**
  * "Importar de YouTube Music o Spotify" ([ServiceExportParser] lee el archivo). Cada canción se vuelve una pista en
  * línea de YouTube: las de YouTube Music ya traen su ID (solo se completa el título si falta); las de Spotify se buscan
- * como al importar una lista por enlace. Luego se crean las listas y "Música que me gusta" / las canciones guardadas
- * de Spotify pasan a "Me gusta". Corre en el alcance de la app: sigue aunque se salga de la pantalla.
+ * como al importar una lista por enlace. Luego se crean las listas, "Música que me gusta" / las canciones guardadas
+ * de Spotify pasan a "Me gusta" y el historial de YouTube Music pasa a las escuchas (sin repetir las que ya estaban).
+ * Corre en el alcance de la app: sigue aunque se salga de la pantalla.
  */
 @Singleton
 class DefaultServiceExportImporter @Inject constructor(
@@ -51,6 +54,7 @@ class DefaultServiceExportImporter @Inject constructor(
     private val catalog: OnlineCatalog,
     private val playlists: PlaylistRepository,
     private val library: LibraryRepository,
+    private val history: PlaybackHistoryRepository,
     private val network: NetworkStatus,
     @ApplicationScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -88,12 +92,13 @@ class DefaultServiceExportImporter @Inject constructor(
         }.map { track -> track?.let { SongPreview(it.title, it.artist) } }
     }
 
-    override fun confirm(playlists: Set<Int>, liked: Boolean) {
+    override fun confirm(playlists: Set<Int>, liked: Boolean, history: Boolean) {
         val export = pending ?: return
         if (job?.isActive == true) return
         val chosen = export.copy(
             playlists = export.playlists.filterIndexed { index, _ -> index in playlists },
             liked = if (liked) export.liked else emptyList(),
+            history = if (history) export.history else emptyList(),
         )
         job = scope.launch {
             _state.value = when {
@@ -119,7 +124,7 @@ class DefaultServiceExportImporter @Inject constructor(
                 val choices = export.playlists.mapIndexed { index, list ->
                     PlaylistChoice(index, list.name, list.songs.size, list.suggested)
                 }
-                ExportImportState.Choosing(export.service, choices, export.liked.size)
+                ExportImportState.Choosing(export.service, choices, export.liked.size, export.history.size)
             }
         }
     }
@@ -153,7 +158,13 @@ class DefaultServiceExportImporter @Inject constructor(
     }
 
     private suspend fun save(export: ServiceExport): ExportImportState {
-        val wanted = (export.playlists.flatMap { it.songs } + export.liked).distinctBy(::key).take(MAX_SONGS)
+        val listed = (export.playlists.flatMap { it.songs } + export.liked).distinctBy(::key).take(MAX_SONGS)
+        // Del historial, las más escuchadas primero: con el tope fuera quedan las que sonaron una vez hace años.
+        val heard = export.history.groupBy { key(it.song) }.values
+            .sortedByDescending { it.size }
+            .take(MAX_HISTORY_SONGS)
+            .map { it.first().song }
+        val wanted = (listed + heard).distinctBy(::key)
         val found = HashMap<String, RemoteTrack>()
         var done = 0
         _state.value = ExportImportState.Matching(export.service, 0, wanted.size)
@@ -181,7 +192,9 @@ class DefaultServiceExportImporter @Inject constructor(
         }
         val liked = export.liked.mapNotNull(::trackOf).distinctBy { it.id }
         liked.forEach { library.setLiked(it.id, true) }
-        return ExportImportState.Done(export.service, created, found.size, wanted.size, liked.size)
+        val plays = export.history.mapNotNull { play -> trackOf(play.song)?.let { ImportedPlay(it.id, play.atMs, it.durationMs) } }
+        val added = history.importPlays(plays)
+        return ExportImportState.Done(export.service, created, found.size, wanted.size, liked.size, added)
     }
 
     /** La canción como pista de YouTube: con su ID (y el título que se sepa) o buscándola por título y artista. */
@@ -246,6 +259,9 @@ class DefaultServiceExportImporter @Inject constructor(
         fun thumbnail(id: String) = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 
         const val MAX_SONGS = 5_000
+
+        /** Canciones distintas del historial (cada una con todas sus escuchas). */
+        const val MAX_HISTORY_SONGS = 5_000
 
         /** Lo que se muestra al ver una lista antes de importarla. */
         const val MAX_PREVIEW = 200
