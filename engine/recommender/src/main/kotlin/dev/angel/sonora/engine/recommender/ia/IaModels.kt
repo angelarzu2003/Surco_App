@@ -218,11 +218,11 @@ internal class LiteRtTowers(
          * escriben a disco); las demás se mapean del archivo, como siempre. Lanza `AEADBadTagException` si la llave,
          * la versión o el archivo no coinciden.
          */
-        fun open(dir: File, manifest: IaManifest, key: ByteArray?): LiteRtTowers {
+        fun open(dir: File, manifest: IaManifest, key: ByteArray?, encryptedFile: (String) -> File = { File(dir, it) }): LiteRtTowers {
             val encrypted = manifest.encryption?.files.orEmpty().toSet()
             fun model(name: String): ByteBuffer = if (name in encrypted) {
                 val aesKey = checkNotNull(key) { "falta la llave del modelo" }
-                IaCrypto.decrypt(File(dir, name).readBytes(), aesKey, IaCrypto.aad(manifest.version, name))
+                IaCrypto.decrypt(encryptedFile(name).readBytes(), aesKey, IaCrypto.aad(manifest.version, name))
             } else {
                 map(File(dir, name))
             }

@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -43,7 +44,7 @@ class AutoBackupWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val folder = settings.settings.first().autoBackupFolder ?: return Result.success()
         return try {
-            val tree = Uri.parse(folder)
+            val tree = folder.toUri()
             val resolver = applicationContext.contentResolver
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val name = "$PREFIX${LocalDate.now()}.json"

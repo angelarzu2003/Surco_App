@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.SQLException
 import android.os.Debug
 import android.os.SystemClock
+import androidx.core.content.edit
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -351,7 +352,7 @@ internal class LiteRtIaScorer @Inject constructor(
         if (!prefs.getBoolean(key, false) || manifest.files.isEmpty()) return false
         val own = IaIntegrity.sha256(File(dir, MANIFEST)) ?: return false
         integrity.trust(dir, manifest.files.mapValues { it.value.sha256 } + (MANIFEST to own))
-        prefs.edit().remove(key).apply()
+        prefs.edit { remove(key) }
         diagnostics.event(AREA, "modelo ${dir.name} de una versión anterior: se adoptan sus sumas")
         return true
     }
@@ -371,7 +372,8 @@ internal class LiteRtIaScorer @Inject constructor(
             val songs = SqliteSongIndex(File(dir, DB)).also { index = it }
             val start = SystemClock.elapsedRealtime()
             val towers = try {
-                LiteRtTowers.open(dir, manifest, key)
+                // Formato 2: las torres de este teléfono, guardadas en su memoria privada (no las de GitHub).
+                LiteRtTowers.open(dir, manifest, key) { name -> keys.towerFile(manifest, name) }
             } finally {
                 key?.fill(0)
             }
@@ -424,7 +426,7 @@ internal class LiteRtIaScorer @Inject constructor(
         val file = File(model.dir, TEST)
         // prueba.json es opcional: solo se lee si se bajó con el modelo (tiene suma guardada y se comprobó con él).
         if (prefs.contains(key) || !file.isFile || !integrity.covers(model.dir, TEST)) return
-        prefs.edit().putBoolean(key, true).apply()
+        prefs.edit { putBoolean(key, true) }
         scope.launch {
             lock.withLock {
                 if (loaded !== model) return@withLock
@@ -482,7 +484,7 @@ internal class LiteRtIaScorer @Inject constructor(
     /** La lista de artistas con IA se guarda: si un día `canciones.db` no abre, el filtro sigue. */
     private fun rememberAiArtists(artists: Set<String>) {
         if (artists.isNotEmpty() && prefs.getStringSet(KEY_AI_ARTISTS, null)?.size != artists.size) {
-            prefs.edit().putStringSet(KEY_AI_ARTISTS, artists).apply()
+            prefs.edit { putStringSet(KEY_AI_ARTISTS, artists) }
         }
     }
 

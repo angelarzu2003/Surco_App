@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -434,7 +435,7 @@ private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
         )
         if (progress.failed > 0) {
             Text(
-                stringResource(SettingsR.string.your_data_analysis_failed, progress.failed),
+                pluralStringResource(SettingsR.plurals.your_data_analysis_failed, progress.failed, progress.failed),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

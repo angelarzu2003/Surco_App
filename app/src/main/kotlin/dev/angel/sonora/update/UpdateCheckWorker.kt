@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -40,7 +41,7 @@ class UpdateCheckWorker @AssistedInject constructor(
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_NOTIFIED, null) == update.version) return Result.success()
         notify(update.version)
-        prefs.edit().putString(KEY_NOTIFIED, update.version).apply()
+        prefs.edit { putString(KEY_NOTIFIED, update.version) }
         return Result.success()
     }
 

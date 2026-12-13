@@ -2,7 +2,6 @@ package dev.angel.sonora.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import dev.angel.sonora.R
 import dev.angel.sonora.update.GitHubUpdateNotice
 
@@ -40,7 +40,7 @@ internal fun TamperedScreen(onClose: () -> Unit) {
                 Text(stringResource(R.string.tampered_message), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 Button(onClick = {
                     try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL)))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, OFFICIAL.toUri()))
                     } catch (_: ActivityNotFoundException) {
                         // Sin navegador: queda el texto con el nombre.
                     }

@@ -1,7 +1,7 @@
 package dev.angel.sonora.engine.audio
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFeatures
@@ -69,11 +69,11 @@ class NativeAudioAnalyzer @Inject constructor(
     /** Canción del teléfono: Rust recibe el descriptor (no se reabre por ruta: FUSE lo negaría). */
     private fun analyzeMediaStore(track: Track): AudioFeatures? = withPlatformFallback(
         primary = {
-            val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(track.uri), "r")
+            val descriptor = context.contentResolver.openFileDescriptor(track.uri.toUri(), "r")
                 ?: throw FileNotFoundException("no se pudo abrir")
             analyzeFd(descriptor.detachFd(), extensionFor(track.mimeType))
         },
-        fallback = { platform.decode(Uri.parse(track.uri), null, WINDOW_MS) },
+        fallback = { platform.decode(track.uri.toUri(), null, WINDOW_MS) },
     )
 
     private fun analyzeDownloaded(track: Track, path: String): AudioFeatures? {

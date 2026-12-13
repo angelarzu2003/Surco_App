@@ -1,7 +1,6 @@
 package dev.angel.sonora.ui
 
 import android.app.Activity
-import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -36,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -168,9 +168,9 @@ fun TagFixSheet(track: Track, onDismiss: () -> Unit, viewModel: TagFixViewModel 
                             onClick = {
                                 val tags = chosen ?: return@PrimaryButton
                                 // En una carpeta elegida el permiso ya se dio al elegirla; Android solo pregunta por MediaStore.
-                                val inChosenFolder = DocumentsContract.isDocumentUri(context, Uri.parse(track.uri))
+                                val inChosenFolder = DocumentsContract.isDocumentUri(context, track.uri.toUri())
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !inChosenFolder) {
-                                    val request = MediaStore.createWriteRequest(context.contentResolver, listOf(Uri.parse(track.uri)))
+                                    val request = MediaStore.createWriteRequest(context.contentResolver, listOf(track.uri.toUri()))
                                     askWrite.launch(IntentSenderRequest.Builder(request.intentSender).build())
                                 } else {
                                     viewModel.apply(track, tags)

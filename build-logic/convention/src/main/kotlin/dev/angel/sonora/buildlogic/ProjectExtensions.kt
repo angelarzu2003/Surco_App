@@ -25,7 +25,10 @@ private fun Project.javaVersion(): JavaVersion =
 
 /** Ajustes comunes a la app: SDK, Java y pruebas. Los números viven en libs.versions.toml. */
 internal fun Project.configureAndroid(extension: ApplicationExtension) = with(extension) {
-    compileSdk = libs.versionInt("compileSdk")
+    // Con la versión menor (37.2): Compose 1.13, Coil 3.7 y Backdrop 2.0.2 la piden.
+    compileSdk {
+        version = release(libs.versionInt("compileSdk")) { minorApiLevel = libs.versionInt("compileSdkMinor") }
+    }
     defaultConfig.minSdk = libs.versionInt("minSdk")
     defaultConfig.ndk.abiFilters += sonoraAbis()
     compileOptions.sourceCompatibility = javaVersion()
@@ -37,7 +40,10 @@ internal fun Project.configureAndroid(extension: ApplicationExtension) = with(ex
 
 /** Ajustes comunes a los módulos de librería. */
 internal fun Project.configureAndroid(extension: LibraryExtension) = with(extension) {
-    compileSdk = libs.versionInt("compileSdk")
+    // Con la versión menor (37.2): Compose 1.13, Coil 3.7 y Backdrop 2.0.2 la piden.
+    compileSdk {
+        version = release(libs.versionInt("compileSdk")) { minorApiLevel = libs.versionInt("compileSdkMinor") }
+    }
     defaultConfig.minSdk = libs.versionInt("minSdk")
     defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     compileOptions.sourceCompatibility = javaVersion()

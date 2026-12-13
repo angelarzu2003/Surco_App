@@ -10,6 +10,8 @@ import android.graphics.Paint
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.core.content.FileProvider
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import java.io.File
 
 /** Lo que lleva el correo; [marks] son posiciones de 0 a 1 sobre la [screenshot]. */
@@ -71,7 +73,7 @@ internal object ReportSender {
      */
     fun mailApps(context: Context, email: Intent): List<Intent> {
         val packages = context.packageManager
-        val mail = packages.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+        val mail = packages.queryIntentActivities(Intent(Intent.ACTION_SENDTO, "mailto:".toUri()), 0)
             .map { it.activityInfo.packageName }
             .distinct()
         // Una app que abre "mailto:" pero no recibe adjuntos (p. ej. una de pagos) no sirve.
@@ -96,7 +98,7 @@ internal object ReportSender {
     private fun markedScreenshot(context: Context, source: Uri, marks: List<Offset>, out: File): File? {
         val original = context.contentResolver.openInputStream(source)?.use(BitmapFactory::decodeStream) ?: return null
         val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(original.width, original.height))
-        val bitmap = Bitmap.createScaledBitmap(original, (original.width * scale).toInt(), (original.height * scale).toInt(), true)
+        val bitmap = original.scale((original.width * scale).toInt(), (original.height * scale).toInt(), true)
             .copy(Bitmap.Config.ARGB_8888, true)
         val side = minOf(bitmap.width, bitmap.height)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

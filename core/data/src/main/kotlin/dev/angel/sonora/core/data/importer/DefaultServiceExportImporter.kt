@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.importer
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
@@ -112,7 +113,7 @@ class DefaultServiceExportImporter @Inject constructor(
     }
 
     private suspend fun read(uri: String): ExportImportState = guarded {
-        val export = withContext(io) { read(Uri.parse(uri)) }
+        val export = withContext(io) { read(uri.toUri()) }
         when {
             export == null -> ExportImportState.Failed(ExportImportError.NOT_AN_EXPORT)
 

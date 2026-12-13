@@ -7,6 +7,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.PowerManager
 import androidx.annotation.OptIn
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -201,7 +202,7 @@ class DlnaCastController @Inject constructor(
             active = player
             holdLocks()
             scope.launch(Dispatchers.IO) { logWhatDeviceGot(renderer) }
-            prefs.edit().putString(LAST_ID, device.id).putString(LAST_LOCATION, renderer.location).apply()
+            prefs.edit { putString(LAST_ID, device.id).putString(LAST_LOCATION, renderer.location) }
             session.player = player
             hooks?.onPlayerChanged?.invoke(player)
             player.start()

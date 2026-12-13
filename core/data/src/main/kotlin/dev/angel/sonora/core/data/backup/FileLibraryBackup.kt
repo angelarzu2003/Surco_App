@@ -3,12 +3,12 @@ package dev.angel.sonora.core.data.backup
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.domain.model.Feedback
@@ -45,7 +45,7 @@ class FileLibraryBackup @Inject constructor(
 
     override suspend fun export(destination: String): BackupSummary = withContext(io) {
         val file = snapshot()
-        val output = context.contentResolver.openOutputStream(Uri.parse(destination), "wt") ?: throw IOException("No se pudo escribir")
+        val output = context.contentResolver.openOutputStream(destination.toUri(), "wt") ?: throw IOException("No se pudo escribir")
         output.bufferedWriter().use { it.write(JSON.encodeToString(BackupFile.serializer(), file)) }
         BackupSummary(likes = file.likes.size, playlists = file.playlists.size)
     }
@@ -101,7 +101,7 @@ class FileLibraryBackup @Inject constructor(
         throw IOException("No es una copia de Surco")
     }
 
-    private fun readText(source: String): String = context.contentResolver.openInputStream(Uri.parse(source))?.use { input ->
+    private fun readText(source: String): String = context.contentResolver.openInputStream(source.toUri())?.use { input ->
         // Una copia pesa unos KB: algo enorme no es una copia (y no se carga entero en memoria).
         val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(BUFFER_BYTES)

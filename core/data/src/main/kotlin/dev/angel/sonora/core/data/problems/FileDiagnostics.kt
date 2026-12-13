@@ -2,6 +2,7 @@ package dev.angel.sonora.core.data.problems
 
 import android.content.Context
 import android.os.Build
+import androidx.core.content.edit
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -37,7 +38,7 @@ class FileDiagnostics @Inject constructor(@ApplicationContext private val contex
     override val enabled: StateFlow<Boolean> = state.asStateFlow()
 
     override fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, enabled) }
         state.value = enabled
         if (enabled) event("registro", "encendido")
     }

@@ -48,7 +48,7 @@ internal data class IaManifest(
         /** Por qué no se puede usar el cifrado de este modelo; null si se puede. */
         fun problem(): String? = when {
             format != SUPPORTED_ENCRYPTION -> "cifrado de formato $format desconocido"
-            !allowedPortero(portero) -> "el portero del modelo no es https://….workers.dev/llave"
+            !allowedPortero(portero) -> "el portero del modelo no es https://….workers.dev/torres"
             else -> null
         }
     }
@@ -59,15 +59,20 @@ internal data class IaManifest(
 
     companion object {
         const val SUPPORTED_FORMAT = 1
-        const val SUPPORTED_ENCRYPTION = 1
+
+        /**
+         * Formato 2 (ADR 0042): cada teléfono recibe sus torres cifradas con su propia llave; la del modelo nunca sale
+         * del portero. El 1 (la llave del modelo para cada teléfono) se retiró sin llegar a publicarse.
+         */
+        const val SUPPORTED_ENCRYPTION = 2
         const val DEFAULT_NORMAL = 0.02f
         const val DEFAULT_MORE_UNKNOWN = 0.04f
         const val MAX_RARITY = 0.07f
         private const val PORTERO_HOST = ".workers.dev"
-        private const val PORTERO_PATH = "/llave"
+        private const val PORTERO_PATH = "/torres"
 
         /**
-         * Solo `https://<algo>.workers.dev/llave`, sin usuario, puerto ni nada más. El manifiesto va firmado; esto es una
+         * Solo `https://<algo>.workers.dev/torres`, sin usuario, puerto ni nada más. El manifiesto va firmado; esto es una
          * defensa más por si un día no lo estuviera.
          */
         fun allowedPortero(url: String?): Boolean {

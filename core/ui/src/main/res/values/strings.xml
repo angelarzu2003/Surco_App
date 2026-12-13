@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <!-- Comunes -->
     <string name="unknown_artist">Artista desconocido</string>
     <string name="unknown_album">Álbum desconocido</string>
@@ -203,10 +203,12 @@
     <string name="saved_data_message">Encontramos datos de una instalación anterior: %1$s · %2$s · guardados el %3$s. ¿Quieres usarlos?</string>
     <plurals name="saved_data_likes">
         <item quantity="one">%d Me gusta</item>
+        <item quantity="many">%d Me gusta</item>
         <item quantity="other">%d Me gusta</item>
     </plurals>
     <plurals name="saved_data_playlists">
         <item quantity="one">%d lista</item>
+        <item quantity="many">%d listas</item>
         <item quantity="other">%d listas</item>
     </plurals>
     <string name="saved_data_use">Usar datos existentes</string>
@@ -218,6 +220,7 @@
     <string name="restore_folder_title">Falta el acceso a tu música</string>
     <plurals name="restore_folder_message">
         <item quantity="one">El respaldo trae %d canción de tu teléfono. Da acceso a tu música para no perderla de tus listas.</item>
+        <item quantity="many">El respaldo trae %d canciones de tu teléfono. Da acceso a tu música para no perderlas de tus listas.</item>
         <item quantity="other">El respaldo trae %d canciones de tu teléfono. Da acceso a tu música para no perderlas de tus listas.</item>
     </plurals>
     <string name="restore_folder_choose">Dar acceso</string>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="filter_all">Todo</string>
     <string name="search_hint">Busca canciones, álbumes y artistas</string>
     <string name="search_no_results">Sin resultados para “%s”</string>
