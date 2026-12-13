@@ -119,6 +119,8 @@ internal class LiteRtIaScorer @Inject constructor(
     /** Lo abierto de un modelo: carpeta, versión y el motor (mapa, índice y torres). */
     private class Loaded(
         val dir: File,
+        /** Cuándo se escribió su manifiesto: si cambia, la carpeta tiene otro modelo (una actualización). */
+        val stamp: Long,
         val version: String,
         val engine: IaEngine,
         val index: SongIndex,
@@ -292,7 +294,7 @@ internal class LiteRtIaScorer @Inject constructor(
     /** Abre el modelo elegido (con [lock] tomado); null con el motivo anotado si no se puede usar. */
     private fun open(): Loaded? {
         val dir = models.activeDir()
-        if (dir != null && loaded?.dir == dir) return loaded
+        if (dir != null && loaded?.dir == dir && loaded?.stamp == File(dir, MANIFEST).lastModified()) return loaded
         release()
         if (dir == null) return null
         val manifest = File(dir, MANIFEST).takeIf { it.isFile }?.let { IaManifest.parse(it.readText()) }
@@ -379,7 +381,16 @@ internal class LiteRtIaScorer @Inject constructor(
             }
             if (key != null) diagnostics.event(AREA, "torres descifradas en ${SystemClock.elapsedRealtime() - start} ms")
             val engine = IaEngine(SongMap.open(File(dir, MAP)), songs, towers, manifest)
-            Loaded(dir, manifest.version, engine, songs, towers, manifest.songBatch.coerceAtLeast(1), manifest.rarity).also {
+            Loaded(
+                dir,
+                File(dir, MANIFEST).lastModified(),
+                manifest.version,
+                engine,
+                songs,
+                towers,
+                manifest.songBatch.coerceAtLeast(1),
+                manifest.rarity,
+            ).also {
                 loaded = it
                 diagnostics.event(AREA, "modelo ${manifest.version} abierto")
                 selfTestOnce(it)

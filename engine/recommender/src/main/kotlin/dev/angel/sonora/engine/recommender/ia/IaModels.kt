@@ -55,6 +55,9 @@ internal interface SongIndex : Closeable {
     /** Las filas de un idioma; null si el modelo no trae la tabla `idioma` (modelo viejo: no hay estaciones). */
     fun languageRows(code: String): BitSet? = null
 
+    /** Las filas de un idioma que suenan sin buscarlas (con su video de YouTube): las candidatas de su estación. */
+    fun playableLanguageRows(code: String): BitSet? = languageRows(code)
+
     /** Todos los idiomas del modelo; null sin tabla `idioma`. */
     fun languages(): List<String>? = null
 }

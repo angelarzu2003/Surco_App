@@ -162,7 +162,8 @@ internal class IaEngine(
         val rows = found.map { it.second }
         val inLanguage = rows.filter { only.get(it) }.distinct()
         val seeds = (if (inLanguage.size >= MIN_LANGUAGE_SEEDS) inLanguage else rows.distinct()).takeLast(DISCOVERY_SEEDS)
-        val near = near(seeds, pool, rows.toHashSet(), only).filterNot { row ->
+        // Las semillas, de todo el idioma; las candidatas, solo las que suenan (si no, la mezcla se vaciaba después).
+        val near = near(seeds, pool, rows.toHashSet(), index.playableLanguageRows(code) ?: only).filterNot { row ->
             (index.audio(row)?.voice ?: VOICE_UNKNOWN) <
                 INSTRUMENTAL_VOICE
         }

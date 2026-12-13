@@ -269,6 +269,11 @@ class FakeRecommender : Recommender {
     val calls = mutableListOf<String>()
     var radioResult: (Track) -> Mix = { Mix("radio-${it.id.value}", MixKind.RADIO, it.title, emptyList()) }
 
+    /** Lo que devuelve [languageStations] (null = sin IA o modelo sin idiomas). */
+    var languages: List<String>? = null
+
+    override suspend fun languageStations(): List<String>? = languages
+
     override fun observeHome(): Flow<HomeRecommendations> = home
     override suspend fun refresh() {
         calls += "refresh"

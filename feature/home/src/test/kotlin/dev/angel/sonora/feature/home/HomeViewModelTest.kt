@@ -12,9 +12,11 @@ import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.testing.FakeAudioPreloader
+import dev.angel.sonora.core.testing.FakeIaModels
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaylistRepository
@@ -48,6 +50,7 @@ class HomeViewModelTest {
             reshuffles++
         }
     }
+    private val iaModels = FakeIaModels()
     private val viewModel by lazy {
         HomeViewModel(
             library,
@@ -58,6 +61,7 @@ class HomeViewModelTest {
             resolver,
             quickAccess,
             FakeSettingsRepository(),
+            iaModels,
         )
     }
 
@@ -102,6 +106,16 @@ class HomeViewModelTest {
             // Las 4 que se ven de "Selecciones rápidas" y después 2 de cada sección.
             assertEquals(listOf("q1", "q2", "q3", "q4", "d1", "d2"), asked)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the language stations appear when the AI changes, without reopening the app`() = runTest {
+        viewModel.uiState.test {
+            assertEquals(null, expectMostRecentItem().languages)
+            recommender.languages = listOf("jpn")
+            iaModels.choose(RecommendationAlgorithm.IA_LIGHT)
+            assertEquals(listOf("jpn"), expectMostRecentItem().languages)
         }
     }
 
