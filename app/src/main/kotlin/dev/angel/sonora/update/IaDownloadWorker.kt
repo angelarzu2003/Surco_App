@@ -25,7 +25,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -55,7 +59,7 @@ class IaDownloadWorker @AssistedInject constructor(
     /** Sin límite total (son minutos); solo se corta si deja de llegar. */
     private val downloadClient by lazy { GitHubUpdateNotice.withoutTotalLimit(client) }
 
-    private var lastReport = 0L
+    @Volatile private var lastReport = 0L
 
     override suspend fun doWork(): Result {
         val variant = requested ?: return Result.failure()
@@ -81,10 +85,89 @@ class IaDownloadWorker @AssistedInject constructor(
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(0)
 
-    /** Un archivo, siguiendo desde lo que ya está; si el servidor no acepta `Range`, desde cero. */
-    private suspend fun fetch(asset: IaReleases.Asset, file: File, before: Long, total: Long) = withContext(Dispatchers.IO) {
+    /**
+     * Un archivo. Los grandes van en [SEGMENTS] pedazos a la vez: GitHub da unos 200 KB/s por conexión pero no limita
+     * el total (1.5 GB por una sola conexión eran ~2 horas). Lo que quedó a medias de una sola conexión sigue igual.
+     */
+    private suspend fun fetch(asset: IaReleases.Asset, file: File, before: Long, total: Long) {
+        val mirror = asset.mirror ?: return fetchFrom(asset, file, before, total)
+        try {
+            fetchFrom(asset.copy(url = mirror), file, before, total)
+        } catch (e: IOException) {
+            // Lo bajado del espejo sirve igual (son los mismos bytes): GitHub sigue donde se quedó.
+            diagnostics.event(IaModelManager.AREA, "espejo de ${asset.name}: ${e.message}; sigue desde GitHub")
+            fetchFrom(asset, file, before, total)
+        }
+    }
+
+    private suspend fun fetchFrom(asset: IaReleases.Asset, file: File, before: Long, total: Long) {
         val have = file.length().takeIf { file.isFile } ?: 0L
-        if (have == asset.bytes) return@withContext
+        if (have == asset.bytes) return
+        if (have == 0L &&
+            asset.bytes >= SEGMENTED_MIN_BYTES
+        ) {
+            fetchSegmented(asset, file, before, total)
+        } else {
+            fetchWhole(asset, file, before, total)
+        }
+    }
+
+    /** Cada pedazo a su archivo `.parteN` (sigue donde se quedó); al final se juntan en el primero y se renombra. */
+    private suspend fun fetchSegmented(asset: IaReleases.Asset, file: File, before: Long, total: Long) = coroutineScope {
+        val ranges = segments(asset.bytes, SEGMENTS)
+        val parts = ranges.indices.map { File(file.parentFile, "${file.name}.parte$it") }
+        // La primera parte más grande que su pedazo = una unión que se cortó: ese archivo se baja de nuevo.
+        if (parts[0].length() > ranges[0].last - ranges[0].first + 1) parts.forEach(File::delete)
+        val progress = AtomicLong(before + parts.sumOf { it.length() })
+        ranges.mapIndexed { index, range -> async(Dispatchers.IO) { fetchRange(asset, range, parts[index], progress, total) } }.awaitAll()
+        withContext(Dispatchers.IO) { join(parts, file) }
+    }
+
+    private suspend fun fetchRange(asset: IaReleases.Asset, range: LongRange, part: File, progress: AtomicLong, total: Long) {
+        val size = range.last - range.first + 1
+        var have = part.length().takeIf { part.isFile } ?: 0L
+        if (have == size) return
+        if (have > size) {
+            progress.addAndGet(-have)
+            part.delete()
+            have = 0L
+        }
+        val request = Request.Builder().url(asset.url).header("Range", "bytes=${range.first + have}-${range.last}").build()
+        downloadClient.newCall(request).await().use { response ->
+            if (response.code != HTTP_PARTIAL) throw IOException("${asset.name}: HTTP ${response.code} a un pedazo")
+            var written = have
+            response.body.byteStream().use { input ->
+                FileOutputStream(part, true).use { output ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    var read = input.read(buffer)
+                    while (read >= 0) {
+                        currentCoroutineContext().ensureActive()
+                        output.write(buffer, 0, read)
+                        written += read
+                        report(progress.addAndGet(read.toLong()), total)
+                        read = input.read(buffer)
+                    }
+                }
+            }
+            if (written != size) throw IOException("${asset.name}: un pedazo trajo $written de $size bytes")
+        }
+    }
+
+    /** Pega las partes en la primera (borrando cada una al pegarla) y la deja con el nombre del archivo. */
+    private fun join(parts: List<File>, file: File) {
+        val first = parts.first()
+        FileOutputStream(first, true).use { output ->
+            parts.drop(1).forEach { part ->
+                part.inputStream().use { it.copyTo(output, BUFFER_BYTES) }
+                part.delete()
+            }
+        }
+        if (!first.renameTo(file)) throw IOException("no se pudo unir ${file.name}")
+    }
+
+    /** Un archivo por una sola conexión, siguiendo desde lo que ya está; si el servidor no acepta `Range`, desde cero. */
+    private suspend fun fetchWhole(asset: IaReleases.Asset, file: File, before: Long, total: Long) = withContext(Dispatchers.IO) {
+        val have = file.length().takeIf { file.isFile } ?: 0L
         val request = Request.Builder().url(asset.url).apply { if (have in 1 until asset.bytes) header("Range", "bytes=$have-") }.build()
         downloadClient.newCall(request).await().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
@@ -243,10 +326,25 @@ class IaDownloadWorker @AssistedInject constructor(
         private const val NOTIFICATION_ID = 7_351
         private const val HTTP_PARTIAL = 206
         private const val BUFFER_BYTES = 256 * 1024
+
+        /** Conexiones a la vez para un archivo grande (con 8, la PC pasó de ~200 KB/s a 1.4 MB/s). */
+        private const val SEGMENTS = 6
+
+        /** Desde este tamaño un archivo se baja en pedazos. */
+        private const val SEGMENTED_MIN_BYTES = 16L * 1024 * 1024
         private const val PERCENT = 100
         private const val REPORT_MS = 1_000L
         private const val MAX_ATTEMPTS = 5
         private const val MB = 1_000_000L
+
+        /** [bytes] en [count] pedazos seguidos, sin huecos ni repetidos (el último se lleva el resto). */
+        fun segments(bytes: Long, count: Int): List<LongRange> {
+            val size = bytes / count
+            return (0 until count).map { index ->
+                val start = index * size
+                start..(if (index == count - 1) bytes - 1 else start + size - 1)
+            }
+        }
 
         /** Lo que se deja libre además del modelo. */
         private const val SPARE_BYTES = 200 * MB

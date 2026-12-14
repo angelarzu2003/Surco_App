@@ -39,6 +39,14 @@ class IaReleasesTest {
     }
 
     @Test
+    fun `each file also comes with its copy in the Cloudflare mirror`() {
+        val light = IaReleases.parse("[" + release("ia-ligero-v3") + "]").getValue(IaVariant.LIGHT)
+        val map = light.assets.first { it.name == "mapa.bin" }
+        assertEquals("https://surco-modelos.surco-angel.workers.dev/ia-ligero-v3/mapa.bin", map.mirror)
+        assertEquals("$base/ia-ligero-v3/mapa.bin", map.url)
+    }
+
+    @Test
     fun `a model on the second page of the list is also found`() {
         val first = "[" + (List(49) { release("v2.0.$it") } + release("ia-ligero-v3")).joinToString() + "]"
         val second = "[" + listOf(release("ia-completo-v2"), release("ia-completo-v3")).joinToString() + "]"

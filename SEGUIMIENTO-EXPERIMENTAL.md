@@ -7,11 +7,11 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.95-exp` (versionCode 295). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `2.0.96-exp` (versionCode 296). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- **Última estable publicada: 2.0.95** (13/12, `v2.0.95-instalar` en sonora-releases). Modelos publicados:
+- **Última estable publicada: 2.0.96** (14/12, `v2.0.96-instalar` en sonora-releases). Modelos publicados:
   `ia-ligero-v3` e `ia-completo-v3` (cifrados), más `ia-ligero-v2` e `ia-completo-v2`.
   Antes: 2.0.89 (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
   experimental y avisa cuándo pasarla a la estable.
@@ -1448,6 +1448,25 @@ Pedido del dueño: "enfocarnos en mantenimiento" y "que nadie descompile la app"
   segundo plano y abre el permiso del sistema, la búsqueda en línea y la radio de artista.
 - APK: `app/release/Surco-2.0.93.apk`, `Surco-Exp-2.0.93.apk` y `mapping-2.0.93.txt` (para leer cierres). Notas en
   `notas-2.0.93.md`; publicar con `bash app/release/publicar-2.0.93.sh`.
+
+### 2.0.96 (estable y experimental, 14/12): modelos desde Cloudflare R2 y en pedazos
+
+- Para publicarla se borró además el par `v2.0.78` (respaldo en `app/release/respaldo-releases-2026-12-14.json`): con
+  la 2.0.96 vuelven a ser 20 publicaciones, el máximo que ven los teléfonos con la 2.0.94. Antes de la 2.0.97 hay que
+  borrar otro par viejo mientras queden teléfonos con la 2.0.94.
+
+- **GitHub entrega muy lento los archivos de los Releases:** medido el 13/12, 66 KB/s en el teléfono y ~140 KB/s por
+  conexión en la PC (Cloudflare en las mismas redes: 9–21 MB/s). La IA completa tardaba horas.
+- **Espejo en R2:** bucket `surco-modelos` y Worker `surco-modelos` (código en `F:\IA\modelos`, fuera del repo;
+  acepta `Range`). Subir un modelo: `node F:\IA\modelos\subir.mjs ia-completo-v3 <carpeta ia>` (comprueba las sumas
+  del manifiesto; la clave de subida está en `F:\IA\modelos\.subida` y en el secreto `SUBIDA` del Worker). Ya están
+  `ia-ligero-v3` e `ia-completo-v3`. Al publicar una versión nueva de un modelo hay que subirla también (y borrar la
+  vieja para quedar dentro de los 10 GB gratis).
+- **App:** cada archivo trae su copia en el espejo (`IaReleases.MIRROR`); se prueba primero y, si falla, sigue desde
+  GitHub sin perder lo bajado. La firma y las sumas se comprueban igual. Los archivos de 16 MB o más se bajan en 6
+  pedazos a la vez (`.parteN`, se juntan al final).
+- Probado en el Vivo (Exp): la IA completa v3 bajó de GitHub en pedazos en 12.5 min (antes horas); la ligera v3 bajó
+  del espejo en ~25 s. Completa v3 cifrada abierta (torres en 26 ms, prueba.json 10/10), llave lista.
 
 ### 2.0.95 (estable y experimental, 13/12): la app lee todas las páginas de publicaciones
 
