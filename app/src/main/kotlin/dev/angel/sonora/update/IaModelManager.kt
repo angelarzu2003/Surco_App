@@ -129,14 +129,8 @@ class IaModelManager @Inject constructor(
 
     /** Lo publicado más nuevo de cada modelo; vacío si no se pudo preguntar. */
     internal suspend fun fetch(): Map<IaVariant, IaReleases.Published> {
-        val request = Request.Builder()
-            .url("https://api.github.com/repos/${GitHubUpdateNotice.REPOSITORY}/releases?per_page=$RELEASES_PER_PAGE")
-            .header("Accept", "application/vnd.github+json")
-            .build()
         val found = try {
-            client.newCall(request).await().use { response ->
-                if (response.isSuccessful) IaReleases.parse(response.body.string()) else null
-            }
+            ReleasePages.fetch(client)?.let(IaReleases::parse)
         } catch (e: IOException) {
             diagnostics.event(AREA, "no se pudo preguntar por los modelos: ${e.message}")
             null
@@ -390,7 +384,6 @@ class IaModelManager @Inject constructor(
         private const val KEY_RARITY = "rareza"
         private const val KEY_LIGHT_AFTER_UPDATE = "ligero_al_actualizar"
         private const val KEY_OFFERED = "ofrecida"
-        private const val RELEASES_PER_PAGE = 50
         private const val STOP_WAIT_MS = 3_000L
         private const val KEY_LIST_CHECKED = "lista_ia_revisada"
         private const val KEY_AUTO_CHECKED = "actualizacion_revisada"

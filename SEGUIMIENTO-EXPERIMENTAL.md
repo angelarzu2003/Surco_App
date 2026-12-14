@@ -7,11 +7,12 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.94-exp` (versionCode 294). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `2.0.95-exp` (versionCode 295). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- **Última estable publicada: 2.0.92** (10/12, `v2.0.92-instalar` en sonora-releases), junto con `ia-completo-v2`.
+- **Última estable publicada: 2.0.95** (13/12, `v2.0.95-instalar` en sonora-releases). Modelos publicados:
+  `ia-ligero-v3` e `ia-completo-v3` (cifrados), más `ia-ligero-v2` e `ia-completo-v2`.
   Antes: 2.0.89 (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
   experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
@@ -1447,6 +1448,27 @@ Pedido del dueño: "enfocarnos en mantenimiento" y "que nadie descompile la app"
   segundo plano y abre el permiso del sistema, la búsqueda en línea y la radio de artista.
 - APK: `app/release/Surco-2.0.93.apk`, `Surco-Exp-2.0.93.apk` y `mapping-2.0.93.txt` (para leer cierres). Notas en
   `notas-2.0.93.md`; publicar con `bash app/release/publicar-2.0.93.sh`.
+
+### 2.0.95 (estable y experimental, 13/12): la app lee todas las páginas de publicaciones
+
+- **Fallo de la 2.0.94 (y anteriores):** la app leía solo la primera página de la lista de Releases (50 para la IA,
+  20 para las actualizaciones de la app). GitHub ordena por la fecha del commit de la etiqueta, y todas las
+  publicaciones de sonora-releases apuntan al mismo commit (30/10): el orden entre ellas es cualquiera. Con 56
+  publicaciones, `ia-completo-v1/v2/v3` quedaron en la segunda página: la IA completa daba "Algo falló al bajar" y
+  quien tenía la v2 no veía la v3. Confirmado en el emulador.
+- **Arreglo:** `ReleasePages` lee todas las páginas (100 por página, hasta 5) y lo usan `IaModelManager` y
+  `GitHubUpdateNotice`. Pruebas en `IaReleasesTest` y `PendingUpdateTest`.
+- **Limpieza en sonora-releases (13/12, con permiso del dueño):** se borraron 39 publicaciones viejas (de la v1.7.1 a la
+  v2.0.52 con sus `-instalar`, más `ia-ligero-v1` e `ia-completo-v1`). Quedan 18 + la 2.0.95 = 20. Respaldo de sus datos
+  (no de los APK) en `app/release/respaldo-releases-2026-12-13.json`.
+  - **Ojo:** los teléfonos con la 2.0.94 o anterior siguen leyendo solo 20 publicaciones para el aviso de
+    actualización. Antes de publicar la 2.0.96 hay que borrar un par viejo (p. ej. v2.0.78) para que la lista no pase
+    de 20, mientras queden teléfonos con la 2.0.94.
+- Incluye 7403b1a: Inicio vuelve a pedir los idiomas cuando llega la llave de un modelo cifrado.
+- Probado en el emulador: con el arreglo, la Exp baja la IA completa v3 (1.5 GB) e instala "v3"; el portero le niega
+  la llave (403, el emulador no tiene constancia de hardware) y la app sigue con el algoritmo normal, sin cerrarse.
+- APK: `app/release/Surco-2.0.95.apk`, `Surco-Exp-2.0.95.apk` y `mapping-2.0.95.txt`; publicar con
+  `bash app/release/publicar-2.0.95.sh`.
 
 ### 2.0.94 (estable y experimental, 13/12): IA ligera v2, librerías al día, Lint y llave única por teléfono
 

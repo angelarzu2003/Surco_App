@@ -12,6 +12,8 @@ import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
+import dev.angel.sonora.core.domain.recommendation.IaModelsState
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.streaming.StreamResolver
@@ -115,6 +117,17 @@ class HomeViewModelTest {
             assertEquals(null, expectMostRecentItem().languages)
             recommender.languages = listOf("jpn")
             iaModels.choose(RecommendationAlgorithm.IA_LIGHT)
+            assertEquals(listOf("jpn"), expectMostRecentItem().languages)
+        }
+    }
+
+    @Test
+    fun `the language stations appear when the key of an encrypted model arrives`() = runTest {
+        iaModels.state.value = IaModelsState(algorithm = RecommendationAlgorithm.IA_LIGHT, key = IaKeyStatus.Pending)
+        viewModel.uiState.test {
+            assertEquals(null, expectMostRecentItem().languages)
+            recommender.languages = listOf("jpn")
+            iaModels.state.value = iaModels.state.value.copy(key = IaKeyStatus.Ready)
             assertEquals(listOf("jpn"), expectMostRecentItem().languages)
         }
     }
