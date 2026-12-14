@@ -1449,6 +1449,21 @@ Pedido del dueño: "enfocarnos en mantenimiento" y "que nadie descompile la app"
 - APK: `app/release/Surco-2.0.93.apk`, `Surco-Exp-2.0.93.apk` y `mapping-2.0.93.txt` (para leer cierres). Notas en
   `notas-2.0.93.md`; publicar con `bash app/release/publicar-2.0.93.sh`.
 
+### Después de la 2.0.95 (solo experimental, 13/12): modelos desde Cloudflare R2 y en pedazos
+
+- **GitHub entrega muy lento los archivos de los Releases:** medido el 13/12, 66 KB/s en el teléfono y ~140 KB/s por
+  conexión en la PC (Cloudflare en las mismas redes: 9–21 MB/s). La IA completa tardaba horas.
+- **Espejo en R2:** bucket `surco-modelos` y Worker `surco-modelos` (código en `F:\IA\modelos`, fuera del repo;
+  acepta `Range`). Subir un modelo: `node F:\IA\modelos\subir.mjs ia-completo-v3 <carpeta ia>` (comprueba las sumas
+  del manifiesto; la clave de subida está en `F:\IA\modelos\.subida` y en el secreto `SUBIDA` del Worker). Ya están
+  `ia-ligero-v3` e `ia-completo-v3`. Al publicar una versión nueva de un modelo hay que subirla también (y borrar la
+  vieja para quedar dentro de los 10 GB gratis).
+- **App:** cada archivo trae su copia en el espejo (`IaReleases.MIRROR`); se prueba primero y, si falla, sigue desde
+  GitHub sin perder lo bajado. La firma y las sumas se comprueban igual. Los archivos de 16 MB o más se bajan en 6
+  pedazos a la vez (`.parteN`, se juntan al final).
+- Probado en el Vivo (Exp): la IA completa v3 bajó de GitHub en pedazos en 12.5 min (antes horas); la ligera v3 bajó
+  del espejo en ~25 s. Completa v3 cifrada abierta (torres en 26 ms, prueba.json 10/10), llave lista.
+
 ### 2.0.95 (estable y experimental, 13/12): la app lee todas las páginas de publicaciones
 
 - **Fallo de la 2.0.94 (y anteriores):** la app leía solo la primera página de la lista de Releases (50 para la IA,

@@ -10,8 +10,11 @@ import org.json.JSONObject
  */
 internal object IaReleases {
 
-    /** Un archivo adjunto del Release. */
-    data class Asset(val name: String, val url: String, val bytes: Long)
+    /**
+     * Un archivo adjunto del Release. [mirror] es la misma copia en Cloudflare R2 ([MIRROR]): se prueba primero porque
+     * GitHub da ~100 KB/s por conexión. Da igual de dónde llegue: la firma y las sumas del manifiesto deciden.
+     */
+    data class Asset(val name: String, val url: String, val bytes: Long, val mirror: String? = null)
 
     /** Un modelo publicado con lo que hay que bajar y la firma de su manifiesto ([IaSignature]). */
     data class Published(val release: IaRelease, val tag: String, val assets: List<Asset>, val signature: Asset)
@@ -46,7 +49,11 @@ internal object IaReleases {
             (0 until list.length()).map { list.getJSONObject(it) }.mapNotNull { asset ->
                 val name = asset.optString("name")
                 val url = asset.optString("browser_download_url")
-                if ((name in FILES || name == IaSignature.FILE) && isOfficial(url)) Asset(name, url, asset.optLong("size")) else null
+                if ((name in FILES || name == IaSignature.FILE) && isOfficial(url)) {
+                    Asset(name, url, asset.optLong("size"), "$MIRROR/$tag/$name")
+                } else {
+                    null
+                }
             }
         }.orEmpty()
         val assets = attached.filter { it.name in FILES }
@@ -69,6 +76,9 @@ internal object IaReleases {
         val have = installed[variant] ?: return@filter false
         have > 0 && (published[variant] ?: 0) > have
     }
+
+    /** El espejo de los modelos en Cloudflare R2 (Worker `surco-modelos`, F:\IA\modelos): `<espejo>/<tag>/<archivo>`. */
+    const val MIRROR = "https://surco-modelos.surco-angel.workers.dev"
 
     /** Solo se baja lo adjunto a un Release del repositorio público de la app. */
     fun isOfficial(url: String): Boolean = url.startsWith("https://github.com/${GitHubUpdateNotice.REPOSITORY}/releases/download/")
