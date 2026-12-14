@@ -32,7 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -119,17 +118,8 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     /** Sin límite total (con internet lento el APK tarda minutos); solo se corta si deja de llegar. */
     private val downloadClient: OkHttpClient by lazy { withoutTotalLimit(client) }
 
-    /** Las últimas versiones publicadas (una sola consulta, como antes con "la última"). */
-    private suspend fun published(): List<AppUpdate>? {
-        val request = Request.Builder()
-            .url("https://api.github.com/repos/$REPOSITORY/releases?per_page=$RELEASES_PER_PAGE")
-            .header("Accept", "application/vnd.github+json")
-            .build()
-        return client.newCall(request).await().use { response ->
-            if (!response.isSuccessful) return null
-            parseReleases(response.body.string())
-        }
-    }
+    /** Las versiones publicadas (todas las páginas: ver [ReleasePages]). */
+    private suspend fun published(): List<AppUpdate>? = ReleasePages.fetch(client)?.let(::parseReleases)
 
     /** Se baja una sola vez por versión: si ya está completo (p. ej. faltaba el permiso), se usa el mismo. */
     private suspend fun download(url: String, version: String): File = withContext(Dispatchers.IO) {
@@ -194,17 +184,13 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
         private const val BUFFER_BYTES = 64 * 1024
         private const val PERCENT = 100
 
-        /** Releases que se consultan: con los pre-release "-instalar", alcanza para unas 10 versiones. */
-        private const val RELEASES_PER_PAGE = 20
-
         /** La lista de Releases: solo las versiones (no los pre-release "-instalar" que guardan el APK ni borradores). */
-        fun parseReleases(json: String): List<AppUpdate> {
-            val releases = JSONArray(json)
-            return (0 until releases.length())
-                .map { releases.getJSONObject(it) }
-                .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
-                .map(::parseRelease)
-        }
+        fun parseReleases(json: String): List<AppUpdate> = parseReleases(listOf(json))
+
+        /** Lo mismo con varias páginas de la lista juntas. */
+        fun parseReleases(pages: List<String>): List<AppUpdate> = ReleasePages.releases(pages)
+            .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
+            .map(::parseRelease)
 
         /**
          * Lo que se ofrece: la versión más nueva que le toca a este teléfono ([bucket] contra su rollout). Si se juntaron

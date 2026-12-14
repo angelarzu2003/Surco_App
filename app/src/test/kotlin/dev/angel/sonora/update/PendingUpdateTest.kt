@@ -73,6 +73,15 @@ class PendingUpdateTest {
     }
 
     @Test
+    fun `a version on the second page of the list is also offered`() {
+        fun release(tag: String) = JSONObject(mapOf("tag_name" to tag, "html_url" to "https://x", "body" to ""))
+        val first = JSONArray(listOf(release("v2.0.94"))).toString()
+        val second = JSONArray(listOf(release("v2.0.95"))).toString()
+        val releases = GitHubUpdateNotice.parseReleases(listOf(first, second))
+        assertEquals("2.0.95", GitHubUpdateNotice.pending(releases, "2.0.94", bucket = 50)?.version)
+    }
+
+    @Test
     fun `later hides the dialog only while the app stays open, and the Home button brings it back`() {
         PostponedUpdate.postpone("2.0.22")
         assertTrue(PostponedUpdate.isPostponed("2.0.22"))

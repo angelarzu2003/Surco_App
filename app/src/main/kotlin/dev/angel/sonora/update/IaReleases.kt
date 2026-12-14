@@ -2,7 +2,6 @@ package dev.angel.sonora.update
 
 import dev.angel.sonora.core.domain.recommendation.IaRelease
 import dev.angel.sonora.core.domain.recommendation.IaVariant
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -26,13 +25,17 @@ internal object IaReleases {
     private val TAG = Regex("""^ia-(ligero|completo)-v(\d+)$""")
 
     /** El más nuevo de cada modelo en la lista de Releases (los que no son de IA se ignoran). */
-    fun parse(json: String): Map<IaVariant, Published> {
-        val releases = JSONArray(json)
-        return (0 until releases.length())
-            .mapNotNull { parseOne(releases.getJSONObject(it)) }
-            .groupBy { it.release.variant }
-            .mapValues { (_, list) -> list.maxBy { it.release.version } }
-    }
+    fun parse(json: String): Map<IaVariant, Published> = parse(listOf(json))
+
+    /**
+     * Lo mismo juntando varias páginas de la lista: GitHub da como mucho 100 por página y en un orden que no sirve
+     * (todas las publicaciones tienen la misma fecha de etiqueta). Con 56 publicaciones y una sola página de 50, la
+     * IA completa v3 quedaba en la segunda y los teléfonos no la veían.
+     */
+    fun parse(pages: List<String>): Map<IaVariant, Published> = ReleasePages.releases(pages)
+        .mapNotNull(::parseOne)
+        .groupBy { it.release.variant }
+        .mapValues { (_, list) -> list.maxBy { it.release.version } }
 
     private fun parseOne(release: JSONObject): Published? {
         if (release.optBoolean("draft")) return null

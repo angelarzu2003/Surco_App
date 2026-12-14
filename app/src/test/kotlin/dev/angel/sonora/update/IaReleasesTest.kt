@@ -39,6 +39,15 @@ class IaReleasesTest {
     }
 
     @Test
+    fun `a model on the second page of the list is also found`() {
+        val first = "[" + (List(49) { release("v2.0.$it") } + release("ia-ligero-v3")).joinToString() + "]"
+        val second = "[" + listOf(release("ia-completo-v2"), release("ia-completo-v3")).joinToString() + "]"
+        val found = IaReleases.parse(listOf(first, second))
+        assertEquals(3, found.getValue(IaVariant.FULL).release.version)
+        assertEquals(3, found.getValue(IaVariant.LIGHT).release.version)
+    }
+
+    @Test
     fun `only files from the official repository are downloaded`() {
         assertTrue(IaReleases.isOfficial("https://github.com/angelarzu2003/sonora-releases/releases/download/ia-ligero-v1/mapa.bin"))
         assertFalse(IaReleases.isOfficial("https://example.com/angelarzu2003/sonora-releases/releases/download/ia-ligero-v1/mapa.bin"))
