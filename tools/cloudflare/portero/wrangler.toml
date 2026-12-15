@@ -1,0 +1,16 @@
+name = "surco-portero"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+PAQUETES = "dev.angel.sonora,dev.angel.sonora.experimental"
+# SHA-256 del certificado de firma de Surco (público: está en el APK; apksigner verify --print-certs)
+FIRMAS = "20546b8c36d782935d4641b139a1e3da18115dbb9c8f116862956f361d7131d8"
+# LLAVE_MAESTRA es un secreto: se sube con `wrangler secret put LLAVE_MAESTRA` (Configurar portero.cmd)
+
+# Registro de teléfonos (opción C, ADR 0042 de la app): tel:<huella de la llave del chip> -> app, chip, fechas, pedidos y
+# si está bloqueado. Sin datos personales. Ver y bloquear: F:\IA\Ver telefonos.cmd y F:\IA\Bloquear telefono.cmd.
+[[kv_namespaces]]
+binding = "TELEFONOS"
+id = "eae8f2aef9e44c29972a4aab67529476"

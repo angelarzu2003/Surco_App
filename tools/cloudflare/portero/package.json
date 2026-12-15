@@ -1,0 +1,10 @@
+{
+  "name": "surco-portero",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Entrega la llave del modelo de IA de Surco solo a teléfonos con la app original (constancia de llave de Android)",
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.173.0"
+  }
+}
