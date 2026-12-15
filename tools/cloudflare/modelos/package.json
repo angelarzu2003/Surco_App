@@ -1,0 +1,7 @@
+{
+  "name": "surco-modelos",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sirve los modelos de IA de Surco desde R2 (espejo rápido de sonora-releases)",
+  "type": "module"
+}

@@ -1,6 +1,6 @@
 # Seguimiento de Surco Exp (rama `experimental/ui`)
 
-Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en la nube sin repetir nada.
+Estado al 15 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en la nube sin repetir nada.
 
 ## Lo esencial
 
@@ -17,6 +17,47 @@ Estado al 5 de noviembre de 2026. Sirve para seguir el trabajo en otra PC o en l
   experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
+
+## Para seguir en otra sesión (traspaso del 15/12/2026)
+
+**Dónde quedó todo:**
+- **App publicada:** Surco **2.0.96** (versionCode 296) en sonora-releases (`v2.0.96` + `v2.0.96-instalar`). Ramas
+  `experimental/ui` y `surco-2.0` iguales en GitHub. Las notas de cada versión y los scripts de publicación están en
+  `docs/publicaciones/` (en la PC del dueño también en `app/release/`, que git ignora).
+- **Modelos de IA publicados:** `ia-ligero-v3` y `ia-completo-v3` (cifrados, formato 2) y las v2 sin cifrar. Las v1 se
+  borraron. `ia-artistas` (lista de artistas hechos con IA).
+- **Servicios en Cloudflare** (código en `tools/cloudflare/`, ver su `LEEME.md`):
+  - portero `surco-portero` (llave por teléfono, ADR 0042);
+  - espejo de modelos `surco-modelos` en R2 (ADR 0043). Ya tiene `ia-ligero-v3` e `ia-completo-v3`.
+- **Probado en el Vivo del dueño (13–14/12):** cifrado de punta a punta (ligera y completa v3: llave del portero, torres
+  descifradas, `prueba.json` 10/10), estaciones por idioma, aviso de actualización 2.0.94 → 2.0.95 desde la app, espejo
+  (ligera en ~25 s) y descarga en pedazos.
+
+**Pendiente:**
+1. **Probar la 2.0.96 en la estable del Vivo:** actualizar desde el aviso de la app y bajar la IA completa v3
+   (Ajustes → Algoritmo de recomendación → "Actualizar modelo"). Debe tardar uno o dos minutos desde el espejo. La
+   estable tiene la completa v2; su descarga con la 2.0.95 (desde GitHub, una sola conexión) no terminó.
+2. **Límite de 20 publicaciones:** los teléfonos con la 2.0.94 solo leen las primeras 20 de sonora-releases, y GitHub
+   las ordena al azar (todas apuntan al mismo commit). Hoy hay exactamente 20. **Antes de publicar la 2.0.97, borrar un
+   par viejo** (p. ej. `v2.0.85` y sus dos `v2.0.85-instalar`; uno de ellos está vacío), con permiso del dueño. Desde
+   la 2.0.95 la app lee todas las páginas, así que cuando ya nadie tenga la 2.0.94 esto deja de importar.
+3. **Cada modelo nuevo va también a R2:** después de `tools/publicar_ia.py`, correr
+   `node subir.mjs <tag> <carpeta ia>` (en `F:\IA\modelos` o `tools/cloudflare/modelos`) y borrar la versión anterior
+   del espejo.
+4. **Portero:** usa ~22 ms de CPU por pedido (el plan gratis dice 10 ms). Si Cloudflare empieza a dar el error 1102,
+   pasar al plan de 5 USD/mes (decisión del dueño).
+5. Opcional: que `tools/publicar_ia.py` reutilice los archivos que no cambiaron (hoy vuelve a subir todo).
+
+**Reglas del dueño (siguen vigentes):**
+- Todo el texto para el dueño en español. Avisar al terminar algo largo.
+- Probar en la experimental; a la estable solo cuando el dueño lo pide. Iterar en el teléfono con la misma versión y
+  sacar APK con número nuevo solo al final.
+- Publicar (app o modelos) y borrar publicaciones solo con su permiso explícito. Mostrarle las notas antes de publicar.
+- Carpeta compartida con otras sesiones: agregar archivos a git uno por uno (nunca `git add -A` ni `git clean`).
+- Nunca subir `keystore.properties`, `secrets.properties`, el `.jks`, la llave maestra (`F:\IA\llaves`) ni la clave
+  de subida del espejo (`F:\IA\modelos\.subida`).
+- En el teléfono: respaldar los datos antes de probar (`/sdcard/Surco/datos`, `/sdcard/Surco Exp/datos`) y nunca
+  `adb uninstall` sin necesidad. El Vivo es `10AG5X1QR8002LE`; se puede tocar "Continuar la instalación" del instalador.
 
 ## Compilar
 

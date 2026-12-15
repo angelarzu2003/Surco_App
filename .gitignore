@@ -30,3 +30,9 @@ replay_pid*.log
 # Caché de Python (tools/*.py): se genera sola al correr los scripts.
 __pycache__/
 *.pyc
+
+# Workers de Cloudflare (tools/cloudflare): dependencias, caché de wrangler y la clave de subida del espejo
+tools/cloudflare/*/node_modules/
+tools/cloudflare/*/.wrangler/
+tools/cloudflare/modelos/.subida
+tools/cloudflare/modelos/*.log

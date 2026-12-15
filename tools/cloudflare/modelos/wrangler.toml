@@ -1,0 +1,11 @@
+name = "surco-modelos"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Los archivos de los modelos de IA (espejo de los Releases ia-*-vN de sonora-releases). GitHub los da a ~100 KB/s por
+# conexión; desde Cloudflare llegan a MB/s. La app comprueba la firma y las sumas igual que con GitHub.
+# SUBIDA es un secreto (wrangler secret put SUBIDA): solo con él se puede subir o borrar.
+[[r2_buckets]]
+binding = "MODELOS"
+bucket_name = "surco-modelos"

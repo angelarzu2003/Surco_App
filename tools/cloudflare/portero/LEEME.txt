@@ -1,0 +1,40 @@
+PORTERO DE LA IA DE SURCO (Cloudflare Worker)
+=============================================
+Qué hace: entrega la llave de cada modelo de IA SOLO a teléfonos con la app Surco original, sin root y con el
+bootloader bloqueado (lo comprueba con la constancia de llave de Android, firmada por Google). Vive en Cloudflare,
+gratis, 24/7: no depende de esta PC.
+
+UNA SOLA VEZ
+  1. Doble clic en  F:\IA\Configurar portero.cmd
+     - crea la llave maestra (F:\IA\llaves\surco-ia-maestra.txt, copia en D:\IA\llaves). GUARDA OTRA COPIA FUERA DE
+       LA PC (USB o gestor de contraseñas). Nunca la subas a GitHub ni la compartas.
+     - se abre el navegador para que inicies sesión en Cloudflare y pulses "Allow" (solo la primera vez).
+     - sube el portero y le guarda la llave maestra como secreto.
+  2. Pasa F:\IA\compartido\prompt-agente-app-ia-cifrado.md al agente del app.
+  3. Cuando la app nueva (con descifrado) ya esté instalada: doble clic en  F:\IA\Activar cifrado de modelos.cmd
+     Desde ahí, "Preparar modelo para celular.cmd" publica las torres cifradas. Publicar con tools/publicar_ia.py
+     como siempre.
+
+SI CAMBIAS O REINICIAS EL TELÉFONO
+  Nada: la app crea su llave nueva y la pide sola al portero.
+
+ARCHIVOS
+  src/portero.js        verificación de la constancia y cifrado de la llave (sin dependencias)
+  src/index.js          el servicio (POST /llave)
+  src/raices_google.json  raíces oficiales de Google (https://android.googleapis.com/attestation/root)
+  wrangler.toml         nombre, paquetes permitidos y la firma (pública) de la app
+  cifrar_modelo.mjs     lo usa "Preparar modelo para celular" para cifrar usuario.tflite y cancion.tflite
+  prueba/               pruebas con constancias reales de Google (node prueba/probar.mjs) y vectores para la app
+  Si cambias la llave de firma de la app: actualiza FIRMAS en wrangler.toml y vuelve a correr Configurar portero.cmd.
+
+FORMATO 2 (desde el 13/12/2026, Surco 2.0.94): LLAVE UNICA POR TELEFONO Y REGISTRO
+  - El teléfono ya no recibe la llave del modelo: pide a POST /torres sus torres, que el portero vuelve a cifrar con una
+    llave al azar solo para ese teléfono. /llave (formato 1) responde 410.
+  - Registro de teléfonos en Cloudflare KV "TELEFONOS" (sin datos personales): 10 pedidos por teléfono al día y 300
+    teléfonos nuevos al día. Ver: F:\IA\Ver telefonos.cmd   Bloquear: F:\IA\Bloquear telefono.cmd
+  - cifrar_modelo.mjs ya escribe formato 2 en el manifiesto.
+  - IMPORTANTE: no publiques modelos cifrados hasta que los teléfonos tengan Surco 2.0.94 o más nueva. La 2.0.92 y la
+    2.0.93 no entienden el formato 2 y apagarían la IA.
+  - Costo: ~4-10 ms de CPU por pedido (uno por teléfono y versión). El plan gratis da 10 ms; si Cloudflare marca error
+    1102 en los registros del Worker, hace falta el plan de pago (5 USD/mes).
+  - Pruebas: node prueba/probar_torres.mjs
