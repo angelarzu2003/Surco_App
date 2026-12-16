@@ -36,6 +36,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
+import dev.angel.sonora.core.ui.component.titleMarquee
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.liquidGlass
@@ -77,7 +79,13 @@ fun MiniPlayer(
                 Artwork(current.artworkUri, null, Modifier.size(MINI_ARTWORK), shape = CircleShape)
                 Spacer(Modifier.width(Dimens.ItemSpacing))
                 Column(Modifier.weight(1f)) {
-                    Text(current.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        current.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
+                    )
                     Text(
                         text = artistOrUnknown(current.artist),
                         style = MaterialTheme.typography.bodyMedium,

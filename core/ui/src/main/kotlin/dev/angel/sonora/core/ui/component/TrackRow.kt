@@ -157,12 +157,14 @@ private fun TrackRowLayout(
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            // Los nombres largos se deslizan en bucle hasta verse completos.
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 QualityBadge(quality)
