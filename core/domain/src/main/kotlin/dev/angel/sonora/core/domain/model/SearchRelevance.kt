@@ -84,6 +84,39 @@ object SearchRelevance {
         )
         .map { it.third }
 
+    /**
+     * Cuando lo buscado es una canción concreta, solo esa y lo de su artista (no canciones parecidas de otros):
+     * - "artista + título" ("daft punk get lucky"): la canción de ese artista y después otras suyas; lo demás se quita.
+     * - Solo el título exacto ("get lucky"): la primera con ese título (en YouTube Music, la original y la más
+     *   escuchada), lo de su mismo artista y, al final, otras canciones que se llaman igual (por si era otra); las
+     *   parecidas que no se llaman así se quitan.
+     * - Lo demás (un artista, palabras sueltas) queda igual.
+     * [items] ya viene ordenado de más a menos relevante ([merge]).
+     */
+    fun <T> focus(query: String, items: List<T>, title: (T) -> String, artist: (T) -> String): List<T> {
+        val q = normalize(query)
+        val words = q.split(' ')
+        if (q.isEmpty() || items.isEmpty()) return items
+        fun names(item: T) = artistNames(artist(item))
+        fun sameArtist(item: T, main: Set<String>) = names(item).any { it in main }
+        val song = items.firstOrNull { artistPlusTitle(words, names(it), normalize(title(it))) && !isCover(it, title, words) }
+        if (song != null) {
+            val main = names(song)
+            val versions = items.filter { sameArtist(it, main) && artistPlusTitle(words, names(it), normalize(title(it))) }
+            // Primero lo del artista principal y después lo de quien colabora ("feat."), cada grupo en su orden.
+            val primary = artist(song).split(ARTIST_SEPARATORS).map(::normalize).firstOrNull()
+            val more = items.filter { sameArtist(it, main) && it !in versions }.sortedBy { if (primary in names(it)) 0 else 1 }
+            return versions + more
+        }
+        val first = items.first()
+        if (normalize(title(first)) != q || normalize(artist(first)) == q) return items
+        val main = names(first)
+        val mine = items.filter { sameArtist(it, main) }
+        return mine + items.filter { it !in mine && normalize(title(it)) == q }
+    }
+
+    private fun <T> isCover(item: T, title: (T) -> String, words: List<String>): Boolean = coverPenalty(normalize(title(item)), words) > 0
+
     /** Ordena de más a menos relevante; los empates conservan el orden del catálogo. */
     fun <T> rank(items: List<T>, query: String, title: (T) -> String, artist: (T) -> String): List<T> =
         items.sortedByDescending { score(query, title(it), artist(it)) }

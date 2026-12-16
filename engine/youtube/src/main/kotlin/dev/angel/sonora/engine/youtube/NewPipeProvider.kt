@@ -1,6 +1,9 @@
 package dev.angel.sonora.engine.youtube
 
+import android.content.Context
+import android.telephony.TelephonyManager
 import com.grack.nanojson.JsonObject
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -35,7 +38,11 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
  * rápido (sin servidor) y busca en YouTube Music; se rompe cuando YouTube cambia y hay que subir la versión.
  */
 @Singleton
-class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : SourceProvider {
+class NewPipeProvider(private val client: OkHttpClient, private val networkCountry: () -> String?) : SourceProvider {
+
+    @Inject constructor(client: OkHttpClient, @ApplicationContext context: Context) : this(client, { networkCountryOf(context) })
+
+    constructor(client: OkHttpClient) : this(client, { null })
 
     override val id = ProviderId.NEWPIPE
 
@@ -194,9 +201,11 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         if (initialized) return
         synchronized(this) {
             if (!initialized) {
-                // Resultados y tendencias en el idioma y país del teléfono.
+                // Resultados y tendencias en el idioma del teléfono y del país donde está: el de la red celular (un
+                // teléfono en "English (United States)" en México buscaba como en EE. UU. y le salían otras canciones
+                // que a quien lo tiene en español de México). Sin red celular, el país del idioma.
                 val locale = Locale.getDefault()
-                val country = locale.country.ifBlank { DEFAULT_COUNTRY }
+                val country = networkCountry() ?: locale.country.ifBlank { DEFAULT_COUNTRY }
                 NewPipe.init(OkHttpNewPipeDownloader(client), Localization(locale.language, country), ContentCountry(country))
                 initialized = true
             }
@@ -226,4 +235,11 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         const val PLAYABLE = "OK"
         const val BITS_PER_KBIT = 1000L
     }
+}
+
+/** País de la red celular (o de la SIM) en mayúsculas, "MX"; null en un teléfono sin línea (solo Wi-Fi). */
+private fun networkCountryOf(context: Context): String? {
+    val telephony = context.getSystemService(TelephonyManager::class.java) ?: return null
+    val iso = telephony.networkCountryIso?.takeIf { it.length == 2 } ?: telephony.simCountryIso?.takeIf { it.length == 2 }
+    return iso?.uppercase(Locale.ROOT)
 }

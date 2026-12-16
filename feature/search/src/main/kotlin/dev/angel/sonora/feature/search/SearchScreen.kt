@@ -54,6 +54,7 @@ import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.Track
@@ -379,7 +380,9 @@ private fun LazyListScope.onlineResults(
     onRetry: () -> Unit,
     limit: Int,
 ): Set<String> {
-    val tracks = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }.take(limit)
+    // Una canción concreta ("artista + título" o el título exacto): solo esa y lo de su artista, no parecidas de otros.
+    val merged = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }
+    val tracks = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
     if (tracks.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
         items(tracks, key = { t -> "o_${t.source.key}_${t.sourceId}" }) { track ->
