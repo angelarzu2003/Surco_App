@@ -18,7 +18,6 @@ import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
-import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import javax.inject.Inject
@@ -76,7 +75,6 @@ class HomeViewModel @Inject constructor(
     private val recommender: Recommender,
     config: LibraryConfig,
     private val preloader: AudioPreloader,
-    private val quickAccess: QuickAccessRepository,
     private val settings: SettingsRepository,
     private val iaModels: IaModels,
 ) : ViewModel() {
@@ -119,7 +117,7 @@ class HomeViewModel @Inject constructor(
         HomeUiState(
             loading = false,
             trackCount = count,
-            // Sin historial suficiente, la selección rápida se arma con lo más nuevo.
+            // "Selecciones rápidas": las que más escuchas. Sin historial suficiente, lo más nuevo de tu biblioteca.
             quickPicks = mostPlayed.takeIf { it.size >= MIN_QUICK_PICKS } ?: added,
             listenAgain = recent,
             recentlyAdded = added,
@@ -177,12 +175,10 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { scanner.scan() }
     }
 
-    /** Deslizar hacia abajo en Inicio: recomendaciones nuevas (y lo de "Selección rápida" se reordena). */
+    /** Deslizar hacia abajo en Inicio: recomendaciones nuevas (y "Selecciones rápidas" se reordena). */
     fun refresh() {
         if (_refreshing.value) return
         _refreshing.value = true
-        // El Acceso rápido también cambia (sin salirse de lo que escuchas).
-        quickAccess.reshuffle()
         // Los catálogos en línea pueden tardar mucho: la ruedita espera unos segundos y, si aún no terminan, lo nuevo
         // aparece cuando llegue (otra vuelta acepta el orden nuevo).
         val work = viewModelScope.launch {
@@ -287,17 +283,18 @@ class HomeViewModel @Inject constructor(
 
     /**
      * Deja listas por adelantado las primeras canciones en línea de cada sección (y del estado de ánimo elegido): al
-     * tocarlas suenan casi al instante. Primero la primera columna de "Selecciones rápidas" (con internet es el mix "Para
-     * ti", lo de arriba y lo que más se toca: en el teléfono, de esa columna sonaban en ~150 ms las 2 que se precargaban y
-     * en ~1150 ms las otras 2). Pocas y una sola vez cada una, para no gastar datos ni pedirle de más a YouTube.
+     * tocarlas suenan casi al instante. Primero la primera columna de "Selecciones rápidas" (lo de arriba y lo que más se
+     * toca: en el teléfono, de esa columna sonaban en ~150 ms las que se precargaban y en ~1150 ms las otras). Pocas y
+     * una sola vez cada una, para no gastar datos ni pedirle de más a YouTube.
      */
     private fun prefetchFirst(state: HomeUiState) {
         val recs = state.recommendations
-        val quick = recs.forYou?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_QUICK_PICKS) +
+        val quick = state.quickPicks.take(PREFETCH_QUICK_PICKS).filter { it.isRemote } +
             // La próxima actualización (al deslizar) también suena al instante.
             recs.upcoming.firstOrNull()?.tracks.orEmpty().filter { it.isRemote }.take(PREFETCH_PER_SECTION)
         val mixes =
-            listOfNotNull(state.mood?.mix, state.language?.mix, recs.similarTo, recs.discoveries, recs.aiDiscoveries) + recs.clusterMixes
+            listOfNotNull(state.mood?.mix, state.language?.mix, recs.forYou, recs.aiDiscoveries, recs.discoveries, recs.similarTo) +
+                recs.clusterMixes
         val pending = (quick + mixes.flatMap { mix -> mix.tracks.filter { it.isRemote }.take(PREFETCH_PER_SECTION) })
             .mapNotNull { RemoteTrack.parseUri(it.uri) }
             .distinct()
@@ -349,7 +346,7 @@ class HomeViewModel @Inject constructor(
         /** Primeras canciones de cada sección que se dejan listas, y cuántas como máximo cada vez que cambia Inicio. */
         const val PREFETCH_PER_SECTION = 2
 
-        /** La primera columna de "Selecciones rápidas" (el mix "Para ti"): las 4 que se ven sin deslizar. */
+        /** La primera columna de "Selecciones rápidas" (lo que más escuchas): las 4 que se ven sin deslizar. */
         const val PREFETCH_QUICK_PICKS = 4
         const val PREFETCH_MAX = 10
     }
