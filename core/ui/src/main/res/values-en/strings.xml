@@ -105,6 +105,14 @@
     <string name="offline_unavailable">Offline: this song isn’t downloaded</string>
     <string name="action_playing_quality">Now playing quality</string>
     <string name="action_quality_options">Quality options</string>
+    <string name="action_share">Share</string>
+    <string name="share_song">Share song</string>
+    <string name="share_playlist">Share playlist</string>
+    <string name="share_song_missing">Couldn\'t find the song that was shared with you</string>
+    <plurals name="share_more_songs">
+        <item quantity="one">…and %d more song</item>
+        <item quantity="other">…and %d more songs</item>
+    </plurals>
     <string name="action_start_radio">Start radio</string>
     <string name="radio_started">«%s» radio</string>
     <string name="radio_empty">Not enough similar songs yet</string>

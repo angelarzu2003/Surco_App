@@ -106,6 +106,15 @@
     <string name="offline_unavailable">Sin conexión: esta canción no está descargada</string>
     <string name="action_playing_quality">Calidad de lo que suena</string>
     <string name="action_quality_options">Opciones de calidad</string>
+    <string name="action_share">Compartir</string>
+    <string name="share_song">Compartir canción</string>
+    <string name="share_playlist">Compartir lista</string>
+    <string name="share_song_missing">No se encontró la canción que te compartieron</string>
+    <plurals name="share_more_songs">
+        <item quantity="one">…y %d canción más</item>
+        <item quantity="many">…y %d canciones más</item>
+        <item quantity="other">…y %d canciones más</item>
+    </plurals>
     <string name="action_start_radio">Iniciar radio</string>
     <string name="radio_started">Radio de «%s»</string>
     <string name="radio_empty">Aún no hay suficientes canciones parecidas</string>

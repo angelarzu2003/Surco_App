@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
@@ -99,6 +100,7 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TopBarTitle
+import dev.angel.sonora.core.ui.share.rememberSharePlaylist
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.playlists.R as PlaylistsR
 import kotlinx.coroutines.launch
@@ -177,6 +179,13 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                     LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                 },
                 actions = {
+                    // La lista con un enlace por canción: otro Surco la importa entera y cualquiera puede abrir las canciones.
+                    val sharePlaylist = rememberSharePlaylist()
+                    if (state.entries.isNotEmpty()) {
+                        LiquidIconButton(Icons.Rounded.Share, stringResource(R.string.share_playlist), onClick = {
+                            sharePlaylist(state.playlist?.name.orEmpty(), state.entries.map { it.track })
+                        })
+                    }
                     LiquidIconButton(Icons.Rounded.Edit, stringResource(PlaylistsR.string.action_edit), onClick = { editing = true })
                     Box {
                         LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menuOpen = true })

@@ -24,6 +24,11 @@ abstract class YouTubeModule {
     @IntoSet
     abstract fun linkReader(impl: LinkPlaylistReader): PlaylistLinkReader
 
+    /** Listas compartidas desde otro Surco (texto con un enlace por canción). */
+    @Binds
+    @IntoSet
+    abstract fun sharedListReader(impl: SharedListReader): PlaylistLinkReader
+
     /** Encontrar canciones de otras apps al importar su exportación (Takeout, Spotify). */
     @Binds
     abstract fun songFinder(impl: LinkPlaylistReader): SongFinder
