@@ -15,9 +15,11 @@ import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,8 +52,13 @@ class OfflineViewModel @Inject constructor(
     /** Videos descargados; null si los videos están apagados en Ajustes y no hay ninguno. */
     val videos: StateFlow<Int?> = combine(videos.observe(), settings.settings.map { it.hiddenVideos }) { list, enabled ->
         list.size.takeIf { enabled || it > 0 }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /**
+     * Todo se arma fuera del hilo de la pantalla: al abrir la pestaña se leen todas las descargas (dos veces: también
+     * para el espacio), todos los Me gusta y el espacio libre del almacenamiento. Antes corría en el hilo principal
+     * justo durante la animación de cambio de pestaña, y por eso se trababa al entrar a "Sin conexión".
+     */
     val state: StateFlow<OfflineUiState> = combine(
         downloads.observeAll(),
         space.observe(),
@@ -71,7 +78,7 @@ class OfflineViewModel @Inject constructor(
             likedCount = liked,
             playlists = lists,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineUiState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineUiState())
 
     fun keepTopPlayed(keep: Boolean) = update { it.copy(keepTopPlayed = keep) }
 
