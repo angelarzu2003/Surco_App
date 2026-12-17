@@ -161,7 +161,7 @@ fun TrackMenuSheet(
             MenuRow(Icons.Rounded.HighQuality, stringResource(R.string.action_quality_options), close(onQualityOptions))
             onPlayingQuality?.let { MenuRow(Icons.Rounded.GraphicEq, stringResource(R.string.action_playing_quality), close(it)) }
             MenuRow(Icons.Rounded.Radio, stringResource(R.string.action_start_radio), close(onStartRadio))
-            // Su nombre y su enlace de YouTube Music: quien lo recibe la abre aunque no tenga Surco.
+            // Pregunta con quién: con Surco (un código de Surco) o con cualquiera (su enlace de YouTube Music).
             val share = rememberShareSong()
             MenuRow(Icons.Rounded.Share, stringResource(R.string.action_share), close { share(track) })
             MenuRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), close(onAddToQueue))

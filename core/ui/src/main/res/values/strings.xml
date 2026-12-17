@@ -110,6 +110,16 @@
     <string name="share_song">Compartir canción</string>
     <string name="share_playlist">Compartir lista</string>
     <string name="share_song_missing">No se encontró la canción que te compartieron</string>
+    <string name="share_who_title">¿Con quién la compartes?</string>
+    <string name="share_in_surco">Con alguien que tiene Surco</string>
+    <string name="share_in_surco_detail">Se abre directo en Surco, sin enlaces de YouTube.</string>
+    <string name="share_anyone">Con cualquier persona</string>
+    <string name="share_anyone_detail">Con un enlace de YouTube Music para escucharla en cualquier teléfono.</string>
+    <string name="share_surco_hint_song">Para escucharla en Surco: toca el enlace, o cópialo y abre Surco.</string>
+    <string name="share_surco_hint_list">Para guardar la lista en Surco: toca el enlace, o cópialo y abre Surco.</string>
+    <string name="share_clipboard_title">Te compartieron música</string>
+    <string name="share_clipboard_open">Abrir</string>
+    <string name="share_clipboard_ignore">Ahora no</string>
     <plurals name="share_more_songs">
         <item quantity="one">…y %d canción más</item>
         <item quantity="many">…y %d canciones más</item>

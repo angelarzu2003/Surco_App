@@ -109,6 +109,16 @@
     <string name="share_song">Share song</string>
     <string name="share_playlist">Share playlist</string>
     <string name="share_song_missing">Couldn\'t find the song that was shared with you</string>
+    <string name="share_who_title">Who are you sharing with?</string>
+    <string name="share_in_surco">Someone who has Surco</string>
+    <string name="share_in_surco_detail">Opens right in Surco, with no YouTube links.</string>
+    <string name="share_anyone">Anyone</string>
+    <string name="share_anyone_detail">With a YouTube Music link to listen on any phone.</string>
+    <string name="share_surco_hint_song">To listen in Surco: tap the link, or copy it and open Surco.</string>
+    <string name="share_surco_hint_list">To save the playlist in Surco: tap the link, or copy it and open Surco.</string>
+    <string name="share_clipboard_title">Someone shared music with you</string>
+    <string name="share_clipboard_open">Open</string>
+    <string name="share_clipboard_ignore">Not now</string>
     <plurals name="share_more_songs">
         <item quantity="one">…and %d more song</item>
         <item quantity="other">…and %d more songs</item>

@@ -83,4 +83,45 @@ class SharedMusicTest {
         assertEquals(200, SharedMusic.parse(text)?.songs?.size)
         assertEquals("…y 5 más", text.lines().last())
     }
+
+    @Test
+    fun `a song shared for surco has no youtube link and is read back`() {
+        val text = SharedMusic.surcoSongText(online, "Ábrela en Surco")
+
+        assertEquals("🎵 Rosas — La Oreja de Van Gogh\nsurco://cancion/abcdefghijk\n\nÁbrela en Surco", text)
+        assertEquals(false, "youtube" in text)
+        assertEquals(true, SharedMusic.hasSurcoCode(text))
+        assertEquals(
+            SharedMusic.Shared(null, listOf(SharedMusic.Song("Rosas", "La Oreja de Van Gogh", "abcdefghijk"))),
+            SharedMusic.parse(text),
+        )
+    }
+
+    @Test
+    fun `a song of the phone shared for surco travels by title and artist`() {
+        val shared = SharedMusic.parse(SharedMusic.surcoSongText(local, "Ábrela en Surco"))
+
+        assertEquals(listOf(SharedMusic.Song("Mi canción", "Artista Local", null)), shared?.songs)
+    }
+
+    @Test
+    fun `a playlist shared for surco carries every song in one code`() {
+        val tracks =
+            listOf(online, local) +
+                (1..300).map { track(10L + it, "Canción $it", "Banda\t$it", sourceId = "id_${it.toString().padStart(8, '0')}") }
+        val text = SharedMusic.surcoPlaylistText("Para el viaje", tracks, "302 canciones", "Guárdala en Surco") { "…y $it más" }
+
+        assertEquals(false, "youtube" in text)
+        val shared = SharedMusic.parse(text)
+        assertEquals("Para el viaje", shared?.name)
+        assertEquals(302, shared?.songs?.size)
+        assertEquals(SharedMusic.Song("Rosas", "La Oreja de Van Gogh", "abcdefghijk"), shared?.songs?.first())
+        assertEquals(SharedMusic.Song("Mi canción", "Artista Local", null), shared?.songs?.get(1))
+        assertEquals(SharedMusic.Song("Canción 300", "Banda 300", "id_00000300"), shared?.songs?.last())
+    }
+
+    @Test
+    fun `a broken surco code is ignored`() {
+        assertNull(SharedMusic.parse("surco://lista/no-es-un-codigo"))
+    }
 }

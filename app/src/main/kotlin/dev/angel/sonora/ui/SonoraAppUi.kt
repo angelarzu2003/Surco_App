@@ -196,6 +196,7 @@ private fun AmbientLayer(player: PlayerViewModel) {
 fun SonoraAppUi(
     sharedText: String? = null,
     onSharedHandled: () -> Unit = {},
+    onShared: (String) -> Unit = {},
     update: AppUpdate? = null,
     updateProgress: UpdateProgress = UpdateProgress.Idle,
     onInstallUpdate: () -> Unit = {},
@@ -528,6 +529,7 @@ fun SonoraAppUi(
         }
         IaOfferDialog(iaOffer)
         BackgroundPlayDialog()
+        CopiedShareOffer(onShared)
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
         val context = LocalContext.current
