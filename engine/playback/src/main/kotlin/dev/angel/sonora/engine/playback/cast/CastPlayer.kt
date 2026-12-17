@@ -46,7 +46,12 @@ internal class CastPlayer(
     private val onCompleted: () -> Unit,
     /** El aparato dejó de responder o no pudo con varias canciones seguidas. */
     private val onLost: () -> Unit,
+    /** Para el registro de diagnóstico: qué hizo el aparato (nunca el nombre de la canción). */
+    private val log: (String) -> Unit = {},
 ) : ForwardingSimpleBasePlayer(local) {
+
+    /** Si la canción ya terminó en el aparato, aunque no diga bien la posición. */
+    private val trackEnd = TrackEnd { SystemClock.elapsedRealtime() }
 
     private var wantPlay = local.playWhenReady
     private var loading = true
@@ -167,6 +172,7 @@ internal class CastPlayer(
         val target = positionMs.takeIf { it != C.TIME_UNSET } ?: 0L
         if (mediaItemIndex == local.currentMediaItemIndex || mediaItemIndex == C.INDEX_UNSET) {
             this.positionMs = target
+            trackEnd.seeked(target)
             stamp = SystemClock.elapsedRealtime()
             lastCommandAt = stamp
             ended = false
@@ -235,6 +241,7 @@ internal class CastPlayer(
         sawPlaying = false
         remoteDurationMs = 0
         positionMs = from
+        trackEnd.reset(from)
         stamp = SystemClock.elapsedRealtime()
         castingId = item.mediaId
         // Lo preparado se suelta solo cuando ya se usó: si este intento se interrumpe, el siguiente lo aprovecha.
@@ -356,26 +363,32 @@ internal class CastPlayer(
 
     /** Lo que reporta el aparato: sonando, en pausa, cargando o detenido. */
     private fun apply(transport: String, position: DlnaRenderer.Position) {
-        val previous = positionMs
         val settled = SystemClock.elapsedRealtime() - lastCommandAt > SETTLE_MS
+        if (position.durationMs > 0) remoteDurationMs = position.durationMs
+        trackEnd.observe(transport, position.positionMs, duration())
         when (transport) {
-            "PLAYING" -> {
+            TrackEnd.PLAYING -> {
                 if (!sawPlaying) prepareNext()
                 sawPlaying = true
                 loading = false
                 remotePlaying = true
                 if (settled) wantPlay = true
-                update(position)
+                update()
+                // Pasó del final sin detenerse (la empezó de nuevo sola o se quedó ahí): la siguiente.
+                if (settled && trackEnd.overran) {
+                    log("el aparato pasó del final sin detenerse: se manda la siguiente")
+                    onRemoteStopped(transport)
+                }
             }
 
-            "PAUSED_PLAYBACK" -> onRemotePaused(settled, position)
+            TrackEnd.PAUSED -> onRemotePaused(settled)
 
             "TRANSITIONING" -> loading = true
 
             // Detenida: terminó la canción, o se cargó y espera a que le den reproducir.
             else -> {
                 if (sawPlaying && settled) {
-                    onRemoteStopped(previous)
+                    onRemoteStopped(transport)
                 } else if (!sawPlaying) {
                     loading = false
                 }
@@ -383,16 +396,23 @@ internal class CastPlayer(
         }
     }
 
+    private fun duration(): Long = remoteDurationMs.takeIf { it > 0 } ?: local.currentMediaItem?.mediaMetadata?.durationMs ?: 0L
+
     /**
      * En pausa en el aparato. Si ya había sonado, se pausó desde el control de la Xbox; si nunca sonó, es que se cargó en
      * pausa (Media Player de la Xbox) y se le vuelve a dar Play.
      */
-    private fun onRemotePaused(settled: Boolean, position: DlnaRenderer.Position) {
+    private fun onRemotePaused(settled: Boolean) {
         loading = false
         remotePlaying = false
+        update()
+        // Algunos aparatos, al terminar, se quedan en pausa en el final en vez de detenerse.
+        if (settled && sawPlaying && trackEnd.atEnd(duration())) {
+            onRemoteStopped(TrackEnd.PAUSED)
+            return
+        }
         if (settled && sawPlaying) wantPlay = false
         if (!sawPlaying && wantPlay && settled) scope.launch(Dispatchers.IO) { quietly { renderer.play() } }
-        update(position)
     }
 
     /** Sin respuesta: se muestra cargando y se espera a que la Wi-Fi vuelva; solo tras ~20 s se da por perdido. */
@@ -410,18 +430,18 @@ internal class CastPlayer(
         }
     }
 
-    private fun update(position: DlnaRenderer.Position) {
-        positionMs = position.positionMs
+    private fun update() {
+        positionMs = trackEnd.progressMs
         stamp = SystemClock.elapsedRealtime()
-        if (position.durationMs > 0) remoteDurationMs = position.durationMs
     }
 
     /** Se detuvo: si fue al final, la siguiente de la cola; si no, se detuvo desde el aparato. */
-    private fun onRemoteStopped(lastPositionMs: Long) {
+    private fun onRemoteStopped(transport: String) {
         sawPlaying = false
         remotePlaying = false
-        val duration = remoteDurationMs.takeIf { it > 0 } ?: local.currentMediaItem?.mediaMetadata?.durationMs ?: 0L
-        val atEnd = duration <= 0 || lastPositionMs >= duration - END_MARGIN_MS
+        val atEnd = trackEnd.atEnd(duration())
+        val where = if (atEnd) "al final" else "a mitad"
+        log("el aparato quedó en $transport $where (${trackEnd.progressMs / MS_PER_S} de ${duration() / MS_PER_S} s)")
         when {
             !atEnd -> wantPlay = false
 
@@ -467,8 +487,7 @@ internal class CastPlayer(
         const val RETRY_MS = 1_500L
         const val MIN_RESUME_MS = 3_000L
 
-        // Margen para "terminó": entre dos consultas la canción avanza ~1 s (más si la red va lenta).
-        const val END_MARGIN_MS = 8_000L
+        const val MS_PER_S = 1_000L
         const val SEEK_WAIT_STEPS = 15
 
         /** Revisiones tras mandar la canción hasta que suene, y cada cuánto. */

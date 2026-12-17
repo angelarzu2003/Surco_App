@@ -325,10 +325,13 @@ internal class DlnaRenderer(
             artworkUrl: String?,
             durationMs: Long? = null,
             video: Boolean = false,
+            /** La portada más grande (JPEG_SM, hasta 640 px) para las pantallas que la muestran en grande. */
+            largeArtworkUrl: String? = null,
         ): String {
-            val art = artworkUrl?.takeIf { it.startsWith("http") }
-                ?.let { "<upnp:albumArtURI dlna:profileID=\"JPEG_TN\">${xmlEscape(it)}</upnp:albumArtURI>" }
-                .orEmpty()
+            // DLNA pide la miniatura (JPEG_TN, hasta 160 px) primero; la grande va después para quien la use.
+            val art = listOf(artworkUrl to "JPEG_TN", largeArtworkUrl to "JPEG_SM")
+                .mapNotNull { (url, profile) -> url?.takeIf { it.startsWith("http") }?.let { profile to it } }
+                .joinToString("") { (profile, url) -> "<upnp:albumArtURI dlna:profileID=\"$profile\">${xmlEscape(url)}</upnp:albumArtURI>" }
             val albumTag = album?.let { "<upnp:album>${xmlEscape(it)}</upnp:album>" }.orEmpty()
             val duration = durationMs?.takeIf { it > 0 }?.let { " duration=\"${formatTime(it)}.000\"" }.orEmpty()
             return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +

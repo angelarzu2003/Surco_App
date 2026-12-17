@@ -198,6 +198,7 @@ class DlnaCastController @Inject constructor(
                 deviceLabel = context.getString(R.string.cast_on_device, device.name),
                 onCompleted = { hooks?.onCompleted?.invoke() },
                 onLost = { disconnect(CastError.DEVICE_FAILED) },
+                log = { diagnostics.event(AREA, it) },
             )
             active = player
             holdLocks()
@@ -359,6 +360,7 @@ class DlnaCastController @Inject constructor(
         server?.stop()
         server = null
         File(context.cacheDir, WAV_DIR).deleteRecursively()
+        File(context.cacheDir, ART_DIR).deleteRecursively()
         releaseLocks()
         state.update { it.copy(connected = null, connecting = null, error = error) }
     }
@@ -406,26 +408,64 @@ class DlnaCastController @Inject constructor(
         diagnostics.event(AREA, "canción ${original.mime} → ${entry.mime}${if (ahead) " (la siguiente)" else ""}")
         val url = server.publish(host, entry, extensionFor(entry.mime))
         val meta = item.mediaMetadata
+        val covers = covers(meta.artworkUri?.toString())
         val didl = DlnaRenderer.didl(
             url = url,
             mime = entry.mime,
             title = meta.title?.toString().orEmpty(),
             artist = meta.artist?.toString().orEmpty(),
             album = meta.albumTitle?.toString(),
-            artworkUrl = artwork(server, host, meta.artworkUri?.toString()),
+            artworkUrl = covers?.small?.let { publishCover(server, host, it, ArtworkSizes.SMALL_PROFILE) },
             durationMs = meta.durationMs,
+            largeArtworkUrl = covers?.large?.let { publishCover(server, host, it, ArtworkSizes.LARGE_PROFILE) },
         )
+        diagnostics.event(AREA, "portada ${if (covers == null) "no" else "sí"}")
         return url to didl
     }
 
     /**
-     * La portada servida por el teléfono (por la red de la casa, en HTTP): la Xbox no carga imágenes de internet con
-     * HTTPS y se quedaba sin portada. Sin portada, nada.
+     * La portada en las dos medidas de DLNA, hechas en el teléfono (JPEG de verdad, 160 y 640 px) y servidas por la red de
+     * la casa en HTTP. Antes se mandaba la imagen original (de cualquier tamaño, a veces PNG o WebP) anunciada como
+     * miniatura de 160 px, y la Xbox la descartaba. null si no hay portada o no se pudo leer.
      */
-    private fun artwork(server: CastServer, host: String, artworkUri: String?): String? {
+    private fun covers(artworkUri: String?): ArtworkSizes.Covers? {
         val uri = artworkUri?.takeIf { it.startsWith("http") || it.startsWith("content") || it.startsWith("file") } ?: return null
-        val entry = CastServer.Entry(ART_MIME) { position -> DataSpec.Builder().setUri(uri).setPosition(position).build() }
+        val dir = File(context.cacheDir, ART_DIR).apply { mkdirs() }
+        return try {
+            ArtworkSizes.make(readAll(uri), dir, uri.hashCode().toUInt().toString(RADIX))
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    private fun publishCover(server: CastServer, host: String, file: File, profile: String): String {
+        val entry = CastServer.Entry(ART_MIME, imageProfile = profile) { position ->
+            DataSpec.Builder().setUri(Uri.fromFile(file)).setPosition(position).build()
+        }
         return server.publish(host, entry, "jpg")
+    }
+
+    /** La imagen entera (de internet, del teléfono o de la caché), con el mismo lector del reproductor. */
+    private fun readAll(uri: String): ByteArray {
+        val source = media.castDataSource()
+        try {
+            source.open(DataSpec.Builder().setUri(uri).build())
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(WARM_BUFFER)
+            var read = source.read(buffer, 0, buffer.size)
+            while (read != C.RESULT_END_OF_INPUT) {
+                if (read > 0) out.write(buffer, 0, read)
+                if (out.size() > MAX_COVER_BYTES) throw IOException("Portada demasiado grande")
+                read = source.read(buffer, 0, buffer.size)
+            }
+            return out.toByteArray()
+        } finally {
+            try {
+                source.close()
+            } catch (_: IOException) {
+                // Nada más que cerrar.
+            }
+        }
     }
 
     /** La canción tal como está: en línea (la mejor versión que entienden casi todos los aparatos) o del teléfono. */
@@ -583,6 +623,11 @@ class DlnaCastController @Inject constructor(
         private val WAV_DEVICES = listOf("xbox", "windows media player", "windows media")
         private const val WAV_MIME = "audio/wav"
         private const val WAV_DIR = "cast-wav"
+        private const val ART_DIR = "cast-art"
+
+        /** Una portada de más de 8 MB no es una portada. */
+        private const val MAX_COVER_BYTES = 8 * 1024 * 1024
+        private const val RADIX = 36
 
         /** Conversiones que se guardan (la que suena, la siguiente y un par por si se regresa). */
         private const val KEEP_WAV = 4
