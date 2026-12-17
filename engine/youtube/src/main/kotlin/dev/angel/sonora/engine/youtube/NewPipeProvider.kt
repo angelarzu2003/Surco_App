@@ -52,13 +52,32 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
 
     override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled && settings.newPipeEnabled
 
-    override suspend fun search(query: String, limit: Int): List<RemoteTrack> = blocking {
-        val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS), "")
+    /**
+     * Las canciones de YouTube Music y, si entre ellas no está lo buscado, también sus videos. La búsqueda de canciones
+     * a veces no trae una que sí existe: "Blue Cheese Mulasaki Ima" en México no la daba (en EE. UU., primera) y
+     * "mulasaki ima blue cheese" en ningún país; la de videos la daba primera siempre (medido 16/12).
+     */
+    override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
+        val songs = blocking { find(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { it.toRemote(artistIsKnown = true) } }
+        if (!SearchRescue.needsVideos(query, songs)) return songs.take(limit)
+        val videos = try {
+            blocking { find(query, YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS) { it.toRemote() } }
+        } catch (e: InterruptedIOException) {
+            if (Thread.currentThread().isInterrupted) throw e
+            emptyList()
+        } catch (
+            // Los videos son un extra: si fallan, quedan las canciones.
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            emptyList()
+        }
+        return SearchRescue.withVideos(songs, videos, limit)
+    }
+
+    private fun find(query: String, filter: String, convert: (StreamInfoItem) -> RemoteTrack?): List<RemoteTrack> {
+        val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")
         extractor.fetchPage()
-        extractor.initialPage.items
-            .filterIsInstance<StreamInfoItem>()
-            .mapNotNull { it.toRemote() }
-            .take(limit)
+        return extractor.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull(convert)
     }
 
     override suspend fun suggestions(query: String): List<String> = blocking {
@@ -219,9 +238,10 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
         }
     }
 
-    internal fun StreamInfoItem.toRemote(): RemoteTrack? {
+    /** [artistIsKnown]: viene de la búsqueda de canciones, donde el nombre es el artista y no el canal que la subió. */
+    internal fun StreamInfoItem.toRemote(artistIsKnown: Boolean = false): RemoteTrack? {
         val videoId = YouTubeCommon.videoIdFromUrl(url) ?: return null
-        val artist = YouTubeCommon.creditedArtist(uploaderName.orEmpty(), name.orEmpty())
+        val artist = YouTubeCommon.creditedArtist(uploaderName.orEmpty(), name.orEmpty(), channelIsArtist = artistIsKnown)
         return RemoteTrack(
             source = TrackSource.YOUTUBE,
             sourceId = videoId,

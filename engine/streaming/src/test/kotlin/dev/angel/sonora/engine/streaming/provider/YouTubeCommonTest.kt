@@ -66,4 +66,16 @@ class YouTubeCommonTest {
         assertEquals("J BALVIN x BAD BUNNY - LA CANCIÓN", YouTubeCommon.songTitle("J BALVIN x BAD BUNNY - LA CANCIÓN", "Bad Bunny"))
         assertEquals("Song - Remix", YouTubeCommon.songTitle("Song - Remix", "Faros"))
     }
+
+    @Test
+    fun `a song from the song catalog keeps its artist even with a dash in the title`() {
+        val title = "ブルーチーズ - Blue Cheese"
+        assertEquals("ブルーチーズ", YouTubeCommon.creditedArtist("muque", title))
+        assertEquals("Mulasaki Ima", YouTubeCommon.creditedArtist("Mulasaki Ima", title, channelIsArtist = true))
+        assertEquals(title, YouTubeCommon.songTitle(title, "Mulasaki Ima"))
+        assertEquals(
+            "Lady Gaga, Bruno Mars",
+            YouTubeCommon.creditedArtist("Lady Gaga, Bruno Mars", "Die With A Smile (feat. Bruno Mars)", channelIsArtist = true),
+        )
+    }
 }

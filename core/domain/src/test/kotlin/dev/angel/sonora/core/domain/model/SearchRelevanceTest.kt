@@ -155,4 +155,19 @@ class SearchRelevanceTest {
         assertEquals(found, focus("lady gaga", found))
         assertEquals(found, focus("smile", found))
     }
+
+    @Test
+    fun `a title in two languages counts as exact with either half`() {
+        // YouTube Music llama así a las canciones japonesas: con "blue cheese" debe ganar a la par de las que se llaman así.
+        val bilingual = SearchRelevance.score("blue cheese", "ブルーチーズ - Blue Cheese", "Mulasaki Ima")
+        assertEquals(SearchRelevance.TITLE_EXACT, bilingual)
+        assertEquals(SearchRelevance.TITLE_EXACT, SearchRelevance.score("ブルーチーズ", "ブルーチーズ - Blue Cheese", "Mulasaki Ima"))
+        assertEquals(
+            SearchRelevance.ARTIST_AND_TITLE,
+            SearchRelevance.score("blue cheese mulasaki ima", "ブルーチーズ - Blue Cheese", "Mulasaki Ima"),
+        )
+        val items = listOf("ブルーチーズ - Blue Cheese" to "Mulasaki Ima", "Blue Cheese" to "maniken05", "Blue Moon" to "Otro")
+        val shown = SearchRelevance.focus("blue cheese", items, { it.first }, { it.second })
+        assertEquals(listOf("Mulasaki Ima", "maniken05"), shown.map { it.second })
+    }
 }

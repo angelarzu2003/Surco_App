@@ -9,6 +9,7 @@ import java.text.Normalizer
 object SearchRelevance {
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
     private val DIACRITICS = Regex("\\p{Mn}+")
+    private val TITLE_DASH = Regex("\\s[-–—]\\s")
 
     /** Lo que separa a los artistas de una colaboración: "Lady Gaga, Bruno Mars", "A & B", "A feat. B". */
     private val ARTIST_SEPARATORS = Regex("\\s*(?:[,&/+]|\\bfeat\\.?|\\bft\\.?|\\bx\\b|\\bwith\\b)\\s*", RegexOption.IGNORE_CASE)
@@ -48,7 +49,7 @@ object SearchRelevance {
             a == q -> ARTIST_EXACT
             artistPlusTitle(words, artistNames(artist), t) -> ARTIST_AND_TITLE
             a.containsPhrase(q) -> ARTIST_CONTAINS
-            t == q -> TITLE_EXACT
+            sameTitle(title, q) -> TITLE_EXACT
             words.all { it in artistWords } -> ALL_WORDS_IN_ARTIST
             t.containsPhrase(q) -> TITLE_CONTAINS
             words.all { word -> word in artistWords || t.split(' ').any { it.startsWith(word) } } -> ALL_WORDS
@@ -109,10 +110,10 @@ object SearchRelevance {
             return versions + more
         }
         val first = items.first()
-        if (normalize(title(first)) != q || normalize(artist(first)) == q) return items
+        if (!sameTitle(title(first), q) || normalize(artist(first)) == q) return items
         val main = names(first)
         val mine = items.filter { sameArtist(it, main) }
-        return mine + items.filter { it !in mine && normalize(title(it)) == q }
+        return mine + items.filter { it !in mine && sameTitle(title(it), q) }
     }
 
     private fun <T> isCover(item: T, title: (T) -> String, words: List<String>): Boolean = coverPenalty(normalize(title(item)), words) > 0
@@ -146,6 +147,21 @@ object SearchRelevance {
                 (rest.joinToString(" ") in names && inTitle(first, lastMayBePartial = false))
         }
     }
+
+    /**
+     * El título es lo buscado ([query] ya normalizado), entero o una de las mitades de un título en dos escrituras: las
+     * canciones japonesas de YouTube Music se llaman "ブルーチーズ - Blue Cheese", y con "blue cheese" debe contar como
+     * título exacto. "Lady Gaga, Bruno Mars - Die With A Smile" (las dos en letras latinas) es artista y título: no.
+     */
+    private fun sameTitle(title: String, query: String): Boolean {
+        if (normalize(title) == query) return true
+        val parts = title.split(TITLE_DASH)
+        return parts.size == 2 && parts.count(::hasOtherScript) == 1 && parts.any { normalize(it) == query }
+    }
+
+    /** Tiene letras que no son latinas (japonés, coreano, cirílico…). */
+    private fun hasOtherScript(text: String): Boolean =
+        text.any { it.isLetter() && Character.UnicodeScript.of(it.code) != Character.UnicodeScript.LATIN }
 
     /** Cada artista de una colaboración por separado, normalizado. */
     private fun artistNames(artist: String): Set<String> =
