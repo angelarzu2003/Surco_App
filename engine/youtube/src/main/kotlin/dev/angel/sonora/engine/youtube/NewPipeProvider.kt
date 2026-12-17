@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.chain.SongUnavailableException
 import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
@@ -22,6 +23,7 @@ import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
@@ -167,7 +169,12 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
     )
 
     private fun extractorCandidates(track: RemoteTrack): List<StreamCandidate> {
-        val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL${track.sourceId}")
+        val info = try {
+            StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL${track.sourceId}")
+        } catch (e: ContentNotAvailableException) {
+            // Borrada, bloqueada en el país, solo para mayores o de pago: es de la canción, no de NewPipe.
+            throw SongUnavailableException("La canción no está disponible en YouTube", e)
+        }
         val candidates = info.audioStreams
             // Solo audio directo por HTTP; DASH/HLS necesitarían otro tipo de fuente en el reproductor.
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !it.content.isNullOrBlank() }

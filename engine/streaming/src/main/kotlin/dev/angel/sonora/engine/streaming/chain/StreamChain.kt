@@ -27,15 +27,20 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Ningún plan pudo entregar audio para la canción. */
 open class NoStreamException(message: String) : IOException(message)
@@ -47,8 +52,15 @@ class DisallowedUrlException : IOException("URL no permitida")
 class OfflineException : NoStreamException("Sin conexión")
 
 /**
- * Cadena de respaldo (ADR 0007): Plan 0 (descarga) → caché de URLs → proveedores de la fuente ordenados
- * por puntaje (para YouTube: A NewPipe, B yt-dlp, C Piped) → Plan D (la misma canción en otra fuente).
+ * La canción no se puede ver (borrada, bloqueada en el país, solo para mayores, de pago): es cosa de la canción, no del
+ * plan. No cuenta como fallo del plan: antes, tres canciones así seguidas (pasa en mixes y radios) bloqueaban NewPipe
+ * 15 minutos y todas las demás canciones iban a los planes lentos.
+ */
+class SongUnavailableException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/**
+ * Cadena de respaldo (ADR 0007): Plan 0 (descarga) → caché de URLs → proveedores de la fuente en orden fijo
+ * (para YouTube: A NewPipe, C cliente de iPhone, B servidores públicos) → Plan D (la misma canción en otra fuente).
  */
 @Singleton
 class StreamChain @Inject constructor(
@@ -85,12 +97,6 @@ class StreamChain @Inject constructor(
 
     /** Planes que ya respondieron en este proceso; los demás tienen el margen de arranque en frío. */
     private val warm: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
-
-    /**
-     * Planes cuyo último intento se pasó de tiempo (red lenta): el siguiente tiene el margen largo en vez de 3 s, si no,
-     * con la red lenta ninguna canción alcanzaba a resolverse.
-     */
-    private val slow: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
 
     /** Planes que ya se intentaron preparar en este proceso: se hace una sola vez, salga bien o mal. */
     private val prepared: MutableSet<ProviderId> = ConcurrentHashMap.newKeySet()
@@ -192,20 +198,59 @@ class StreamChain @Inject constructor(
         if (!network.canStream.value) throw OfflineException()
         val current = settings.get()
         scope.launch { policy.refreshIfStale() }
-        val chain = health.order(providersFor(track.source, current).map { it.id }).filterNot { it in skip }
-        // Un plan a la vez, esperando a cada uno, como en la versión estable (1.8.6). En la 1.9.0 se lanzaba el siguiente
-        // en paralelo si el primero tardaba más de 0,7 s; en el teléfono NewPipe casi siempre tarda más (descifra el
-        // reproductor de YouTube), así que ganaban yt-dlp o el cliente de iPhone, cuyas URLs YouTube rechaza (403) al
-        // pedirlas desde el teléfono: la canción se quedaba cargando y se saltaba.
-        for (id in chain) {
-            val provider = providers.getValue(id)
-            val found = attempt(provider.id, wait) { safeResolve(provider, track, current) }
-            if (found.isNullOrEmpty()) continue
-            return found
+        val chain = playbackOrder(providersFor(track.source, current).map { it.id }).filterNot { it in skip }
+        val found = if (wait == Wait.PLAYING) {
+            firstToAnswer(chain, track, current)
+        } else {
+            chain.firstNotNullOfOrNull { id -> attempt(id, wait) { safeResolve(providers.getValue(id), track, current) }?.ifEmpty { null } }
         }
-        return fallback(track, current, wait)
+        return found
+            ?: fallback(track, current, wait)
             ?: throw NoStreamException("Ningún plan pudo reproducir ${track.source.key}/${track.sourceId}")
     }
+
+    /**
+     * La que suena: se le pide al primer plan y, si a los [ResilienceConfig.resolveTimeout] (3 s) no contestó, también al
+     * siguiente, SIN soltar al primero (cada uno tiene hasta [ResilienceConfig.coldStartTimeout]); gana el primero que
+     * entregue audio. Si uno falla, entra el siguiente en ese momento.
+     *
+     * Antes se cortaba al primero a los 3 s y se empezaba de cero con el siguiente: en un teléfono lento (NewPipe descifra
+     * el reproductor de YouTube con JavaScript) eso tiraba a la basura el trabajo casi hecho, la canción caía al servidor
+     * público (2–6 s) y cada tiempo agotado bajaba el puntaje de NewPipe hasta que los planes sin historial le pasaban
+     * por delante. Correr los respaldos en paralelo ya no da direcciones rechazadas: las de los planes B y C se comprueban
+     * antes de entregarse ([StreamProbe]); y como se espera 3 s, a NewPipe (0,3–2 s) casi nunca se le compite.
+     */
+    private suspend fun firstToAnswer(chain: List<ProviderId>, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate>? =
+        coroutineScope {
+            val answers = Channel<List<StreamCandidate>>(Channel.UNLIMITED)
+            val pending = chain.iterator()
+            var running = 0
+            fun askNext() {
+                if (!pending.hasNext()) return
+                val id = pending.next()
+                running++
+                launch { answers.send(attempt(id, Wait.PLAYING) { safeResolve(providers.getValue(id), track, current) }.orEmpty()) }
+            }
+            askNext()
+            var winner: List<StreamCandidate>? = null
+            while (running > 0 && winner == null) {
+                val answer = withTimeoutOrNull(config.resolveTimeout) { answers.receive() }
+                when {
+                    // Nadie contestó a tiempo: se suma el siguiente plan y se sigue esperando a todos.
+                    answer == null -> askNext()
+
+                    answer.isEmpty() -> {
+                        running--
+                        askNext()
+                    }
+
+                    else -> winner = answer
+                }
+            }
+            // Los que siguen trabajando se cancelan: no es un fallo suyo y no se anota.
+            coroutineContext.cancelChildren()
+            winner
+        }
 
     /** Lo descargado de este proveedor no era la canción: baja su puntaje para que la próxima vez se pruebe otro. */
     fun reportBadContent(provider: ProviderId, reason: String) {
@@ -218,7 +263,9 @@ class StreamChain @Inject constructor(
         val key = key(source, sourceId)
         val failed = urlCache.remove(key) ?: return
         failedPlayback[key] = recentPlaybackFailuresAt(key) + (failed.provider to clock.nowMs())
-        scope.launch { health.recordFailure(failed.provider, 0, error ?: "Falló a mitad de canción") }
+        // Un corte de la red del teléfono (datos que van y vienen) no es culpa del plan: bloqueo corto, no de 15 min.
+        val network = error?.contains(NETWORK_PLAYBACK_ERROR) == true
+        scope.launch { health.recordFailure(failed.provider, 0, error ?: "Falló a mitad de canción", network = network) }
     }
 
     private fun recentPlaybackFailures(key: String): Set<ProviderId> = recentPlaybackFailuresAt(key).keys
@@ -322,10 +369,10 @@ class StreamChain @Inject constructor(
                 it.id != ProviderId.KHINSIDER
         }
         for (provider in others) {
-            val match = attempt(provider.id, wait) { provider.search(query, FALLBACK_SEARCH_LIMIT) }
+            val match = attempt(provider.id, wait, fallbackLimit(provider.id, wait)) { provider.search(query, FALLBACK_SEARCH_LIMIT) }
                 ?.firstOrNull { TrackMatcher.sameSong(track, it.title, it.artist, it.durationMs, tolerance()) }
                 ?: continue
-            val candidates = attempt(provider.id, wait) { safeResolve(provider, match, current) }
+            val candidates = attempt(provider.id, wait, fallbackLimit(provider.id, wait)) { safeResolve(provider, match, current) }
             if (!candidates.isNullOrEmpty()) {
                 health.recordSuccess(ProviderId.FALLBACK, clock.nowMs() - started, candidates.first().quality)
                 return candidates
@@ -335,26 +382,24 @@ class StreamChain @Inject constructor(
         return null
     }
 
-    /** Un intento con límite de tiempo; registra éxito o fallo. Devuelve null si falló. */
-    private suspend fun <T> attempt(provider: ProviderId, wait: Wait, block: suspend () -> T): T? {
+    /**
+     * Un intento con límite de tiempo; registra éxito o fallo. Devuelve null si falló.
+     *
+     * No se anotan como fallo del plan: una canción que no se puede ver ([SongUnavailableException]), ni el tiempo
+     * agotado o el corte de red de una que solo se dejaba lista por adelantado: en un teléfono con red lenta, la precarga
+     * de Inicio (varias canciones al abrir) abría el interruptor de NewPipe y la canción que tocabas ya no lo usaba.
+     */
+    private suspend fun <T> attempt(provider: ProviderId, wait: Wait, timeout: Duration = limitFor(wait), block: suspend () -> T): T? {
         if (!health.tryAcquire(provider)) return null
         val started = clock.nowMs()
-        val timeout = when {
-            wait == Wait.BACKGROUND -> config.backgroundResolveTimeout
-            wait == Wait.AHEAD -> config.prefetchResolveTimeout
-            provider !in warm || provider in slow -> config.coldStartTimeout
-            else -> config.resolveTimeout
-        }
         return try {
             withTimeout(timeout) { block() }.also { result ->
                 warm += provider
-                slow -= provider
                 val quality = (result as? List<*>)?.firstOrNull()?.let { (it as? StreamCandidate)?.quality }
                 health.recordSuccess(provider, clock.nowMs() - started, quality)
             }
         } catch (_: TimeoutCancellationException) {
-            slow += provider
-            health.recordFailure(provider, clock.nowMs() - started, TIMEOUT, network = true)
+            if (wait != Wait.AHEAD) health.recordFailure(provider, clock.nowMs() - started, TIMEOUT, network = true)
             null
         } catch (e: CancellationException) {
             throw e
@@ -362,11 +407,24 @@ class StreamChain @Inject constructor(
             // Cualquier error del proveedor (red, formato, cambios de YouTube) solo lo descarta en este intento.
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            if (e is java.io.InterruptedIOException) slow += provider
-            health.recordFailure(provider, clock.nowMs() - started, describe(e), network = isNetwork(e))
+            val blameless = e is SongUnavailableException || (wait == Wait.AHEAD && isNetwork(e))
+            if (!blameless) health.recordFailure(provider, clock.nowMs() - started, describe(e), network = isNetwork(e))
             null
         }
     }
+
+    private fun limitFor(wait: Wait): Duration = when (wait) {
+        Wait.BACKGROUND -> config.backgroundResolveTimeout
+
+        Wait.AHEAD -> config.prefetchResolveTimeout
+
+        // A la que suena se le pasa otro plan a los 3 s (firstToAnswer), pero este sigue con su margen completo.
+        Wait.PLAYING -> config.coldStartTimeout
+    }
+
+    /** Plan D, uno tras otro: para la que suena, 3 s a cada catálogo que ya respondió (10 s la primera vez). */
+    private fun fallbackLimit(provider: ProviderId, wait: Wait): Duration =
+        if (wait == Wait.PLAYING && provider in warm) config.resolveTimeout else limitFor(wait)
 
     /**
      * Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. En los planes B y
@@ -377,6 +435,18 @@ class StreamChain @Inject constructor(
             .filter { UrlPolicy.allows(it.provider, it.url, current, policy.current) }
             .ifEmpty { throw DisallowedUrlException() }
             .also { if (provider.id in StreamProbe.PROBED) probe.check(it.first()) }
+
+    /**
+     * Orden fijo, el mismo en todos los teléfonos: A (NewPipe), C (cliente de iPhone: medido 0,2–0,6 s y comprobado antes
+     * de entregarse) y B (servidores públicos: 1–6 s). Antes salía del puntaje de las últimas 24 h, y en un teléfono lento
+     * los planes que nunca se habían probado quedaban por delante de un NewPipe que funcionaba pero tardaba. Un plan roto
+     * lo salta su interruptor (3 fallos seguidos).
+     */
+    private fun playbackOrder(ids: List<ProviderId>): List<ProviderId> = ids.sortedWith(
+        compareBy<ProviderId> {
+            PLAYBACK_PREFERENCE.indexOf(it).takeIf { i -> i >= 0 } ?: PLAYBACK_PREFERENCE.size
+        }.thenBy { it.ordinal },
+    )
 
     private fun providersFor(source: TrackSource, current: StreamingSettings): List<SourceProvider> =
         providers.values.filter { it.id.source == source && it.isEnabled(current) && policy.current.allowsProvider(it.id) }
@@ -405,6 +475,11 @@ class StreamChain @Inject constructor(
         /** URLs resueltas que se recuerdan (la cola y lo reciente); las más viejas se descartan. */
         const val URL_CACHE_SIZE = 200
         const val TIMEOUT = "Tiempo agotado"
+
+        /** Los errores del reproductor por la red ("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED" / "_TIMEOUT"). */
+        const val NETWORK_PLAYBACK_ERROR = "NETWORK_CONNECTION"
+
+        val PLAYBACK_PREFERENCE = listOf(ProviderId.NEWPIPE, ProviderId.INNERTUBE, ProviderId.YTDLP)
 
         /** Preparar corre en segundo plano y nadie espera, pero un plan colgado no debe quedarse ahí para siempre. */
         val PREPARE_TIMEOUT = 30.seconds
