@@ -36,6 +36,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,6 +82,12 @@ class StreamChain @Inject constructor(
 
     private val providers: Map<ProviderId, SourceProvider> = providers.associateBy { it.id }
     private val urlCache = LruCache<String, StreamCandidate>(URL_CACHE_SIZE)
+
+    init {
+        // Las direcciones de YouTube van atadas a la conexión con que se pidieron: pedidas con datos y usadas en Wi-Fi
+        // (o al revés) YouTube responde 403. Al cambiar de red se piden de nuevo. La primera es la red de ahora.
+        scope.launch { network.networkChanges.drop(1).collect { urlCache.clear() } }
+    }
 
     /** Lo que se entregó por canción (incluidas descargas), para el indicador de calidad. */
     private val served = LruCache<String, ResolvedStream>(URL_CACHE_SIZE)
@@ -532,6 +539,8 @@ internal class LruCache<K, V>(private val maxSize: Int) {
     }
 
     @Synchronized fun remove(key: K): V? = map.remove(key)
+
+    @Synchronized fun clear() = map.clear()
 
     private companion object {
         const val LOAD_FACTOR = 0.75f

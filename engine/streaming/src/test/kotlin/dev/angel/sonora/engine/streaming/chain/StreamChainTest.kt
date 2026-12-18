@@ -115,6 +115,22 @@ class StreamChainTest {
     }
 
     @Test
+    fun `switching between mobile data and wifi asks for the address again`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolve(song.source, song.sourceId)
+        chain.resolve(song.source, song.sourceId)
+        runCurrent()
+        assertEquals("La segunda sale de la caché", 1, newPipe.calls)
+
+        // YouTube ata la dirección a la conexión: pedida con datos y usada en Wi-Fi, responde 403.
+        network.network.value = 2L
+        runCurrent()
+        chain.resolve(song.source, song.sourceId)
+        assertEquals(2, newPipe.calls)
+    }
+
+    @Test
     fun `plan A failing falls through to plan C right away and records the failure`() = runTest {
         saveSong()
         newPipe.fail = true

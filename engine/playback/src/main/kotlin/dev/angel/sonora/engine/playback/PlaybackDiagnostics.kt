@@ -12,7 +12,12 @@ import dev.angel.sonora.core.domain.repository.Diagnostics
  * [SLOW_BUFFER_MS] y por qué cambió la canción. Nunca qué canción era: solo si es en línea (y de qué fuente) o del
  * teléfono.
  */
-internal class PlaybackDiagnostics(private val player: Player, private val diagnostics: Diagnostics) : Player.Listener {
+internal class PlaybackDiagnostics(
+    private val player: Player,
+    private val diagnostics: Diagnostics,
+    /** Qué plan dio la dirección de esa canción ("NEWPIPE"…), para saber cuál falló; null si no se sabe. */
+    private val servedBy: (MediaItem) -> String? = { null },
+) : Player.Listener {
 
     private var bufferingSince = 0L
 
@@ -35,7 +40,8 @@ internal class PlaybackDiagnostics(private val player: Player, private val diagn
 
     override fun onPlayerError(error: PlaybackException) {
         val cause = error.cause?.let { " · ${it.javaClass.simpleName}: ${it.message.orEmpty().take(MAX_MESSAGE)}" }.orEmpty()
-        diagnostics.event(AREA, "error ${error.errorCodeName} (${kind(player.currentMediaItem)})$cause")
+        val plan = player.currentMediaItem?.let(servedBy)?.let { " por $it" }.orEmpty()
+        diagnostics.event(AREA, "error ${error.errorCodeName} (${kind(player.currentMediaItem)}$plan)$cause")
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

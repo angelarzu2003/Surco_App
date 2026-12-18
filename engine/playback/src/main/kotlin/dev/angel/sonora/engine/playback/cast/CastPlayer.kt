@@ -62,6 +62,9 @@ internal class CastPlayer(
     private var lastCommandAt = 0L
     private var sawPlaying = false
     private var failuresInRow = 0
+
+    /** Último estado que dijo el aparato, para anotar solo los cambios en el registro. */
+    private var lastTransport = ""
     private var pollFailures = 0
     private var polls = 0
     private var castJob: Job? = null
@@ -258,9 +261,11 @@ internal class CastPlayer(
                 withContext(Dispatchers.IO) {
                     // Algunos aparatos no aceptan otra canción mientras suena la anterior.
                     quietly { renderer.stop() }
-                    retryOnce { renderer.setUri(url, metadata) }
+                    sendUri(url, metadata)
+                    // Un Play o un adelantar rechazados mientras el aparato todavía carga no hacen fallar la canción:
+                    // antes, dos rechazos de Play saltaban a la siguiente y tres desconectaban (Xbox, 17/12).
                     if (play) startWhenLoaded()
-                    if (from > MIN_RESUME_MS) seekWhenReady(from)
+                    if (from > MIN_RESUME_MS) quietly { seekWhenReady(from) }
                 }
                 if (prepared?.second === ready) prepared = null
                 failuresInRow = 0
@@ -268,8 +273,10 @@ internal class CastPlayer(
                 throw e
             } catch (
                 // El aparato rechazó la canción (formato) o el teléfono no pudo prepararla.
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                val why = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(MAX_ERROR)}"
+                log("no se pudo mandar la canción (${failuresInRow + 1}.ª seguida): $why")
                 failuresInRow++
                 if (failuresInRow < MAX_FAILURES_IN_ROW && local.hasNextMediaItem()) local.seekToNextMediaItem() else onLost()
             }
@@ -291,13 +298,18 @@ internal class CastPlayer(
         return early ?: withContext(Dispatchers.IO) { publish(item, false) }
     }
 
-    /** Un tropiezo de la Wi-Fi no salta la canción: se reintenta una vez. */
-    private suspend fun retryOnce(block: () -> Unit) {
+    /**
+     * Manda la canción. Si el aparato la rechaza (la Xbox contesta error si todavía está cambiando de canción), se
+     * detiene, se espera un poco y se manda otra vez.
+     */
+    private suspend fun sendUri(url: String, metadata: String) {
         try {
-            block()
-        } catch (_: IOException) {
+            renderer.setUri(url, metadata)
+        } catch (e: IOException) {
+            log("el aparato no tomó la canción a la primera: ${e.message.orEmpty().take(MAX_ERROR)}")
+            quietly { renderer.stop() }
             delay(RETRY_MS)
-            block()
+            renderer.setUri(url, metadata)
         }
     }
 
@@ -315,7 +327,7 @@ internal class CastPlayer(
      * a que salga de TRANSITIONING y se insiste con Play hasta que de verdad suene (unos 9 s como mucho).
      */
     private suspend fun startWhenLoaded() {
-        retryOnce { renderer.play() }
+        quietly { renderer.play() }
         repeat(START_CHECKS) {
             delay(START_CHECK_MS)
             if (!wantPlay) return
@@ -355,6 +367,11 @@ internal class CastPlayer(
             return
         }
         pollFailures = 0
+        if (reading.first != lastTransport) {
+            lastTransport = reading.first
+            val (at, of) = reading.second.positionMs / MS_PER_S to reading.second.durationMs / MS_PER_S
+            log("aparato: ${reading.first} en $at de $of s${if (castJob?.isActive == true) " (mandando canción)" else ""}")
+        }
         if (renderer.hasVolume && ++polls % VOLUME_EVERY_POLLS == 0) readVolume()
         if (castJob?.isActive == true) return
         apply(reading.first, reading.second)
@@ -494,6 +511,7 @@ internal class CastPlayer(
         const val START_CHECKS = 12
         const val START_CHECK_MS = 750L
         const val MAX_FAILURES_IN_ROW = 3
+        const val MAX_ERROR = 120
 
         /** ~20 s sin respuesta (la Wi-Fi se cayó, la Xbox se apagó) antes de volver al teléfono. */
         const val MAX_POLL_FAILURES = 20

@@ -97,7 +97,7 @@ class StreamingMediaSource @Inject constructor(
         }
     }
 
-    fun factory(): MediaSource.Factory = DefaultMediaSourceFactory(dataSourceFactory())
+    fun factory(): MediaSource.Factory = DefaultMediaSourceFactory(dataSourceFactory()).setLoadErrorHandlingPolicy(RejectedAddressPolicy())
 
     // Sin agente fijo en la fábrica: Media3 lo pone DESPUÉS de las cabeceras de cada petición y pisaba el que exige
     // cada URL (las de YouTube firmadas para Android/iPhone respondían 403). El agente va en cada DataSpec.

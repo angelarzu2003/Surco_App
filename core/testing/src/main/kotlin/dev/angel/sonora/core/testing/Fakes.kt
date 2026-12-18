@@ -402,6 +402,10 @@ class FakeArtworkFixer : ArtworkFixer {
 class FakeNetworkStatus(online: Boolean = true, metered: Boolean = false) : NetworkStatus {
     override val canStream = MutableStateFlow(online)
     override val isMetered = MutableStateFlow(metered)
+
+    /** La red de ahora; otro valor es pasar a otra red (de datos a Wi-Fi). */
+    val network = MutableStateFlow(1L)
+    override val networkChanges = network
 }
 
 /** Resolvedor en memoria: [served] simula lo último entregado por canción. */
