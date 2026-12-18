@@ -404,11 +404,12 @@ class DlnaCastController @Inject constructor(
         alwaysWav: Boolean,
     ): Pair<String, String> {
         val original = original(item, ahead && !alwaysWav)
-        val entry = if (alwaysWav || !playableMime(original.mime)) converted(original, item) else original
+        val meta = item.mediaMetadata
+        // Antes que el WAV: la portada va también dentro del archivo (la Xbox muestra lo que trae el archivo).
+        val covers = covers(meta.artworkUri?.toString())
+        val entry = if (alwaysWav || !playableMime(original.mime)) converted(original, item, covers) else original
         diagnostics.event(AREA, "canción ${original.mime} → ${entry.mime}${if (ahead) " (la siguiente)" else ""}")
         val url = server.publish(host, entry, extensionFor(entry.mime))
-        val meta = item.mediaMetadata
-        val covers = covers(meta.artworkUri?.toString())
         val didl = DlnaRenderer.didl(
             url = url,
             mime = entry.mime,
@@ -487,7 +488,7 @@ class DlnaCastController @Inject constructor(
      * La canción convertida a WAV (ver [WavTranscode]); empieza a convertirse ya, también la siguiente. Se guardan las
      * últimas en la caché y se borran al dejar de transmitir.
      */
-    private fun converted(original: CastServer.Entry, item: MediaItem): CastServer.Entry {
+    private fun converted(original: CastServer.Entry, item: MediaItem, covers: ArtworkSizes.Covers?): CastServer.Entry {
         val dir = File(context.cacheDir, WAV_DIR).apply { mkdirs() }
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEEP_WAV)?.forEach { it.delete() }
         val meta = item.mediaMetadata
@@ -495,6 +496,7 @@ class DlnaCastController @Inject constructor(
             title = meta.title?.toString().orEmpty(),
             artist = meta.artist?.toString().orEmpty(),
             album = meta.albumTitle?.toString().orEmpty(),
+            cover = covers?.large?.let { file -> runCatching { file.readBytes() }.getOrNull() },
         )
         val wav = WavTranscode(dir, meta.durationMs ?: 0L, tags) { target -> download(original, target) }
         wav.start(Dispatchers.IO.asExecutor())

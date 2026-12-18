@@ -306,6 +306,16 @@ internal class CastPlayer(
         try {
             renderer.setUri(url, metadata)
         } catch (e: IOException) {
+            // No contestó a tiempo, pero quizá ya la tiene: detenerla y mandarla otra vez la cortaba y la reiniciaba.
+            val taken = try {
+                renderer.currentUri() == url
+            } catch (_: IOException) {
+                false
+            }
+            if (taken) {
+                log("el aparato tardó en contestar pero ya tiene la canción")
+                return
+            }
             log("el aparato no tomó la canción a la primera: ${e.message.orEmpty().take(MAX_ERROR)}")
             quietly { renderer.stop() }
             delay(RETRY_MS)

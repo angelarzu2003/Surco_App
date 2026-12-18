@@ -106,10 +106,20 @@ internal class DlnaRenderer(
 
     data class Position(val positionMs: Long, val durationMs: Long)
 
-    fun setUri(url: String, metadata: String) = action(
+    /**
+     * La Xbox contesta SetAVTransportURI recién cuando abrió el audio: con una canción convertida a WAV pasaba de los
+     * 5 s de siempre y se tomaba como rechazo aunque ya la estaba cargando (registro, 17/12). Se le espera más.
+     */
+    fun setUri(url: String, metadata: String) = soap(
+        avTransport,
+        serviceType,
         "SetAVTransportURI",
         "<CurrentURI>${xmlEscape(url)}</CurrentURI><CurrentURIMetaData>${xmlEscape(metadata)}</CurrentURIMetaData>",
+        readTimeoutMs = SET_URI_TIMEOUT_MS,
     )
+
+    /** La dirección de la canción que el aparato tiene puesta (GetMediaInfo → CurrentURI), sin escapar. */
+    fun currentUri(): String = tag(action("GetMediaInfo"), "CurrentURI")?.let(::xmlUnescape).orEmpty()
 
     fun play() = action("Play", "<Speed>1</Speed>")
 
@@ -150,7 +160,14 @@ internal class DlnaRenderer(
 
     private fun action(name: String, args: String = ""): String = soap(avTransport, serviceType, name, args)
 
-    private fun soap(url: String, serviceType: String, name: String, args: String = "", withInstance: Boolean = true): String {
+    private fun soap(
+        url: String,
+        serviceType: String,
+        name: String,
+        args: String = "",
+        withInstance: Boolean = true,
+        readTimeoutMs: Int = DEFAULT_SOAP_TIMEOUT_MS,
+    ): String {
         val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
@@ -161,6 +178,7 @@ internal class DlnaRenderer(
             method = "POST",
             headers = mapOf("Content-Type" to "text/xml; charset=\"utf-8\"", "SOAPACTION" to "\"$serviceType#$name\""),
             body = body.toByteArray(Charsets.UTF_8),
+            readTimeoutMs = readTimeoutMs,
         )
         if (response.code != HTTP_OK) {
             val detail = tag(response.body, "errorDescription") ?: tag(response.body, "errorCode") ?: "HTTP ${response.code}"
@@ -171,6 +189,8 @@ internal class DlnaRenderer(
 
     companion object {
         private const val HTTP_OK = 200
+        private const val DEFAULT_SOAP_TIMEOUT_MS = 5_000
+        private const val SET_URI_TIMEOUT_MS = 20_000
         private const val TIME_PARTS = 3
         private const val MS_PER_SECOND = 1000L
         private const val SECONDS_PER_MINUTE = 60L
