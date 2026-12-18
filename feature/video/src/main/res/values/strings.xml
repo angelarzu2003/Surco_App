@@ -58,6 +58,8 @@
     <string name="videos_cast_failed">El aparato no pudo reproducir el video</string>
     <string name="videos_cast_no_wifi">Conéctate a un Wi-Fi para transmitir</string>
     <string name="videos_cast_nothing">No se encontró ningún aparato en tu Wi-Fi</string>
+    <string name="videos_cast_permission">Android necesita tu permiso de \"Dispositivos cercanos\" para encontrar la TV o la Xbox</string>
+    <string name="videos_cast_allow">Dar permiso</string>
     <string name="videos_cast_search_again">Buscar de nuevo</string>
     <string name="videos_cast_play">Reproducir</string>
     <string name="videos_cast_pause">Pausar</string>

@@ -58,6 +58,8 @@
     <string name="videos_cast_failed">The device couldn\'t play the video</string>
     <string name="videos_cast_no_wifi">Connect to Wi-Fi to cast</string>
     <string name="videos_cast_nothing">No devices found on your Wi-Fi</string>
+    <string name="videos_cast_permission">Android needs your \"Nearby devices\" permission to find the TV or Xbox</string>
+    <string name="videos_cast_allow">Allow</string>
     <string name="videos_cast_search_again">Search again</string>
     <string name="videos_cast_play">Play</string>
     <string name="videos_cast_pause">Pause</string>

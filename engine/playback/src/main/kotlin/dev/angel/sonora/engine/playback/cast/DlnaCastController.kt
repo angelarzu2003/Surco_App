@@ -1,12 +1,15 @@
 package dev.angel.sonora.engine.playback.cast
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.PowerManager
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.media3.common.C
@@ -23,6 +26,8 @@ import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.domain.playback.CastVideo
+import dev.angel.sonora.core.domain.playback.LOCAL_NETWORK_PERMISSION
+import dev.angel.sonora.core.domain.playback.LOCAL_NETWORK_SDK
 import dev.angel.sonora.core.domain.playback.VideoCastSource
 import dev.angel.sonora.core.domain.playback.VideoCastStatus
 import dev.angel.sonora.core.domain.repository.Diagnostics
@@ -110,6 +115,11 @@ class DlnaCastController @Inject constructor(
         if (searchJob?.isActive == true) return
         if (!onWifi()) {
             state.update { it.copy(error = CastError.NO_WIFI) }
+            return
+        }
+        if (!localNetworkAllowed()) {
+            diagnostics.event(AREA, "sin permiso de red local: Android no deja buscar aparatos")
+            state.update { it.copy(error = CastError.NO_PERMISSION, devices = emptyList()) }
             return
         }
         state.update { it.copy(searching = true, error = null) }
@@ -555,6 +565,9 @@ class DlnaCastController @Inject constructor(
             }
         }
     }
+
+    private fun localNetworkAllowed(): Boolean = Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK ||
+        ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     private fun onWifi(): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
