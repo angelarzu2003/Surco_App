@@ -74,9 +74,9 @@ class OnlineArtistViewModel @Inject constructor(
                     } else {
                         OnlineArtistState(
                             loading = false,
-                            songs = interleave(own, extras.await()),
+                            songs = interleave(own, extras.await()).distinctBy { it.sourceId },
                             albums = found,
-                            allSongs = own,
+                            allSongs = own.distinctBy { it.sourceId },
                             loadingAll = !mix && found.isNotEmpty(),
                             // La de su canal; si no hay, la de su primer álbum o su primera canción (nunca en blanco).
                             photo = photo.await() ?: found.firstNotNullOfOrNull { it.artworkUrl }
@@ -101,11 +101,14 @@ class OnlineArtistViewModel @Inject constructor(
      * los álbumes y sin repetir. Se van mostrando mientras llegan; un álbum que no carga se salta.
      */
     private suspend fun loadAllSongs(own: List<RemoteTrack>, albums: List<OnlineAlbum>) {
+        // Por nombre y también por id: la misma canción puede venir con otro título en un álbum ("New Walk" y "New
+        // Walk(Music Box)" con el mismo id), y un id repetido cerraba la app (la lista lo usa de clave; 15/12).
         val seen = own.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
+        val ids = own.mapTo(HashSet()) { it.sourceId }
         var all = own
         albums.take(MAX_ALBUMS).chunked(ALBUM_READS).forEach { group ->
             val tracks = coroutineScope { group.map { album -> async { albumSongs(album) } }.awaitAll() }.flatten()
-            val fresh = tracks.filter { seen.add(sameSongKey(it.title, it.artist)) }
+            val fresh = tracks.filter { ids.add(it.sourceId) && seen.add(sameSongKey(it.title, it.artist)) }
             all = all + fresh
             _state.value = _state.value.copy(allSongs = all)
         }
