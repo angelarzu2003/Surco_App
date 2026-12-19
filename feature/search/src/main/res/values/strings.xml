@@ -3,6 +3,11 @@
     <string name="filter_all">Todo</string>
     <string name="search_hint">Busca canciones, álbumes y artistas</string>
     <string name="search_no_results">Sin resultados para “%s”</string>
+    <string name="search_tab_no_songs">Ninguna canción para “%s”</string>
+    <string name="search_tab_no_albums">Ningún álbum para “%s”</string>
+    <string name="search_tab_no_artists">Ningún artista para “%s”</string>
+    <string name="search_tab_no_playlists">Ninguna de tus listas tiene “%s”. Aquí salen tus listas de Surco que tienen esa canción o se llaman así.</string>
+    <string name="search_tab_no_online">Nada en internet para “%s”</string>
     <string name="filter_online">En línea</string>
     <string name="search_online_failed">Algunos resultados de internet no cargaron.</string>
     <string name="search_in_library">En tu biblioteca</string>
