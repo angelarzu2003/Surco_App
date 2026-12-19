@@ -69,9 +69,13 @@ class FileDiagnostics @Inject constructor(@ApplicationContext private val contex
         private const val ROTATE_BYTES = 1024L * 1024
         private const val MAX_LINE = 2_000
 
-        /** Encendido de fábrica en la experimental (ahí se prueba lo nuevo); en la estable, si se encendió en Ajustes. */
+        /**
+         * Encendido de fábrica en las dos (desde 2.0.105, pedido por el dueño): cuando a alguien le falla algo, el registro
+         * ya tiene qué pasó sin tener que encenderlo y repetirlo. Quien lo apagó en Ajustes lo sigue teniendo apagado.
+         * No guarda canciones, búsquedas, listas ni cuentas, y ocupa como mucho ~2 MB.
+         */
         fun isEnabled(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ENABLED, context.packageName.endsWith(".experimental"))
+            .getBoolean(KEY_ENABLED, true)
 
         /**
          * Escribe ya, en este hilo: para el manejador de cierres (la app se va a cerrar, no hay a quién esperar). Se
