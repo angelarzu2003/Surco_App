@@ -131,6 +131,45 @@ class StreamChainTest {
     }
 
     @Test
+    fun `a plan whose addresses youtube rejects on two songs goes last until the network changes`() = runTest {
+        val other = RemoteTrack(TrackSource.YOUTUBE, "kArmejTFEuo", "Queso azul", "Lila", durationMs = 180_000)
+        val third = RemoteTrack(TrackSource.YOUTUBE, "J7p4bzqLvCw", "Luces", "Semana", durationMs = 200_000)
+        remoteTracks.upsert(listOf(song, other, third))
+        val chain = chain()
+        runCurrent()
+        // Una sola canción rechazada no basta: puede ser cosa de esa canción.
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(song.source, song.sourceId).candidate.provider)
+        chain.reportPlaybackFailure(song.source, song.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(other.source, other.sourceId).candidate.provider)
+
+        // La segunda canción distinta rechazada (registro del 19/12: 403 en todas): NewPipe pasa al final.
+        chain.reportPlaybackFailure(other.source, other.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(third.source, third.sourceId).candidate.provider)
+
+        // En otra red se le vuelve a dar el primer lugar.
+        network.network.value = 2L
+        runCurrent()
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(third.source, third.sourceId).candidate.provider)
+    }
+
+    @Test
+    fun `a plan sent last for rejected addresses gets its place back after an hour`() = runTest {
+        val other = RemoteTrack(TrackSource.YOUTUBE, "kArmejTFEuo", "Queso azul", "Lila", durationMs = 180_000)
+        val third = RemoteTrack(TrackSource.YOUTUBE, "J7p4bzqLvCw", "Luces", "Semana", durationMs = 200_000)
+        remoteTracks.upsert(listOf(song, other, third))
+        val chain = chain()
+        listOf(song, other).forEach {
+            chain.resolve(it.source, it.sourceId)
+            chain.reportPlaybackFailure(it.source, it.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
+        }
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(third.source, third.sourceId).candidate.provider)
+
+        now += 61.minutes.inWholeMilliseconds
+        chain.reportPlaybackFailure(third.source, third.sourceId, "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED")
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(third.source, third.sourceId).candidate.provider)
+    }
+
+    @Test
     fun `plan A failing falls through to plan C right away and records the failure`() = runTest {
         saveSong()
         newPipe.fail = true

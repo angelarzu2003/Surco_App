@@ -61,7 +61,12 @@ class SonoraApp :
     /** Android pide liberar memoria: si después se cierra, el registro lo dice. */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_RUNNING_LOW) diagnostics.event("memoria", "poca memoria (nivel $level)")
+        // El nivel 20 (UI_HIDDEN) solo dice que la app pasó a segundo plano: antes se anotaba como "poca memoria" cada vez
+        // que se salía de la app y el registro se llenaba de avisos falsos (19/12).
+        when {
+            level >= TRIM_MEMORY_BACKGROUND -> diagnostics.event("memoria", "en segundo plano y Android pide memoria (nivel $level)")
+            level >= TRIM_MEMORY_RUNNING_LOW && level < TRIM_MEMORY_UI_HIDDEN -> diagnostics.event("memoria", "poca memoria (nivel $level)")
+        }
     }
 
     /** Portadas: menos memoria y menor profundidad de color en teléfonos modestos, donde cuesta más que la nitidez. */

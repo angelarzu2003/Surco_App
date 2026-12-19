@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import dev.angel.sonora.core.domain.model.ArtworkUrls
 
@@ -20,7 +21,8 @@ fun PreloadArtwork(urls: List<String>) {
         urls.forEach { url ->
             // La misma que pedirá Artwork primero (la HD si existe).
             val first = ArtworkUrls.candidates(url).firstOrNull() ?: url
-            loader.enqueue(ImageRequest.Builder(context).data(first).build())
+            // Solo al disco: en memoria quedaban en tamaño completo y sacaban de ahí las portadas que sí se ven.
+            loader.enqueue(ImageRequest.Builder(context).data(first).memoryCachePolicy(CachePolicy.DISABLED).build())
         }
     }
 }

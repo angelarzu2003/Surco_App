@@ -13,8 +13,12 @@ object ArtworkUrls {
     /** Miniaturas de video: i.ytimg.com/vi/<id>/<tamaño>.jpg (o vi_webp/….webp). */
     private val YT_THUMB = Regex("^https://i\\d?\\.ytimg\\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/[a-z0-9]+\\.(?:jpg|webp)(?:\\?.*)?$")
 
-    /** De mayor a menor; las dos primeras son 16:9 sin franjas negras, las otras 4:3 con franjas. */
-    private val YT_SIZES = listOf("maxresdefault", "hq720", "sddefault", "hqdefault")
+    /**
+     * Las dos primeras son 16:9 sin franjas negras (las dos de 1280×720), las otras 4:3 con franjas. hq720 va primero:
+     * existe en casi todos los videos HD y maxresdefault falta en muchos; cada una que falta era una vuelta más a la red
+     * antes de ver la portada (en Inicio, con la red lenta, tardaban en salir).
+     */
+    private val YT_SIZES = listOf("hq720", "maxresdefault", "sddefault", "hqdefault")
 
     /** Audius sirve 150, 480 y 1000 px con el mismo nombre de archivo. */
     private val AUDIUS_SIZE = Regex("/(150x150|480x480)\\.jpg$")

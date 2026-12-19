@@ -11,8 +11,8 @@ class ArtworkUrlsTest {
         val original = "https://i.ytimg.com/vi/aY3GDkQrXso/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CLB"
         assertEquals(
             listOf(
-                "https://i.ytimg.com/vi/aY3GDkQrXso/maxresdefault.jpg",
                 "https://i.ytimg.com/vi/aY3GDkQrXso/hq720.jpg",
+                "https://i.ytimg.com/vi/aY3GDkQrXso/maxresdefault.jpg",
                 "https://i.ytimg.com/vi/aY3GDkQrXso/sddefault.jpg",
                 "https://i.ytimg.com/vi/aY3GDkQrXso/hqdefault.jpg",
                 original,
@@ -26,7 +26,7 @@ class ArtworkUrlsTest {
     @Test
     fun `webp thumbnails and other ytimg hosts are recognized too`() {
         assertEquals(
-            "https://i.ytimg.com/vi/B36SwswR2wU/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/B36SwswR2wU/hq720.jpg",
             ArtworkUrls.candidates("https://i9.ytimg.com/vi_webp/B36SwswR2wU/mqdefault.webp").first(),
         )
     }

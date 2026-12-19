@@ -27,14 +27,26 @@ fun interface StreamProbe {
     }
 }
 
-/** Pide solo el primer byte, con los mismos encabezados con que se reproducirá. */
+/**
+ * Pide un byte de más adelante (a [PROBE_OFFSET]), con los mismos encabezados con que se reproducirá. Antes se pedía el
+ * primero, y en algunos teléfonos YouTube lo daba y rechazaba (403) lo que seguía, ya sonando (registro del 19/12: la
+ * dirección pasaba la prueba y la canción se cortaba a los segundos). Una canción más corta que eso contesta 416: vale.
+ */
 class HttpStreamProbe @Inject constructor(private val client: OkHttpClient) : StreamProbe {
     override suspend fun check(candidate: StreamCandidate) {
-        val request = Request.Builder().url(candidate.url).header("Range", "bytes=0-0").apply {
+        val request = Request.Builder().url(candidate.url).header("Range", "bytes=$PROBE_OFFSET-$PROBE_OFFSET").apply {
             candidate.headers.forEach { (name, value) -> header(name, value) }
         }.build()
         client.newCall(request).await().use { response ->
-            if (!response.isSuccessful) throw HttpStatusException(response.code, "El audio no respondió (HTTP ${response.code})")
+            if (!response.isSuccessful && response.code != HTTP_RANGE_NOT_SATISFIABLE) {
+                throw HttpStatusException(response.code, "El audio no respondió (HTTP ${response.code})")
+            }
         }
+    }
+
+    private companion object {
+        /** 1 MiB: pasado el primer pedazo que el reproductor pide de golpe. */
+        const val PROBE_OFFSET = 1_048_576L
+        const val HTTP_RANGE_NOT_SATISFIABLE = 416
     }
 }

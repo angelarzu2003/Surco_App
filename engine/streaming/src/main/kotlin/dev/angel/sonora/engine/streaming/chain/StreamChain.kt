@@ -86,7 +86,39 @@ class StreamChain @Inject constructor(
     init {
         // Las direcciones de YouTube van atadas a la conexión con que se pidieron: pedidas con datos y usadas en Wi-Fi
         // (o al revés) YouTube responde 403. Al cambiar de red se piden de nuevo. La primera es la red de ahora.
-        scope.launch { network.networkChanges.drop(1).collect { urlCache.clear() } }
+        scope.launch {
+            network.networkChanges.drop(1).collect {
+                urlCache.clear()
+                // Otra red, otra suerte: lo que YouTube rechazaba en esta puede servir en la nueva.
+                rejected.clear()
+            }
+        }
+    }
+
+    /**
+     * Planes cuyas direcciones YouTube rechazó (HTTP 4xx) ya sonando, con la canción y la hora. En algunas redes o
+     * teléfonos YouTube rechaza TODAS las de un plan (registro del 19/12: NewPipe e iPhone con 403 en cada canción, solo
+     * los servidores públicos servían): resolver le sale bien, así que su interruptor nunca se abría y cada canción perdía
+     * 3–11 s probándolos antes de llegar al que sirve. Con [DEMOTE_SONGS] canciones distintas rechazadas en
+     * [DEMOTE_WINDOW], el plan pasa al final del orden por [DEMOTE_FOR] (o hasta cambiar de red); sigue de respaldo.
+     */
+    private val rejected = ConcurrentHashMap<ProviderId, List<Pair<String, Long>>>()
+
+    /** Planes al final del orden ahora mismo (ver [rejected]). */
+    private fun demoted(): Set<ProviderId> {
+        val now = clock.nowMs()
+        return rejected.filterValues { failures ->
+            val last = failures.maxOfOrNull { it.second } ?: return@filterValues false
+            val recent = failures.filter { last - it.second <= DEMOTE_WINDOW.inWholeMilliseconds }
+            recent.map { it.first }.distinct().size >= DEMOTE_SONGS && now - last <= DEMOTE_FOR.inWholeMilliseconds
+        }.keys
+    }
+
+    private fun recordRejected(provider: ProviderId, key: String) {
+        val now = clock.nowMs()
+        rejected.compute(provider) { _, old ->
+            (old.orEmpty() + (key to now)).filter { now - it.second <= DEMOTE_FOR.inWholeMilliseconds }.takeLast(DEMOTE_KEEP)
+        }
     }
 
     /** Lo que se entregó por canción (incluidas descargas), para el indicador de calidad. */
@@ -270,6 +302,7 @@ class StreamChain @Inject constructor(
         val key = key(source, sourceId)
         val failed = urlCache.remove(key) ?: return
         failedPlayback[key] = recentPlaybackFailuresAt(key) + (failed.provider to clock.nowMs())
+        if (error?.contains(REJECTED_PLAYBACK_ERROR) == true) recordRejected(failed.provider, key)
         // Un corte de la red del teléfono (datos que van y vienen) no es culpa del plan: bloqueo corto, no de 15 min.
         val network = error?.contains(NETWORK_PLAYBACK_ERROR) == true
         scope.launch { health.recordFailure(failed.provider, 0, error ?: "Falló a mitad de canción", network = network) }
@@ -449,11 +482,14 @@ class StreamChain @Inject constructor(
      * los planes que nunca se habían probado quedaban por delante de un NewPipe que funcionaba pero tardaba. Un plan roto
      * lo salta su interruptor (3 fallos seguidos).
      */
-    private fun playbackOrder(ids: List<ProviderId>): List<ProviderId> = ids.sortedWith(
-        compareBy<ProviderId> {
-            PLAYBACK_PREFERENCE.indexOf(it).takeIf { i -> i >= 0 } ?: PLAYBACK_PREFERENCE.size
-        }.thenBy { it.ordinal },
-    )
+    private fun playbackOrder(ids: List<ProviderId>): List<ProviderId> {
+        val demoted = demoted()
+        return ids.sortedWith(
+            compareBy<ProviderId> { it in demoted }
+                .thenBy { PLAYBACK_PREFERENCE.indexOf(it).takeIf { i -> i >= 0 } ?: PLAYBACK_PREFERENCE.size }
+                .thenBy { it.ordinal },
+        )
+    }
 
     private fun providersFor(source: TrackSource, current: StreamingSettings): List<SourceProvider> =
         providers.values.filter { it.id.source == source && it.isEnabled(current) && policy.current.allowsProvider(it.id) }
@@ -485,6 +521,19 @@ class StreamChain @Inject constructor(
 
         /** Los errores del reproductor por la red ("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED" / "_TIMEOUT"). */
         const val NETWORK_PLAYBACK_ERROR = "NETWORK_CONNECTION"
+
+        /** El servidor rechazó la dirección ("ERROR_CODE_IO_BAD_HTTP_STATUS", casi siempre 403 de YouTube). */
+        const val REJECTED_PLAYBACK_ERROR = "BAD_HTTP_STATUS"
+
+        /** Canciones distintas rechazadas para mandar un plan al final, y en cuánto tiempo. */
+        const val DEMOTE_SONGS = 2
+        val DEMOTE_WINDOW = 30.minutes
+
+        /** Cuánto se queda al final desde su último rechazo (o hasta cambiar de red). */
+        val DEMOTE_FOR = 60.minutes
+
+        /** Rechazos que se recuerdan por plan. */
+        const val DEMOTE_KEEP = 8
 
         val PLAYBACK_PREFERENCE = listOf(ProviderId.NEWPIPE, ProviderId.INNERTUBE, ProviderId.YTDLP)
 
