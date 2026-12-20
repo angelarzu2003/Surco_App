@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +55,7 @@ import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.Track
@@ -270,8 +272,52 @@ private fun Results(
         albums(localAlbums, online.albumsIf(withOnline(SearchFilter.ALBUMS), limit), open)
         artists(localArtists, online.artistsIf(withOnline(SearchFilter.ARTISTS), limit), open)
         if (local && show(SearchFilter.PLAYLISTS)) playlists(results, limit, actions, open)
+        emptyTabText(filter, results, online)?.let { text ->
+            item(key = "tab_empty") {
+                Text(
+                    text = stringResource(text, results.query),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                )
+            }
+        }
     }
 }
+
+/**
+ * El aviso de una pestaña que quedó sin nada, ya sin nada cargando. Antes quedaba en blanco y parecía que no terminaba
+ * de cargar ("Listas" con Nirvana, 19/12): el aviso de "Sin resultados" solo salía si no había nada en ninguna pestaña.
+ * "Todo" no lo necesita (ese caso es justo el de "Sin resultados").
+ */
+private fun emptyTabText(filter: SearchFilter, results: SearchResults, online: OnlineState): Int? {
+    // Listas es solo del teléfono: no espera a internet.
+    val settled = filter == SearchFilter.PLAYLISTS || (!online.loading && online.query == results.query)
+    return EMPTY_TAB_TEXT[filter]?.takeIf { settled && tabIsEmpty(filter, results, online) }
+}
+
+/** Sin canciones de internet, ni aviso de sin red o de un catálogo caído (esos ya se ven en la lista). */
+private val OnlineState.noSongs: Boolean get() = results.isEmpty && !results.offline && results.failed.isEmpty()
+
+private fun tabIsEmpty(filter: SearchFilter, results: SearchResults, online: OnlineState): Boolean {
+    val noOnlineSongs = online.noSongs
+    return when (filter) {
+        SearchFilter.ALL -> false
+        SearchFilter.SONGS -> results.tracks.isEmpty() && noOnlineSongs
+        SearchFilter.ALBUMS -> results.albums.isEmpty() && online.albums.isEmpty()
+        SearchFilter.ARTISTS -> results.artists.isEmpty() && online.artists.isEmpty()
+        SearchFilter.PLAYLISTS -> results.playlists.isEmpty() && results.playlistHits.isEmpty()
+        SearchFilter.ONLINE -> noOnlineSongs && online.albums.isEmpty() && online.artists.isEmpty()
+    }
+}
+
+private val EMPTY_TAB_TEXT = mapOf(
+    SearchFilter.SONGS to SearchR.string.search_tab_no_songs,
+    SearchFilter.ALBUMS to SearchR.string.search_tab_no_albums,
+    SearchFilter.ARTISTS to SearchR.string.search_tab_no_artists,
+    SearchFilter.PLAYLISTS to SearchR.string.search_tab_no_playlists,
+    SearchFilter.ONLINE to SearchR.string.search_tab_no_online,
+)
 
 private fun OnlineState.albumsIf(visible: Boolean, limit: Int) = if (visible) albums.take(limit) else emptyList()
 
@@ -379,7 +425,9 @@ private fun LazyListScope.onlineResults(
     onRetry: () -> Unit,
     limit: Int,
 ): Set<String> {
-    val tracks = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }.take(limit)
+    // Una canción concreta ("artista + título" o el título exacto): solo esa y lo de su artista, no parecidas de otros.
+    val merged = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }
+    val tracks = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
     if (tracks.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
         items(tracks, key = { t -> "o_${t.source.key}_${t.sourceId}" }) { track ->

@@ -80,6 +80,50 @@ class DlnaTest {
     }
 
     @Test
+    fun `a cover is served as a dlna image, the song as a stream`() {
+        val server = CastServer { ByteArrayDataSource(ByteArray(100)) }
+        server.start(InetAddress.getLoopbackAddress())
+        try {
+            val spec = { at: Long -> DataSpec.Builder().setUri("x://a").setPosition(at).build() }
+            val cover = LanHttp.request(
+                server.publish("127.0.0.1", CastServer.Entry("image/jpeg", imageProfile = "JPEG_TN", spec = spec), "jpg"),
+            )
+            assertEquals("Interactive", cover.headers["transfermode.dlna.org"])
+            assertTrue(cover.headers["contentfeatures.dlna.org"].orEmpty().startsWith("DLNA.ORG_PN=JPEG_TN;"))
+
+            val song = LanHttp.request(server.publish("127.0.0.1", CastServer.Entry("audio/wav", spec = spec), "wav"))
+            assertEquals("Streaming", song.headers["transfermode.dlna.org"])
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `the song data lists the small cover first and the large one after`() {
+        val didl = DlnaRenderer.didl(
+            "http://h/1.wav",
+            "audio/wav",
+            "Canción",
+            "Artista",
+            null,
+            "http://h/2.jpg",
+            largeArtworkUrl = "http://h/3.jpg",
+        )
+        val small = didl.indexOf("<upnp:albumArtURI dlna:profileID=\"JPEG_TN\">http://h/2.jpg</upnp:albumArtURI>")
+        val large = didl.indexOf("<upnp:albumArtURI dlna:profileID=\"JPEG_SM\">http://h/3.jpg</upnp:albumArtURI>")
+        assertTrue(didl, small in 0 until large)
+    }
+
+    @Test
+    fun `covers keep their shape within the dlna sizes and big photos are read smaller`() {
+        assertEquals(160 to 90, ArtworkSizes.fit(1280, 720, 160, 160))
+        assertEquals(480 to 480, ArtworkSizes.fit(544, 544, 640, 480))
+        assertEquals(100 to 100, ArtworkSizes.fit(100, 100, 160, 160))
+        assertEquals(4, ArtworkSizes.sampleSize(3000, 3000, 640, 480))
+        assertEquals(1, ArtworkSizes.sampleSize(544, 544, 640, 480))
+    }
+
+    @Test
     fun `the cast server listens only on the address it was given`() {
         val server = CastServer { ByteArrayDataSource(ByteArray(1)) }
         server.start(InetAddress.getLoopbackAddress())

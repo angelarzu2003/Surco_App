@@ -12,6 +12,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
@@ -62,6 +63,16 @@ class AndroidNetworkStatus @Inject constructor(
     }.distinctUntilChanged()
 
     override val isMetered: StateFlow<Boolean> = metered.stateIn(scope, SharingStarted.Eagerly, manager.isActiveNetworkMetered)
+
+    override val networkChanges: Flow<Long> = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                trySend(network.networkHandle)
+            }
+        }
+        manager.registerDefaultNetworkCallback(callback)
+        awaitClose { manager.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
 
     private fun isOnlineNow(): Boolean = manager.getNetworkCapabilities(manager.activeNetwork)?.hasInternet() == true
 

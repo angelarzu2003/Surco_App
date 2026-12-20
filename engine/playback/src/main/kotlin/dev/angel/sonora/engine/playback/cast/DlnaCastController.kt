@@ -1,12 +1,15 @@
 package dev.angel.sonora.engine.playback.cast
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.PowerManager
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.media3.common.C
@@ -23,6 +26,8 @@ import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.domain.playback.CastVideo
+import dev.angel.sonora.core.domain.playback.LOCAL_NETWORK_PERMISSION
+import dev.angel.sonora.core.domain.playback.LOCAL_NETWORK_SDK
 import dev.angel.sonora.core.domain.playback.VideoCastSource
 import dev.angel.sonora.core.domain.playback.VideoCastStatus
 import dev.angel.sonora.core.domain.repository.Diagnostics
@@ -112,6 +117,11 @@ class DlnaCastController @Inject constructor(
             state.update { it.copy(error = CastError.NO_WIFI) }
             return
         }
+        if (!localNetworkAllowed()) {
+            diagnostics.event(AREA, "sin permiso de red local: Android no deja buscar aparatos")
+            state.update { it.copy(error = CastError.NO_PERMISSION, devices = emptyList()) }
+            return
+        }
         state.update { it.copy(searching = true, error = null) }
         searchJob = scope.launch {
             val found = withContext(Dispatchers.IO) { discover() }
@@ -198,6 +208,7 @@ class DlnaCastController @Inject constructor(
                 deviceLabel = context.getString(R.string.cast_on_device, device.name),
                 onCompleted = { hooks?.onCompleted?.invoke() },
                 onLost = { disconnect(CastError.DEVICE_FAILED) },
+                log = { diagnostics.event(AREA, it) },
             )
             active = player
             holdLocks()
@@ -359,6 +370,7 @@ class DlnaCastController @Inject constructor(
         server?.stop()
         server = null
         File(context.cacheDir, WAV_DIR).deleteRecursively()
+        File(context.cacheDir, ART_DIR).deleteRecursively()
         releaseLocks()
         state.update { it.copy(connected = null, connecting = null, error = error) }
     }
@@ -402,30 +414,69 @@ class DlnaCastController @Inject constructor(
         alwaysWav: Boolean,
     ): Pair<String, String> {
         val original = original(item, ahead && !alwaysWav)
-        val entry = if (alwaysWav || !playableMime(original.mime)) converted(original, item) else original
+        val meta = item.mediaMetadata
+        // Antes que el WAV: la portada va también dentro del archivo (la Xbox muestra lo que trae el archivo).
+        val covers = covers(meta.artworkUri?.toString())
+        val entry = if (alwaysWav || !playableMime(original.mime)) converted(original, item, covers) else original
         diagnostics.event(AREA, "canción ${original.mime} → ${entry.mime}${if (ahead) " (la siguiente)" else ""}")
         val url = server.publish(host, entry, extensionFor(entry.mime))
-        val meta = item.mediaMetadata
         val didl = DlnaRenderer.didl(
             url = url,
             mime = entry.mime,
             title = meta.title?.toString().orEmpty(),
             artist = meta.artist?.toString().orEmpty(),
             album = meta.albumTitle?.toString(),
-            artworkUrl = artwork(server, host, meta.artworkUri?.toString()),
+            artworkUrl = covers?.small?.let { publishCover(server, host, it, ArtworkSizes.SMALL_PROFILE) },
             durationMs = meta.durationMs,
+            largeArtworkUrl = covers?.large?.let { publishCover(server, host, it, ArtworkSizes.LARGE_PROFILE) },
         )
+        diagnostics.event(AREA, "portada ${if (covers == null) "no" else "sí"}")
         return url to didl
     }
 
     /**
-     * La portada servida por el teléfono (por la red de la casa, en HTTP): la Xbox no carga imágenes de internet con
-     * HTTPS y se quedaba sin portada. Sin portada, nada.
+     * La portada en las dos medidas de DLNA, hechas en el teléfono (JPEG de verdad, 160 y 640 px) y servidas por la red de
+     * la casa en HTTP. Antes se mandaba la imagen original (de cualquier tamaño, a veces PNG o WebP) anunciada como
+     * miniatura de 160 px, y la Xbox la descartaba. null si no hay portada o no se pudo leer.
      */
-    private fun artwork(server: CastServer, host: String, artworkUri: String?): String? {
+    private fun covers(artworkUri: String?): ArtworkSizes.Covers? {
         val uri = artworkUri?.takeIf { it.startsWith("http") || it.startsWith("content") || it.startsWith("file") } ?: return null
-        val entry = CastServer.Entry(ART_MIME) { position -> DataSpec.Builder().setUri(uri).setPosition(position).build() }
+        val dir = File(context.cacheDir, ART_DIR).apply { mkdirs() }
+        return try {
+            ArtworkSizes.make(readAll(uri), dir, uri.hashCode().toUInt().toString(RADIX))
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    private fun publishCover(server: CastServer, host: String, file: File, profile: String): String {
+        val entry = CastServer.Entry(ART_MIME, imageProfile = profile) { position ->
+            DataSpec.Builder().setUri(Uri.fromFile(file)).setPosition(position).build()
+        }
         return server.publish(host, entry, "jpg")
+    }
+
+    /** La imagen entera (de internet, del teléfono o de la caché), con el mismo lector del reproductor. */
+    private fun readAll(uri: String): ByteArray {
+        val source = media.castDataSource()
+        try {
+            source.open(DataSpec.Builder().setUri(uri).build())
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(WARM_BUFFER)
+            var read = source.read(buffer, 0, buffer.size)
+            while (read != C.RESULT_END_OF_INPUT) {
+                if (read > 0) out.write(buffer, 0, read)
+                if (out.size() > MAX_COVER_BYTES) throw IOException("Portada demasiado grande")
+                read = source.read(buffer, 0, buffer.size)
+            }
+            return out.toByteArray()
+        } finally {
+            try {
+                source.close()
+            } catch (_: IOException) {
+                // Nada más que cerrar.
+            }
+        }
     }
 
     /** La canción tal como está: en línea (la mejor versión que entienden casi todos los aparatos) o del teléfono. */
@@ -447,7 +498,7 @@ class DlnaCastController @Inject constructor(
      * La canción convertida a WAV (ver [WavTranscode]); empieza a convertirse ya, también la siguiente. Se guardan las
      * últimas en la caché y se borran al dejar de transmitir.
      */
-    private fun converted(original: CastServer.Entry, item: MediaItem): CastServer.Entry {
+    private fun converted(original: CastServer.Entry, item: MediaItem, covers: ArtworkSizes.Covers?): CastServer.Entry {
         val dir = File(context.cacheDir, WAV_DIR).apply { mkdirs() }
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEEP_WAV)?.forEach { it.delete() }
         val meta = item.mediaMetadata
@@ -455,6 +506,7 @@ class DlnaCastController @Inject constructor(
             title = meta.title?.toString().orEmpty(),
             artist = meta.artist?.toString().orEmpty(),
             album = meta.albumTitle?.toString().orEmpty(),
+            cover = covers?.large?.let { file -> runCatching { file.readBytes() }.getOrNull() },
         )
         val wav = WavTranscode(dir, meta.durationMs ?: 0L, tags) { target -> download(original, target) }
         wav.start(Dispatchers.IO.asExecutor())
@@ -513,6 +565,9 @@ class DlnaCastController @Inject constructor(
             }
         }
     }
+
+    private fun localNetworkAllowed(): Boolean = Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK ||
+        ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     private fun onWifi(): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -583,6 +638,11 @@ class DlnaCastController @Inject constructor(
         private val WAV_DEVICES = listOf("xbox", "windows media player", "windows media")
         private const val WAV_MIME = "audio/wav"
         private const val WAV_DIR = "cast-wav"
+        private const val ART_DIR = "cast-art"
+
+        /** Una portada de más de 8 MB no es una portada. */
+        private const val MAX_COVER_BYTES = 8 * 1024 * 1024
+        private const val RADIX = 36
 
         /** Conversiones que se guardan (la que suena, la siguiente y un par por si se regresa). */
         private const val KEEP_WAV = 4

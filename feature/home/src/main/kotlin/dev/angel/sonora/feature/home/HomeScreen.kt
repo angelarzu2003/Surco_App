@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -54,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
-import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
@@ -90,7 +88,6 @@ fun HomeRoute(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenVideos: () -> Unit = {},
-    onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -118,7 +115,6 @@ fun HomeRoute(
         onOpenOnboarding = onOpenOnboarding,
         onOpenRecap = onOpenRecap,
         onOpenVideos = onOpenVideos,
-        onOpenQuickAccess = onOpenQuickAccess,
     )
 }
 
@@ -136,7 +132,6 @@ fun HomeScreen(
     onOpenOnboarding: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
     onOpenVideos: () -> Unit = {},
-    onOpenQuickAccess: (QuickAccessTarget) -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
 ) {
@@ -203,7 +198,6 @@ fun HomeScreen(
                         HomeChipActions(onSelectMood, onSelectLanguage, onAddLanguage),
                         onOpenOnboarding,
                         onOpenRecap,
-                        onOpenQuickAccess,
                         topPadding = padding.calculateTopPadding(),
                     )
                 }
@@ -219,13 +213,10 @@ private fun HomeContent(
     chips: HomeChipActions,
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
-    onOpenQuickAccess: (QuickAccessTarget) -> Unit,
     topPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     val actions = LocalTrackActions.current
-    // Con red, "Selección rápida" (lo del teléfono) no ocupa el lugar de las recomendaciones mientras llegan.
-    val canStream = LocalCanStream.current
     val recs = state.recommendations
     // La próxima actualización (al deslizar) ya con sus portadas descargadas.
     PreloadArtwork(recs.upcoming.firstOrNull()?.tracks.orEmpty().mapNotNull { it.artworkUri }.take(PRELOAD_NEXT_ARTWORK))
@@ -244,8 +235,15 @@ private fun HomeContent(
         if (recs.needsOnboarding) {
             item(key = "onboarding") { OnboardingCard(onOpenOnboarding) }
         }
-        val forYou = recs.forYou
-        if (recs.fromPhone && forYou != null) {
+        // "Selecciones rápidas": las canciones que más escuchas (tuyas, descargadas o en línea), para ponerlas sin buscarlas.
+        if (state.quickPicks.isNotEmpty()) {
+            item(key = "quick_picks") {
+                val picks = state.quickPicks.take(MAX_QUICK_PICKS)
+                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { PlayAllButton { actions.play(picks) } })
+                QuickPicks(picks) { index -> actions.play(picks, index) }
+            }
+        }
+        if (recs.fromPhone && recs.forYou != null) {
             item(key = "from_phone") {
                 Text(
                     text = stringResource(HomeR.string.home_recommendations_from_phone),
@@ -255,32 +253,8 @@ private fun HomeContent(
                 )
             }
         }
-        if (forYou != null) {
-            item(key = "for_you") {
-                // "Selecciones rápidas" de YouTube Music: lo recomendado en columnas de 4 que se deslizan.
-                val picks = forYou.tracks.take(MAX_QUICK_PICKS)
-                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { MixActions(picks) })
-                // Como en YouTube Music: la que tocas suena ya y sigue una radio de canciones parecidas a esa.
-                val resources = LocalResources.current
-                QuickPicks(picks) { index ->
-                    val track = picks[index]
-                    actions.playAsRadio(track, resources.getString(R.string.radio_started, track.title))
-                }
-            }
-        } else if (state.quickPicks.isNotEmpty() && !canStream) {
-            item(key = "quick_picks") {
-                SectionHeader(stringResource(HomeR.string.home_quick_picks))
-                val picks = state.quickPicks.take(MAX_QUICK_PICKS)
-                QuickPicks(picks) { index -> actions.play(picks, index) }
-            }
-        }
-        item(key = "quick_access") { QuickAccessSection(onOpenQuickAccess) }
-        if (recs.clusterMixes.isNotEmpty()) {
-            item(key = "mixes") {
-                SectionHeader(stringResource(HomeR.string.home_your_mixes))
-                MixCarousel(recs.clusterMixes) { mix -> actions.playRecommended(mix.tracks, from = mix.label) }
-            }
-        }
+        // "Acceso rápido": listas para conocer música nueva según tus gustos.
+        item(key = "quick_access") { QuickAccessSection(recs) }
         recs.similarTo?.let { mix ->
             item(key = "similar") {
                 SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })

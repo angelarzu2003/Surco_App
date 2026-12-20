@@ -6,7 +6,6 @@
     <string name="home_your_playlists">Your playlists</string>
     <string name="home_empty_title">No music yet</string>
     <string name="home_empty_message">Search for music online, or give access to your music in Library → Folders.</string>
-    <string name="home_your_mixes">Your mixes</string>
     <string name="home_recommendations_from_phone">Can’t reach the catalogs: music from your phone for now.</string>
     <string name="home_play_all">Play all</string>
     <string name="mood_empty">Analyze your library in Settings → Your data to use moods</string>
@@ -51,16 +50,6 @@
     <string name="recap_empty_message">Play a few songs to the end and your month and year will show up here.</string>
     <string name="recap_period_empty">No full plays in this period.</string>
     <string name="home_quick_access">Speed dial</string>
-    <string name="home_quick_access_hide">Remove from Speed dial</string>
-    <string name="home_quick_access_pin">Pin to Speed dial</string>
-    <string name="home_quick_access_unpin">Unpin from Speed dial</string>
-    <string name="home_quick_access_pinned">Pinned</string>
-    <string name="home_mix_favorites">Your favorites this month</string>
-    <string name="home_mix_artist">%1$s mix</string>
-    <string name="home_mix_morning">Your mornings</string>
-    <string name="home_mix_afternoon">Your afternoons</string>
-    <string name="home_mix_night">Your nights</string>
-    <string name="home_mix_rediscover">Rediscover</string>
     <string name="home_language_add">+ Language</string>
     <string name="home_language_pick">Language stations</string>
     <string name="home_language_done">Done</string>

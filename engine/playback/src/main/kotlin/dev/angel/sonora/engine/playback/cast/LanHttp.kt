@@ -27,6 +27,8 @@ internal object LanHttp {
         headers: Map<String, String> = emptyMap(),
         body: ByteArray? = null,
         maxBody: Int = MAX_BODY,
+        /** Cuánto se espera la respuesta; la conexión siempre tiene [TIMEOUT_MS]. */
+        readTimeoutMs: Int = TIMEOUT_MS,
     ): Response {
         val uri = parseUri(url)
         if (uri.scheme != "http") throw IOException("Solo HTTP local")
@@ -34,7 +36,7 @@ internal object LanHttp {
         val port = if (uri.port > 0) uri.port else DEFAULT_PORT
         Socket().use { socket ->
             socket.connect(InetSocketAddress(host, port), TIMEOUT_MS)
-            socket.soTimeout = TIMEOUT_MS
+            socket.soTimeout = readTimeoutMs
             val path = (uri.rawPath?.ifEmpty { "/" } ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
             val head = buildString {
                 append("$method $path HTTP/1.1\r\n")

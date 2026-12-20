@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.domain.repository
 
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.SharedMusic
+import dev.angel.sonora.core.domain.model.TrackSource
 import kotlinx.coroutines.flow.StateFlow
 
 /** De qué app viene un archivo de "descarga tus datos". */
@@ -46,6 +48,30 @@ interface SongFinder {
 
     /** Título y artista de un video de YouTube del que solo se tiene el ID; null si no se pudo saber. */
     suspend fun describe(youtubeId: String): RemoteTrack?
+}
+
+/**
+ * La canción de un texto compartido desde Surco ([SharedMusic]): con su ID de YouTube basta (sin pedir nada a la red
+ * si trae título); sin título se piden sus datos a YouTube, y sin ID se busca por título y artista.
+ */
+suspend fun SongFinder.resolve(song: SharedMusic.Song): RemoteTrack? {
+    val id = song.youtubeId
+    return when {
+        id != null && song.title.isBlank() -> describe(id)
+
+        id != null -> RemoteTrack(
+            TrackSource.YOUTUBE,
+            id,
+            song.title,
+            song.artist,
+            durationMs = 0,
+            artworkUrl = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+        )
+
+        song.title.isNotBlank() -> find(song.title, song.artist)
+
+        else -> null
+    }
 }
 
 /** Avance de "Importar de YouTube Music o Spotify". */

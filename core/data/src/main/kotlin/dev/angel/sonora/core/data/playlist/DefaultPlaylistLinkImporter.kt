@@ -101,7 +101,7 @@ class DefaultPlaylistLinkImporter @Inject constructor(
                 val id = playlists.create(name)
                 playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
                 // Se guarda de dónde vino: así se puede mantener al día.
-                playlists.setSource(id, link)
+                if (reader.keepsSource) playlists.setSource(id, link)
                 LinkImportState.Done(id, name, matched = tracks.size, total = linked.total, tracks = tracks)
             }
         } catch (e: CancellationException) {

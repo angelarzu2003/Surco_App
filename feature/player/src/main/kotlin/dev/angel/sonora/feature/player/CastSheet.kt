@@ -27,6 +27,7 @@ import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.ui.component.SonoraSheet
+import dev.angel.sonora.core.ui.component.rememberLocalNetworkAccess
 import dev.angel.sonora.core.ui.theme.Dimens
 
 /** Elegir la Xbox, la TV o la bocina (DLNA) a la que se transmite; al abrirse busca aparatos en la red. */
@@ -39,7 +40,9 @@ internal fun CastSheet(
     onStop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    LaunchedEffect(Unit) { if (status.connected == null) onSearch() }
+    // Android 17+ pide el permiso de red local antes de poder ver la Xbox.
+    val search = rememberLocalNetworkAccess(onSearch)
+    LaunchedEffect(Unit) { if (status.connected == null) search() }
     SonoraSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.ScreenPadding).padding(bottom = 24.dp),
@@ -77,7 +80,10 @@ internal fun CastSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (!status.searching) TextButton(onClick = onSearch) { Text(stringResource(R.string.cast_search_again)) }
+            if (!status.searching) {
+                val label = if (status.error == CastError.NO_PERMISSION) R.string.cast_allow else R.string.cast_search_again
+                TextButton(onClick = search) { Text(stringResource(label)) }
+            }
         }
     }
 }
@@ -106,6 +112,7 @@ private fun errorText(error: CastError): String = stringResource(
         CastError.NOTHING_FOUND -> R.string.cast_error_none
         CastError.NOT_PLAYING -> R.string.cast_error_not_playing
         CastError.DEVICE_FAILED -> R.string.cast_error_device
+        CastError.NO_PERMISSION -> R.string.cast_error_permission
     },
 )
 

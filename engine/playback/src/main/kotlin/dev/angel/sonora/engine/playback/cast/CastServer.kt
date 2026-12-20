@@ -42,6 +42,8 @@ internal class CastServer(private val newSource: () -> DataSource) {
         val converted: WavTranscode? = null,
         /** Un video que se arma al vuelo desde un momento (ms); sin tamaño, se adelanta por tiempo. */
         val live: ((Long, OutputStream) -> Unit)? = null,
+        /** Una portada (JPEG_TN o JPEG_SM): se entrega como imagen DLNA ("Interactive"), no como audio. */
+        val imageProfile: String? = null,
         val spec: (Long) -> DataSpec,
     )
 
@@ -174,8 +176,7 @@ internal class CastServer(private val newSource: () -> DataSource) {
                 append("Content-Type: ${entry.mime}\r\n")
                 length?.let { append("Content-Length: $it\r\n") }
                 if (total != null) append("Accept-Ranges: bytes\r\n")
-                append("transferMode.dlna.org: Streaming\r\n")
-                append("contentFeatures.dlna.org: $DLNA_FEATURES\r\n")
+                append(dlnaHeaders(entry.imageProfile))
                 append("Connection: close\r\n\r\n")
             }
             out.write(head.toByteArray(Charsets.ISO_8859_1))
@@ -188,6 +189,16 @@ internal class CastServer(private val newSource: () -> DataSource) {
                 // Nada más que cerrar.
             }
         }
+    }
+
+    /**
+     * Cómo se entrega: el audio como "Streaming"; una portada ([imageProfile]) como imagen "Interactive", que es como la
+     * pide DLNA (un aparato estricto, Windows o la Xbox, no acepta una portada "Streaming").
+     */
+    private fun dlnaHeaders(imageProfile: String?): String = if (imageProfile != null) {
+        "transferMode.dlna.org: Interactive\r\ncontentFeatures.dlna.org: DLNA.ORG_PN=$imageProfile;$IMAGE_FEATURES\r\n"
+    } else {
+        "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: $DLNA_FEATURES\r\n"
     }
 
     /** La conversión a WAV: su tamaño final se conoce al empezar, así que admite Range desde el principio. */
@@ -273,6 +284,9 @@ internal class CastServer(private val newSource: () -> DataSource) {
 
         /** Se puede adelantar por bytes y se transmite mientras se reproduce. */
         const val DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
+        /** Una imagen que se pide entera (sin adelantar), en primer plano. */
+        const val IMAGE_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=00F00000000000000000000000000000"
 
         /** Se adelanta por tiempo (no por bytes) y se convierte en el teléfono. */
         const val LIVE_FEATURES = "DLNA.ORG_OP=10;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01100000000000000000000000000000"

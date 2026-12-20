@@ -1,12 +1,16 @@
 package dev.angel.sonora.engine.youtube
 
+import android.content.Context
+import android.telephony.TelephonyManager
 import com.grack.nanojson.JsonObject
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.chain.SongUnavailableException
 import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
@@ -19,6 +23,7 @@ import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
@@ -35,7 +40,11 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
  * rápido (sin servidor) y busca en YouTube Music; se rompe cuando YouTube cambia y hay que subir la versión.
  */
 @Singleton
-class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : SourceProvider {
+class NewPipeProvider(private val client: OkHttpClient, private val networkCountry: () -> String?) : SourceProvider {
+
+    @Inject constructor(client: OkHttpClient, @ApplicationContext context: Context) : this(client, { networkCountryOf(context) })
+
+    constructor(client: OkHttpClient) : this(client, { null })
 
     override val id = ProviderId.NEWPIPE
 
@@ -43,13 +52,32 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
 
     override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled && settings.newPipeEnabled
 
-    override suspend fun search(query: String, limit: Int): List<RemoteTrack> = blocking {
-        val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS), "")
+    /**
+     * Las canciones de YouTube Music y, si entre ellas no está lo buscado, también sus videos. La búsqueda de canciones
+     * a veces no trae una que sí existe: "Blue Cheese Mulasaki Ima" en México no la daba (en EE. UU., primera) y
+     * "mulasaki ima blue cheese" en ningún país; la de videos la daba primera siempre (medido 16/12).
+     */
+    override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
+        val songs = blocking { find(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { it.toRemote(artistIsKnown = true) } }
+        if (!SearchRescue.needsVideos(query, songs)) return songs.take(limit)
+        val videos = try {
+            blocking { find(query, YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS) { it.toRemote() } }
+        } catch (e: InterruptedIOException) {
+            if (Thread.currentThread().isInterrupted) throw e
+            emptyList()
+        } catch (
+            // Los videos son un extra: si fallan, quedan las canciones.
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            emptyList()
+        }
+        return SearchRescue.withVideos(songs, videos, limit)
+    }
+
+    private fun find(query: String, filter: String, convert: (StreamInfoItem) -> RemoteTrack?): List<RemoteTrack> {
+        val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")
         extractor.fetchPage()
-        extractor.initialPage.items
-            .filterIsInstance<StreamInfoItem>()
-            .mapNotNull { it.toRemote() }
-            .take(limit)
+        return extractor.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull(convert)
     }
 
     override suspend fun suggestions(query: String): List<String> = blocking {
@@ -160,7 +188,12 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
     )
 
     private fun extractorCandidates(track: RemoteTrack): List<StreamCandidate> {
-        val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL${track.sourceId}")
+        val info = try {
+            StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL${track.sourceId}")
+        } catch (e: ContentNotAvailableException) {
+            // Borrada, bloqueada en el país, solo para mayores o de pago: es de la canción, no de NewPipe.
+            throw SongUnavailableException("La canción no está disponible en YouTube", e)
+        }
         val candidates = info.audioStreams
             // Solo audio directo por HTTP; DASH/HLS necesitarían otro tipo de fuente en el reproductor.
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !it.content.isNullOrBlank() }
@@ -194,18 +227,21 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         if (initialized) return
         synchronized(this) {
             if (!initialized) {
-                // Resultados y tendencias en el idioma y país del teléfono.
+                // Resultados y tendencias en el idioma del teléfono y del país donde está: el de la red celular (un
+                // teléfono en "English (United States)" en México buscaba como en EE. UU. y le salían otras canciones
+                // que a quien lo tiene en español de México). Sin red celular, el país del idioma.
                 val locale = Locale.getDefault()
-                val country = locale.country.ifBlank { DEFAULT_COUNTRY }
+                val country = networkCountry() ?: locale.country.ifBlank { DEFAULT_COUNTRY }
                 NewPipe.init(OkHttpNewPipeDownloader(client), Localization(locale.language, country), ContentCountry(country))
                 initialized = true
             }
         }
     }
 
-    internal fun StreamInfoItem.toRemote(): RemoteTrack? {
+    /** [artistIsKnown]: viene de la búsqueda de canciones, donde el nombre es el artista y no el canal que la subió. */
+    internal fun StreamInfoItem.toRemote(artistIsKnown: Boolean = false): RemoteTrack? {
         val videoId = YouTubeCommon.videoIdFromUrl(url) ?: return null
-        val artist = YouTubeCommon.creditedArtist(uploaderName.orEmpty(), name.orEmpty())
+        val artist = YouTubeCommon.creditedArtist(uploaderName.orEmpty(), name.orEmpty(), channelIsArtist = artistIsKnown)
         return RemoteTrack(
             source = TrackSource.YOUTUBE,
             sourceId = videoId,
@@ -226,4 +262,11 @@ class NewPipeProvider @Inject constructor(private val client: OkHttpClient) : So
         const val PLAYABLE = "OK"
         const val BITS_PER_KBIT = 1000L
     }
+}
+
+/** País de la red celular (o de la SIM) en mayúsculas, "MX"; null en un teléfono sin línea (solo Wi-Fi). */
+private fun networkCountryOf(context: Context): String? {
+    val telephony = context.getSystemService(TelephonyManager::class.java) ?: return null
+    val iso = telephony.networkCountryIso?.takeIf { it.length == 2 } ?: telephony.simCountryIso?.takeIf { it.length == 2 }
+    return iso?.uppercase(Locale.ROOT)
 }

@@ -90,7 +90,8 @@ class IaDownloadWorker @AssistedInject constructor(
      * el total (1.5 GB por una sola conexión eran ~2 horas). Lo que quedó a medias de una sola conexión sigue igual.
      */
     private suspend fun fetch(asset: IaReleases.Asset, file: File, before: Long, total: Long) {
-        val mirror = asset.mirror ?: return fetchFrom(asset, file, before, total)
+        // Lo que del espejo salió con otra suma se baja de GitHub (ver [check]).
+        val mirror = asset.mirror?.takeUnless { mirrorFailed(file).exists() } ?: return fetchFrom(asset, file, before, total)
         try {
             fetchFrom(asset.copy(url = mirror), file, before, total)
         } catch (e: IOException) {
@@ -226,13 +227,19 @@ class IaDownloadWorker @AssistedInject constructor(
         val trusted = checked.associateWith { sums.getValue(it) } + (MANIFEST to IaIntegrity.sha256(manifestBytes))
         val stamps = integrity.verify(partial, trusted)
         val bad = trusted.keys - stamps.keys
-        // Lo que no coincide se borra: el próximo intento baja solo eso.
-        bad.forEach { File(partial, it).delete() }
+        // Lo que no coincide se borra: el próximo intento baja solo eso, y ya no del espejo sino de GitHub. El 19/12 el
+        // canciones.db de la IA ligera en el espejo era de otro armado (del mismo tamaño): se bajaba, no coincidía y se
+        // volvía a bajar del espejo, igual de mal, en cada intento ("algo falló al bajar" al terminar, siempre).
+        bad.forEach { name ->
+            File(partial, name).delete()
+            if (published.assets.any { it.name == name && it.mirror != null }) mirrorFailed(File(partial, name)).createNewFile()
+        }
         return if (bad.isEmpty()) Check.Ok(trusted, stamps) else Check.Problem("sha256 distinto en ${bad.joinToString()}")
     }
 
     /** Cambia la carpeta de una vez (la vieja se borra después) y deja las sumas en la memoria privada; null si salió bien. */
     private fun moveIntoPlace(variant: IaVariant, published: IaReleases.Published, partial: File, ok: Check.Ok): String? {
+        partial.listFiles { file -> file.name.endsWith(MIRROR_FAILED) }.orEmpty().forEach(File::delete)
         File(partial, IaModelManager.RELEASE_FILE).writeText(published.release.version.toString())
         val target = models.targetDir(variant)
         val old = File(target.parentFile, target.name + IaModelManager.OLD_SUFFIX)
@@ -262,6 +269,9 @@ class IaDownloadWorker @AssistedInject constructor(
         } ?: return null
         return IaSignature.manifest(envelope, Base64.getDecoder().decode(config.sourcePolicyPublicKey))
     }
+
+    /** Marca junto a [file]: su copia del espejo no coincidió con el manifiesto; se baja de GitHub. */
+    private fun mirrorFailed(file: File) = File(file.parentFile, file.name + MIRROR_FAILED)
 
     private fun retryOrFail(reason: String): Result {
         diagnostics.event(IaModelManager.AREA, reason)
@@ -329,6 +339,7 @@ class IaDownloadWorker @AssistedInject constructor(
 
         /** Conexiones a la vez para un archivo grande (con 8, la PC pasó de ~200 KB/s a 1.4 MB/s). */
         private const val SEGMENTS = 6
+        private const val MIRROR_FAILED = ".sin-espejo"
 
         /** Desde este tamaño un archivo se baja en pedazos. */
         private const val SEGMENTED_MIN_BYTES = 16L * 1024 * 1024

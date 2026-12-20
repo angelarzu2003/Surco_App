@@ -101,6 +101,8 @@
     <string name="cast_error_none">No devices found. Check that the Xbox is on, on the same network and has "Allow Play To" turned on.</string>
     <string name="cast_error_not_playing">Play a song first.</string>
     <string name="cast_error_device">The device did not respond or could not play the songs.</string>
+    <string name="cast_error_permission">Android needs your \"Nearby devices\" permission to find the Xbox on your Wi-Fi.</string>
+    <string name="cast_allow">Allow</string>
     <string name="quality_bt_codec">Bluetooth codec</string>
     <string name="quality_bt_codec_below">%1$s (your headphones can do %2$s)</string>
     <string name="lyrics_source_plus">Lyrics from LyricsPlus</string>

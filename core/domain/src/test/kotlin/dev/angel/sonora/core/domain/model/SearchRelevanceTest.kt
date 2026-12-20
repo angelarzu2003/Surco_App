@@ -114,4 +114,60 @@ class SearchRelevanceTest {
         assertTrue("$original > $karaoke", original > karaoke)
         assertTrue("$original > $popularized", original > popularized)
     }
+
+    private fun focus(query: String, songs: List<Pair<String, String>>) = SearchRelevance.focus(query, songs, { it.first }, { it.second })
+
+    @Test
+    fun `searching artist and title shows that song and more of the same artist, not similar songs of others`() {
+        val found = listOf(
+            "Get Lucky" to "Daft Punk feat. Pharrell Williams",
+            "Get Lucky (Daft Punk Cover)" to "Some Band",
+            "Happy" to "Pharrell Williams",
+            "One More Time" to "Daft Punk",
+            "Blurred Lines" to "Robin Thicke",
+        )
+
+        assertEquals(
+            listOf("Get Lucky", "One More Time", "Happy"),
+            focus("daft punk get lucky", found).map { it.first },
+        )
+    }
+
+    @Test
+    fun `searching the exact title puts its artist first and keeps only songs with that same name from others`() {
+        val found = listOf(
+            "Rosas" to "La Oreja de Van Gogh",
+            "Rosas" to "Otro Grupo",
+            "Rosas rojas" to "Alguien",
+            "Puedes contar conmigo" to "La Oreja de Van Gogh",
+        )
+
+        assertEquals(
+            listOf("Rosas" to "La Oreja de Van Gogh", "Puedes contar conmigo" to "La Oreja de Van Gogh", "Rosas" to "Otro Grupo"),
+            focus("rosas", found),
+        )
+    }
+
+    @Test
+    fun `searching an artist or loose words keeps every result`() {
+        val found = listOf("Die With A Smile" to "Lady Gaga, Bruno Mars", "Poker Face" to "Lady Gaga", "Smile" to "Otro")
+
+        assertEquals(found, focus("lady gaga", found))
+        assertEquals(found, focus("smile", found))
+    }
+
+    @Test
+    fun `a title in two languages counts as exact with either half`() {
+        // YouTube Music llama así a las canciones japonesas: con "blue cheese" debe ganar a la par de las que se llaman así.
+        val bilingual = SearchRelevance.score("blue cheese", "ブルーチーズ - Blue Cheese", "Mulasaki Ima")
+        assertEquals(SearchRelevance.TITLE_EXACT, bilingual)
+        assertEquals(SearchRelevance.TITLE_EXACT, SearchRelevance.score("ブルーチーズ", "ブルーチーズ - Blue Cheese", "Mulasaki Ima"))
+        assertEquals(
+            SearchRelevance.ARTIST_AND_TITLE,
+            SearchRelevance.score("blue cheese mulasaki ima", "ブルーチーズ - Blue Cheese", "Mulasaki Ima"),
+        )
+        val items = listOf("ブルーチーズ - Blue Cheese" to "Mulasaki Ima", "Blue Cheese" to "maniken05", "Blue Moon" to "Otro")
+        val shown = SearchRelevance.focus("blue cheese", items, { it.first }, { it.second })
+        assertEquals(listOf("Mulasaki Ima", "maniken05"), shown.map { it.second })
+    }
 }

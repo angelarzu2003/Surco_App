@@ -9,6 +9,7 @@ import java.text.Normalizer
 object SearchRelevance {
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
     private val DIACRITICS = Regex("\\p{Mn}+")
+    private val TITLE_DASH = Regex("\\s[-–—]\\s")
 
     /** Lo que separa a los artistas de una colaboración: "Lady Gaga, Bruno Mars", "A & B", "A feat. B". */
     private val ARTIST_SEPARATORS = Regex("\\s*(?:[,&/+]|\\bfeat\\.?|\\bft\\.?|\\bx\\b|\\bwith\\b)\\s*", RegexOption.IGNORE_CASE)
@@ -48,7 +49,7 @@ object SearchRelevance {
             a == q -> ARTIST_EXACT
             artistPlusTitle(words, artistNames(artist), t) -> ARTIST_AND_TITLE
             a.containsPhrase(q) -> ARTIST_CONTAINS
-            t == q -> TITLE_EXACT
+            sameTitle(title, q) -> TITLE_EXACT
             words.all { it in artistWords } -> ALL_WORDS_IN_ARTIST
             t.containsPhrase(q) -> TITLE_CONTAINS
             words.all { word -> word in artistWords || t.split(' ').any { it.startsWith(word) } } -> ALL_WORDS
@@ -84,6 +85,39 @@ object SearchRelevance {
         )
         .map { it.third }
 
+    /**
+     * Cuando lo buscado es una canción concreta, solo esa y lo de su artista (no canciones parecidas de otros):
+     * - "artista + título" ("daft punk get lucky"): la canción de ese artista y después otras suyas; lo demás se quita.
+     * - Solo el título exacto ("get lucky"): la primera con ese título (en YouTube Music, la original y la más
+     *   escuchada), lo de su mismo artista y, al final, otras canciones que se llaman igual (por si era otra); las
+     *   parecidas que no se llaman así se quitan.
+     * - Lo demás (un artista, palabras sueltas) queda igual.
+     * [items] ya viene ordenado de más a menos relevante ([merge]).
+     */
+    fun <T> focus(query: String, items: List<T>, title: (T) -> String, artist: (T) -> String): List<T> {
+        val q = normalize(query)
+        val words = q.split(' ')
+        if (q.isEmpty() || items.isEmpty()) return items
+        fun names(item: T) = artistNames(artist(item))
+        fun sameArtist(item: T, main: Set<String>) = names(item).any { it in main }
+        val song = items.firstOrNull { artistPlusTitle(words, names(it), normalize(title(it))) && !isCover(it, title, words) }
+        if (song != null) {
+            val main = names(song)
+            val versions = items.filter { sameArtist(it, main) && artistPlusTitle(words, names(it), normalize(title(it))) }
+            // Primero lo del artista principal y después lo de quien colabora ("feat."), cada grupo en su orden.
+            val primary = artist(song).split(ARTIST_SEPARATORS).map(::normalize).firstOrNull()
+            val more = items.filter { sameArtist(it, main) && it !in versions }.sortedBy { if (primary in names(it)) 0 else 1 }
+            return versions + more
+        }
+        val first = items.first()
+        if (!sameTitle(title(first), q) || normalize(artist(first)) == q) return items
+        val main = names(first)
+        val mine = items.filter { sameArtist(it, main) }
+        return mine + items.filter { it !in mine && sameTitle(title(it), q) }
+    }
+
+    private fun <T> isCover(item: T, title: (T) -> String, words: List<String>): Boolean = coverPenalty(normalize(title(item)), words) > 0
+
     /** Ordena de más a menos relevante; los empates conservan el orden del catálogo. */
     fun <T> rank(items: List<T>, query: String, title: (T) -> String, artist: (T) -> String): List<T> =
         items.sortedByDescending { score(query, title(it), artist(it)) }
@@ -113,6 +147,21 @@ object SearchRelevance {
                 (rest.joinToString(" ") in names && inTitle(first, lastMayBePartial = false))
         }
     }
+
+    /**
+     * El título es lo buscado ([query] ya normalizado), entero o una de las mitades de un título en dos escrituras: las
+     * canciones japonesas de YouTube Music se llaman "ブルーチーズ - Blue Cheese", y con "blue cheese" debe contar como
+     * título exacto. "Lady Gaga, Bruno Mars - Die With A Smile" (las dos en letras latinas) es artista y título: no.
+     */
+    private fun sameTitle(title: String, query: String): Boolean {
+        if (normalize(title) == query) return true
+        val parts = title.split(TITLE_DASH)
+        return parts.size == 2 && parts.count(::hasOtherScript) == 1 && parts.any { normalize(it) == query }
+    }
+
+    /** Tiene letras que no son latinas (japonés, coreano, cirílico…). */
+    private fun hasOtherScript(text: String): Boolean =
+        text.any { it.isLetter() && Character.UnicodeScript.of(it.code) != Character.UnicodeScript.LATIN }
 
     /** Cada artista de una colaboración por separado, normalizado. */
     private fun artistNames(artist: String): Set<String> =

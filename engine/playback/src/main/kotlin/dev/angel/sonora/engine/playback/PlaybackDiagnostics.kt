@@ -12,7 +12,12 @@ import dev.angel.sonora.core.domain.repository.Diagnostics
  * [SLOW_BUFFER_MS] y por qué cambió la canción. Nunca qué canción era: solo si es en línea (y de qué fuente) o del
  * teléfono.
  */
-internal class PlaybackDiagnostics(private val player: Player, private val diagnostics: Diagnostics) : Player.Listener {
+internal class PlaybackDiagnostics(
+    private val player: Player,
+    private val diagnostics: Diagnostics,
+    /** Qué plan dio la dirección de esa canción ("NEWPIPE"…), para saber cuál falló; null si no se sabe. */
+    private val servedBy: (MediaItem) -> String? = { null },
+) : Player.Listener {
 
     private var bufferingSince = 0L
 
@@ -35,7 +40,27 @@ internal class PlaybackDiagnostics(private val player: Player, private val diagn
 
     override fun onPlayerError(error: PlaybackException) {
         val cause = error.cause?.let { " · ${it.javaClass.simpleName}: ${it.message.orEmpty().take(MAX_MESSAGE)}" }.orEmpty()
-        diagnostics.event(AREA, "error ${error.errorCodeName} (${kind(player.currentMediaItem)})$cause")
+        val plan = player.currentMediaItem?.let(servedBy)?.let { " por $it" }.orEmpty()
+        diagnostics.event(AREA, "error ${error.errorCodeName} (${kind(player.currentMediaItem)}$plan)$cause")
+    }
+
+    /**
+     * Cada pausa y su motivo. En la prueba de 100 canciones del 19/12 la música se pausó sola dos veces a mitad de
+     * canción sin error ni otra app con el audio, y no había forma de saber quién la pausó.
+     */
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady) return
+        val why = when (reason) {
+            Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "pedida (pantalla, notificación, audífonos u otra app)"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "otra app tomó el audio"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "se desconectó la salida de audio"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "al terminar la canción"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "suprimida demasiado tiempo"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "desde otro aparato"
+            else -> "motivo $reason"
+        }
+        val at = player.currentPosition / MS_PER_S
+        diagnostics.event(AREA, "pausa: $why (${kind(player.currentMediaItem)}, a los $at s, estado ${player.playbackState})")
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -59,5 +84,6 @@ internal class PlaybackDiagnostics(private val player: Player, private val diagn
         const val AREA = "reproducción"
         const val SLOW_BUFFER_MS = 2_000L
         const val MAX_MESSAGE = 160
+        const val MS_PER_S = 1_000L
     }
 }

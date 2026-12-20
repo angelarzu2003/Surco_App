@@ -56,6 +56,7 @@ import dev.angel.sonora.engine.playback.route.AndroidAudioRouteMonitor
 import dev.angel.sonora.engine.playback.streaming.StartupMeter
 import dev.angel.sonora.engine.playback.streaming.StreamRecovery
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
+import dev.angel.sonora.engine.playback.streaming.remoteKey
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -127,7 +128,11 @@ class PlaybackService : MediaLibraryService() {
     private fun addStreamingListeners(player: Player) {
         player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader))
         player.addListener(StartupMeter(player, startupLog))
-        player.addListener(PlaybackDiagnostics(player, diagnostics))
+        player.addListener(
+            PlaybackDiagnostics(player, diagnostics) { item ->
+                item.remoteKey()?.let { (source, id) -> streamResolver.lastServed(source, id)?.candidate?.provider?.name }
+            },
+        )
     }
 
     @OptIn(UnstableApi::class)

@@ -82,9 +82,9 @@ import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.angel.sonora.core.domain.model.PlayOrigin
-import dev.angel.sonora.core.domain.model.QuickAccessTarget
 import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.SharedMusic
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.VideoLinks
@@ -196,6 +196,7 @@ private fun AmbientLayer(player: PlayerViewModel) {
 fun SonoraAppUi(
     sharedText: String? = null,
     onSharedHandled: () -> Unit = {},
+    onShared: (String) -> Unit = {},
     update: AppUpdate? = null,
     updateProgress: UpdateProgress = UpdateProgress.Idle,
     onInstallUpdate: () -> Unit = {},
@@ -528,15 +529,30 @@ fun SonoraAppUi(
         }
         IaOfferDialog(iaOffer)
         BackgroundPlayDialog()
+        CopiedShareOffer(onShared)
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
         val context = LocalContext.current
         val videosEnabled = LocalVideosEnabled.current
+        val sharedSong: SharedSongViewModel = hiltViewModel()
+        val songMissing = stringResource(R.string.share_song_missing)
         LaunchedEffect(sharedText) {
             if (sharedText != null) {
-                // Con los videos activados, un enlace a un video (no a una lista) se abre en el reproductor de videos.
-                val videoId = VideoLinks.videoId(sharedText)?.takeIf { videosEnabled && "list=" !in sharedText }
-                if (videoId != null) VideoActivity.open(context, videoId) else linkImport = sharedText
+                // Una sola canción (compartida desde otro Surco o desde YouTube Music) suena ya; varias son una lista.
+                val song = SharedMusic.parse(sharedText)?.songs?.singleOrNull()
+                // Con los videos activados, un enlace a un video (no a una lista ni de YouTube Music) se abre en el
+                // reproductor de videos.
+                val videoId = VideoLinks.videoId(sharedText)
+                    ?.takeIf { videosEnabled && "list=" !in sharedText && MUSIC_HOST !in sharedText }
+                when {
+                    videoId != null -> VideoActivity.open(context, videoId)
+
+                    song != null -> sharedSong.open(song, onReady = {
+                        trackActions.playAsRadio(it)
+                    }, onMissing = { messenger.show(songMissing) })
+
+                    else -> linkImport = sharedText
+                }
                 onSharedHandled()
             }
         }
@@ -579,21 +595,6 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenRecap = navController::navigateToRecap,
             onBack = back,
             onOpenVideos = { VideoActivity.open(context) },
-            onOpenQuickAccess = { target ->
-                when (target) {
-                    is QuickAccessTarget.PlaylistTarget -> navController.navigateToPlaylist(target.id)
-
-                    is QuickAccessTarget.AlbumTarget -> navController.navigateToAlbum(target.albumId)
-
-                    // Sus canciones en línea (muchas suyas y alguna de otro grupo parecido), no solo las que ya escuchaste.
-                    is QuickAccessTarget.ArtistTarget -> navController.navigateToOnlineArtist(OnlineArtist("", target.name), mix = true)
-
-                    QuickAccessTarget.LikedTarget -> navController.navigateToCollection(CollectionType.LIKED)
-
-                    // Los mixes no tienen pantalla: los reproduce el mismo Acceso rápido.
-                    is QuickAccessTarget.MixTarget -> Unit
-                }
-            },
         )
         exploreScreens(
             onOpenSearch = openSearch,
@@ -750,6 +751,9 @@ private fun GlassNavBar(navController: NavHostController) {
 }
 
 private val NAV_INNER_PADDING = 4.dp
+
+/** Los enlaces de YouTube Music son canciones (se escuchan), no videos. */
+private const val MUSIC_HOST = "music.youtube.com"
 private const val NAV_MAX_FONT_SCALE = 1.3f
 
 private const val SCREEN_ANIMATION_MS = SCREEN_FADE_MS

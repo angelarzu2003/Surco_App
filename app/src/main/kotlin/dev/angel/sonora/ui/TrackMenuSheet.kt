@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +62,7 @@ import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityDescription
 import dev.angel.sonora.core.ui.format.reasonText
+import dev.angel.sonora.core.ui.share.rememberShareSong
 import dev.angel.sonora.core.ui.theme.Dimens
 
 /** Menú ⋮ de una canción. */
@@ -159,6 +161,9 @@ fun TrackMenuSheet(
             MenuRow(Icons.Rounded.HighQuality, stringResource(R.string.action_quality_options), close(onQualityOptions))
             onPlayingQuality?.let { MenuRow(Icons.Rounded.GraphicEq, stringResource(R.string.action_playing_quality), close(it)) }
             MenuRow(Icons.Rounded.Radio, stringResource(R.string.action_start_radio), close(onStartRadio))
+            // Pregunta con quién: con Surco (un código de Surco) o con cualquiera (su enlace de YouTube Music).
+            val share = rememberShareSong()
+            MenuRow(Icons.Rounded.Share, stringResource(R.string.action_share), close { share(track) })
             MenuRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_add_to_queue), close(onAddToQueue))
             // Solo las canciones en línea se descargan; los archivos locales ya están en el teléfono.
             if (track.isRemote) {

@@ -6,6 +6,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.chain.SongUnavailableException
 import dev.angel.sonora.engine.streaming.net.ApiJson
 import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
@@ -65,9 +66,7 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
             response.takeIf { it.isSuccessful }?.let { ApiJson.decodeFromString(InnerTubePlayer.serializer(), it.body.string()) }
         }
         val status = player?.playabilityStatus
-        if (player == null || status?.status != PLAYABLE) {
-            throw IOException("YouTube no entregó el audio: ${status?.status.orEmpty()} ${status?.reason.orEmpty()}".trim())
-        }
+        if (player == null || status?.status != PLAYABLE) throw notPlayable(status)
         val audio = player.streamingData.adaptiveFormats
             .filter { it.mimeType.startsWith("audio/") && !it.url.isNullOrBlank() }
             .map { format ->
@@ -87,12 +86,23 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
         return YouTubeCommon.sortBest(audio).ifEmpty { throw IOException("YouTube no devolvió audio directo") }
     }
 
+    /**
+     * "ERROR" (borrada) o "UNPLAYABLE" (país, edad) son de la canción. "LOGIN_REQUIRED" (comprobar que no es un bot) o sin
+     * respuesta sí son del plan y siguen contando como su fallo.
+     */
+    private fun notPlayable(status: InnerTubeStatus?): IOException = if (status?.status in SONG_PROBLEMS) {
+        SongUnavailableException("YouTube no tiene la canción: ${status?.reason.orEmpty()}".trim())
+    } else {
+        IOException("YouTube no entregó el audio: ${status?.status.orEmpty()} ${status?.reason.orEmpty()}".trim())
+    }
+
     private fun userAgent(): String =
         "com.google.ios.youtube/${config.innerTubeIosVersion} (${config.innerTubeIosDevice}; U; CPU iOS ${config.innerTubeIosAgentOs} like Mac OS X;)"
 
     private companion object {
         const val IOS_CLIENT_ID = "5"
         const val PLAYABLE = "OK"
+        val SONG_PROBLEMS = setOf("ERROR", "UNPLAYABLE")
         const val BITS_PER_KBIT = 1000L
         val JSON = "application/json".toMediaType()
     }

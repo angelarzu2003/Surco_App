@@ -26,6 +26,7 @@ import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.actions.PendingUpdate
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.core.ui.share.ShareMusicHost
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.ui.SonoraAppUi
@@ -90,14 +91,18 @@ class MainActivity : ComponentActivity() {
                     val shared by viewModel.sharedText.collectAsStateWithLifecycle()
                     val update by viewModel.updatePrompt.collectAsStateWithLifecycle()
                     val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
-                    SonoraAppUi(
-                        sharedText = shared,
-                        onSharedHandled = viewModel::onSharedHandled,
-                        update = update,
-                        updateProgress = updateProgress,
-                        onInstallUpdate = viewModel::installUpdate,
-                        onPostponeUpdate = viewModel::postponeUpdate,
-                    )
+                    // Compartir pregunta antes con quién (con Surco o con cualquiera): la pregunta vive aquí arriba.
+                    ShareMusicHost {
+                        SonoraAppUi(
+                            sharedText = shared,
+                            onSharedHandled = viewModel::onSharedHandled,
+                            onShared = viewModel::onShared,
+                            update = update,
+                            updateProgress = updateProgress,
+                            onInstallUpdate = viewModel::installUpdate,
+                            onPostponeUpdate = viewModel::postponeUpdate,
+                        )
+                    }
                 }
             }
         }
@@ -130,10 +135,17 @@ class MainActivity : ComponentActivity() {
         intent.action = null
     }
 
-    /** "Compartir → Sonora": el enlace de una lista llega como texto. */
+    /**
+     * "Compartir → Sonora": el enlace de una lista llega como texto. Tocar un código de Surco (`surco://cancion/…` o
+     * `surco://lista/…`, de "Compartir con alguien que tiene Surco") llega como enlace y se atiende igual.
+     */
     private fun readShared(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
-        intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let(viewModel::onShared)
+        val text = when {
+            intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            intent?.action == Intent.ACTION_VIEW && intent.data?.scheme == SURCO_SCHEME -> intent.dataString
+            else -> return
+        }
+        text?.takeIf { it.isNotBlank() }?.let(viewModel::onShared)
         // Una sola vez: al rotar la pantalla no se vuelve a importar.
         intent.action = null
     }
@@ -158,5 +170,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val MAX_SPLASH_WAIT_MS = 1_500L
+        const val SURCO_SCHEME = "surco"
     }
 }

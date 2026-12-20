@@ -74,9 +74,7 @@ class DefaultOnlineCatalog @Inject constructor(
         sources.forEach { source ->
             launch {
                 answers.send(
-                    source to firstAnswer(source, current, SourceProvider::canSearch) {
-                        it.search(trimmed, config.searchLimitPerSource)
-                    },
+                    source to searchAnswer(source, current) { it.search(trimmed, config.searchLimitPerSource) },
                 )
             }
         }
@@ -131,7 +129,7 @@ class DefaultOnlineCatalog @Inject constructor(
 
     override suspend fun searchIn(source: TrackSource, query: String): List<RemoteTrack>? {
         if (!network.canStream.value || query.isBlank()) return null
-        return firstAnswer(source, settings.get(), SourceProvider::canSearch) { it.search(query.trim(), config.searchLimitPerSource) }
+        return searchAnswer(source, settings.get()) { it.search(query.trim(), config.searchLimitPerSource) }
     }
 
     override suspend fun save(tracks: List<RemoteTrack>): List<Track> = remoteTracks.upsert(tracks)
@@ -158,14 +156,29 @@ class DefaultOnlineCatalog @Inject constructor(
         return emptyList()
     }
 
+    /**
+     * Buscar: siempre en el mismo orden (para YouTube, primero el catálogo de canciones de YouTube Music y después
+     * los servidores públicos de videos), y al de reserva solo se pasa si el primero falla, no encuentra nada o tarda
+     * más de [SEARCH_HEDGE_MS]. Antes el orden salía del puntaje de cada teléfono (cómo le fue al reproducir en las
+     * últimas 24 h): donde YouTube Music había fallado o tardado, la búsqueda la contestaba un servidor de videos con
+     * otros resultados, y a dos personas les salían canciones distintas con el mismo texto.
+     */
+    private suspend fun searchAnswer(
+        source: TrackSource,
+        current: StreamingSettings,
+        call: suspend (SourceProvider) -> List<RemoteTrack>,
+    ): List<RemoteTrack>? {
+        val candidates = providers.filter { it.id.source == source && it.isEnabled(current) && it.canSearch }.sortedBy { it.id.ordinal }
+        return firstFound(candidates.map { provider -> suspend { tryProvider(provider, call) } }, SEARCH_HEDGE_MS)
+    }
+
     /** Prueba los proveedores de la fuente, el de mejor puntaje primero ([firstFound]); null si ninguno respondió. */
     private suspend fun firstAnswer(
         source: TrackSource,
         current: StreamingSettings,
-        usable: (SourceProvider) -> Boolean = { true },
         call: suspend (SourceProvider) -> List<RemoteTrack>,
     ): List<RemoteTrack>? {
-        val candidates = providers.filter { it.id.source == source && it.isEnabled(current) && usable(it) }.associateBy { it.id }
+        val candidates = providers.filter { it.id.source == source && it.isEnabled(current) }.associateBy { it.id }
         val calls = health.order(candidates.keys.toList()).map { id -> suspend { tryProvider(candidates.getValue(id), call) } }
         return firstFound(calls, HEDGE_DELAY_MS)
     }
@@ -193,6 +206,7 @@ class DefaultOnlineCatalog @Inject constructor(
         const val SEARCH_CACHE_SIZE = 40
         const val SEARCH_CACHE_TTL_MS = 10 * 60 * 1000L
         const val HEDGE_DELAY_MS = 1_200L
+        const val SEARCH_HEDGE_MS = 3_000L
         const val LOAD_FACTOR = 0.75f
     }
 }

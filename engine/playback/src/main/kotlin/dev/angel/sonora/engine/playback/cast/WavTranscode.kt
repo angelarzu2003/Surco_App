@@ -284,15 +284,15 @@ internal object WavFormat {
     fun dataBytes(durationUs: Long, rate: Int, channels: Int): Long =
         durationUs.coerceAtLeast(0) * rate / US_PER_SECOND * channels * BYTES_PER_SAMPLE
 
-    /** Lo que se muestra en el aparato. */
-    data class Tags(val title: String = "", val artist: String = "", val album: String = "")
+    /** Lo que se muestra en el aparato; [cover] es la portada en JPEG. */
+    class Tags(val title: String = "", val artist: String = "", val album: String = "", val cover: ByteArray? = null)
 
     /**
      * La cabecera: formato, etiquetas (LIST INFO: INAM título, IART artista, IPRD álbum) y el comienzo del audio. Sin
      * etiquetas mide [HEADER_BYTES].
      */
     fun header(rate: Int, channels: Int, dataBytes: Long, tags: Tags = Tags()): ByteArray {
-        val info = info(tags)
+        val info = info(tags) + id3(tags)
         val size = HEADER_BYTES + info.size
         return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray(Charsets.US_ASCII))
@@ -334,6 +334,56 @@ internal object WavFormat {
             put(body)
         }.array()
     }
+
+    /**
+     * La portada (y los datos) como etiqueta ID3v2.3 en un trozo "id3 ", como la guardan los MP3. La Xbox muestra lo
+     * que trae el archivo y no lo que se le manda aparte (sin LIST INFO salía "playtoreceiversource"): la dirección de
+     * la portada la recibía pero no la mostraba (17/12). Quien no entienda el trozo lo salta. Vacío sin portada.
+     */
+    private fun id3(tags: Tags): ByteArray {
+        val cover = tags.cover?.takeIf { it.isNotEmpty() } ?: return ByteArray(0)
+        val frames = listOf("TIT2" to tags.title, "TPE1" to tags.artist, "TALB" to tags.album)
+            .filter { it.second.isNotBlank() }
+            .map { (id, text) -> id3Frame(id, byteArrayOf(UTF16) + utf16(text.take(MAX_TAG_CHARS))) } +
+            id3Frame("APIC", byteArrayOf(LATIN1) + JPEG_MIME + ZERO + FRONT_COVER + ZERO + cover)
+        val body = frames.fold(ByteArray(0)) { all, frame -> all + frame }
+        val tag = "ID3".toByteArray(Charsets.US_ASCII) + byteArrayOf(ID3_VERSION, ZERO, ZERO) + syncsafe(body.size) + body
+        val padded = if (tag.size % 2 == 0) tag else tag + ZERO
+        return ByteBuffer.allocate(CHUNK_HEADER + padded.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("id3 ".toByteArray(Charsets.US_ASCII))
+            putInt(tag.size)
+            put(padded)
+        }.array()
+    }
+
+    /** Un cuadro ID3v2.3: nombre, tamaño (big-endian, normal), banderas en 0 y el contenido. */
+    private fun id3Frame(id: String, content: ByteArray): ByteArray =
+        ByteBuffer.allocate(ID3_FRAME_HEADER + content.size).order(ByteOrder.BIG_ENDIAN).apply {
+            put(id.toByteArray(Charsets.US_ASCII))
+            putInt(content.size)
+            putShort(0)
+            put(content)
+        }.array()
+
+    /** UTF-16 con marca de orden (sirve para japonés, coreano…) y terminado en 0. */
+    private fun utf16(text: String): ByteArray = text.toByteArray(Charsets.UTF_16LE).let { byteArrayOf(BOM_FF, BOM_FE) + it + ZERO + ZERO }
+
+    /** El tamaño de la etiqueta en 4 bytes de 7 bits. */
+    private fun syncsafe(size: Int): ByteArray = ByteArray(SYNCSAFE_BYTES) { i ->
+        ((size shr (SEVEN_BITS * (SYNCSAFE_BYTES - 1 - i))) and LOW_SEVEN).toByte()
+    }
+
+    private const val ID3_VERSION: Byte = 3
+    private const val ID3_FRAME_HEADER = 10
+    private const val LATIN1: Byte = 0
+    private const val UTF16: Byte = 1
+    private const val FRONT_COVER: Byte = 3
+    private const val BOM_FF: Byte = -1
+    private const val BOM_FE: Byte = -2
+    private const val SYNCSAFE_BYTES = 4
+    private const val SEVEN_BITS = 7
+    private const val LOW_SEVEN = 0x7F
+    private val JPEG_MIME = "image/jpeg".toByteArray(Charsets.US_ASCII)
 
     /** Muestras flotantes (-1..1) del decodificador a 16 bits. */
     fun floatTo16(buffer: ByteBuffer): ByteArray {

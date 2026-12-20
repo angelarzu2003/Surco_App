@@ -105,6 +105,8 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.ArtistLink
 import dev.angel.sonora.core.ui.component.Artwork
+import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
+import dev.angel.sonora.core.ui.component.titleMarquee
 import dev.angel.sonora.core.ui.format.errorMessage
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.glass.GlassDefaults
@@ -428,6 +430,7 @@ private fun PlayerDetails(
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
                 )
                 ArtistLink(
                     artist = current?.artist.orEmpty(),

@@ -3,6 +3,11 @@
     <string name="filter_all">All</string>
     <string name="search_hint">Search songs, albums and artists</string>
     <string name="search_no_results">No results for “%s”</string>
+    <string name="search_tab_no_songs">No songs for “%s”</string>
+    <string name="search_tab_no_albums">No albums for “%s”</string>
+    <string name="search_tab_no_artists">No artists for “%s”</string>
+    <string name="search_tab_no_playlists">None of your playlists has “%s”. Your Surco playlists with that song or that name show up here.</string>
+    <string name="search_tab_no_online">Nothing online for “%s”</string>
     <string name="filter_online">Online</string>
     <string name="search_online_failed">Some online results didn’t load.</string>
     <string name="search_in_library">In your library</string>

@@ -16,6 +16,7 @@ import dev.angel.sonora.core.domain.model.TrackSource
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 
 /**
@@ -185,6 +186,12 @@ interface NetworkStatus {
 
     /** Red de pago por uso (datos móviles): la calidad "Automática" baja a Equilibrada. */
     val isMetered: StateFlow<Boolean>
+
+    /**
+     * Un valor nuevo cada vez que el teléfono pasa a otra red (de datos a Wi-Fi o a otra Wi-Fi), empezando por la de
+     * ahora. Las direcciones de YouTube sirven solo desde la conexión con que se pidieron.
+     */
+    val networkChanges: Flow<Long> get() = emptyFlow()
 }
 
 /** Estado de cada proveedor para la pantalla Diagnóstico. */

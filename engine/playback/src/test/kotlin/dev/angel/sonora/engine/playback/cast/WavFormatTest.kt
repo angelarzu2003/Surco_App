@@ -70,6 +70,30 @@ class WavFormatTest {
     }
 
     @Test
+    fun `the cover goes inside the wav as an id3 tag, before the audio`() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 0xFF.toByte(), 0xD9.toByte())
+        val tags = WavFormat.Tags("ブルーチーズ - Blue Cheese", "Mulasaki Ima", "", cover = jpeg)
+        val header = WavFormat.header(48_000, 2, dataBytes = 100, tags = tags)
+        val ascii = String(header, Charsets.ISO_8859_1)
+        val chunk = ascii.indexOf("id3 ")
+        assertTrue("trozo id3 antes de data", chunk in 0 until ascii.indexOf("data"))
+        val size = ByteBuffer.wrap(header, chunk + 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+        assertEquals("ID3", ascii.substring(chunk + 8, chunk + 11))
+        assertEquals("versión 2.3", 3, header[chunk + 11].toInt())
+        assertTrue("APIC" in ascii && "image/jpeg" in ascii)
+        // La imagen va entera, al final de la etiqueta.
+        val tagEnd = chunk + 8 + size
+        assertTrue(header.copyOfRange(tagEnd - jpeg.size, tagEnd).contentEquals(jpeg))
+        // Título japonés en UTF-16 con marca de orden.
+        val title = "ブルーチーズ".toByteArray(Charsets.UTF_16LE)
+        assertTrue(ascii.contains(String(title, Charsets.ISO_8859_1)))
+        val riff = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(4)
+        assertEquals(header.size - 8 + 100, riff)
+        assertEquals("cada trozo de largo par", 0, (header.size - WavFormat.HEADER_BYTES) % 2)
+        assertFalse("sin portada no va", "id3 " in String(WavFormat.header(48_000, 2, 100, WavFormat.Tags("a", "b")), Charsets.ISO_8859_1))
+    }
+
+    @Test
     fun `the device can ask for a moment of the video`() {
         assertEquals(0L, CastServer.parseNpt(null))
         assertEquals(12_500L, CastServer.parseNpt("npt=12.5-"))

@@ -14,6 +14,12 @@ interface PlaylistLinkReader {
     fun supports(link: String): Boolean
 
     /**
+     * ¿Se guarda el enlace en la lista importada, para traer después lo que le agreguen allá? No en las listas
+     * compartidas desde otro Surco: son una copia, sin un original que se actualice.
+     */
+    val keepsSource: Boolean get() = true
+
+    /**
      * Lee la lista y encuentra sus canciones; [onProgress] avisa tras cada una. Lanza [java.io.IOException] si la
      * lista no se pudo leer (privada, borrada, sin red).
      */

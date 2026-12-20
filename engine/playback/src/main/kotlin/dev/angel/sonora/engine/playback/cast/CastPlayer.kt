@@ -46,7 +46,12 @@ internal class CastPlayer(
     private val onCompleted: () -> Unit,
     /** El aparato dejó de responder o no pudo con varias canciones seguidas. */
     private val onLost: () -> Unit,
+    /** Para el registro de diagnóstico: qué hizo el aparato (nunca el nombre de la canción). */
+    private val log: (String) -> Unit = {},
 ) : ForwardingSimpleBasePlayer(local) {
+
+    /** Si la canción ya terminó en el aparato, aunque no diga bien la posición. */
+    private val trackEnd = TrackEnd { SystemClock.elapsedRealtime() }
 
     private var wantPlay = local.playWhenReady
     private var loading = true
@@ -57,6 +62,9 @@ internal class CastPlayer(
     private var lastCommandAt = 0L
     private var sawPlaying = false
     private var failuresInRow = 0
+
+    /** Último estado que dijo el aparato, para anotar solo los cambios en el registro. */
+    private var lastTransport = ""
     private var pollFailures = 0
     private var polls = 0
     private var castJob: Job? = null
@@ -167,6 +175,7 @@ internal class CastPlayer(
         val target = positionMs.takeIf { it != C.TIME_UNSET } ?: 0L
         if (mediaItemIndex == local.currentMediaItemIndex || mediaItemIndex == C.INDEX_UNSET) {
             this.positionMs = target
+            trackEnd.seeked(target)
             stamp = SystemClock.elapsedRealtime()
             lastCommandAt = stamp
             ended = false
@@ -235,6 +244,7 @@ internal class CastPlayer(
         sawPlaying = false
         remoteDurationMs = 0
         positionMs = from
+        trackEnd.reset(from)
         stamp = SystemClock.elapsedRealtime()
         castingId = item.mediaId
         // Lo preparado se suelta solo cuando ya se usó: si este intento se interrumpe, el siguiente lo aprovecha.
@@ -251,9 +261,11 @@ internal class CastPlayer(
                 withContext(Dispatchers.IO) {
                     // Algunos aparatos no aceptan otra canción mientras suena la anterior.
                     quietly { renderer.stop() }
-                    retryOnce { renderer.setUri(url, metadata) }
+                    sendUri(url, metadata)
+                    // Un Play o un adelantar rechazados mientras el aparato todavía carga no hacen fallar la canción:
+                    // antes, dos rechazos de Play saltaban a la siguiente y tres desconectaban (Xbox, 17/12).
                     if (play) startWhenLoaded()
-                    if (from > MIN_RESUME_MS) seekWhenReady(from)
+                    if (from > MIN_RESUME_MS) quietly { seekWhenReady(from) }
                 }
                 if (prepared?.second === ready) prepared = null
                 failuresInRow = 0
@@ -261,8 +273,10 @@ internal class CastPlayer(
                 throw e
             } catch (
                 // El aparato rechazó la canción (formato) o el teléfono no pudo prepararla.
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                val why = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(MAX_ERROR)}"
+                log("no se pudo mandar la canción (${failuresInRow + 1}.ª seguida): $why")
                 failuresInRow++
                 if (failuresInRow < MAX_FAILURES_IN_ROW && local.hasNextMediaItem()) local.seekToNextMediaItem() else onLost()
             }
@@ -284,13 +298,28 @@ internal class CastPlayer(
         return early ?: withContext(Dispatchers.IO) { publish(item, false) }
     }
 
-    /** Un tropiezo de la Wi-Fi no salta la canción: se reintenta una vez. */
-    private suspend fun retryOnce(block: () -> Unit) {
+    /**
+     * Manda la canción. Si el aparato la rechaza (la Xbox contesta error si todavía está cambiando de canción), se
+     * detiene, se espera un poco y se manda otra vez.
+     */
+    private suspend fun sendUri(url: String, metadata: String) {
         try {
-            block()
-        } catch (_: IOException) {
+            renderer.setUri(url, metadata)
+        } catch (e: IOException) {
+            // No contestó a tiempo, pero quizá ya la tiene: detenerla y mandarla otra vez la cortaba y la reiniciaba.
+            val taken = try {
+                renderer.currentUri() == url
+            } catch (_: IOException) {
+                false
+            }
+            if (taken) {
+                log("el aparato tardó en contestar pero ya tiene la canción")
+                return
+            }
+            log("el aparato no tomó la canción a la primera: ${e.message.orEmpty().take(MAX_ERROR)}")
+            quietly { renderer.stop() }
             delay(RETRY_MS)
-            block()
+            renderer.setUri(url, metadata)
         }
     }
 
@@ -308,7 +337,7 @@ internal class CastPlayer(
      * a que salga de TRANSITIONING y se insiste con Play hasta que de verdad suene (unos 9 s como mucho).
      */
     private suspend fun startWhenLoaded() {
-        retryOnce { renderer.play() }
+        quietly { renderer.play() }
         repeat(START_CHECKS) {
             delay(START_CHECK_MS)
             if (!wantPlay) return
@@ -348,6 +377,11 @@ internal class CastPlayer(
             return
         }
         pollFailures = 0
+        if (reading.first != lastTransport) {
+            lastTransport = reading.first
+            val (at, of) = reading.second.positionMs / MS_PER_S to reading.second.durationMs / MS_PER_S
+            log("aparato: ${reading.first} en $at de $of s${if (castJob?.isActive == true) " (mandando canción)" else ""}")
+        }
         if (renderer.hasVolume && ++polls % VOLUME_EVERY_POLLS == 0) readVolume()
         if (castJob?.isActive == true) return
         apply(reading.first, reading.second)
@@ -356,26 +390,32 @@ internal class CastPlayer(
 
     /** Lo que reporta el aparato: sonando, en pausa, cargando o detenido. */
     private fun apply(transport: String, position: DlnaRenderer.Position) {
-        val previous = positionMs
         val settled = SystemClock.elapsedRealtime() - lastCommandAt > SETTLE_MS
+        if (position.durationMs > 0) remoteDurationMs = position.durationMs
+        trackEnd.observe(transport, position.positionMs, duration())
         when (transport) {
-            "PLAYING" -> {
+            TrackEnd.PLAYING -> {
                 if (!sawPlaying) prepareNext()
                 sawPlaying = true
                 loading = false
                 remotePlaying = true
                 if (settled) wantPlay = true
-                update(position)
+                update()
+                // Pasó del final sin detenerse (la empezó de nuevo sola o se quedó ahí): la siguiente.
+                if (settled && trackEnd.overran) {
+                    log("el aparato pasó del final sin detenerse: se manda la siguiente")
+                    onRemoteStopped(transport)
+                }
             }
 
-            "PAUSED_PLAYBACK" -> onRemotePaused(settled, position)
+            TrackEnd.PAUSED -> onRemotePaused(settled)
 
             "TRANSITIONING" -> loading = true
 
             // Detenida: terminó la canción, o se cargó y espera a que le den reproducir.
             else -> {
                 if (sawPlaying && settled) {
-                    onRemoteStopped(previous)
+                    onRemoteStopped(transport)
                 } else if (!sawPlaying) {
                     loading = false
                 }
@@ -383,16 +423,23 @@ internal class CastPlayer(
         }
     }
 
+    private fun duration(): Long = remoteDurationMs.takeIf { it > 0 } ?: local.currentMediaItem?.mediaMetadata?.durationMs ?: 0L
+
     /**
      * En pausa en el aparato. Si ya había sonado, se pausó desde el control de la Xbox; si nunca sonó, es que se cargó en
      * pausa (Media Player de la Xbox) y se le vuelve a dar Play.
      */
-    private fun onRemotePaused(settled: Boolean, position: DlnaRenderer.Position) {
+    private fun onRemotePaused(settled: Boolean) {
         loading = false
         remotePlaying = false
+        update()
+        // Algunos aparatos, al terminar, se quedan en pausa en el final en vez de detenerse.
+        if (settled && sawPlaying && trackEnd.atEnd(duration())) {
+            onRemoteStopped(TrackEnd.PAUSED)
+            return
+        }
         if (settled && sawPlaying) wantPlay = false
         if (!sawPlaying && wantPlay && settled) scope.launch(Dispatchers.IO) { quietly { renderer.play() } }
-        update(position)
     }
 
     /** Sin respuesta: se muestra cargando y se espera a que la Wi-Fi vuelva; solo tras ~20 s se da por perdido. */
@@ -410,18 +457,18 @@ internal class CastPlayer(
         }
     }
 
-    private fun update(position: DlnaRenderer.Position) {
-        positionMs = position.positionMs
+    private fun update() {
+        positionMs = trackEnd.progressMs
         stamp = SystemClock.elapsedRealtime()
-        if (position.durationMs > 0) remoteDurationMs = position.durationMs
     }
 
     /** Se detuvo: si fue al final, la siguiente de la cola; si no, se detuvo desde el aparato. */
-    private fun onRemoteStopped(lastPositionMs: Long) {
+    private fun onRemoteStopped(transport: String) {
         sawPlaying = false
         remotePlaying = false
-        val duration = remoteDurationMs.takeIf { it > 0 } ?: local.currentMediaItem?.mediaMetadata?.durationMs ?: 0L
-        val atEnd = duration <= 0 || lastPositionMs >= duration - END_MARGIN_MS
+        val atEnd = trackEnd.atEnd(duration())
+        val where = if (atEnd) "al final" else "a mitad"
+        log("el aparato quedó en $transport $where (${trackEnd.progressMs / MS_PER_S} de ${duration() / MS_PER_S} s)")
         when {
             !atEnd -> wantPlay = false
 
@@ -467,14 +514,14 @@ internal class CastPlayer(
         const val RETRY_MS = 1_500L
         const val MIN_RESUME_MS = 3_000L
 
-        // Margen para "terminó": entre dos consultas la canción avanza ~1 s (más si la red va lenta).
-        const val END_MARGIN_MS = 8_000L
+        const val MS_PER_S = 1_000L
         const val SEEK_WAIT_STEPS = 15
 
         /** Revisiones tras mandar la canción hasta que suene, y cada cuánto. */
         const val START_CHECKS = 12
         const val START_CHECK_MS = 750L
         const val MAX_FAILURES_IN_ROW = 3
+        const val MAX_ERROR = 120
 
         /** ~20 s sin respuesta (la Wi-Fi se cayó, la Xbox se apagó) antes de volver al teléfono. */
         const val MAX_POLL_FAILURES = 20

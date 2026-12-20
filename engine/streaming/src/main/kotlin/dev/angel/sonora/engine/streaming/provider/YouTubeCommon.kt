@@ -49,9 +49,13 @@ object YouTubeCommon {
      * Punk)" solo salía The Weeknd): "The Weeknd feat. Daft Punk". Con "feat." el resto de la app ya cuenta a cada uno
      * por separado (Acceso rápido, recomendaciones, página del artista); con una coma se partirían nombres como
      * "Tyler, The Creator".
+     *
+     * [channelIsArtist]: el nombre ya es el artista y no un canal (la búsqueda de canciones de YouTube Music lo da de su
+     * ficha). Ahí el guion del título es parte del título: "ブルーチーズ - Blue Cheese" de Mulasaki Ima quedaba con
+     * "ブルーチーズ" de artista y no salía al buscar "blue cheese mulasaki ima" (16/12).
      */
-    fun creditedArtist(channel: String, title: String): String {
-        val artist = uploaderArtist(channel, title)
+    fun creditedArtist(channel: String, title: String, channelIsArtist: Boolean = false): String {
+        val artist = if (channelIsArtist) cleanArtist(channel) else uploaderArtist(channel, title)
         if (artist.isBlank()) return artist
         val known = artist.lowercase()
         val guests = GUESTS.findAll(title)

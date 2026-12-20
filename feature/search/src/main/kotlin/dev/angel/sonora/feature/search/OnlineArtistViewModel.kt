@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class OnlineArtistState(
     val loading: Boolean = true,
@@ -63,10 +64,22 @@ class OnlineArtistViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = try {
                 coroutineScope {
-                    val albums = async { browser.albums(name) }
-                    val extras = async { if (mix) similarSongs() else emptyList() }
-                    val photo = async { if (artworkUrl == null) artistPhoto() else null }
-                    val own = ownSongs()
+                    // Cada parte con su límite: con la red lenta (o un pedido que no contesta) la pantalla se quedaba
+                    // cargando para siempre, porque esperaba a todas antes de mostrar algo (Nirvana, 2.0.96).
+                    val albums = async { withTimeoutOrNull(ALBUMS_TIMEOUT_MS) { browser.albums(name) }.orEmpty() }
+                    val extras = async { if (mix) withTimeoutOrNull(EXTRAS_TIMEOUT_MS) { similarSongs() }.orEmpty() else emptyList() }
+                    val photo = async { if (artworkUrl == null) withTimeoutOrNull(PHOTO_TIMEOUT_MS) { artistPhoto() } else null }
+                    val own = withTimeoutOrNull(SONGS_TIMEOUT_MS) { ownSongs() }.orEmpty()
+                    // Sus canciones se ven ya; los álbumes y la foto llegan después.
+                    if (own.isNotEmpty() && !albums.isCompleted) {
+                        _state.value = OnlineArtistState(
+                            loading = false,
+                            songs = own.distinctBy { it.sourceId },
+                            allSongs = own.distinctBy { it.sourceId },
+                            loadingAll = !mix,
+                            photo = own.firstNotNullOfOrNull { it.artworkUrl },
+                        )
+                    }
                     val found = albums.await().filter { isBy(it.artist) }
                     // Sin canciones ni álbumes la pantalla quedaba en blanco: se avisa y se puede reintentar.
                     if (own.isEmpty() && found.isEmpty()) {
@@ -74,9 +87,9 @@ class OnlineArtistViewModel @Inject constructor(
                     } else {
                         OnlineArtistState(
                             loading = false,
-                            songs = interleave(own, extras.await()),
+                            songs = interleave(own, extras.await()).distinctBy { it.sourceId },
                             albums = found,
-                            allSongs = own,
+                            allSongs = own.distinctBy { it.sourceId },
                             loadingAll = !mix && found.isNotEmpty(),
                             // La de su canal; si no hay, la de su primer álbum o su primera canción (nunca en blanco).
                             photo = photo.await() ?: found.firstNotNullOfOrNull { it.artworkUrl }
@@ -101,11 +114,14 @@ class OnlineArtistViewModel @Inject constructor(
      * los álbumes y sin repetir. Se van mostrando mientras llegan; un álbum que no carga se salta.
      */
     private suspend fun loadAllSongs(own: List<RemoteTrack>, albums: List<OnlineAlbum>) {
+        // Por nombre y también por id: la misma canción puede venir con otro título en un álbum ("New Walk" y "New
+        // Walk(Music Box)" con el mismo id), y un id repetido cerraba la app (la lista lo usa de clave; 15/12).
         val seen = own.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
+        val ids = own.mapTo(HashSet()) { it.sourceId }
         var all = own
         albums.take(MAX_ALBUMS).chunked(ALBUM_READS).forEach { group ->
             val tracks = coroutineScope { group.map { album -> async { albumSongs(album) } }.awaitAll() }.flatten()
-            val fresh = tracks.filter { seen.add(sameSongKey(it.title, it.artist)) }
+            val fresh = tracks.filter { ids.add(it.sourceId) && seen.add(sameSongKey(it.title, it.artist)) }
             all = all + fresh
             _state.value = _state.value.copy(allSongs = all)
         }
@@ -196,6 +212,12 @@ class OnlineArtistViewModel @Inject constructor(
         private const val MAX_ALBUMS = 30
         private const val ALBUM_READS = 4
         private const val RETRY_DELAY_MS = 1_500L
+
+        /** Límites de cada parte de la pantalla (corren a la vez: lo más que se espera es [SONGS_TIMEOUT_MS]). */
+        private const val SONGS_TIMEOUT_MS = 20_000L
+        private const val ALBUMS_TIMEOUT_MS = 20_000L
+        private const val EXTRAS_TIMEOUT_MS = 10_000L
+        private const val PHOTO_TIMEOUT_MS = 10_000L
         private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 
         /** Una de otro grupo cada tantas del artista. */

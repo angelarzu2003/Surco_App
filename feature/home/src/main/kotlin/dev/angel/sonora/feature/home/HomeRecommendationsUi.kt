@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DownloadForOffline
@@ -31,13 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Mix
-import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R as UiR
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
-import dev.angel.sonora.core.ui.component.CollageArtwork
-import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
@@ -190,35 +185,3 @@ internal fun PlayAllButton(onClick: () -> Unit) {
         Text(stringResource(R.string.home_play_all))
     }
 }
-
-/** Un mix por grupo de gusto: portada de cuatro canciones y los artistas que lo definen. */
-@Composable
-internal fun MixCarousel(mixes: List<Mix>, onPlay: (Mix) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
-    ) {
-        itemsIndexed(mixes, key = { _, mix -> mix.id }) { index, mix ->
-            MediaCard(
-                title = mixTitle(
-                    mix,
-                    mixes.take(index).count {
-                        it.kind == MixKind.CLUSTER
-                    },
-                ),
-                subtitle = mix.label,
-                onClick = { onPlay(mix) },
-            ) { artworkModifier ->
-                CollageArtwork(
-                    mix.tracks.mapNotNull {
-                        it.artworkUri
-                    }.distinct().take(COLLAGE),
-                    contentDescription = null,
-                    modifier = artworkModifier,
-                )
-            }
-        }
-    }
-}
-
-private const val COLLAGE = 4

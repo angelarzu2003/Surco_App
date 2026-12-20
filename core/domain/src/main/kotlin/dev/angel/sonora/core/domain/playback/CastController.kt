@@ -16,7 +16,12 @@ data class CastStatus(
     val error: CastError? = null,
 )
 
-enum class CastError { NO_WIFI, NOTHING_FOUND, NOT_PLAYING, DEVICE_FAILED }
+/** NO_PERMISSION: Android 17+ sin el permiso de red local ([LOCAL_NETWORK_PERMISSION]); la búsqueda no sale del teléfono. */
+enum class CastError { NO_WIFI, NOTHING_FOUND, NOT_PLAYING, DEVICE_FAILED, NO_PERMISSION }
+
+/** Android 17 (API 37) bloquea la red local a las apps que lo apuntan si no tienen este permiso. */
+const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+const val LOCAL_NETWORK_SDK = 37
 
 /**
  * Transmitir a otro aparato de la misma red Wi-Fi (DLNA "Play To"). El teléfono sigue llevando la cola y sirve el audio;

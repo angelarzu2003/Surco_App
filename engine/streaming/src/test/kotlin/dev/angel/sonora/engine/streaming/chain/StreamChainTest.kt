@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -101,34 +102,91 @@ class StreamChainTest {
     private suspend fun saveSong() = remoteTracks.upsert(listOf(song)).single()
 
     @Test
-    fun `an address of plan B that youtube rejects is a failure and plan C answers`() = runTest {
+    fun `an address of plan C that youtube rejects is a failure and plan B answers`() = runTest {
         saveSong()
         newPipe.fail = true
-        rejected += ProviderId.YTDLP
-        val resolved = chain().resolve(song.source, song.sourceId)
-
-        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
-        assertEquals("HTTP 403", healthStore.events.value.last { it.provider == ProviderId.YTDLP }.error)
-        // El A no se comprueba: sus direcciones se piden con POST y un GET normal las rechazaría.
-        assertEquals(listOf(ProviderId.YTDLP, ProviderId.INNERTUBE), probed)
-    }
-
-    @Test
-    fun `plan A failing falls through to plan B and records the failure`() = runTest {
-        saveSong()
-        newPipe.fail = true
+        rejected += ProviderId.INNERTUBE
         val resolved = chain().resolve(song.source, song.sourceId)
 
         assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
-        assertFalse(healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.success)
-        assertTrue(healthStore.events.value.first { it.provider == ProviderId.YTDLP }.success)
+        assertEquals("HTTP 403", healthStore.events.value.last { it.provider == ProviderId.INNERTUBE }.error)
+        // El A no se comprueba: sus direcciones se piden con POST y un GET normal las rechazaría.
+        assertEquals(listOf(ProviderId.INNERTUBE, ProviderId.YTDLP), probed)
     }
 
     @Test
-    fun `without an own service, volunteer servers still answer right after plan A`() = runTest {
+    fun `switching between mobile data and wifi asks for the address again`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolve(song.source, song.sourceId)
+        chain.resolve(song.source, song.sourceId)
+        runCurrent()
+        assertEquals("La segunda sale de la caché", 1, newPipe.calls)
+
+        // YouTube ata la dirección a la conexión: pedida con datos y usada en Wi-Fi, responde 403.
+        network.network.value = 2L
+        runCurrent()
+        chain.resolve(song.source, song.sourceId)
+        assertEquals(2, newPipe.calls)
+    }
+
+    @Test
+    fun `a plan whose addresses youtube rejects on two songs goes last until the network changes`() = runTest {
+        val other = RemoteTrack(TrackSource.YOUTUBE, "kArmejTFEuo", "Queso azul", "Lila", durationMs = 180_000)
+        val third = RemoteTrack(TrackSource.YOUTUBE, "J7p4bzqLvCw", "Luces", "Semana", durationMs = 200_000)
+        remoteTracks.upsert(listOf(song, other, third))
+        val chain = chain()
+        runCurrent()
+        // Una sola canción rechazada no basta: puede ser cosa de esa canción.
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(song.source, song.sourceId).candidate.provider)
+        chain.reportPlaybackFailure(song.source, song.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(other.source, other.sourceId).candidate.provider)
+
+        // La segunda canción distinta rechazada (registro del 19/12: 403 en todas): NewPipe pasa al final.
+        chain.reportPlaybackFailure(other.source, other.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(third.source, third.sourceId).candidate.provider)
+
+        // En otra red se le vuelve a dar el primer lugar.
+        network.network.value = 2L
+        runCurrent()
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(third.source, third.sourceId).candidate.provider)
+    }
+
+    @Test
+    fun `a plan sent last for rejected addresses gets its place back after an hour`() = runTest {
+        val other = RemoteTrack(TrackSource.YOUTUBE, "kArmejTFEuo", "Queso azul", "Lila", durationMs = 180_000)
+        val third = RemoteTrack(TrackSource.YOUTUBE, "J7p4bzqLvCw", "Luces", "Semana", durationMs = 200_000)
+        remoteTracks.upsert(listOf(song, other, third))
+        val chain = chain()
+        listOf(song, other).forEach {
+            chain.resolve(it.source, it.sourceId)
+            chain.reportPlaybackFailure(it.source, it.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
+        }
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(third.source, third.sourceId).candidate.provider)
+
+        now += 61.minutes.inWholeMilliseconds
+        chain.reportPlaybackFailure(third.source, third.sourceId, "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED")
+        assertEquals(ProviderId.NEWPIPE, chain.resolve(third.source, third.sourceId).candidate.provider)
+    }
+
+    @Test
+    fun `plan A failing falls through to plan C right away and records the failure`() = runTest {
+        saveSong()
+        newPipe.fail = true
+        val resolved = chain().resolve(song.source, song.sourceId)
+
+        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
+        assertFalse(healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.success)
+        assertTrue(healthStore.events.value.first { it.provider == ProviderId.INNERTUBE }.success)
+        assertEquals(0, ytDlp.calls)
+    }
+
+    @Test
+    fun `without an own service, volunteer servers still answer when plans A and C fail`() = runTest {
         saveSong()
         settings.current.value = AppSettings(streaming = StreamingSettings())
         newPipe.fail = true
+        piped.fail = true
         assertEquals(ProviderId.YTDLP, chain().resolve(song.source, song.sourceId).candidate.provider)
     }
 
@@ -139,22 +197,38 @@ class StreamChainTest {
             override val current = SourcePolicy(blockedProviders = setOf(ProviderId.NEWPIPE))
             override suspend fun refreshIfStale() = Unit
         }
-        assertEquals(ProviderId.YTDLP, chain(policy).resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, chain(policy).resolve(song.source, song.sourceId).candidate.provider)
         assertEquals(0, newPipe.calls)
     }
 
     @Test
-    fun `a cold provider gets the cold-start margin, a warm one only 3 seconds`() = runTest {
+    fun `when plan A takes more than 3 seconds plan C is asked too and the first to answer wins`() = runTest {
         saveSong()
         val chain = chain()
-        // En frío: 5 s caben en los 10 s de arranque.
+        chain.resolveCandidates(song)
         newPipe.delayMs = 5_000
-        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+        piped.delayMs = 500
 
-        // Ya caliente: los mismos 5 s superan los 3 s y entra el siguiente plan.
-        val resolved = chain.resolveCandidates(song)
-        assertEquals(ProviderId.YTDLP, resolved.first().provider)
-        assertEquals("Tiempo agotado", healthStore.events.value.last { it.provider == ProviderId.NEWPIPE }.error)
+        assertEquals(ProviderId.INNERTUBE, chain.resolveCandidates(song).first().provider)
+        assertEquals("a los 3,5 s, no a los 5", 3_500L, currentTime)
+        // A NewPipe no se le anota nada: no falló, solo llegó segundo.
+        assertTrue(healthStore.events.value.none { it.provider == ProviderId.NEWPIPE && !it.success })
+        assertEquals(0, ytDlp.calls)
+    }
+
+    @Test
+    fun `a slow plan A is not dropped when it still answers before the backups`() = runTest {
+        saveSong()
+        val chain = chain()
+        chain.resolveCandidates(song)
+        // Teléfono lento: NewPipe tarda 5 s; el C falla y el B (servidor público) tardaría 8 s.
+        newPipe.delayMs = 5_000
+        piped.fail = true
+        ytDlp.delayMs = 8_000
+
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+        assertEquals(5_000L, currentTime)
+        assertTrue(healthStore.events.value.none { it.error == "Tiempo agotado" })
     }
 
     @Test
@@ -197,20 +271,6 @@ class StreamChainTest {
     }
 
     @Test
-    fun `after a plan runs out of time the next song gives it the long margin`() = runTest {
-        saveSong()
-        val chain = chain()
-        chain.resolveCandidates(song)
-        // Red lenta: 5 s no caben en los 3 s y responde el siguiente plan...
-        newPipe.delayMs = 5_000
-        assertEquals(ProviderId.YTDLP, chain.resolveCandidates(song).first().provider)
-        // ...pero la próxima vez se le espera con el margen largo y vuelve a responder NewPipe.
-        ytDlp.fail = true
-        piped.fail = true
-        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
-    }
-
-    @Test
     fun `a slow network blocks a plan only briefly, not for 15 minutes`() = runTest {
         saveSong()
         val chain = chain()
@@ -244,18 +304,61 @@ class StreamChainTest {
     }
 
     @Test
-    fun `the provider with the best recent history goes first`() = runTest {
+    fun `the order is the same on every phone, whatever each plan did lately`() = runTest {
         saveSong()
         val chain = chain()
-        // NewPipe falla dos veces (sin abrir el interruptor) mientras yt-dlp responde.
+        // NewPipe falla dos veces (sin abrir el interruptor) mientras el C responde: NewPipe sigue siendo el primero.
         newPipe.fail = true
         repeat(2) { chain.resolveCandidates(song) }
         newPipe.fail = false
         val before = newPipe.calls
-        val candidates = chain.resolveCandidates(song)
 
-        assertEquals(ProviderId.YTDLP, candidates.first().provider)
-        assertEquals("NewPipe ya no es el primero", before, newPipe.calls)
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+        assertEquals(before + 1, newPipe.calls)
+    }
+
+    @Test
+    fun `a song that youtube does not have is not blamed on the plan`() = runTest {
+        saveSong()
+        val chain = chain()
+        newPipe.unavailable = true
+        piped.unavailable = true
+        ytDlp.unavailable = true
+        repeat(config.failuresToOpenCircuit + 1) { runCatching { chain.resolveCandidates(song) } }
+
+        // Borrada o bloqueada en el país: el interruptor sigue cerrado y la próxima canción va a NewPipe como siempre.
+        assertEquals(config.failuresToOpenCircuit + 1, newPipe.calls)
+        assertTrue(healthStore.events.value.none { it.provider.source == TrackSource.YOUTUBE && !it.success })
+        newPipe.unavailable = false
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+    }
+
+    @Test
+    fun `a song left ready ahead that runs out of time does not block the plan`() = runTest {
+        saveSong()
+        val chain = chain()
+        // Red lenta al abrir Inicio: la precarga se pasa de tiempo varias veces...
+        newPipe.delayMs = 60_000
+        repeat(config.failuresToOpenCircuit + 1) { i -> chain.prefetch(listOf(TrackSource.YOUTUBE to "otra$i")) }
+
+        // ...pero NewPipe no queda bloqueado para la canción que tocas.
+        assertTrue(healthStore.events.value.none { it.provider == ProviderId.NEWPIPE && !it.success })
+        newPipe.delayMs = 0
+        assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
+    }
+
+    @Test
+    fun `audio cut by the phone network blocks the plan only briefly`() = runTest {
+        val chain = chain()
+        // La cola ya resuelta y, con los datos que van y vienen, se cortan tres seguidas.
+        val ids = List(config.failuresToOpenCircuit) { "s$it" }
+        ids.forEach { chain.resolve(TrackSource.YOUTUBE, it) }
+        ids.forEach { chain.reportPlaybackFailure(TrackSource.YOUTUBE, it, "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED") }
+        runCurrent()
+        assertFalse(health.tryAcquire(ProviderId.NEWPIPE))
+        // Con la red de vuelta se le pregunta a los 30 s, no a los 15 min.
+        now += config.networkCooldown.inWholeMilliseconds
+        assertTrue(health.tryAcquire(ProviderId.NEWPIPE))
     }
 
     @Test
@@ -318,7 +421,7 @@ class StreamChainTest {
 
         // Tras un fallo al reproducir, la URL se descarta y el reintento va a otro plan (abajo, más detalle).
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
         assertEquals(2, newPipe.calls)
     }
 
@@ -330,12 +433,12 @@ class StreamChainTest {
 
         // YouTube contestó 403 a la URL de NewPipe: el reintento no vuelve a NewPipe (daría otra URL igual).
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
         assertEquals(1, newPipe.calls)
 
         // Si el de respaldo también falla, sigue el siguiente plan.
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
 
         // Pasada la media hora, NewPipe vuelve a probarse con la primera.
         now += 31.minutes.inWholeMilliseconds
@@ -348,7 +451,7 @@ class StreamChainTest {
         saveSong()
         val chain = chain()
         audius.searchResults = listOf(RemoteTrack(TrackSource.AUDIUS, "a1", song.title, song.artist, durationMs = song.durationMs))
-        listOf(ProviderId.NEWPIPE, ProviderId.YTDLP, ProviderId.INNERTUBE).forEach { expected ->
+        listOf(ProviderId.NEWPIPE, ProviderId.INNERTUBE, ProviderId.YTDLP).forEach { expected ->
             assertEquals(expected, chain.resolve(song.source, song.sourceId).candidate.provider)
             chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
         }
@@ -384,7 +487,7 @@ class StreamChainTest {
         newPipe.urlOverride = "https://evil.example/audio.webm"
         val resolved = chain().resolve(song.source, song.sourceId)
 
-        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
         assertEquals("URL no permitida", healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.error)
     }
 
@@ -394,7 +497,7 @@ class StreamChainTest {
         settings.updateStreaming { it.copy(newPipeEnabled = false) }
         val resolved = chain().resolve(song.source, song.sourceId)
 
-        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
         assertEquals(0, newPipe.calls)
     }
 
@@ -518,7 +621,7 @@ class StreamChainTest {
     }
 
     @Test
-    fun `a failed preparation does not touch the score and the first song still gets the cold margin`() = runTest {
+    fun `a failed preparation does not touch the score and the first song still goes to plan A`() = runTest {
         saveSong()
         newPipe.prepareFails = true
         val chain = chain()
@@ -526,8 +629,6 @@ class StreamChainTest {
 
         assertTrue(healthStore.events.value.isEmpty())
         assertEquals(health.score(ProviderId.YTDLP), health.score(ProviderId.NEWPIPE), 0.0)
-        // Sigue en frío: 5 s caben en los 10 s de arranque y no entra otro plan.
-        newPipe.delayMs = 5_000
         assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
     }
 
@@ -537,8 +638,10 @@ class StreamChainTest {
         val chain = chain()
         chain.prepare()
 
-        // Preparar adelanta solo una parte: 5 s siguen cabiendo en los 10 s de arranque y no entra un plan de respaldo.
+        // Preparar adelanta solo una parte: 5 s siguen cabiendo en los 10 s de NewPipe (los respaldos fallan aquí).
         newPipe.delayMs = 5_000
+        piped.fail = true
+        ytDlp.fail = true
         assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
         assertTrue(healthStore.events.value.none { it.error == "Tiempo agotado" })
     }
@@ -559,6 +662,7 @@ class StreamChainTest {
 
     private inner class FakeProvider(override val id: ProviderId) : SourceProvider {
         var fail = false
+        var unavailable = false
         var delayMs = 0L
         var calls = 0
         var expiresInMs: Long? = null
@@ -587,6 +691,7 @@ class StreamChainTest {
             calls++
             if (delayMs > 0) delay(delayMs)
             if (fail) throw IOException("falla simulada")
+            if (unavailable) throw SongUnavailableException("no está en YouTube")
             return listOf(
                 StreamCandidate(
                     provider = id,
