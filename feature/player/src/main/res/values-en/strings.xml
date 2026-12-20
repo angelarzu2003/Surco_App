@@ -108,10 +108,13 @@
     <string name="cast_browser_step1">On the Xbox, open Microsoft Edge and type this address:</string>
     <string name="cast_browser_step2">Then press A on “Listen here”. The music moves to the TV and you control it from here.</string>
     <string name="cast_browser_waiting">Waiting for the Xbox…</string>
-    <string name="cast_browser_tip">The address stays the same on your Wi-Fi: bookmark it in Edge. Keep Edge open while you listen.</string>
+    <string name="cast_browser_tip">Keep Edge open while you listen. If it drops, the page waits and the music comes back when you pick “Browser”.</string>
+    <string name="cast_browser_known_step">On the Xbox, open the Surco page you pinned to Home. If you left it open in Edge, it connects by itself.</string>
+    <string name="cast_browser_pin">So you don’t have to type it again: in Edge open the menu (···) and choose “Pin to Home”. Next time just open it from there.</string>
+    <string name="cast_browser_moved">The address changed since last time (your Wi-Fi gave the phone a new one): type it again and pin it again.</string>
     <string name="cast_browser_cancel">Cancel</string>
     <string name="cast_browser_name">the browser</string>
-    <string name="cast_browser_reopen">If you close the page, open %1$s again in Edge.</string>
+    <string name="cast_browser_reopen">If you close the page, open it again from the Xbox Home (%1$s).</string>
     <string name="cast_dlna_title">Via DLNA (Play To)</string>
     <string name="quality_bt_codec">Bluetooth codec</string>
     <string name="quality_bt_codec_below">%1$s (your headphones can do %2$s)</string>

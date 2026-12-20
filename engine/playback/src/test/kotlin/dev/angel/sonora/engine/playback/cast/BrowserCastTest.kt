@@ -40,6 +40,17 @@ class BrowserCastTest {
     }
 
     @Test
+    fun `a page left open sees a new session each time the phone casts again`() {
+        val session = Regex("\"session\":\"([0-9a-z]+)\"")
+        val first = session.find(report("c" to "xbox", "r" to "1"))?.groupValues?.get(1)
+        val again = session.find(report("c" to "xbox", "r" to "1"))?.groupValues?.get(1)
+        val next = session.find(BrowserRenderer { clock }.exchange(mapOf("c" to "xbox", "r" to "1")))?.groupValues?.get(1)
+        assertTrue(!first.isNullOrEmpty())
+        assertEquals(first, again)
+        assertTrue(first != next)
+    }
+
+    @Test
     fun `a new song is loading until the page takes it, then its state and position count`() {
         report("c" to "xbox", "r" to "1")
         renderer.setUri("http://1.2.3.4:8765/t/1.m4a", WebJson.song("Canción", "Artista", null, null, 200_000))

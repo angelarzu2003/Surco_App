@@ -40,7 +40,6 @@ import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -99,6 +98,7 @@ class DlnaCastController @Inject constructor(
     )
 
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    private val browserMemory by lazy { BrowserMemory(prefs) }
 
     /** El servicio de reproducción presta su sesión y su reproductor. */
     fun attach(session: MediaSession, player: Player, hooks: Hooks) {
@@ -243,6 +243,7 @@ class DlnaCastController @Inject constructor(
     /** La página para el navegador, abierta y esperando (o ya sonando ahí). */
     private class BrowserSession(val server: CastServer, val renderer: BrowserRenderer, val host: String) {
         var queueJob: Job? = null
+        var address: String? = null
     }
 
     private var browser: BrowserSession? = null
@@ -267,7 +268,7 @@ class DlnaCastController @Inject constructor(
         if (active != null) disconnect()
         stopBrowser()
         val renderer = BrowserRenderer(SystemClock::elapsedRealtime)
-        val code = browserCode()
+        val code = browserMemory.code()
         val castServer = CastServer(WebCastSite(code, ::browserPage, renderer), media::castDataSource)
         val waiting = BrowserSession(castServer, renderer, host)
         browser = waiting
@@ -283,11 +284,17 @@ class DlnaCastController @Inject constructor(
                 state.update { it.copy(connecting = null, error = CastError.DEVICE_FAILED) }
                 return@launch
             }
-            if (browser !== waiting) return@launch
-            renderer.onReady = { scope.launch { beginBrowser(waiting) } }
-            diagnostics.event(AREA, "página para el navegador lista (puerto ${castServer.port})")
-            state.update { it.copy(browserAddress = "$host:${castServer.port}/$code") }
+            if (browser === waiting) announceBrowser(waiting, "$host:${castServer.port}/$code")
         }
+    }
+
+    /** La página ya se puede abrir: se muestra la dirección y se espera el "Escuchar aquí". */
+    private fun announceBrowser(waiting: BrowserSession, address: String) {
+        waiting.renderer.onReady = { scope.launch { beginBrowser(waiting) } }
+        waiting.address = address
+        diagnostics.event(AREA, "página para el navegador lista (puerto ${address.substringAfter(':').substringBefore('/')})")
+        val seen = browserMemory.seen(address)
+        state.update { it.copy(browserAddress = address, browserKnown = seen.known, browserMoved = seen.moved) }
     }
 
     /** En el navegador presionaron "Escuchar aquí". */
@@ -298,12 +305,14 @@ class DlnaCastController @Inject constructor(
             return
         }
         diagnostics.event(AREA, "el navegador tomó la música")
+        // Funcionó en esta dirección: la próxima vez se da por anclada en la Xbox (y se avisa si cambia).
+        session.address?.let(browserMemory::remember)
         begin(BROWSER_DEVICE, session.renderer, session.server, context.getString(R.string.cast_browser)) { item, ahead ->
             publishForBrowser(session, item, ahead)
         }
         session.queueJob = scope.launch {
             while (true) {
-                session.renderer.upcoming = upcomingJson()
+                session.renderer.upcoming = local?.let { BrowserMemory.upcoming(it, UPCOMING) } ?: "[]"
                 delay(QUEUE_REFRESH_MS)
             }
         }
@@ -329,30 +338,9 @@ class DlnaCastController @Inject constructor(
         return url to json
     }
 
-    /** Las siguientes de la cola para "A continuación" (portadas de internet; las del teléfono no se mandan). */
-    private fun upcomingJson(): String {
-        val player = local ?: return "[]"
-        val timeline = player.currentTimeline
-        if (timeline.isEmpty) return "[]"
-        val items = mutableListOf<String>()
-        var index = player.currentMediaItemIndex
-        while (items.size < UPCOMING) {
-            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-            if (index == C.INDEX_UNSET) break
-            val meta = player.getMediaItemAt(index).mediaMetadata
-            val art = meta.artworkUri?.toString()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            items += WebJson.song(meta.title?.toString().orEmpty(), meta.artist?.toString().orEmpty(), null, art, meta.durationMs)
-        }
-        return items.joinToString(",", "[", "]")
-    }
-
     private val pageBytes by lazy { context.resources.openRawResource(R.raw.cast_browser_page).use { it.readBytes() } }
 
     private fun browserPage(): ByteArray = pageBytes
-
-    /** 4 cifras, las mismas siempre en este teléfono: la dirección no cambia y Edge la recuerda. */
-    private fun browserCode(): String = prefs.getString(BROWSER_CODE, null)?.takeIf { it.length == CODE_DIGITS }
-        ?: (CODE_MIN + SecureRandom().nextInt(CODE_RANGE)).toString().also { prefs.edit { putString(BROWSER_CODE, it) } }
 
     /** La IPv4 del teléfono en el Wi-Fi; null si no hay. */
     private fun wifiAddress(): String? {
@@ -756,13 +744,9 @@ class DlnaCastController @Inject constructor(
         /** Tope por si algo falla y nadie suelta el bloqueo: 6 horas. */
         private const val MAX_WAKE_MS = 6L * 60 * 60 * 1000
         private const val PREFS = "cast"
-        private const val BROWSER_CODE = "browser_code"
 
         /** Puerto fijo para la página del navegador (si está ocupado, otro cualquiera). */
         private const val BROWSER_PORT = 8765
-        private const val CODE_DIGITS = 4
-        private const val CODE_MIN = 1000
-        private const val CODE_RANGE = 9000
         private const val UPCOMING = 4
         private const val QUEUE_REFRESH_MS = 2_000L
         private const val LAST_ID = "last_id"

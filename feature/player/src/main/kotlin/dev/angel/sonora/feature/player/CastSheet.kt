@@ -77,7 +77,7 @@ internal fun CastSheet(
                 return@Column
             }
             if (status.connecting?.id == BROWSER_DEVICE.id) {
-                BrowserWaiting(status.browserAddress, onCancel = onStop)
+                BrowserWaiting(status, onCancel = onStop)
                 return@Column
             }
             BrowserRow(enabled = status.connecting == null, onClick = browser)
@@ -132,21 +132,39 @@ private fun BrowserRow(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** La dirección para escribir en Edge de la Xbox (o en la tele), mientras se espera a que la abran. */
+/**
+ * Mientras se espera a la página. La primera vez (o si cambió la dirección): la dirección grande para escribirla en Edge
+ * y cómo anclarla a Inicio. Después ya no se escribe nada: se abre el ancla en la Xbox y se conecta sola.
+ */
 @Composable
-private fun BrowserWaiting(address: String?, onCancel: () -> Unit) {
-    Text(stringResource(R.string.cast_browser_step1), style = MaterialTheme.typography.bodyLarge)
-    if (address == null) {
-        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+private fun BrowserWaiting(status: CastStatus, onCancel: () -> Unit) {
+    val address = status.browserAddress
+    val known = status.browserKnown && address != null
+    if (known) {
+        Text(stringResource(R.string.cast_browser_known_step), style = MaterialTheme.typography.bodyLarge)
     } else {
-        Text(
+        Text(stringResource(R.string.cast_browser_step1), style = MaterialTheme.typography.bodyLarge)
+    }
+    when {
+        address == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+
+        known -> Text(address, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        else -> Text(
             address,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
     }
-    Text(stringResource(R.string.cast_browser_step2), style = MaterialTheme.typography.bodyMedium)
+    if (status.browserMoved && address != null) {
+        val warning = MaterialTheme.colorScheme.error
+        Text(stringResource(R.string.cast_browser_moved), style = MaterialTheme.typography.bodyMedium, color = warning)
+    }
+    if (!known) {
+        Text(stringResource(R.string.cast_browser_step2), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.cast_browser_pin), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         Text(stringResource(R.string.cast_browser_waiting), style = MaterialTheme.typography.bodyMedium)

@@ -22,6 +22,12 @@ internal class BrowserRenderer(private val now: () -> Long) : CastRenderer {
 
     private val lock = Any()
 
+    /**
+     * Distinto en cada transmisión: una página que se quedó abierta en la Xbox lo ve cambiar y empieza de cero (las
+     * canciones se vuelven a contar desde 1 y, sin esto, podría creer que ya tiene la primera).
+     */
+    private val session = kotlin.random.Random.nextLong().toULong().toString(SESSION_RADIX)
+
     // Lo que el teléfono quiere.
     private var track = 0
     private var url: String? = null
@@ -123,7 +129,8 @@ internal class BrowserRenderer(private val now: () -> Long) : CastRenderer {
     }
 
     private fun stateJson(): String = buildString {
-        append("{\"owner\":true,\"track\":").append(track)
+        append("{\"owner\":true,\"session\":\"").append(session).append('"')
+        append(",\"track\":").append(track)
         append(",\"url\":").append(WebJson.string(url))
         append(",\"meta\":").append(meta)
         append(",\"play\":").append(wantPlay)
@@ -143,6 +150,7 @@ internal class BrowserRenderer(private val now: () -> Long) : CastRenderer {
         const val ALIVE_MS = 4_000L
         const val MAX_VOLUME = 100
         private const val MAX_CLIENT_ID = 32
+        private const val SESSION_RADIX = 36
         const val TRANSITIONING = "TRANSITIONING"
         const val NO_MEDIA = "NO_MEDIA_PRESENT"
         private val STATES = setOf(TrackEnd.PLAYING, TrackEnd.PAUSED, "STOPPED", TRANSITIONING)

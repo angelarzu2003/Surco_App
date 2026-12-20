@@ -108,10 +108,13 @@
     <string name="cast_browser_step1">En la Xbox abre Microsoft Edge y escribe esta dirección:</string>
     <string name="cast_browser_step2">Luego presiona A en «Escuchar aquí». La música pasará a la tele y la controlas desde aquí.</string>
     <string name="cast_browser_waiting">Esperando a la Xbox…</string>
-    <string name="cast_browser_tip">La dirección es siempre la misma en tu Wi-Fi: guárdala en favoritos de Edge. Deja Edge abierto mientras escuchas.</string>
+    <string name="cast_browser_tip">Deja Edge abierto mientras escuchas. Si se corta, la página espera y la música vuelve sola al elegir «Navegador».</string>
+    <string name="cast_browser_known_step">En la Xbox abre la página de Surco que anclaste en Inicio. Si la dejaste abierta en Edge, se conecta sola.</string>
+    <string name="cast_browser_pin">Para no volver a escribirla: en Edge abre el menú (···) y elige «Anclar a Inicio». La próxima vez solo la abres desde ahí.</string>
+    <string name="cast_browser_moved">La dirección cambió desde la última vez (tu Wi-Fi le dio otra al teléfono): escríbela de nuevo y vuelve a anclarla.</string>
     <string name="cast_browser_cancel">Cancelar</string>
     <string name="cast_browser_name">el navegador</string>
-    <string name="cast_browser_reopen">Si cierras la página, vuelve a abrir %1$s en Edge.</string>
+    <string name="cast_browser_reopen">Si cierras la página, ábrela otra vez desde Inicio de la Xbox (%1$s).</string>
     <string name="cast_dlna_title">Por DLNA (Play To)</string>
     <string name="quality_bt_codec">Códec Bluetooth</string>
     <string name="quality_bt_codec_below">%1$s (tus audífonos pueden %2$s)</string>

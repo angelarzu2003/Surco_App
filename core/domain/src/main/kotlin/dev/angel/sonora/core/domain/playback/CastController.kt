@@ -19,6 +19,10 @@ data class CastStatus(
      * en la tele, sin "http://" ("192.168.0.5:8765/1234").
      */
     val browserAddress: String? = null,
+    /** Ya se transmitió alguna vez a esta misma dirección: la página seguramente quedó anclada en la Xbox. */
+    val browserKnown: Boolean = false,
+    /** La dirección cambió desde la última vez (el Wi-Fi le dio otra IP al teléfono): hay que volver a anclarla. */
+    val browserMoved: Boolean = false,
 )
 
 /** El navegador (Edge de la Xbox, una tele, una PC) como aparato: no se busca, se abre la página de Surco en él. */
