@@ -25,6 +25,9 @@ data class CastStatus(
     val browserMoved: Boolean = false,
 )
 
+/** Una Xbox encontrada en la red: tocarla abre la página de Surco en su Edge (Play To queda como segunda opción). */
+val CastDevice.isXbox: Boolean get() = listOfNotNull(name, model).any { it.contains("xbox", ignoreCase = true) }
+
 /** El navegador (Edge de la Xbox, una tele, una PC) como aparato: no se busca, se abre la página de Surco en él. */
 val BROWSER_DEVICE = CastDevice(id = "browser", name = "browser")
 

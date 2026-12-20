@@ -8,7 +8,9 @@
   :root { --accent: 140, 120, 255; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0f; color: #fff;
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; cursor: none; }
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  /* El puntero (en la Xbox lo mueve el control) solo se esconde cuando suena y no se ha movido en un rato. */
+  body.idle { cursor: none; }
   #bg, #bg2 { position: fixed; inset: -10%; background-size: cover; background-position: center;
     filter: blur(70px) saturate(1.5) brightness(.55); transform: scale(1.1); transition: opacity 1.2s ease; }
   #bg2 { opacity: 0; }
@@ -54,7 +56,7 @@
   footer { display: flex; justify-content: space-between; align-items: center; font-size: 2vh; opacity: .55; }
   .brand { font-weight: 700; letter-spacing: .5vh; font-size: 2.4vh; opacity: 1; }
   .overlay { position: fixed; inset: 0; display: none; place-items: center; text-align: center;
-    background: rgba(8,8,12,.82); backdrop-filter: blur(10px); }
+    background: rgba(8,8,12,.82); backdrop-filter: blur(10px); cursor: pointer; }
   .overlay.on { display: grid; }
   .panel { max-width: 70vw; }
   .panel .logo { font-size: 9vh; font-weight: 800; letter-spacing: 1vh; margin-bottom: 2vh; }
@@ -251,7 +253,11 @@
     }
     stopped = d.stopped;
     if (stopped || !d.play) { if (!audio.paused) audio.pause(); }
-    else if (audio.paused && !audio.ended && audio.src && broken === 0) { audio.play().catch(function () {}); }
+    else if (audio.paused && !audio.ended && audio.src && broken === 0) {
+      var p = audio.play();
+      // El navegador no dejó sonar sin un toque (pasa si empezó sola): se vuelve a pedir "Escuchar aquí".
+      if (p && p.catch) p.catch(function (e) { if (e && e.name === "NotAllowedError") showStart(); });
+    }
     audio.volume = Math.max(0, Math.min(1, d.volume / 100));
     showSong(d.meta);
     showUpcoming(d.upcoming);
@@ -292,14 +298,33 @@
     requestAnimationFrame(draw);
   }
 
+  function showStart() {
+    var box = $("start");
+    if (box.classList.contains("on")) return;
+    box.classList.add("on");
+    $("go").focus();
+  }
+
+  // El puntero se esconde a los 3 segundos sin moverse, pero nunca mientras hay un aviso.
+  var idleTimer = null;
+  function wake() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () {
+      if (!document.querySelector(".overlay.on")) document.body.classList.add("idle");
+    }, 3000);
+  }
+  document.addEventListener("mousemove", wake);
+  document.addEventListener("pointermove", wake);
+
   function start() {
     ready = true;
     $("start").classList.remove("on");
     $("busy").classList.remove("on");
     try { localStorage.setItem(REMEMBER, "1"); } catch (e) {}
     // El toque en el botón deja que la página suene sola de aquí en adelante.
-    var p = audio.play();
-    if (p && p.catch) p.catch(function () {});
+    if (audio.src) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+    wake();
   }
 
   // Un audio mudo de una décima de segundo, para saber si el navegador deja sonar sin presionar nada.
@@ -323,7 +348,8 @@
       if (p && p.then) p.then(function () { probe.pause(); if (!ready) start(); }, function () {});
     } catch (e) {}
   }
-  $("go").addEventListener("click", start);
+  // En la Xbox el control mueve un puntero: presionar A en cualquier parte del aviso cuenta, no solo sobre el botón.
+  $("start").addEventListener("click", start);
   document.addEventListener("keydown", function (e) {
     if ((e.key === "Enter" || e.key === " " || e.key === "GamepadA") && $("start").classList.contains("on")) { e.preventDefault(); start(); }
   });

@@ -112,6 +112,8 @@
     <string name="cast_browser_known_step">En la Xbox abre la página de Surco que anclaste en Inicio. Si la dejaste abierta en Edge, se conecta sola.</string>
     <string name="cast_browser_pin">Para no volver a escribirla: en Edge abre el menú (···) y elige «Anclar a Inicio». La próxima vez solo la abres desde ahí.</string>
     <string name="cast_browser_moved">La dirección cambió desde la última vez (tu Wi-Fi le dio otra al teléfono): escríbela de nuevo y vuelve a anclarla.</string>
+    <string name="cast_xbox_edge">Se abre en Microsoft Edge de la Xbox</string>
+    <string name="cast_xbox_playto">O mandarlo al Reproductor multimedia (Play To)</string>
     <string name="cast_browser_cancel">Cancelar</string>
     <string name="cast_browser_name">el navegador</string>
     <string name="cast_browser_reopen">Si cierras la página, ábrela otra vez desde Inicio de la Xbox (%1$s).</string>

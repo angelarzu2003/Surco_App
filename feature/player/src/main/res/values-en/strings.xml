@@ -112,6 +112,8 @@
     <string name="cast_browser_known_step">On the Xbox, open the Surco page you pinned to Home. If you left it open in Edge, it connects by itself.</string>
     <string name="cast_browser_pin">So you don’t have to type it again: in Edge open the menu (···) and choose “Pin to Home”. Next time just open it from there.</string>
     <string name="cast_browser_moved">The address changed since last time (your Wi-Fi gave the phone a new one): type it again and pin it again.</string>
+    <string name="cast_xbox_edge">Opens in Microsoft Edge on the Xbox</string>
+    <string name="cast_xbox_playto">Or send it to the Media Player (Play To)</string>
     <string name="cast_browser_cancel">Cancel</string>
     <string name="cast_browser_name">the browser</string>
     <string name="cast_browser_reopen">If you close the page, open it again from the Xbox Home (%1$s).</string>

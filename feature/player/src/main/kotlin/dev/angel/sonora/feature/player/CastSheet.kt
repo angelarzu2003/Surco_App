@@ -30,6 +30,7 @@ import dev.angel.sonora.core.domain.playback.BROWSER_DEVICE
 import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
+import dev.angel.sonora.core.domain.playback.isXbox
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.component.rememberLocalNetworkAccess
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -80,7 +81,11 @@ internal fun CastSheet(
                 BrowserWaiting(status, onCancel = onStop)
                 return@Column
             }
-            BrowserRow(enabled = status.connecting == null, onClick = browser)
+            val idle = status.connecting == null
+            val (xboxes, others) = status.devices.partition { it.isXbox }
+            // Una Xbox de la lista se abre en su Edge (pedido del dueño: no al Reproductor multimedia).
+            xboxes.forEach { xbox -> XboxRow(xbox, enabled = idle, onEdge = browser, onPlayTo = { onConnect(xbox) }) }
+            BrowserRow(enabled = idle, onClick = browser)
             HorizontalDivider()
             Text(stringResource(R.string.cast_dlna_title), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -89,7 +94,7 @@ internal fun CastSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             status.connecting?.let { Text(stringResource(R.string.cast_connecting, it.name), style = MaterialTheme.typography.bodyMedium) }
-            status.devices.forEach { device -> DeviceRow(device, enabled = status.connecting == null) { onConnect(device) } }
+            others.forEach { device -> DeviceRow(device, enabled = idle) { onConnect(device) } }
             if (status.searching) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -108,6 +113,31 @@ internal fun CastSheet(
                 val label = if (status.error == CastError.NO_PERMISSION) R.string.cast_allow else R.string.cast_search_again
                 TextButton(onClick = search) { Text(stringResource(label)) }
             }
+        }
+    }
+}
+
+/** Una Xbox encontrada: tocarla abre Surco en su Edge. Play To (Reproductor multimedia) queda abajo, en chico. */
+@Composable
+private fun XboxRow(xbox: CastDevice, enabled: Boolean, onEdge: () -> Unit, onPlayTo: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onEdge).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(Icons.Rounded.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column {
+                Text(xbox.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.cast_xbox_edge),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TextButton(onClick = onPlayTo, enabled = enabled) {
+            Text(stringResource(R.string.cast_xbox_playto), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
