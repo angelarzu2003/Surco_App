@@ -359,6 +359,7 @@ fun FullPlayer(
             status = castStatus,
             onSearch = viewModel::searchCastDevices,
             onConnect = viewModel::castTo,
+            onBrowser = viewModel::castToBrowser,
             onStop = viewModel::stopCasting,
             onDismiss = { castOpen = false },
         )

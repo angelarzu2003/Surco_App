@@ -31,7 +31,19 @@ import java.util.concurrent.atomic.AtomicInteger
  * abrir cientos y ocupar un hilo por cada una.
  */
 @OptIn(UnstableApi::class)
-internal class CastServer(private val newSource: () -> DataSource) {
+internal class CastServer(
+    /** Páginas para el navegador (ver [WebCastSite]); null para un aparato DLNA. */
+    private val web: WebRoutes? = null,
+    private val newSource: () -> DataSource,
+) {
+
+    /** Lo que no es una canción publicada: la página para el navegador y lo que esta pregunta. */
+    interface WebRoutes {
+        /** [path] sin la consulta; null si no existe (404). */
+        fun handle(path: String, query: Map<String, String>): WebPage?
+    }
+
+    class WebPage(val type: String, val body: ByteArray)
 
     /**
      * Una canción publicada: su formato y cómo leerla desde una posición. Con [converted], lo que se entrega es esa
@@ -59,11 +71,19 @@ internal class CastServer(private val newSource: () -> DataSource) {
     /** La dirección en la que escucha (para las pruebas); null si no está arrancado. */
     internal val boundAddress: InetAddress? get() = server?.inetAddress
 
-    /** Escucha solo en [bind]: la IP del teléfono en la red donde está el aparato. */
+    /**
+     * Escucha solo en [bind]: la IP del teléfono en la red donde está el aparato. Con [preferredPort] (el navegador: que la
+     * dirección sea siempre la misma) se usa ese si está libre; si no, cualquiera.
+     */
     @Synchronized
-    fun start(bind: InetAddress) {
+    fun start(bind: InetAddress, preferredPort: Int = 0) {
         if (server != null) return
-        val socket = ServerSocket(0, BACKLOG, bind)
+        val socket = try {
+            ServerSocket(preferredPort, BACKLOG, bind)
+        } catch (e: java.net.BindException) {
+            if (preferredPort == 0) throw e
+            ServerSocket(0, BACKLOG, bind)
+        }
         // Sin cola: si ya hay MAX_CLIENTS atendiéndose, la conexión nueva se rechaza (se cierra) en vez de esperar.
         val pool = ThreadPoolExecutor(0, MAX_CLIENTS, IDLE_SECONDS, TimeUnit.SECONDS, SynchronousQueue())
         server = socket
@@ -125,15 +145,13 @@ internal class CastServer(private val newSource: () -> DataSource) {
                 val headers = LanHttp.readHeaders(input)
                 val parts = request.split(' ')
                 val method = parts.getOrNull(0).orEmpty()
-                val path = parts.getOrNull(1).orEmpty().trimStart('/').split('/')
-                val entry = entryFor(path)
+                val target = parts.getOrNull(1).orEmpty()
+                val entry = entryFor(target.substringBefore('?').trimStart('/').split('/'))
                 val out = socket.getOutputStream()
-                when {
-                    entry == null -> status(out, NOT_FOUND, "Not Found")
-                    method != "GET" && method != "HEAD" -> status(out, BAD_METHOD, "Method Not Allowed")
-                    entry.converted != null -> streamConverted(out, entry.mime, entry.converted, method == "HEAD", headers["range"])
-                    entry.live != null -> streamLive(out, entry.mime, entry.live, method == "HEAD", headers[TIME_SEEK])
-                    else -> stream(out, entry, method == "HEAD", headers["range"])
+                if (entry != null) {
+                    respond(out, method, entry, headers)
+                } else if (method != "GET" || !servePage(out, target)) {
+                    status(out, NOT_FOUND, "Not Found")
                 }
             } catch (e: IOException) {
                 // El aparato cortó la conexión (adelantó, cambió de canción): es normal.
@@ -145,6 +163,26 @@ internal class CastServer(private val newSource: () -> DataSource) {
                 Log.w(TAG, "Transmisión con error: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    private fun respond(out: OutputStream, method: String, entry: Entry, headers: Map<String, String>) {
+        when {
+            method != "GET" && method != "HEAD" -> status(out, BAD_METHOD, "Method Not Allowed")
+            entry.converted != null -> streamConverted(out, entry.mime, entry.converted, method == "HEAD", headers["range"])
+            entry.live != null -> streamLive(out, entry.mime, entry.live, method == "HEAD", headers[TIME_SEEK])
+            else -> stream(out, entry, method == "HEAD", headers["range"])
+        }
+    }
+
+    /** Una página del navegador ([web]); false si no hay o no existe. */
+    private fun servePage(out: OutputStream, target: String): Boolean {
+        val page = web?.handle(target.substringBefore('?'), WebJson.query(target.substringAfter('?', ""))) ?: return false
+        val head = "HTTP/1.1 200 OK\r\nContent-Type: ${page.type}\r\nContent-Length: ${page.body.size}\r\n" +
+            "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+        out.write(head.toByteArray(Charsets.ISO_8859_1))
+        out.write(page.body)
+        out.flush()
+        return true
     }
 
     /** Solo bajo la ruta secreta de esta sesión: `/<token>/<n>.ext`. */

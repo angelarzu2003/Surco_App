@@ -103,6 +103,16 @@
     <string name="cast_error_device">The device did not respond or could not play the songs.</string>
     <string name="cast_error_permission">Android needs your \"Nearby devices\" permission to find the Xbox on your Wi-Fi.</string>
     <string name="cast_allow">Allow</string>
+    <string name="cast_browser_title">Xbox or TV browser</string>
+    <string name="cast_browser_desc">Recommended. Surco opens in Microsoft Edge on the Xbox (or a TV or PC browser), no Play To needed.</string>
+    <string name="cast_browser_step1">On the Xbox, open Microsoft Edge and type this address:</string>
+    <string name="cast_browser_step2">Then press A on “Listen here”. The music moves to the TV and you control it from here.</string>
+    <string name="cast_browser_waiting">Waiting for the Xbox…</string>
+    <string name="cast_browser_tip">The address stays the same on your Wi-Fi: bookmark it in Edge. Keep Edge open while you listen.</string>
+    <string name="cast_browser_cancel">Cancel</string>
+    <string name="cast_browser_name">the browser</string>
+    <string name="cast_browser_reopen">If you close the page, open %1$s again in Edge.</string>
+    <string name="cast_dlna_title">Via DLNA (Play To)</string>
     <string name="quality_bt_codec">Bluetooth codec</string>
     <string name="quality_bt_codec_below">%1$s (your headphones can do %2$s)</string>
     <string name="lyrics_source_plus">Lyrics from LyricsPlus</string>

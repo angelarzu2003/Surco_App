@@ -100,9 +100,9 @@ internal class DlnaRenderer(
     private val rendering: Pair<String, String>? = null,
     /** ConnectionManager: qué formatos dice que reproduce (para el registro de diagnóstico). */
     private val connection: Pair<String, String>? = null,
-) {
+) : CastRenderer {
     /** Deja cambiar el volumen desde el teléfono (RenderingControl). */
-    val hasVolume: Boolean get() = rendering != null
+    override val hasVolume: Boolean get() = rendering != null
 
     data class Position(val positionMs: Long, val durationMs: Long)
 
@@ -110,40 +110,50 @@ internal class DlnaRenderer(
      * La Xbox contesta SetAVTransportURI recién cuando abrió el audio: con una canción convertida a WAV pasaba de los
      * 5 s de siempre y se tomaba como rechazo aunque ya la estaba cargando (registro, 17/12). Se le espera más.
      */
-    fun setUri(url: String, metadata: String) = soap(
-        avTransport,
-        serviceType,
-        "SetAVTransportURI",
-        "<CurrentURI>${xmlEscape(url)}</CurrentURI><CurrentURIMetaData>${xmlEscape(metadata)}</CurrentURIMetaData>",
-        readTimeoutMs = SET_URI_TIMEOUT_MS,
-    )
+    override fun setUri(url: String, metadata: String) {
+        soap(
+            avTransport,
+            serviceType,
+            "SetAVTransportURI",
+            "<CurrentURI>${xmlEscape(url)}</CurrentURI><CurrentURIMetaData>${xmlEscape(metadata)}</CurrentURIMetaData>",
+            readTimeoutMs = SET_URI_TIMEOUT_MS,
+        )
+    }
 
     /** La dirección de la canción que el aparato tiene puesta (GetMediaInfo → CurrentURI), sin escapar. */
-    fun currentUri(): String = tag(action("GetMediaInfo"), "CurrentURI")?.let(::xmlUnescape).orEmpty()
+    override fun currentUri(): String = tag(action("GetMediaInfo"), "CurrentURI")?.let(::xmlUnescape).orEmpty()
 
-    fun play() = action("Play", "<Speed>1</Speed>")
+    override fun play() {
+        action("Play", "<Speed>1</Speed>")
+    }
 
-    fun pause() = action("Pause")
+    override fun pause() {
+        action("Pause")
+    }
 
-    fun stop() = action("Stop")
+    override fun stop() {
+        action("Stop")
+    }
 
-    fun seek(positionMs: Long) = action("Seek", "<Unit>REL_TIME</Unit><Target>${formatTime(positionMs)}</Target>")
+    override fun seek(positionMs: Long) {
+        action("Seek", "<Unit>REL_TIME</Unit><Target>${formatTime(positionMs)}</Target>")
+    }
 
     /** PLAYING, PAUSED_PLAYBACK, STOPPED, TRANSITIONING o NO_MEDIA_PRESENT. */
-    fun transportState(): String = tag(action("GetTransportInfo"), "CurrentTransportState").orEmpty()
+    override fun transportState(): String = tag(action("GetTransportInfo"), "CurrentTransportState").orEmpty()
 
-    fun position(): Position {
+    override fun position(): Position {
         val reply = action("GetPositionInfo")
         return Position(parseTime(tag(reply, "RelTime")), parseTime(tag(reply, "TrackDuration")))
     }
 
     /** Volumen 0-100 del aparato. */
-    fun volume(): Int? {
+    override fun volume(): Int? {
         val (url, type) = rendering ?: return null
         return tag(soap(url, type, "GetVolume", "<Channel>Master</Channel>"), "CurrentVolume")?.toIntOrNull()
     }
 
-    fun setVolume(value: Int) {
+    override fun setVolume(value: Int) {
         val (url, type) = rendering ?: return
         soap(url, type, "SetVolume", "<Channel>Master</Channel><DesiredVolume>$value</DesiredVolume>")
     }

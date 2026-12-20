@@ -14,7 +14,15 @@ data class CastStatus(
     val connected: CastDevice? = null,
     /** Último problema (no se encontró nada, el aparato no respondió); null si todo va bien. */
     val error: CastError? = null,
+    /**
+     * Mientras se transmite al navegador (o se espera a que lo abran): la dirección que se escribe en Edge de la Xbox o
+     * en la tele, sin "http://" ("192.168.0.5:8765/1234").
+     */
+    val browserAddress: String? = null,
 )
+
+/** El navegador (Edge de la Xbox, una tele, una PC) como aparato: no se busca, se abre la página de Surco en él. */
+val BROWSER_DEVICE = CastDevice(id = "browser", name = "browser")
 
 /** NO_PERMISSION: Android 17+ sin el permiso de red local ([LOCAL_NETWORK_PERMISSION]); la búsqueda no sale del teléfono. */
 enum class CastError { NO_WIFI, NOTHING_FOUND, NOT_PLAYING, DEVICE_FAILED, NO_PERMISSION }
@@ -37,6 +45,12 @@ interface CastController {
 
     /** Deja de transmitir; la música sigue en el teléfono donde iba. */
     fun disconnect()
+
+    /**
+     * Abre la página de Surco para un navegador de la misma red (sin Play To ni DLNA): cuando en la Xbox o la tele se
+     * abre la dirección de [CastStatus.browserAddress] y se presiona "Escuchar aquí", la música pasa ahí.
+     */
+    fun castToBrowser() = Unit
 
     /** El video que se está transmitiendo (null si no hay); la música va aparte, en [status]. */
     val videoStatus: StateFlow<VideoCastStatus?> get() = NO_VIDEO

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +24,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.angel.sonora.core.domain.playback.BROWSER_DEVICE
 import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
 import dev.angel.sonora.core.domain.playback.CastStatus
@@ -30,18 +34,23 @@ import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.component.rememberLocalNetworkAccess
 import dev.angel.sonora.core.ui.theme.Dimens
 
-/** Elegir la Xbox, la TV o la bocina (DLNA) a la que se transmite; al abrirse busca aparatos en la red. */
+/**
+ * Elegir dónde se transmite: el navegador de la Xbox o la tele (la página de Surco, primero porque no depende de Play
+ * To) o un aparato DLNA; al abrirse busca aparatos en la red.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CastSheet(
     status: CastStatus,
     onSearch: () -> Unit,
     onConnect: (CastDevice) -> Unit,
+    onBrowser: () -> Unit,
     onStop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Android 17+ pide el permiso de red local antes de poder ver la Xbox.
+    // Android 17+ pide el permiso de red local antes de poder ver la Xbox (y para que el navegador llegue al teléfono).
     val search = rememberLocalNetworkAccess(onSearch)
+    val browser = rememberLocalNetworkAccess(onBrowser)
     LaunchedEffect(Unit) { if (status.connected == null) search() }
     SonoraSheet(onDismissRequest = onDismiss) {
         Column(
@@ -51,14 +60,29 @@ internal fun CastSheet(
             Text(stringResource(R.string.cast_title), style = MaterialTheme.typography.titleLarge)
             val connected = status.connected
             if (connected != null) {
+                val name = if (connected.id == BROWSER_DEVICE.id) stringResource(R.string.cast_browser_name) else connected.name
                 Text(
-                    stringResource(R.string.cast_connected, connected.name),
+                    stringResource(R.string.cast_connected, name),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                status.browserAddress?.let {
+                    Text(
+                        stringResource(R.string.cast_browser_reopen, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 TextButton(onClick = onStop) { Text(stringResource(R.string.cast_stop)) }
                 return@Column
             }
+            if (status.connecting?.id == BROWSER_DEVICE.id) {
+                BrowserWaiting(status.browserAddress, onCancel = onStop)
+                return@Column
+            }
+            BrowserRow(enabled = status.connecting == null, onClick = browser)
+            HorizontalDivider()
+            Text(stringResource(R.string.cast_dlna_title), style = MaterialTheme.typography.titleSmall)
             Text(
                 stringResource(R.string.cast_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -86,6 +110,53 @@ internal fun CastSheet(
             }
         }
     }
+}
+
+/** El navegador primero: funciona aunque la Xbox no tenga Play To. */
+@Composable
+private fun BrowserRow(enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Rounded.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column {
+            Text(stringResource(R.string.cast_browser_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.cast_browser_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** La dirección para escribir en Edge de la Xbox (o en la tele), mientras se espera a que la abran. */
+@Composable
+private fun BrowserWaiting(address: String?, onCancel: () -> Unit) {
+    Text(stringResource(R.string.cast_browser_step1), style = MaterialTheme.typography.bodyLarge)
+    if (address == null) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    } else {
+        Text(
+            address,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    Text(stringResource(R.string.cast_browser_step2), style = MaterialTheme.typography.bodyMedium)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(stringResource(R.string.cast_browser_waiting), style = MaterialTheme.typography.bodyMedium)
+    }
+    Text(
+        stringResource(R.string.cast_browser_tip),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onClick = onCancel) { Text(stringResource(R.string.cast_browser_cancel)) }
 }
 
 @Composable

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -21,6 +22,7 @@ import androidx.media3.session.MediaSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.playback.BROWSER_DEVICE
 import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.CastDevice
 import dev.angel.sonora.core.domain.playback.CastError
@@ -38,6 +40,7 @@ import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -181,9 +184,10 @@ class DlnaCastController @Inject constructor(
             return
         }
         if (active != null) disconnect()
+        stopBrowser()
         diagnostics.event(AREA, "conectando a ${device.model ?: "aparato"} (${if (needsWav(device)) "WAV" else "original"})")
         state.update { it.copy(connecting = device, error = null) }
-        val castServer = CastServer(media::castDataSource)
+        val castServer = CastServer(newSource = media::castDataSource)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -199,25 +203,172 @@ class DlnaCastController @Inject constructor(
                 state.update { it.copy(connecting = null, error = CastError.DEVICE_FAILED) }
                 return@launch
             }
-            server = castServer
-            val player = CastPlayer(
-                local = local,
-                renderer = renderer,
-                publish = { item, ahead -> publish(castServer, host, item, ahead, alwaysWav = needsWav(device)) },
-                scope = scope,
-                deviceLabel = context.getString(R.string.cast_on_device, device.name),
-                onCompleted = { hooks?.onCompleted?.invoke() },
-                onLost = { disconnect(CastError.DEVICE_FAILED) },
-                log = { diagnostics.event(AREA, it) },
-            )
-            active = player
-            holdLocks()
             scope.launch(Dispatchers.IO) { logWhatDeviceGot(renderer) }
             prefs.edit { putString(LAST_ID, device.id).putString(LAST_LOCATION, renderer.location) }
-            session.player = player
-            hooks?.onPlayerChanged?.invoke(player)
-            player.start()
-            state.update { it.copy(connecting = null, connected = device) }
+            begin(device, renderer, castServer, device.name) { item, ahead ->
+                publish(castServer, host, item, ahead, alwaysWav = needsWav(device))
+            }
+        }
+    }
+
+    /** La música pasa al aparato: [CastPlayer] toma el lugar del reproductor del teléfono en la sesión. */
+    private fun begin(
+        device: CastDevice,
+        renderer: CastRenderer,
+        castServer: CastServer,
+        label: String,
+        publish: suspend (MediaItem, Boolean) -> Pair<String, String>,
+    ) {
+        val session = session ?: return
+        val local = local ?: return
+        server = castServer
+        val player = CastPlayer(
+            local = local,
+            renderer = renderer,
+            publish = publish,
+            scope = scope,
+            deviceLabel = context.getString(R.string.cast_on_device, label),
+            onCompleted = { hooks?.onCompleted?.invoke() },
+            onLost = { disconnect(CastError.DEVICE_FAILED) },
+            log = { diagnostics.event(AREA, it) },
+        )
+        active = player
+        holdLocks()
+        session.player = player
+        hooks?.onPlayerChanged?.invoke(player)
+        player.start()
+        state.update { it.copy(connecting = null, connected = device) }
+    }
+
+    /** La página para el navegador, abierta y esperando (o ya sonando ahí). */
+    private class BrowserSession(val server: CastServer, val renderer: BrowserRenderer, val host: String) {
+        var queueJob: Job? = null
+    }
+
+    private var browser: BrowserSession? = null
+
+    /**
+     * Transmitir a la página de Surco en un navegador (pedido del dueño, 19/12: Play To de la Xbox no funcionaba; "que se
+     * vea como cuando transmites desde YouTube Music"). El teléfono sirve la página y las canciones en una dirección fija
+     * (IP, puerto y código de 4 cifras de este teléfono) para que Edge de la Xbox la recuerde.
+     */
+    override fun castToBrowser() {
+        val problem = when {
+            !onWifi() -> CastError.NO_WIFI
+            !localNetworkAllowed() -> CastError.NO_PERMISSION
+            session == null || (local?.mediaItemCount ?: 0) == 0 -> CastError.NOT_PLAYING
+            else -> null
+        }
+        val host = wifiAddress()
+        if (problem != null || host == null) {
+            state.update { it.copy(error = problem ?: CastError.NO_WIFI) }
+            return
+        }
+        if (active != null) disconnect()
+        stopBrowser()
+        val renderer = BrowserRenderer(SystemClock::elapsedRealtime)
+        val code = browserCode()
+        val castServer = CastServer(WebCastSite(code, ::browserPage, renderer), media::castDataSource)
+        val waiting = BrowserSession(castServer, renderer, host)
+        browser = waiting
+        state.update { it.copy(connecting = BROWSER_DEVICE, error = null, browserAddress = null) }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { castServer.start(bindAddress(host), BROWSER_PORT) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                diagnostics.event(AREA, "no se pudo abrir la página para el navegador: ${e.message}")
+                stopBrowser()
+                state.update { it.copy(connecting = null, error = CastError.DEVICE_FAILED) }
+                return@launch
+            }
+            if (browser !== waiting) return@launch
+            renderer.onReady = { scope.launch { beginBrowser(waiting) } }
+            diagnostics.event(AREA, "página para el navegador lista (puerto ${castServer.port})")
+            state.update { it.copy(browserAddress = "$host:${castServer.port}/$code") }
+        }
+    }
+
+    /** En el navegador presionaron "Escuchar aquí". */
+    private fun beginBrowser(session: BrowserSession) {
+        if (browser !== session || active != null) return
+        if ((local?.mediaItemCount ?: 0) == 0) {
+            disconnect(CastError.NOT_PLAYING)
+            return
+        }
+        diagnostics.event(AREA, "el navegador tomó la música")
+        begin(BROWSER_DEVICE, session.renderer, session.server, context.getString(R.string.cast_browser)) { item, ahead ->
+            publishForBrowser(session, item, ahead)
+        }
+        session.queueJob = scope.launch {
+            while (true) {
+                session.renderer.upcoming = upcomingJson()
+                delay(QUEUE_REFRESH_MS)
+            }
+        }
+    }
+
+    /** La canción tal cual (el navegador abre AAC, MP3, FLAC y Opus) y su portada grande, del mismo servidor. */
+    private suspend fun publishForBrowser(session: BrowserSession, item: MediaItem, ahead: Boolean): Pair<String, String> {
+        val original = original(item, ahead)
+        val meta = item.mediaMetadata
+        val cover = covers(meta.artworkUri?.toString())?.large?.let {
+            publishCover(session.server, session.host, it, ArtworkSizes.LARGE_PROFILE)
+        }
+        val url = session.server.publish(session.host, original, extensionFor(original.mime))
+        val next = if (ahead) " (la siguiente)" else ""
+        diagnostics.event(AREA, "canción ${original.mime} al navegador$next, portada ${if (cover == null) "no" else "sí"}")
+        val json = WebJson.song(
+            title = meta.title?.toString().orEmpty(),
+            artist = meta.artist?.toString().orEmpty(),
+            album = meta.albumTitle?.toString(),
+            cover = cover,
+            durationMs = meta.durationMs,
+        )
+        return url to json
+    }
+
+    /** Las siguientes de la cola para "A continuación" (portadas de internet; las del teléfono no se mandan). */
+    private fun upcomingJson(): String {
+        val player = local ?: return "[]"
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return "[]"
+        val items = mutableListOf<String>()
+        var index = player.currentMediaItemIndex
+        while (items.size < UPCOMING) {
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+            if (index == C.INDEX_UNSET) break
+            val meta = player.getMediaItemAt(index).mediaMetadata
+            val art = meta.artworkUri?.toString()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            items += WebJson.song(meta.title?.toString().orEmpty(), meta.artist?.toString().orEmpty(), null, art, meta.durationMs)
+        }
+        return items.joinToString(",", "[", "]")
+    }
+
+    private val pageBytes by lazy { context.resources.openRawResource(R.raw.cast_browser_page).use { it.readBytes() } }
+
+    private fun browserPage(): ByteArray = pageBytes
+
+    /** 4 cifras, las mismas siempre en este teléfono: la dirección no cambia y Edge la recuerda. */
+    private fun browserCode(): String = prefs.getString(BROWSER_CODE, null)?.takeIf { it.length == CODE_DIGITS }
+        ?: (CODE_MIN + SecureRandom().nextInt(CODE_RANGE)).toString().also { prefs.edit { putString(BROWSER_CODE, it) } }
+
+    /** La IPv4 del teléfono en el Wi-Fi; null si no hay. */
+    private fun wifiAddress(): String? {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val links = connectivity.getLinkProperties(connectivity.activeNetwork) ?: return null
+        return links.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
+    }
+
+    /** Cierra la página del navegador si estaba esperando (si ya sonaba ahí, [disconnect] la cierra). */
+    private fun stopBrowser() {
+        val waiting = browser ?: return
+        browser = null
+        waiting.queueJob?.cancel()
+        if (active == null) {
+            scope.launch(Dispatchers.IO) { waiting.server.stop() }
+            state.update { it.copy(connecting = null, browserAddress = null) }
         }
     }
 
@@ -246,7 +397,7 @@ class DlnaCastController @Inject constructor(
         videoJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val server = CastServer(media::castDataSource).also { it.start(bindAddress(host)) }
+                    val server = CastServer(newSource = media::castDataSource).also { it.start(bindAddress(host)) }
                     videoServer = server
                     videoTarget = VideoTarget(renderer, host, video)
                     sendVideo(video.startMs)
@@ -352,10 +503,13 @@ class DlnaCastController @Inject constructor(
 
     private fun disconnect(error: CastError?) {
         val player = active ?: run {
+            stopBrowser()
             state.update { it.copy(connecting = null, error = error ?: it.error) }
             return
         }
         active = null
+        browser?.queueJob?.cancel()
+        browser = null
         diagnostics.event(AREA, "desconectado${error?.let { " por $it" }.orEmpty()}")
         val (positionMs, _) = player.finish()
         val local = local
@@ -372,7 +526,7 @@ class DlnaCastController @Inject constructor(
         File(context.cacheDir, WAV_DIR).deleteRecursively()
         File(context.cacheDir, ART_DIR).deleteRecursively()
         releaseLocks()
-        state.update { it.copy(connected = null, connecting = null, error = error) }
+        state.update { it.copy(connected = null, connecting = null, error = error, browserAddress = null) }
     }
 
     /**
@@ -602,6 +756,15 @@ class DlnaCastController @Inject constructor(
         /** Tope por si algo falla y nadie suelta el bloqueo: 6 horas. */
         private const val MAX_WAKE_MS = 6L * 60 * 60 * 1000
         private const val PREFS = "cast"
+        private const val BROWSER_CODE = "browser_code"
+
+        /** Puerto fijo para la página del navegador (si está ocupado, otro cualquiera). */
+        private const val BROWSER_PORT = 8765
+        private const val CODE_DIGITS = 4
+        private const val CODE_MIN = 1000
+        private const val CODE_RANGE = 9000
+        private const val UPCOMING = 4
+        private const val QUEUE_REFRESH_MS = 2_000L
         private const val LAST_ID = "last_id"
         private const val LAST_LOCATION = "last_location"
 

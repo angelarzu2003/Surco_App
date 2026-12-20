@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 @OptIn(UnstableApi::class)
 internal class CastPlayer(
     private val local: Player,
-    private val renderer: DlnaRenderer,
+    private val renderer: CastRenderer,
     /** Publica la canción en el servidor del teléfono (dirección y datos para la pantalla); `true` si es por adelantado. */
     private val publish: suspend (MediaItem, Boolean) -> Pair<String, String>,
     private val scope: CoroutineScope,

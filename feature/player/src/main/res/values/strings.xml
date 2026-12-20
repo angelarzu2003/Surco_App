@@ -103,6 +103,16 @@
     <string name="cast_error_device">El aparato no respondió o no pudo reproducir las canciones.</string>
     <string name="cast_error_permission">Android necesita tu permiso de \"Dispositivos cercanos\" para encontrar la Xbox en tu Wi-Fi.</string>
     <string name="cast_allow">Dar permiso</string>
+    <string name="cast_browser_title">Navegador de la Xbox o la tele</string>
+    <string name="cast_browser_desc">Recomendado. Surco se abre en Microsoft Edge de la Xbox (o en el navegador de una tele o PC), sin Play To.</string>
+    <string name="cast_browser_step1">En la Xbox abre Microsoft Edge y escribe esta dirección:</string>
+    <string name="cast_browser_step2">Luego presiona A en «Escuchar aquí». La música pasará a la tele y la controlas desde aquí.</string>
+    <string name="cast_browser_waiting">Esperando a la Xbox…</string>
+    <string name="cast_browser_tip">La dirección es siempre la misma en tu Wi-Fi: guárdala en favoritos de Edge. Deja Edge abierto mientras escuchas.</string>
+    <string name="cast_browser_cancel">Cancelar</string>
+    <string name="cast_browser_name">el navegador</string>
+    <string name="cast_browser_reopen">Si cierras la página, vuelve a abrir %1$s en Edge.</string>
+    <string name="cast_dlna_title">Por DLNA (Play To)</string>
     <string name="quality_bt_codec">Códec Bluetooth</string>
     <string name="quality_bt_codec_below">%1$s (tus audífonos pueden %2$s)</string>
     <string name="lyrics_source_plus">Letra de LyricsPlus</string>

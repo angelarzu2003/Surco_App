@@ -102,6 +102,7 @@ class PlayerViewModel @Inject constructor(
 
     fun searchCastDevices() = cast.search()
     fun castTo(device: CastDevice) = cast.connect(device)
+    fun castToBrowser() = cast.castToBrowser()
     fun stopCasting() = cast.disconnect()
 
     private val lyricsOpen = MutableStateFlow(false)
