@@ -8,9 +8,11 @@ import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.playback.PlaybackInsights
 import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.engine.playback.MediaControllerPlaybackController
+import dev.angel.sonora.engine.playback.PlaybackInsightsRecorder
 import dev.angel.sonora.engine.playback.cast.DlnaCastController
 import dev.angel.sonora.engine.playback.effects.VisualizerSpectrum
 import dev.angel.sonora.engine.playback.lyrics.Media3EmbeddedLyrics
@@ -22,6 +24,10 @@ import dev.angel.sonora.engine.playback.streaming.CacheAudioPreloader
 abstract class PlaybackModule {
     @Binds
     abstract fun bindPlaybackController(impl: MediaControllerPlaybackController): PlaybackController
+
+    /** Cómo suena por dentro, para "Reportar un problema". */
+    @Binds
+    abstract fun bindPlaybackInsights(impl: PlaybackInsightsRecorder): PlaybackInsights
 
     @Binds
     abstract fun bindAudioRouteMonitor(impl: AndroidAudioRouteMonitor): AudioRouteMonitor

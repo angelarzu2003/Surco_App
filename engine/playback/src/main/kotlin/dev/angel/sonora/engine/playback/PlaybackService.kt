@@ -14,7 +14,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.session.LibraryResult
@@ -112,6 +111,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var diagnostics: Diagnostics
 
+    @Inject lateinit var insights: PlaybackInsightsRecorder
+
     /** Resultados de la última búsqueda de cada texto (Android Auto pide la búsqueda y luego sus páginas). */
     private val searchResults = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
 
@@ -156,7 +157,7 @@ class PlaybackService : MediaLibraryService() {
                 override fun onAudioSessionIdChanged(audioSessionId: Int) = audioSession.update(audioSessionId)
             },
         )
-        val audioEffects = AudioEffectsController(player, { id -> trackFeatures.get(id)?.loudnessLufs }, scope)
+        val audioEffects = AudioEffectsController(player, { id -> trackFeatures.get(id)?.loudnessLufs }, scope, insights::effects)
             .also { it.start(player.audioSessionId) }
         effects = audioEffects
         val bitPerfectControl = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -210,7 +211,8 @@ class PlaybackService : MediaLibraryService() {
      */
     @OptIn(UnstableApi::class)
     private fun buildPlayer(mediaSourceFactory: MediaSource.Factory): ExoPlayer {
-        val renderers = DefaultRenderersFactory(this)
+        // Opus, AAC y MP3 salen del decodificador en 16 bits (ver LossyPcmRenderersFactory): coma flotante solo para Hi-Res.
+        val renderers = LossyPcmRenderersFactory(this)
             .setEnableAudioFloatOutput(true)
             .setEnableAudioOutputPlaybackParameters(true)
         // Arranque rápido: empieza a sonar con ~150 ms de audio en el búfer en vez de los 2.5 s por defecto.
@@ -237,6 +239,8 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+            // Decodificador, formato de salida, cortes y errores de audio de cada canción, para "Reportar un problema".
+            .also { it.addAnalyticsListener(insights) }
     }
 
     /**

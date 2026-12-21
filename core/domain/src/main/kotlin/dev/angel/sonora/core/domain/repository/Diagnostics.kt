@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Registro de cómo va la app (pedido del dueño, 29/11: "que esté recopilando la información de la experiencia de la app,
  * por si falla ahí salga el problema"): pantallas, reproducción, transmisión, errores, memoria y cierres. Nunca datos
  * del usuario: ni canciones, ni búsquedas, ni listas, ni direcciones, ni cuentas. Guarda solo lo último (unos 2 MB) y
- * se puede mandar a soporte o descargar. Encendido de fábrica en la experimental; apagado en la estable.
+ * se puede mandar a soporte o descargar. Encendido de fábrica desde la 2.0.105 (quien lo apagó lo sigue teniendo apagado).
  */
 interface Diagnostics {
     val enabled: StateFlow<Boolean>

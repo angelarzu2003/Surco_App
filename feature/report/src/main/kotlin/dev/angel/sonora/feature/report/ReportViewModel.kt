@@ -8,11 +8,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
+import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.playback.PlaybackInsights
+import dev.angel.sonora.core.domain.recommendation.IaModels
 import dev.angel.sonora.core.domain.repository.CrashLog
 import dev.angel.sonora.core.domain.repository.Diagnostics
+import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
@@ -65,6 +73,13 @@ class ReportViewModel @Inject constructor(
     private val startups: StartupLog,
     private val crashes: CrashLog,
     private val log: Diagnostics,
+    private val insights: PlaybackInsights,
+    private val routes: AudioRouteMonitor,
+    private val downloads: DownloadStore,
+    private val playlists: PlaylistRepository,
+    private val scanner: LibraryScanner,
+    private val cast: CastController,
+    private val ia: IaModels,
 ) : ViewModel() {
 
     private val trail = ReportTrail.recent()
@@ -161,17 +176,11 @@ class ReportViewModel @Inject constructor(
     private suspend fun diagnostics(draft: ReportDraft): String {
         val now = System.currentTimeMillis()
         val play = playback.state.value
-        val streaming = settings.settings.first().streaming
+        val all = settings.settings.first()
+        val streaming = all.streaming
         val steps = trail.map { step ->
             JSONObject().put("pantalla", step.screen.name).put("ruta", step.route).put("haceSeg", (now - step.atMs) / MS_PER_S)
         }
-        val player = JSONObject()
-            .put("sonando", play.isPlaying)
-            .put("cargando", play.isBuffering)
-            .put("enCola", play.queue.size)
-            .put("posicion", play.currentIndex)
-            .put("error", play.error?.toString())
-            .put("formato", play.format?.toString())
         val options = JSONObject()
             .put("calidad", streaming.streamQuality.name)
             .put("soloDescargadas", streaming.offlineMode)
@@ -186,12 +195,20 @@ class ReportViewModel @Inject constructor(
             .put("android", "${draft.android} (API ${Build.VERSION.SDK_INT})")
             .put("idioma", context.resources.configuration.locales[0].toLanguageTag())
             .put("recorrido", JSONArray(steps))
-            .put("reproductor", player)
+            .put("reproductor", ReportApp.player(play))
             .put("ajustes", options)
         draft.song?.let { song ->
             val songJson = JSONObject().put("titulo", song.title).put("artista", song.artist)
-            json.put("cancion", songJson.put("uri", song.uri).put("plan", song.provider))
+            json.put("cancion", songJson.put("uri", song.uri).put("plan", song.provider).put("formato", song.format))
         }
+        // Cómo suena por dentro y lo del teléfono que lo afecta (ver ReportTechnical).
+        val audio = insights.audio()
+        json.section("audio") { ReportTechnical.audio(context, audio, routes.route.value) }
+        json.section("ajustesAudio") { ReportTechnical.audioSettings(all, play.speed) }
+        json.section("cancionesRecientes") { ReportTechnical.recentSongs(audio.recent, withNames = draft.song != null, nowMs = now) }
+        json.section("estadoTelefono") { ReportTechnical.phone(context) }
+        json.put("registroEncendido", log.enabled.value)
+        appSections(json, all, now)
         val plans = providers.observe().first().map { status ->
             JSONObject()
                 .put("plan", status.provider.name)
@@ -208,6 +225,28 @@ class ReportViewModel @Inject constructor(
         json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures))
         startTimes()?.let { json.put("arranques", it) }
         return json.toString(2)
+    }
+
+    /** El resto de la app (ver ReportApp): pantalla, biblioteca, descargas, transmisión, recomendaciones y permisos. */
+    private suspend fun appSections(json: JSONObject, all: AppSettings, now: Long) {
+        val experimental = context.resources.getBoolean(CoreR.bool.show_test_tools)
+        json.section("app") { ReportApp.app(context, experimental) }
+        json.section("pantallaYTema") { ReportApp.display(context, all) }
+        json.section("biblioteca") {
+            ReportApp.library(
+                settings = all,
+                tracks = library.observeTrackCount().first(),
+                playlists = playlists.observePlaylists().first().size,
+                phoneAccess = scanner.phoneAccess.value,
+                scan = scanner.state.value,
+                progress = scanner.scanProgress.value,
+            )
+        }
+        json.section("descargas") { ReportApp.downloads(downloads.observeAll().first(), all, now) }
+        json.section("transmision") { ReportApp.cast(cast.status.value) }
+        json.section("recomendaciones") { ReportApp.recommendations(ia.state.value, all) }
+        json.section("fuentes") { ReportApp.sources(all) }
+        json.section("permisos") { ReportApp.permissions(context) }
     }
 
     /**
@@ -240,6 +279,14 @@ class ReportViewModel @Inject constructor(
         const val MAX_DESCRIPTION = 2_000
         const val MS_PER_S = 1_000
     }
+}
+
+/**
+ * Una parte del reporte: si el teléfono no deja leer algo (un fabricante que cambió Android), esa parte dice qué falló y
+ * el resto del reporte sale igual.
+ */
+private inline fun JSONObject.section(name: String, build: () -> Any?) {
+    put(name, runCatching(build).getOrElse { "no se pudo leer: ${it.javaClass.name}" })
 }
 
 /** Los nombres en el idioma de la app: los pone la pantalla. */
