@@ -13,12 +13,17 @@ import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Autorreparación durante la reproducción (ADR 0007):
  * - Si una canción en línea falla a mitad (403/410, corte de red), se descarta su URL, el proveedor suma
  *   un fallo y se vuelve a preparar en el mismo segundo: la cadena elige el siguiente plan.
+ * - Si se fue la red, espera en la misma canción y el mismo segundo y sigue sola al volver (3.0, bloque 1). Antes
+ *   saltaba canciones que tampoco podían cargar y se quedaba parada aunque la red volviera.
  * - Si un archivo local no se puede leer o ya no hay más planes, pasa a la siguiente canción.
  * - Al cambiar de canción o de cola, resuelve por adelantado las siguientes.
  */
@@ -38,6 +43,9 @@ internal class StreamRecovery(
     /** Canciones saltadas seguidas por error sin que ninguna llegara a sonar. */
     private var skippedInARow = 0
 
+    /** La espera a que vuelva la red, si se fue a mitad de una canción en línea. */
+    private var waitingForNetwork: Job? = null
+
     override fun onPlaybackStateChanged(playbackState: Int) {
         // Una que sí arrancó: lo de antes fue mala suerte con esas canciones, no un problema general.
         if (playbackState == Player.STATE_READY) skippedInARow = 0
@@ -46,6 +54,11 @@ internal class StreamRecovery(
     override fun onPlayerError(error: PlaybackException) {
         val item = player.currentMediaItem
         val remote = item?.remoteKey()
+        val offline = !network.canStream.value && error.isRecoverable()
+        if (item != null && remote != null && offline) {
+            waitForNetwork(item.mediaId, player.currentPosition)
+            return
+        }
         // Sin red no hay otro plan que pruebe: se pasa a la siguiente (las descargas y archivos locales sí suenan).
         val canRetry = item != null && remote != null && network.canStream.value && error.isRecoverable() &&
             recoveriesFor(item) < playbackConfig.maxStreamRecoveries
@@ -97,6 +110,21 @@ internal class StreamRecovery(
         }
     }
 
+    /** Sigue en [positionMs] cuando vuelve la red, solo si nadie cambió nada (la misma canción, sin pausa a mano). */
+    private fun waitForNetwork(mediaId: String, positionMs: Long) {
+        waitingForNetwork?.cancel()
+        waitingForNetwork = scope.launch {
+            val back = withTimeoutOrNull(NETWORK_WAIT_MS) { network.canStream.first { it } } ?: return@launch
+            val untouched = player.currentMediaItem?.mediaId == mediaId && player.playWhenReady &&
+                player.playbackState == Player.STATE_IDLE
+            if (back && untouched) {
+                player.prepare()
+                player.seekTo(positionMs)
+                player.play()
+            }
+        }
+    }
+
     private fun recoveriesFor(item: MediaItem): Int {
         if (recoveringMediaId != item.mediaId) {
             recoveringMediaId = item.mediaId
@@ -110,6 +138,9 @@ internal class StreamRecovery(
 
     private companion object {
         const val MAX_SKIPS_IN_A_ROW = 3
+
+        /** Cuánto se espera a la red con la canción en pausa: después ya no se reanuda sola (que no suene de sorpresa). */
+        const val NETWORK_WAIT_MS = 30 * 60_000L
 
         val RECOVERABLE = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,

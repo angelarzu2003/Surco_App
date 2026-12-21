@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,5 +65,26 @@ class ProcessExitsTest {
         assertEquals("en pantalla", exit.importance)
         assertEquals(":video", exit.process)
         assertTrue(exit.serious)
+    }
+
+    private fun exit(atMs: Long, code: Int, music: String?, process: String = "principal") = ProcessExits.Exit(
+        atMs = atMs, code = code, reason = "", detail = null, importance = "", music = music, memoryMb = 0, process = process,
+        serious = false,
+    )
+
+    @Test
+    fun `a cut while playing is the newest kill from outside with the music on, after the last one already told`() {
+        val exits = listOf(
+            exit(100, ApplicationExitInfo.REASON_SIGNALED, "sonando · youtube · 3 en cola"),
+            exit(200, ApplicationExitInfo.REASON_USER_STOPPED, "esperando a cargar · youtube · 3 en cola"),
+            exit(300, ApplicationExitInfo.REASON_SIGNALED, "en pausa · youtube · 3 en cola"),
+            exit(400, ApplicationExitInfo.REASON_CRASH, "sonando · teléfono · 1 en cola"),
+            exit(500, ApplicationExitInfo.REASON_SIGNALED, "sonando · youtube · 3 en cola", process = ":video"),
+            exit(600, ApplicationExitInfo.REASON_EXIT_SELF, "sonando · youtube · 3 en cola"),
+        )
+
+        assertEquals(200L, ProcessExits.cutWhilePlaying(exits, sinceMs = 0)?.atMs)
+        assertNull(ProcessExits.cutWhilePlaying(exits, sinceMs = 200))
+        assertNull(ProcessExits.cutWhilePlaying(listOf(exit(700, ApplicationExitInfo.REASON_LOW_MEMORY, null)), sinceMs = 0))
     }
 }

@@ -40,6 +40,17 @@
     <string name="background_play_message">Some phones close apps in the background and the music stops with the screen off. Let Surco run in the background to listen without interruptions. If your phone has a button to clear recent apps, lock Surco there: otherwise that button closes it.</string>
     <string name="background_play_allow">Allow</string>
     <string name="background_play_later">Not now</string>
+    <string name="background_cut_title">The music stopped</string>
+    <string name="background_cut_message">Your phone closed Surco while the music was playing. To keep it from happening again:</string>
+    <string name="background_cut_steps_vivo">1. In recent apps, swipe Surco down (or press and hold it) and lock it.\n2. Settings → Battery → Background power consumption → Surco → Allow.</string>
+    <string name="background_cut_steps_xiaomi">1. Settings → Apps → Surco → Battery saver → No restrictions.\n2. On the same page, turn on Autostart.\n3. In recent apps, press and hold Surco and lock it.</string>
+    <string name="background_cut_steps_samsung">1. Settings → Apps → Surco → Battery → Unrestricted.\n2. Settings → Battery → Background usage limits: remove Surco from “Sleeping apps” and “Deep sleeping apps”.</string>
+    <string name="background_cut_steps_huawei">1. Settings → Battery → App launch → Surco → Manage manually and turn on all three options.\n2. In recent apps, swipe Surco down to lock it.</string>
+    <string name="background_cut_steps_oppo">1. Settings → Battery → Surco → Allow background activity (and Allow auto launch).\n2. In recent apps, press and hold Surco and lock it.</string>
+    <string name="background_cut_steps_other">1. Settings → Apps → Surco → Battery → Unrestricted.\n2. If your phone has a button to clear recent apps, lock Surco there so it does not close it.</string>
+    <string name="background_cut_resume">Keep listening</string>
+    <string name="background_cut_settings">Open settings</string>
+    <string name="background_cut_close">Close</string>
     <string name="tampered_title">This copy of Surco was modified</string>
     <string name="tampered_message">For your safety it will not open. Download Surco from its official page: it is free and gets updates.</string>
     <string name="tampered_download">Go to the official download</string>

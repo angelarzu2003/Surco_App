@@ -17,6 +17,8 @@ object ProcessExits {
     /** Un cierre, ya en palabras. */
     data class Exit(
         val atMs: Long,
+        /** El motivo tal cual lo da Android (ApplicationExitInfo.REASON_*). */
+        val code: Int,
         val reason: String,
         val detail: String?,
         val importance: String,
@@ -46,6 +48,7 @@ object ProcessExits {
         val signal = if (exit.reason == ApplicationExitInfo.REASON_SIGNALED) " · señal ${exit.status}" else ""
         return Exit(
             atMs = exit.timestamp,
+            code = exit.reason,
             reason = reason(exit.reason) + signal,
             detail = exit.description?.take(MAX_DETAIL),
             importance = importance(exit.importance),
@@ -55,6 +58,16 @@ object ProcessExits {
             serious = exit.reason in SERIOUS,
         )
     }
+
+    /**
+     * El cierre más nuevo, después de [sinceMs], en que Android (o el limpiador del teléfono) cerró la app con la música
+     * sonando: lo que el usuario vive como "se paró sola". No cuenta los cierres por error (ya tienen su aviso), las
+     * actualizaciones ni cuando la app se cerró sola.
+     */
+    fun cutWhilePlaying(exits: List<Exit>, sinceMs: Long): Exit? = exits
+        .filter { it.atMs > sinceMs && it.code in CUT_REASONS && it.process == "principal" }
+        .filter { exit -> exit.music?.let { it.startsWith("sonando") || it.startsWith("esperando") } == true }
+        .maxByOrNull { it.atMs }
 
     /** "Motivo · detalle · importancia · música" en una línea, para el registro. */
     fun line(exit: Exit): String = listOfNotNull(
@@ -92,6 +105,12 @@ object ProcessExits {
         } else {
             emptySet()
         }
+
+    /**
+     * Cierres que vienen de afuera: el sistema (señal, sin memoria, uso excesivo, congelada), el limpiador o el botón de
+     * limpiar recientes del fabricante (detenida a la fuerza, cerrada por el usuario) y "otro motivo".
+     */
+    private val CUT_REASONS = setOf(2, 3, 9, 10, 11, 12, 13, 14)
 
     /** Los motivos de ApplicationExitInfo (REASON_*) en palabras; los números son los mismos en todos los Android. */
     private val REASONS = mapOf(
