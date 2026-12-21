@@ -535,7 +535,13 @@ class StreamChain @Inject constructor(
         /** Rechazos que se recuerdan por plan. */
         const val DEMOTE_KEEP = 8
 
-        val PLAYBACK_PREFERENCE = listOf(ProviderId.NEWPIPE, ProviderId.INNERTUBE, ProviderId.YTDLP)
+        /**
+         * NewPipe, luego yt-dlp y al final InnerTube. Medido el 20/12/2026: el cliente de iPhone de InnerTube da la lista de
+         * audios pero YouTube responde 403 al bajarlos (y con la versión nueva, 21.26.4, ya no da audios sin "poToken");
+         * en el teléfono de prueba del 17/12 también fallaba en cada canción. Si quedaba segundo, cada canción perdía
+         * tiempo con él antes de llegar a yt-dlp, que sí suena.
+         */
+        val PLAYBACK_PREFERENCE = listOf(ProviderId.NEWPIPE, ProviderId.YTDLP, ProviderId.INNERTUBE)
 
         /** Preparar corre en segundo plano y nadie espera, pero un plan colgado no debe quedarse ahí para siempre. */
         val PREPARE_TIMEOUT = 30.seconds

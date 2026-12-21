@@ -65,8 +65,8 @@ class StreamChainTest {
     private val startup = FakeStartupLog()
 
     private val newPipe = FakeProvider(ProviderId.NEWPIPE)
-    private val ytDlp = FakeProvider(ProviderId.YTDLP)
-    private val piped = FakeProvider(ProviderId.INNERTUBE)
+    private val ytDlp = FakeProvider(ProviderId.INNERTUBE)
+    private val piped = FakeProvider(ProviderId.YTDLP)
     private val audius = FakeProvider(ProviderId.AUDIUS)
 
     /** Planes cuya dirección de audio "YouTube" rechaza al comprobarla. */
@@ -105,13 +105,13 @@ class StreamChainTest {
     fun `an address of plan C that youtube rejects is a failure and plan B answers`() = runTest {
         saveSong()
         newPipe.fail = true
-        rejected += ProviderId.INNERTUBE
+        rejected += ProviderId.YTDLP
         val resolved = chain().resolve(song.source, song.sourceId)
 
-        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
-        assertEquals("HTTP 403", healthStore.events.value.last { it.provider == ProviderId.INNERTUBE }.error)
+        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
+        assertEquals("HTTP 403", healthStore.events.value.last { it.provider == ProviderId.YTDLP }.error)
         // El A no se comprueba: sus direcciones se piden con POST y un GET normal las rechazaría.
-        assertEquals(listOf(ProviderId.INNERTUBE, ProviderId.YTDLP), probed)
+        assertEquals(listOf(ProviderId.YTDLP, ProviderId.INNERTUBE), probed)
     }
 
     @Test
@@ -144,7 +144,7 @@ class StreamChainTest {
 
         // La segunda canción distinta rechazada (registro del 19/12: 403 en todas): NewPipe pasa al final.
         chain.reportPlaybackFailure(other.source, other.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
-        assertEquals(ProviderId.INNERTUBE, chain.resolve(third.source, third.sourceId).candidate.provider)
+        assertEquals(ProviderId.YTDLP, chain.resolve(third.source, third.sourceId).candidate.provider)
 
         // En otra red se le vuelve a dar el primer lugar.
         network.network.value = 2L
@@ -162,7 +162,7 @@ class StreamChainTest {
             chain.resolve(it.source, it.sourceId)
             chain.reportPlaybackFailure(it.source, it.sourceId, "ERROR_CODE_IO_BAD_HTTP_STATUS")
         }
-        assertEquals(ProviderId.INNERTUBE, chain.resolve(third.source, third.sourceId).candidate.provider)
+        assertEquals(ProviderId.YTDLP, chain.resolve(third.source, third.sourceId).candidate.provider)
 
         now += 61.minutes.inWholeMilliseconds
         chain.reportPlaybackFailure(third.source, third.sourceId, "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED")
@@ -175,9 +175,9 @@ class StreamChainTest {
         newPipe.fail = true
         val resolved = chain().resolve(song.source, song.sourceId)
 
-        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
+        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
         assertFalse(healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.success)
-        assertTrue(healthStore.events.value.first { it.provider == ProviderId.INNERTUBE }.success)
+        assertTrue(healthStore.events.value.first { it.provider == ProviderId.YTDLP }.success)
         assertEquals(0, ytDlp.calls)
     }
 
@@ -187,7 +187,7 @@ class StreamChainTest {
         settings.current.value = AppSettings(streaming = StreamingSettings())
         newPipe.fail = true
         piped.fail = true
-        assertEquals(ProviderId.YTDLP, chain().resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, chain().resolve(song.source, song.sourceId).candidate.provider)
     }
 
     @Test
@@ -197,7 +197,7 @@ class StreamChainTest {
             override val current = SourcePolicy(blockedProviders = setOf(ProviderId.NEWPIPE))
             override suspend fun refreshIfStale() = Unit
         }
-        assertEquals(ProviderId.INNERTUBE, chain(policy).resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.YTDLP, chain(policy).resolve(song.source, song.sourceId).candidate.provider)
         assertEquals(0, newPipe.calls)
     }
 
@@ -209,7 +209,7 @@ class StreamChainTest {
         newPipe.delayMs = 5_000
         piped.delayMs = 500
 
-        assertEquals(ProviderId.INNERTUBE, chain.resolveCandidates(song).first().provider)
+        assertEquals(ProviderId.YTDLP, chain.resolveCandidates(song).first().provider)
         assertEquals("a los 3,5 s, no a los 5", 3_500L, currentTime)
         // A NewPipe no se le anota nada: no falló, solo llegó segundo.
         assertTrue(healthStore.events.value.none { it.provider == ProviderId.NEWPIPE && !it.success })
@@ -421,7 +421,7 @@ class StreamChainTest {
 
         // Tras un fallo al reproducir, la URL se descarta y el reintento va a otro plan (abajo, más detalle).
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
         assertEquals(2, newPipe.calls)
     }
 
@@ -433,12 +433,12 @@ class StreamChainTest {
 
         // YouTube contestó 403 a la URL de NewPipe: el reintento no vuelve a NewPipe (daría otra URL igual).
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
         assertEquals(1, newPipe.calls)
 
         // Si el de respaldo también falla, sigue el siguiente plan.
         chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
-        assertEquals(ProviderId.YTDLP, chain.resolve(song.source, song.sourceId).candidate.provider)
+        assertEquals(ProviderId.INNERTUBE, chain.resolve(song.source, song.sourceId).candidate.provider)
 
         // Pasada la media hora, NewPipe vuelve a probarse con la primera.
         now += 31.minutes.inWholeMilliseconds
@@ -451,7 +451,7 @@ class StreamChainTest {
         saveSong()
         val chain = chain()
         audius.searchResults = listOf(RemoteTrack(TrackSource.AUDIUS, "a1", song.title, song.artist, durationMs = song.durationMs))
-        listOf(ProviderId.NEWPIPE, ProviderId.INNERTUBE, ProviderId.YTDLP).forEach { expected ->
+        listOf(ProviderId.NEWPIPE, ProviderId.YTDLP, ProviderId.INNERTUBE).forEach { expected ->
             assertEquals(expected, chain.resolve(song.source, song.sourceId).candidate.provider)
             chain.reportPlaybackFailure(song.source, song.sourceId, "HTTP 403")
         }
@@ -487,7 +487,7 @@ class StreamChainTest {
         newPipe.urlOverride = "https://evil.example/audio.webm"
         val resolved = chain().resolve(song.source, song.sourceId)
 
-        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
+        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
         assertEquals("URL no permitida", healthStore.events.value.first { it.provider == ProviderId.NEWPIPE }.error)
     }
 
@@ -497,7 +497,7 @@ class StreamChainTest {
         settings.updateStreaming { it.copy(newPipeEnabled = false) }
         val resolved = chain().resolve(song.source, song.sourceId)
 
-        assertEquals(ProviderId.INNERTUBE, resolved.candidate.provider)
+        assertEquals(ProviderId.YTDLP, resolved.candidate.provider)
         assertEquals(0, newPipe.calls)
     }
 
@@ -628,7 +628,7 @@ class StreamChainTest {
         chain.prepare()
 
         assertTrue(healthStore.events.value.isEmpty())
-        assertEquals(health.score(ProviderId.YTDLP), health.score(ProviderId.NEWPIPE), 0.0)
+        assertEquals(health.score(ProviderId.INNERTUBE), health.score(ProviderId.NEWPIPE), 0.0)
         assertEquals(ProviderId.NEWPIPE, chain.resolveCandidates(song).first().provider)
     }
 
