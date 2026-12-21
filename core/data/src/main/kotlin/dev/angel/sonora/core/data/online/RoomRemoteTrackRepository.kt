@@ -55,7 +55,9 @@ class RoomRemoteTrackRepository @Inject constructor(
         trackDao.getBySource(source.key, sourceId)?.toDomain()
     }
 
-    override suspend fun pruneOrphans(epochSec: Long): Int = withContext(io) { trackDao.deleteOrphanRemote(epochSec) }
+    override suspend fun pruneOrphans(epochSec: Long, keep: Set<Long>): Int = withContext(io) {
+        trackDao.deleteOrphanRemote(epochSec, keep.toList())
+    }
 
     private companion object {
         const val SQL_CHUNK = 500

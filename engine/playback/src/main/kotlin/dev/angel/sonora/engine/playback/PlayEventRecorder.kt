@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.playback
 import android.content.Context
 import android.media.AudioManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.angel.sonora.core.domain.config.PlaybackConfig
@@ -13,6 +14,7 @@ import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.engine.playback.route.AudioOutputs
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,8 +35,15 @@ internal class PlayEventRecorder(
 
     private val audioManager = context.getSystemService(AudioManager::class.java)
 
-    /** Scope propio sin cancelar: el último evento se guarda aunque el servicio se esté cerrando. */
-    private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * Scope propio sin cancelar: el último evento se guarda aunque el servicio se esté cerrando. Un error al guardar
+     * se anota y se pierde ese evento: nunca debe cerrar la app (ni cortar la música) por una estadística.
+     */
+    private val writeScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
+            Log.w(TAG, "No se guardó la escucha: ${e.javaClass.simpleName}")
+        },
+    )
 
     private var current: Listening? = null
     private var nextTransitionCompletes = false
@@ -131,4 +140,8 @@ internal class PlayEventRecorder(
 
     private fun currentOutput(): AudioOutput =
         AudioOutputs.classifyBest(audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.map { it.type }.orEmpty())
+
+    private companion object {
+        const val TAG = "PlayEventRecorder"
+    }
 }

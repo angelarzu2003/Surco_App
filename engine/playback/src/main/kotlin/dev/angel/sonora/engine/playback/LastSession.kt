@@ -96,14 +96,14 @@ internal class LastSession(context: Context, private val library: LibraryReposit
     }
 
     companion object {
-        private const val PREFS = "ultima_sesion"
-        private const val KEY_IDS = "ids"
+        internal const val PREFS = "ultima_sesion"
+        internal const val KEY_IDS = "ids"
         private const val KEY_INDEX = "index"
         private const val KEY_POSITION = "position"
         private const val KEY_SHUFFLE = "shuffle"
         private const val KEY_REPEAT = "repeat"
         private const val KEY_TITLE = "title"
-        private const val SEPARATOR = "\n"
+        internal const val SEPARATOR = "\n"
         const val PERIODIC_MS = 15_000L
 
         /** Una cola enorme (un mix infinito) no se guarda entera: alrededor de la canción actual. */

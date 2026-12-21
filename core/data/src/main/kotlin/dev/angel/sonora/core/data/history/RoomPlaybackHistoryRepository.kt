@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.data.history
 
+import android.database.sqlite.SQLiteConstraintException
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
@@ -22,20 +23,27 @@ class RoomPlaybackHistoryRepository @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : PlaybackHistoryRepository {
 
-    /** Con el historial en pausa ("Tus datos") no se guarda nada. */
+    /**
+     * Con el historial en pausa ("Tus datos") no se guarda nada. Si la canción ya no está en la base (se borró mientras
+     * sonaba), la escucha se pierde: antes la clave foránea fallaba y cerraba la app con la música sonando.
+     */
     override suspend fun record(event: PlayEvent) = withContext(io) {
         if (settings.settings.first().recommendations.historyPaused) return@withContext
-        signalDao.insertPlayEvent(
-            PlayEventEntity(
-                trackId = event.trackId.value,
-                startedAt = event.startedAtMs,
-                listenedMs = event.listenedMs,
-                fraction = event.fraction,
-                endReason = event.endReason.name,
-                origin = event.origin.name,
-                output = event.output.name,
-            ),
-        )
+        try {
+            signalDao.insertPlayEvent(
+                PlayEventEntity(
+                    trackId = event.trackId.value,
+                    startedAt = event.startedAtMs,
+                    listenedMs = event.listenedMs,
+                    fraction = event.fraction,
+                    endReason = event.endReason.name,
+                    origin = event.origin.name,
+                    output = event.output.name,
+                ),
+            )
+        } catch (_: SQLiteConstraintException) {
+            // La canción ya no existe: nada que anotar.
+        }
     }
 
     /**

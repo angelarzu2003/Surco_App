@@ -109,6 +109,16 @@ class OnlineDataTest : DatabaseTest() {
     }
 
     @Test
+    fun `tracks in the saved queue are not pruned`() = runTest {
+        val (queued) = remote.upsert(listOf(song, other))
+        val future = System.currentTimeMillis() / 1000 + 60
+
+        assertEquals(1, remote.pruneOrphans(future, keep = setOf(queued.id.value)))
+        assertEquals(queued.id, remote.get(TrackSource.YOUTUBE, song.sourceId)?.id)
+        assertNull(remote.get(TrackSource.AUDIUS, other.sourceId))
+    }
+
+    @Test
     fun `provider events are kept for the window and pruned after it`() = runTest {
         health.record(ProviderEvent(ProviderId.NEWPIPE, atMs = 1_000, success = false, latencyMs = 3_000, error = "Tiempo agotado"))
         health.record(ProviderEvent(ProviderId.YTDLP, atMs = 5_000, success = true, latencyMs = 800))

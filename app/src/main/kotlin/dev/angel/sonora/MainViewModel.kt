@@ -17,6 +17,7 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
+import dev.angel.sonora.engine.playback.SavedQueue
 import dev.angel.sonora.engine.streaming.chain.StreamWarmup
 import dev.angel.sonora.ui.InfiniteMix
 import dev.angel.sonora.update.PostponedUpdate
@@ -82,10 +83,11 @@ class MainViewModel @Inject constructor(
     init {
         // Los mixes del recomendador se alargan solos mientras suenan (ver InfiniteMix).
         infiniteMix.start()
-        // Limpieza barata en segundo plano: un DELETE con subconsultas sobre tablas indexadas.
+        // Limpieza barata en segundo plano: un DELETE con subconsultas sobre tablas indexadas. Respeta la cola guardada
+        // (vuelve al abrir y la que suena se anota al terminar).
         viewModelScope.launch {
             val before = System.currentTimeMillis() / MS_PER_SECOND - streamingConfig.orphanRetention.inWholeSeconds
-            remoteTracks.pruneOrphans(before)
+            remoteTracks.pruneOrphans(before, keep = SavedQueue.trackIds(context))
         }
     }
 

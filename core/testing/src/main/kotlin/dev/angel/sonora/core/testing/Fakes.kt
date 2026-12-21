@@ -342,7 +342,7 @@ class FakeRemoteTrackRepository : RemoteTrackRepository {
 
     override suspend fun get(source: TrackSource, sourceId: String): Track? = tracks[RemoteTrack.remoteUri(source, sourceId)]
 
-    override suspend fun pruneOrphans(epochSec: Long): Int = 0
+    override suspend fun pruneOrphans(epochSec: Long, keep: Set<Long>): Int = 0
 }
 
 class FakeDownloadStore : DownloadStore {

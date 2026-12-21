@@ -209,15 +209,16 @@ interface TrackDao {
     @Query("DELETE FROM tracks WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
-    /** Pistas en línea que solo se abrieron: sin escuchas, listas, "Me gusta" ni descarga. */
+    /** Pistas en línea que solo se abrieron: sin escuchas, listas, "Me gusta" ni descarga, y fuera de [keep]. */
     @Query(
         """
         DELETE FROM tracks WHERE source != 'local' AND dateAdded < :before
+          AND id NOT IN (:keep)
           AND id NOT IN (SELECT trackId FROM play_events)
           AND id NOT IN (SELECT trackId FROM playlist_tracks)
           AND id NOT IN (SELECT trackId FROM feedback)
           AND id NOT IN (SELECT trackId FROM downloads)
         """,
     )
-    suspend fun deleteOrphanRemote(before: Long): Int
+    suspend fun deleteOrphanRemote(before: Long, keep: List<Long>): Int
 }

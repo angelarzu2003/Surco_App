@@ -206,8 +206,11 @@ interface RemoteTrackRepository {
     suspend fun upsert(tracks: List<RemoteTrack>): List<Track>
     suspend fun get(source: TrackSource, sourceId: String): Track?
 
-    /** Borra las que solo se abrieron (sin escuchas, listas, "Me gusta" ni descarga) antes de [epochSec]. */
-    suspend fun pruneOrphans(epochSec: Long): Int
+    /**
+     * Borra las que solo se abrieron (sin escuchas, listas, "Me gusta" ni descarga) antes de [epochSec], menos las de
+     * [keep] (la cola guardada: borrarlas rompía la cola y, al terminar de sonar, la escucha no tenía canción).
+     */
+    suspend fun pruneOrphans(epochSec: Long, keep: Set<Long> = emptySet()): Int
 }
 
 /** Registro de descargas. Quien descarga de verdad es [dev.angel.sonora.core.domain.streaming.Downloader]. */
