@@ -247,6 +247,7 @@ class ReportViewModel @Inject constructor(
         json.section("recomendaciones") { ReportApp.recommendations(ia.state.value, all) }
         json.section("fuentes") { ReportApp.sources(all) }
         json.section("permisos") { ReportApp.permissions(context) }
+        json.section("cierresRecientes") { ReportApp.exits(context, now) }
     }
 
     /**

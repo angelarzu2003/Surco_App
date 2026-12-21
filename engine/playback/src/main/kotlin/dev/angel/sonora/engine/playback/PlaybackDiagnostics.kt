@@ -17,6 +17,8 @@ internal class PlaybackDiagnostics(
     private val diagnostics: Diagnostics,
     /** Qué plan dio la dirección de esa canción ("NEWPIPE"…), para saber cuál falló; null si no se sabe. */
     private val servedBy: (MediaItem) -> String? = { null },
+    /** En qué va la música, para que Android lo guarde si cierra la app (ver ProcessSummary). */
+    private val summary: (String) -> Unit = {},
 ) : Player.Listener {
 
     private var bufferingSince = 0L
@@ -36,6 +38,15 @@ internal class PlaybackDiagnostics(
 
             else -> Unit
         }
+    }
+
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        val state = when {
+            isPlaying -> "sonando"
+            player.playWhenReady -> "esperando a cargar"
+            else -> "en pausa"
+        }
+        summary("$state · ${kind(player.currentMediaItem)} · ${player.mediaItemCount} en cola")
     }
 
     override fun onPlayerError(error: PlaybackException) {

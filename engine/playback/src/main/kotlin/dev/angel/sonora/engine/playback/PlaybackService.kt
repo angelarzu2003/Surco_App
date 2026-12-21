@@ -130,9 +130,14 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader))
         player.addListener(StartupMeter(player, startupLog))
         player.addListener(
-            PlaybackDiagnostics(player, diagnostics) { item ->
-                item.remoteKey()?.let { (source, id) -> streamResolver.lastServed(source, id)?.candidate?.provider?.name }
-            },
+            PlaybackDiagnostics(
+                player = player,
+                diagnostics = diagnostics,
+                servedBy = { item ->
+                    item.remoteKey()?.let { (source, id) -> streamResolver.lastServed(source, id)?.candidate?.provider?.name }
+                },
+                summary = { ProcessSummary.set(this, it) },
+            ),
         )
     }
 

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import dev.angel.sonora.core.domain.repository.Diagnostics
+import dev.angel.sonora.feature.report.ProcessExits
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,9 +46,10 @@ object ExitReasons {
             .sortedBy { it.timestamp }
         exits.forEach { exit ->
             val at = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(exit.timestamp))
-            val summary = "${name(exit.reason)} · ${exit.description.orEmpty()} · importancia ${exit.importance} · $at"
+            val described = ProcessExits.describe(context, exit)
+            val summary = "${ProcessExits.line(described)} · $at"
             diagnostics.event("salida", summary)
-            if (exit.reason in SERIOUS) {
+            if (described.serious) {
                 val report = CrashReports.header(at) + summary + "\n\n" + trace(exit)
                 CrashReports.storeExternal(context, report)
                 CrashReports.offer(context, report)
@@ -66,30 +68,4 @@ object ExitReasons {
             ""
         }
     }
-
-    @RequiresApi(Build.VERSION_CODES.R)
-    private fun name(reason: Int): String = when (reason) {
-        ApplicationExitInfo.REASON_ANR -> "congelada (ANR)"
-        ApplicationExitInfo.REASON_CRASH -> "cierre"
-        ApplicationExitInfo.REASON_CRASH_NATIVE -> "cierre del motor nativo"
-        ApplicationExitInfo.REASON_LOW_MEMORY -> "sin memoria"
-        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "uso excesivo"
-        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "falló al iniciar"
-        ApplicationExitInfo.REASON_USER_REQUESTED -> "cerrada por el usuario"
-        ApplicationExitInfo.REASON_EXIT_SELF -> "se cerró sola (normal)"
-        ApplicationExitInfo.REASON_SIGNALED -> "terminada por el sistema"
-        else -> "otra ($reason)"
-    }
-
-    /** Lo que vale la pena mandar a soporte (el cierre normal ya lo guarda [CrashReports] con su traza). */
-    private val SERIOUS: Set<Int>
-        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            setOf(
-                ApplicationExitInfo.REASON_ANR,
-                ApplicationExitInfo.REASON_CRASH_NATIVE,
-                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
-            )
-        } else {
-            emptySet()
-        }
 }

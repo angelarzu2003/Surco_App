@@ -197,6 +197,20 @@ internal object ReportApp {
             .put("redLocal", if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK) granted(LOCAL_NETWORK_PERMISSION) else null)
     }
 
+    /** Por qué Android cerró la app las últimas veces (ver ProcessExits), del más nuevo al más viejo. */
+    fun exits(context: Context, nowMs: Long): JSONArray = JSONArray(
+        ProcessExits.recent(context, MAX_EXITS).map { exit ->
+            JSONObject()
+                .put("haceMin", (nowMs - exit.atMs) / MINUTE_MS)
+                .put("motivo", exit.reason)
+                .put("detalle", exit.detail)
+                .put("importancia", exit.importance)
+                .put("musica", exit.music)
+                .put("memoriaMb", exit.memoryMb)
+                .put("proceso", exit.process)
+        },
+    )
+
     private fun timer(timer: SleepTimer): String = when (timer) {
         SleepTimer.EndOfTrack -> "al terminar la canción"
         is SleepTimer.At -> "en ${((timer.endsAtMs - System.currentTimeMillis()) / MINUTE_MS).coerceAtLeast(0)} min"
@@ -226,6 +240,7 @@ internal object ReportApp {
     private fun round(value: Float): Double = String.format(Locale.ROOT, "%.2f", value).toDouble()
 
     private const val MAX_FAILURES = 5
+    private const val MAX_EXITS = 5
     private const val MINUTE_MS = 60_000L
     private const val DAY_MS = 86_400_000L
     private const val MB = 1_048_576L
