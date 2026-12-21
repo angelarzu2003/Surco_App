@@ -51,6 +51,17 @@
     <string name="background_cut_resume">Keep listening</string>
     <string name="background_cut_settings">Open settings</string>
     <string name="background_cut_close">Close</string>
+    <string name="whats_new_title">Welcome to Surco 3.0</string>
+    <string name="whats_new_subtitle">A big bundle of improvements so you can listen without interruptions.</string>
+    <string name="whats_new_music_title">The music keeps playing</string>
+    <string name="whats_new_music_text">If your phone closes Surco while it plays, it tells you how to avoid it and you pick up where you left off. If the internet drops, it waits and continues on its own.</string>
+    <string name="whats_new_fast_title">Faster</string>
+    <string name="whats_new_fast_text">It opens faster and online songs reach the path that works sooner.</string>
+    <string name="whats_new_player_title">A refreshed player</string>
+    <string name="whats_new_player_text">The artwork breathes with the music and song changes are smoother.</string>
+    <string name="whats_new_reports_title">More precise fixes</string>
+    <string name="whats_new_reports_text">If something fails, the report says exactly what happened so it gets fixed sooner.</string>
+    <string name="whats_new_start">Get started</string>
     <string name="tampered_title">This copy of Surco was modified</string>
     <string name="tampered_message">For your safety it will not open. Download Surco from its official page: it is free and gets updates.</string>
     <string name="tampered_download">Go to the official download</string>

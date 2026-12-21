@@ -53,6 +53,17 @@
     <string name="background_cut_resume">Seguir escuchando</string>
     <string name="background_cut_settings">Abrir ajustes</string>
     <string name="background_cut_close">Cerrar</string>
+    <string name="whats_new_title">Bienvenido a Surco 3.0</string>
+    <string name="whats_new_subtitle">Un gran paquete de mejoras para que escuches sin interrupciones.</string>
+    <string name="whats_new_music_title">La música no se corta</string>
+    <string name="whats_new_music_text">Si tu teléfono cierra Surco mientras suena, te dice cómo evitarlo y sigues donde ibas. Si se va el internet, espera y continúa sola al volver.</string>
+    <string name="whats_new_fast_title">Más rápida</string>
+    <string name="whats_new_fast_text">Abre más rápido y las canciones en línea llegan antes al camino que sí funciona.</string>
+    <string name="whats_new_player_title">Reproductor renovado</string>
+    <string name="whats_new_player_text">La portada respira con la música y los cambios de canción son más suaves.</string>
+    <string name="whats_new_reports_title">Arreglos más precisos</string>
+    <string name="whats_new_reports_text">Si algo falla, el reporte dice exactamente qué pasó para arreglarlo más rápido.</string>
+    <string name="whats_new_start">Empezar</string>
     <string name="tampered_title">Esta copia de Surco fue modificada</string>
     <string name="tampered_message">Por seguridad no se abre. Descarga Surco desde su página oficial: es gratis y recibe las actualizaciones.</string>
     <string name="tampered_download">Ir a la descarga oficial</string>

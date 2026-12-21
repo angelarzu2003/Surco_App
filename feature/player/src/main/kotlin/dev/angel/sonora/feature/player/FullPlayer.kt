@@ -2,10 +2,22 @@ package dev.angel.sonora.feature.player
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -268,6 +280,12 @@ fun FullPlayer(
                             )
                         } else {
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)
+                            // 3.0: la portada "respira": en pausa se achica un poco y al sonar vuelve con un rebote suave.
+                            val breath by animateFloatAsState(
+                                targetValue = if (state.isPlaying || eco) 1f else PAUSED_ARTWORK_SCALE,
+                                animationSpec = spring(dampingRatio = ARTWORK_SPRING_DAMPING, stiffness = Spring.StiffnessLow),
+                                label = "portada",
+                            )
                             Box(
                                 Modifier
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
@@ -278,6 +296,11 @@ fun FullPlayer(
                                         onNext = viewModel::skipNext,
                                         onPrevious = viewModel::swipeToPrevious,
                                     )
+                                    // Solo el dibujo se achica: el área para deslizar sigue completa.
+                                    .graphicsLayer {
+                                        scaleX = breath
+                                        scaleY = breath
+                                    }
                                     .clip(shape),
                             ) {
                                 Artwork(
@@ -324,7 +347,7 @@ fun FullPlayer(
                 } else {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         collapse()
-                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), Modifier)
+                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), Modifier)
                         details(true)
                         QueueGrip(onOpen = { queue.animateTo(true) }) {
                             Text(
@@ -390,13 +413,16 @@ private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, 
     val context = LocalPlatformContext.current
     Box(modifier.background(Brush.verticalGradient(listOf(tint, background)))) {
         if (artworkUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !LocalEcoMode.current) {
-            AsyncImage(
-                // Muy difuminada no se nota la resolución; una miniatura pesa una fracción en memoria.
-                model = remember(artworkUri) { ImageRequest.Builder(context).data(artworkUri).size(BACKDROP_ART_PX).build() },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(BACKDROP_BLUR).alpha(BACKDROP_ART_ALPHA),
-            )
+            // 3.0: el fondo pasa de una portada a otra sin salto.
+            Crossfade(targetState = artworkUri, animationSpec = tween(BACKDROP_FADE_MS), label = "fondo") { uri ->
+                AsyncImage(
+                    // Muy difuminada no se nota la resolución; una miniatura pesa una fracción en memoria.
+                    model = remember(uri) { ImageRequest.Builder(context).data(uri).size(BACKDROP_ART_PX).build() },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(BACKDROP_BLUR).alpha(BACKDROP_ART_ALPHA),
+                )
+            }
         }
         Box(
             Modifier
@@ -425,21 +451,38 @@ private fun PlayerDetails(
     val current = state.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = current?.title.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
-                )
-                ArtistLink(
-                    artist = current?.artist.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    enabled = current?.artistLinkable != false,
-                    onOpen = onOpenArtist,
-                )
+            // 3.0: al cambiar de canción, el título nuevo sube y el anterior se desvanece (sin animación en Modo Eco).
+            val eco = LocalEcoMode.current
+            AnimatedContent(
+                targetState = current,
+                contentKey = { it?.key },
+                transitionSpec = {
+                    if (eco) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (fadeIn(tween(TITLE_ANIMATION_MS)) + slideInVertically(tween(TITLE_ANIMATION_MS)) { it / 2 }) togetherWith
+                            (fadeOut(tween(TITLE_ANIMATION_MS / 2)) + slideOutVertically(tween(TITLE_ANIMATION_MS)) { -it / 2 })
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                label = "titulo",
+            ) { shown ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = shown?.title.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
+                    )
+                    ArtistLink(
+                        artist = shown?.artist.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        enabled = shown?.artistLinkable != false,
+                        onOpen = onOpenArtist,
+                    )
+                }
             }
             track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
             FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)
@@ -612,10 +655,20 @@ private fun Controls(
             ),
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.surface) {
-                if (isPlaying) {
-                    Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause), Modifier.size(ICON_SIZE))
-                } else {
-                    Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play), Modifier.size(ICON_SIZE))
+                // 3.0: el ícono cambia girando un poco y creciendo, en vez de saltar de uno a otro.
+                AnimatedContent(
+                    targetState = isPlaying,
+                    transitionSpec = {
+                        (scaleIn(tween(ICON_ANIMATION_MS), initialScale = 0.6f) + fadeIn(tween(ICON_ANIMATION_MS))) togetherWith
+                            (scaleOut(tween(ICON_ANIMATION_MS), targetScale = 0.6f) + fadeOut(tween(ICON_ANIMATION_MS)))
+                    },
+                    label = "reproducir",
+                ) { playing ->
+                    if (playing) {
+                        Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause), Modifier.size(ICON_SIZE))
+                    } else {
+                        Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play), Modifier.size(ICON_SIZE))
+                    }
                 }
             }
         }
@@ -736,6 +789,11 @@ private const val BACKDROP_ART_ALPHA = 0.55f
 private const val BACKDROP_SCRIM_ALPHA = 0.85f
 private val BACKDROP_BLUR = 80.dp
 private const val BACKDROP_ART_PX = 128
+private const val BACKDROP_FADE_MS = 600
+private const val TITLE_ANIMATION_MS = 320
+private const val ICON_ANIMATION_MS = 180
+private const val PAUSED_ARTWORK_SCALE = 0.88f
+private const val ARTWORK_SPRING_DAMPING = 0.6f
 private val PLAYER_PADDING = 24.dp
 private val CONTROL_SIZE = 56.dp
 private val PLAY_BUTTON_SIZE = 72.dp

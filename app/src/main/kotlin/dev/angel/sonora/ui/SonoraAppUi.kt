@@ -529,6 +529,7 @@ fun SonoraAppUi(
         }
         IaOfferDialog(iaOffer)
         BackgroundPlayDialog()
+        WhatsNewSheet()
         CopiedShareOffer(onShared)
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
