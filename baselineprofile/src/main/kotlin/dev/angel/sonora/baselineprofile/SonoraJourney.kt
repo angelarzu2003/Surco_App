@@ -18,9 +18,9 @@ internal fun MacrobenchmarkScope.grantPermissions() {
     }
 }
 
-/** Espera a que Inicio muestre algo (en español o en inglés). */
+/** Espera a que Inicio muestre algo (en español o en inglés): sus secciones desde la 2.0.97. */
 internal fun MacrobenchmarkScope.waitForHome() {
-    device.wait(Until.hasObject(By.text(Pattern.compile("Energize|Energía|Relax"))), WAIT_MS)
+    device.wait(Until.hasObject(By.text(Pattern.compile("Selecciones rápidas|Quick picks|Acceso rápido|Speed dial"))), WAIT_MS)
 }
 
 /** Lo que más se usa: desplazar Inicio, abrir Biblioteca, Descargas y Ajustes, y volver. */
@@ -28,7 +28,7 @@ internal fun MacrobenchmarkScope.browse() {
     waitForHome()
     flingList(Direction.DOWN)
     flingList(Direction.UP)
-    listOf("Library|Biblioteca", "Downloads|Descargas", "Explore|Explorar", "Home|Inicio").forEach { tab ->
+    listOf("Library|Biblioteca", "Offline|Sin conexión", "Explore|Explorar", "Home|Inicio").forEach { tab ->
         device.findObject(By.text(Pattern.compile(tab)))?.click()
         device.waitForIdle()
     }
