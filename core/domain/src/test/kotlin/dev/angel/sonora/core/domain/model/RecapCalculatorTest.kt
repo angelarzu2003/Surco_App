@@ -26,6 +26,27 @@ class RecapCalculatorTest {
     ) = RecapEvent(track, startedAt, listenedMs, fraction, artist, genre, bpm)
 
     @Test
+    fun `the year knows its favorite month and the longest run of days`() {
+        val year = RecapPeriod(2026)
+        val events = listOf(
+            // Tres días seguidos en octubre (el 31 cruza la medianoche local, sigue contando como día 31).
+            event(1, at(29, 22)),
+            event(2, at(30, 9)),
+            event(3, at(31, 23)),
+            // Un salto: el 2 de noviembre no sigue la racha.
+            event(1, at(2, 10, month = 11)),
+            // Mucho tiempo en marzo: el mes favorito va por minutos, no por escuchas.
+            event(4, at(5, 12, month = 3), listenedMs = 30 * 60_000),
+            // Saltada enseguida: suma minutos, pero no cuenta como día escuchado.
+            event(5, at(6, 12, month = 3), listenedMs = 5_000, fraction = 0.02f),
+        )
+        val stats = RecapCalculator.compute(events, emptyMap(), year.range(zone), zone)
+        assertEquals(3, stats.favoriteMonth)
+        assertEquals(3, stats.longestStreakDays)
+        assertEquals(0, RecapCalculator.longestStreak(emptyList()))
+    }
+
+    @Test
     fun `months cover local midnight to midnight and a year is the twelve months`() {
         val range = october.range(zone)
         assertTrue(at(1, 0) in range)

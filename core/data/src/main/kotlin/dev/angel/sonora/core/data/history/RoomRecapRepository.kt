@@ -69,6 +69,8 @@ class RoomRecapRepository @Inject constructor(
             favoriteHour = stats.favoriteHour,
             discovery = stats.discovery?.resolve(tracks),
             newTracks = stats.newTracks,
+            favoriteMonth = stats.favoriteMonth,
+            longestStreakDays = stats.longestStreakDays,
         )
     }
 

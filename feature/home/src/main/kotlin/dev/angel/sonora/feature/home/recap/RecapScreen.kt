@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +47,7 @@ import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.glass.GlassCard
+import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -64,7 +66,7 @@ import kotlinx.coroutines.launch
 /** Resumen mensual y anual (plan, extras de la Fase 6). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecapRoute(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) {
+fun RecapRoute(onBack: () -> Unit, onOpenYear: (Int) -> Unit = {}, viewModel: RecapViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -88,13 +90,13 @@ fun RecapRoute(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) 
                 modifier = Modifier.padding(padding),
             )
 
-            else -> RecapContent(state, viewModel::select, Modifier.padding(padding))
+            else -> RecapContent(state, viewModel::select, onOpenYear, Modifier.padding(padding))
         }
     }
 }
 
 @Composable
-private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, modifier: Modifier = Modifier) {
+private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, onOpenYear: (Int) -> Unit, modifier: Modifier = Modifier) {
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 8.dp, bottom = LocalFloatingBarsPadding.current + 24.dp),
@@ -115,6 +117,17 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, m
             }
         }
         val recap = state.recap
+        // Con un año elegido, se puede ver como historia ("Tu año en Surco").
+        if (recap != null && recap.period.isYear && !recap.isEmpty) {
+            item(key = "year_story") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    LiquidButton(onClick = { onOpenYear(recap.period.year) }, tint = MaterialTheme.colorScheme.primary) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Text(stringResource(HomeR.string.year_story_open))
+                    }
+                }
+            }
+        }
         item(key = "recap") {
             when {
                 recap == null || (state.loading && recap.period != state.selected) ->
@@ -133,7 +146,7 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, m
 
 /** La tarjeta se dibuja en una capa gráfica que también sirve para convertirla en imagen al compartir. */
 @Composable
-private fun ShareableRecap(recap: Recap) {
+internal fun ShareableRecap(recap: Recap) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
@@ -164,13 +177,34 @@ private fun ShareableRecap(recap: Recap) {
 fun RecapCard(onOpen: () -> Unit) {
     val today = LocalDate.now()
     val month = periodLabel(RecapPeriod(today.year, today.monthValue), LocalLocale.current.platformLocale)
+    // En diciembre y enero invita a "Tu año en Surco" (al tocarla se abre la historia; ver homeScreen).
+    val season = YearStory.inSeason(today)
+    val title = if (season) {
+        stringResource(
+            HomeR.string.year_story_title,
+            YearStory.yearFor(today),
+        )
+    } else {
+        stringResource(HomeR.string.recap_title)
+    }
+    val message = if (season) {
+        stringResource(
+            HomeR.string.year_story_card_message,
+        )
+    } else {
+        stringResource(HomeR.string.recap_card_message, month)
+    }
     GlassCard(Modifier.padding(top = 24.dp).clickable(onClick = onOpen)) {
         Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                if (season) Icons.Rounded.AutoAwesome else Icons.Rounded.Insights,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(stringResource(HomeR.string.recap_title), style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(HomeR.string.recap_card_message, month),
+                    message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

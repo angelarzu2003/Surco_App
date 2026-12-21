@@ -41,6 +41,7 @@ import dev.angel.sonora.core.ui.format.mixTitle
 import dev.angel.sonora.core.ui.format.moodLabel
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R
 
@@ -165,7 +166,8 @@ internal fun OnboardingCard(onOpen: () -> Unit) {
 }
 
 /**
- * Acciones de un mix: descargar (las próximas 50: el mix es infinito y se alarga al escucharlo) y reproducir todo.
+ * Acciones de un mix: descargar (las próximas 50: el mix es infinito y se alarga al escucharlo) y reproducir todo. Las
+ * dos son íconos: con "Reproducir todo" en texto, un nombre largo ("Similar a メリーバッド乙女") se partía en tres líneas.
  */
 @Composable
 internal fun MixActions(tracks: List<Track>) {
@@ -174,7 +176,12 @@ internal fun MixActions(tracks: List<Track>) {
         IconButton(onClick = { actions.downloadMix(tracks) }) {
             Icon(Icons.Rounded.DownloadForOffline, stringResource(UiR.string.mix_download))
         }
-        PlayAllButton { actions.playRecommended(tracks) }
+        LiquidIconButton(
+            icon = Icons.Rounded.PlayArrow,
+            contentDescription = stringResource(R.string.home_play_all),
+            onClick = { actions.playRecommended(tracks) },
+            modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+        )
     }
 }
 

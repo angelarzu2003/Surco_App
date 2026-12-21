@@ -49,6 +49,43 @@
     <string name="recap_empty_title">No recap yet</string>
     <string name="recap_empty_message">Play a few songs to the end and your month and year will show up here.</string>
     <string name="recap_period_empty">No full plays in this period.</string>
+    <string name="year_story_title">Your %1$d on Surco</string>
+    <string name="year_story_card_message">Your year in music: your artists, your songs and your moments</string>
+    <string name="year_story_open">See your year as a story</string>
+    <string name="year_story_intro_label">Your year in music</string>
+    <string name="year_story_intro_subtitle">on Surco</string>
+    <string name="year_story_hint">Tap on the right to continue and on the left to go back</string>
+    <string name="year_story_minutes_label">This year you listened to</string>
+    <plurals name="year_story_days">
+        <item quantity="one">That\'s like %1$d full day of music</item>
+        <item quantity="other">That\'s like %1$d full days of music</item>
+    </plurals>
+    <plurals name="year_story_hours">
+        <item quantity="one">That\'s %1$d hour of music</item>
+        <item quantity="other">That\'s %1$d hours of music</item>
+    </plurals>
+    <string name="year_story_artist_label">Your artist of the year</string>
+    <plurals name="year_story_plays">
+        <item quantity="one">Played %1$d time</item>
+        <item quantity="other">Played %1$d times</item>
+    </plurals>
+    <string name="year_story_songs_label">Your songs of the year</string>
+    <string name="year_story_moments_label">Your moments</string>
+    <string name="year_story_favorite_hour">Your favorite hour</string>
+    <string name="year_story_favorite_month">Your favorite month</string>
+    <string name="year_story_streak">Your longest streak</string>
+    <plurals name="year_story_streak_value">
+        <item quantity="one">%1$d day in a row</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
+    <string name="year_story_discovery_label">Your discovery of the year</string>
+    <plurals name="year_story_new_songs">
+        <item quantity="one">and %1$d more new song for you</item>
+        <item quantity="other">and %1$d more new songs for you</item>
+    </plurals>
+    <string name="year_story_final_label">Your year, ready to share</string>
+    <string name="year_story_play_top">Play your top of the year</string>
+    <string name="year_story_empty">No plays in %1$d yet. Listen to a few songs and come back.</string>
     <string name="home_quick_access">Speed dial</string>
     <string name="home_language_add">+ Language</string>
     <string name="home_language_pick">Language stations</string>

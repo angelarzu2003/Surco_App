@@ -23,6 +23,15 @@ object ArtworkUrls {
     /** Audius sirve 150, 480 y 1000 px con el mismo nombre de archivo. */
     private val AUDIUS_SIZE = Regex("/(150x150|480x480)\\.jpg$")
 
+    /** Portada de Audius: https://<nodo>/content/<cid>/<tamaño>.jpg. El cid es el mismo en cualquier nodo. */
+    private val AUDIUS_CONTENT = Regex("^https://([^/]+)/content/([A-Za-z0-9]+)/(?:150x150|480x480|1000x1000)\\.jpg$")
+
+    /**
+     * El nodo principal de Audius entrega cualquier portada por su cid. Los nodos de terceros que guarda cada canción se
+     * caen o cambian (20/12: audius-creator-16.theblueprint.xyz sin responder, la portada quedaba vacía para siempre).
+     */
+    private const val AUDIUS_MAIN_NODE = "creatornode.audius.co"
+
     /** La mejor primero y, al final, la original (por si las demás no existen). */
     fun candidates(url: String?): List<String> {
         if (url.isNullOrBlank()) return emptyList()
@@ -39,13 +48,21 @@ object ArtworkUrls {
 
             else -> url
         }
-        return listOf(better, url).distinct()
+        return (listOf(better) + audiusMainNode(url) + url).distinct()
+    }
+
+    /** La misma portada de Audius en el nodo principal, por si el nodo guardado ya no responde. */
+    private fun audiusMainNode(url: String): List<String> {
+        val match = AUDIUS_CONTENT.find(url) ?: return emptyList()
+        if (match.groupValues[1] == AUDIUS_MAIN_NODE) return emptyList()
+        return listOf("https://$AUDIUS_MAIN_NODE/content/${match.groupValues[2]}/1000x1000.jpg")
     }
 
     /** La más grande que casi seguro existe (para la notificación y el widget, que no pueden probar varias). */
     fun best(url: String?): String? {
         val all = candidates(url)
         // De YouTube, hq720 existe en casi todos los videos HD; maxresdefault falta en muchos.
-        return all.firstOrNull { "/hq720." in it } ?: all.firstOrNull()
+        // De Audius, el nodo principal (los de terceros se caen).
+        return all.firstOrNull { "/hq720." in it } ?: all.firstOrNull { AUDIUS_MAIN_NODE in it } ?: all.firstOrNull()
     }
 }

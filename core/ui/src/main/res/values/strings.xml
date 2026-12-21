@@ -335,6 +335,7 @@
         <item quantity="many">Descargando %1$d canciones del mix</item>
         <item quantity="other">Descargando %1$d canciones del mix</item>
     </plurals>
+    <string name="mix_download_preparing">Preparando las próximas 50 canciones del mix…</string>
     <string name="mix_download_nothing">Las próximas canciones del mix ya están en el teléfono</string>
     <string name="folders_up">Subir un nivel</string>
     <string name="folders_all">Ir a todas las carpetas</string>

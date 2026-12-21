@@ -119,9 +119,11 @@ import dev.angel.sonora.feature.explore.EXPLORE_ROUTE
 import dev.angel.sonora.feature.explore.exploreScreens
 import dev.angel.sonora.feature.explore.navigateToGenre
 import dev.angel.sonora.feature.home.HOME_ROUTE
+import dev.angel.sonora.feature.home.YEAR_STORY_ROUTE
 import dev.angel.sonora.feature.home.homeScreen
 import dev.angel.sonora.feature.home.navigateToRecap
 import dev.angel.sonora.feature.home.navigateToTasteOnboarding
+import dev.angel.sonora.feature.home.navigateToYearStory
 import dev.angel.sonora.feature.library.CollectionType
 import dev.angel.sonora.feature.library.LIBRARY_ROUTE
 import dev.angel.sonora.feature.library.libraryScreens
@@ -306,6 +308,8 @@ fun SonoraAppUi(
 
                 is ActionEvent.Deleted -> resources.getQuantityString(R.plurals.deleted_from_device, event.count, event.count)
 
+                ActionEvent.MixDownloadPreparing -> resources.getString(R.string.mix_download_preparing)
+
                 is ActionEvent.MixDownloadQueued -> if (event.count == 0) {
                     resources.getString(R.string.mix_download_nothing)
                 } else {
@@ -383,24 +387,28 @@ fun SonoraAppUi(
                     }
                 }
 
-                // Mini reproductor y navegación flotan sobre el contenido, como píldoras de vidrio.
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight = with(density) { it.height.toDp() } }
-                        .navigationBarsPadding()
-                        .padding(horizontal = Dimens.FloatingBarMargin)
-                        .padding(bottom = Dimens.FloatingBarMargin),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MiniPlayer(
-                        onExpand = { playerExpanded = true },
-                        viewModel = playerViewModel,
-                        sheet = playerSheet,
-                        modifier = Modifier.miniPlayerFade(playerSheet),
-                    )
-                    GlassNavBar(navController)
+                // Mini reproductor y navegación flotan sobre el contenido, como píldoras de vidrio (salvo en la
+                // historia de "Tu año en Surco", que ocupa toda la pantalla).
+                val route = navController.currentBackStackEntryAsState().value?.destination?.route
+                if (route?.startsWith(YEAR_STORY_ROUTE) != true) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight = with(density) { it.height.toDp() } }
+                            .navigationBarsPadding()
+                            .padding(horizontal = Dimens.FloatingBarMargin)
+                            .padding(bottom = Dimens.FloatingBarMargin),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MiniPlayer(
+                            onExpand = { playerExpanded = true },
+                            viewModel = playerViewModel,
+                            sheet = playerSheet,
+                            modifier = Modifier.miniPlayerFade(playerSheet),
+                        )
+                        GlassNavBar(navController)
+                    }
                 }
 
                 SnackbarHost(
@@ -594,6 +602,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenPlaylist = navController::navigateToPlaylist,
             onOpenOnboarding = navController::navigateToTasteOnboarding,
             onOpenRecap = navController::navigateToRecap,
+            onOpenYear = navController::navigateToYearStory,
             onBack = back,
             onOpenVideos = { VideoActivity.open(context) },
         )

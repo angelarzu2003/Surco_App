@@ -142,7 +142,11 @@ class MediaControllerPlaybackController @Inject constructor(
                     PlaybackProgress(
                         positionMs = c.currentPosition,
                         bufferedMs = c.bufferedPosition,
-                        durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: 0,
+                        // Sin cargar (la cola que vuelve al abrir, en pausa) el reproductor aún no sabe la duración: la
+                        // de la canción guardada, para no ver 0:00 / 0:00 hasta darle ▶.
+                        durationMs = c.duration.takeIf { it != C.TIME_UNSET }
+                            ?: c.currentMediaItem?.mediaMetadata?.durationMs
+                            ?: 0,
                     ),
                 )
             }

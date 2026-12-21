@@ -45,6 +45,10 @@ data class Recap(
     val discovery: RecapTrack?,
     /** Canciones que sonaron por primera vez en el periodo. */
     val newTracks: Int,
+    /** Mes (1–12) con más tiempo escuchado. */
+    val favoriteMonth: Int? = null,
+    /** Más días seguidos con al menos una escucha. */
+    val longestStreakDays: Int = 0,
 ) {
     val isEmpty: Boolean get() = plays == 0
 }
@@ -77,6 +81,8 @@ data class RecapStats(
     val favoriteHour: Int?,
     val discovery: Pair<Long, RecapCount>?,
     val newTracks: Int,
+    val favoriteMonth: Int? = null,
+    val longestStreakDays: Int = 0,
 )
 
 /**
@@ -129,7 +135,23 @@ object RecapCalculator {
                 .maxByOrNull { (_, list) -> list.sumOf { listenedMs(it) } }?.key,
             discovery = newIds.map { it to byTrack.getValue(it) }.sortedWith(compareBy(RANKING) { it.second }).firstOrNull(),
             newTracks = newIds.size,
+            favoriteMonth = inRange.groupBy { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).monthValue }
+                .maxByOrNull { (_, list) -> list.sumOf { listenedMs(it) } }?.key,
+            longestStreakDays = longestStreak(played.map { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).toLocalDate() }),
         )
+    }
+
+    /** Más días seguidos (en el calendario del teléfono) entre [days]. */
+    fun longestStreak(days: List<LocalDate>): Int {
+        var best = 0
+        var run = 0
+        var previous: LocalDate? = null
+        for (day in days.toSortedSet()) {
+            run = if (previous?.plusDays(1) == day) run + 1 else 1
+            best = maxOf(best, run)
+            previous = day
+        }
+        return best
     }
 
     private fun tally(list: List<RecapEvent>) = RecapCount("", list.size, list.sumOf { listenedMs(it) } / MS_PER_MINUTE)

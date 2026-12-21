@@ -53,6 +53,48 @@
     <string name="recap_empty_title">Todavía no hay resumen</string>
     <string name="recap_empty_message">Escucha unas canciones completas y aquí verás tu mes y tu año.</string>
     <string name="recap_period_empty">En este periodo no hay escuchas completas.</string>
+    <string name="year_story_title">Tu %1$d en Surco</string>
+    <string name="year_story_card_message">Tu año en música: tus artistas, tus canciones y tus momentos</string>
+    <string name="year_story_open">Ver tu año como historia</string>
+    <string name="year_story_intro_label">Tu año en música</string>
+    <string name="year_story_intro_subtitle">en Surco</string>
+    <string name="year_story_hint">Toca a la derecha para seguir y a la izquierda para volver</string>
+    <string name="year_story_minutes_label">Este año escuchaste</string>
+    <plurals name="year_story_days">
+        <item quantity="one">Es como %1$d día entero de música</item>
+        <item quantity="many">Es como %1$d días enteros de música</item>
+        <item quantity="other">Es como %1$d días enteros de música</item>
+    </plurals>
+    <plurals name="year_story_hours">
+        <item quantity="one">Son %1$d hora de música</item>
+        <item quantity="many">Son %1$d horas de música</item>
+        <item quantity="other">Son %1$d horas de música</item>
+    </plurals>
+    <string name="year_story_artist_label">Tu artista del año</string>
+    <plurals name="year_story_plays">
+        <item quantity="one">Sonó %1$d vez</item>
+        <item quantity="many">Sonó %1$d veces</item>
+        <item quantity="other">Sonó %1$d veces</item>
+    </plurals>
+    <string name="year_story_songs_label">Tus canciones del año</string>
+    <string name="year_story_moments_label">Tus momentos</string>
+    <string name="year_story_favorite_hour">Tu hora favorita</string>
+    <string name="year_story_favorite_month">Tu mes favorito</string>
+    <string name="year_story_streak">Tu racha más larga</string>
+    <plurals name="year_story_streak_value">
+        <item quantity="one">%1$d día seguido</item>
+        <item quantity="many">%1$d días seguidos</item>
+        <item quantity="other">%1$d días seguidos</item>
+    </plurals>
+    <string name="year_story_discovery_label">Tu descubrimiento del año</string>
+    <plurals name="year_story_new_songs">
+        <item quantity="one">y %1$d canción nueva más para ti</item>
+        <item quantity="many">y %1$d canciones nuevas más para ti</item>
+        <item quantity="other">y %1$d canciones nuevas más para ti</item>
+    </plurals>
+    <string name="year_story_final_label">Tu año, listo para compartir</string>
+    <string name="year_story_play_top">Escuchar tu top del año</string>
+    <string name="year_story_empty">Todavía no hay escuchas en %1$d. Escucha unas canciones y vuelve.</string>
     <string name="home_quick_access">Acceso rápido</string>
     <string name="home_language_add">+ Idioma</string>
     <string name="home_language_pick">Estaciones por idioma</string>

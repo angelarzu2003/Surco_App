@@ -39,6 +39,9 @@ sealed interface ActionEvent {
     data class Deleted(val count: Int) : ActionEvent
     data class Artwork(val track: Track, val result: ArtworkLookup) : ActionEvent
     data class MixDownloadQueued(val count: Int) : ActionEvent
+
+    /** Al tocar: juntar las 50 (radios de sus canciones) tarda unos segundos y antes no se veía nada. */
+    data object MixDownloadPreparing : ActionEvent
     data class ArtistBlocked(val artist: String) : ActionEvent
 }
 
@@ -165,6 +168,7 @@ class TrackActionsViewModel @Inject constructor(
 
     /** Sin [tracks]: las próximas de la cola que suena. */
     fun downloadMix(tracks: List<Track>?) {
+        viewModelScope.launch { _events.send(ActionEvent.MixDownloadPreparing) }
         val queued: (Int) -> Unit = { count -> viewModelScope.launch { _events.send(ActionEvent.MixDownloadQueued(count)) } }
         if (tracks == null) infiniteMix.downloadUpNext(queued) else infiniteMix.downloadMix(tracks, queued)
     }

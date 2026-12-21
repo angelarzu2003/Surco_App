@@ -322,6 +322,7 @@
         <item quantity="one">Downloading %1$d song from the mix</item>
         <item quantity="other">Downloading %1$d songs from the mix</item>
     </plurals>
+    <string name="mix_download_preparing">Getting the next 50 songs of the mix ready…</string>
     <string name="mix_download_nothing">The next songs of the mix are already on your phone</string>
     <string name="folders_up">Up one level</string>
     <string name="folders_all">Go to all folders</string>

@@ -43,6 +43,8 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: (@Compos
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         action?.invoke()
