@@ -1,7 +1,10 @@
 package dev.angel.sonora.core.domain.repository
 
-/** Lo que se copió: [missing] son canciones de la copia que no están en este teléfono ni en un catálogo. */
-data class BackupSummary(val likes: Int, val playlists: Int, val missing: Int = 0)
+/**
+ * Lo que se copió: [missing] son canciones de la copia que no están en este teléfono ni en un catálogo; [completed],
+ * listas que ya existían con ese nombre y recibieron las canciones que les faltaban.
+ */
+data class BackupSummary(val likes: Int, val playlists: Int, val missing: Int = 0, val completed: Int = 0)
 
 /** Lo que trae una copia antes de importarla. [phoneSongs]: canciones del teléfono, que necesitan su biblioteca para enlazarse. */
 data class BackupPreview(val likes: Int, val playlists: Int, val phoneSongs: Int)

@@ -71,7 +71,8 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
      * o si no se pudo preguntar.
      */
     suspend fun newer(): AppUpdate? = try {
-        published()
+        // Surco Exp es otra app: lo publicado es de la estable y no se puede instalar encima (se bajaba y fallaba).
+        published().takeUnless { BuildConfig.APPLICATION_ID.endsWith(EXPERIMENTAL) }
             ?.let { pending(it, BuildConfig.VERSION_NAME, rolloutBucket()) }
             ?.also { _available.value = it }
     } catch (e: CancellationException) {
@@ -180,6 +181,7 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
         const val RECHECK_MS = 20 * 60 * 1000L
 
         const val REPOSITORY = "angelarzu2003/sonora-releases"
+        private const val EXPERIMENTAL = ".experimental"
         private const val UPDATES_DIR = "updates"
         private const val BUFFER_BYTES = 64 * 1024
         private const val PERCENT = 100

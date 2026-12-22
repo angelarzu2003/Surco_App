@@ -44,6 +44,25 @@ class CrossfadePolicyTest {
     }
 
     @Test
+    fun `it only checks when a mix is possible, and more often as it gets close`() {
+        assertEquals(null, CrossfadePolicy.nextCheckMs(null, 0, 1f, isPlaying = true))
+        assertEquals(null, CrossfadePolicy.nextCheckMs(170_000, 0, 1f, isPlaying = false))
+        assertEquals(5_000L, CrossfadePolicy.nextCheckMs(170_000, 0, 1f, isPlaying = true))
+        assertEquals(2_000L, CrossfadePolicy.nextCheckMs(170_000, 166_000, 1f, isPlaying = true))
+        assertEquals("al doble de velocidad llega antes", 1_000L, CrossfadePolicy.nextCheckMs(170_000, 166_000, 2f, isPlaying = true))
+        assertEquals(200L, CrossfadePolicy.nextCheckMs(170_000, 170_500, 1f, isPlaying = true))
+    }
+
+    @Test
+    fun `the mix starts before the end only when there is a next song`() {
+        assertEquals(174_000L, CrossfadePolicy.startAt(6_000, 180_000, hasNext = true, repeatOne = false))
+        assertEquals(null, CrossfadePolicy.startAt(6_000, 180_000, hasNext = false, repeatOne = false))
+        assertEquals(null, CrossfadePolicy.startAt(6_000, 180_000, hasNext = true, repeatOne = true))
+        assertEquals(null, CrossfadePolicy.startAt(0, 180_000, hasNext = true, repeatOne = false))
+        assertEquals(null, CrossfadePolicy.startAt(6_000, 11_000, hasNext = true, repeatOne = false))
+    }
+
+    @Test
     fun `constant power curves keep the total energy`() {
         for (i in 0..10) {
             val t = i / 10f

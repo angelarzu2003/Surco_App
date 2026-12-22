@@ -157,16 +157,28 @@ class FileLibraryBackup @Inject constructor(
         }
         val likes = find(file.likes).filterNot { it.liked }
         likes.forEach { library.setFeedback(it.id, Feedback.LIKE) }
-        val existing = playlists.observePlaylists().first().mapTo(HashSet()) { it.name.lowercase() }
+        val existing = playlists.observePlaylists().first().associateBy { it.name.lowercase() }
         var created = 0
-        file.playlists.filter { it.name.lowercase() !in existing }.forEach { backup ->
+        var completed = 0
+        file.playlists.forEach { backup ->
             val tracks = find(backup.tracks)
+            val same = existing[backup.name.lowercase()]
+            if (same != null) {
+                // Ya hay una con ese nombre: se le agrega lo que le falte (antes se saltaba sin avisar). No se quita nada.
+                val present = playlists.getEntries(same.id).mapTo(HashSet()) { it.track.id }
+                val absent = tracks.map { it.id }.distinct().filterNot { it in present }
+                if (absent.isNotEmpty()) {
+                    playlists.addTracks(same.id, absent, allowDuplicates = false)
+                    completed++
+                }
+                return@forEach
+            }
             val id = playlists.create(backup.name, backup.description)
             if (tracks.isNotEmpty()) playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
             backup.sourceUrl?.let { playlists.setSource(id, it) }
             created++
         }
-        return BackupSummary(likes = likes.size, playlists = created, missing = missing)
+        return BackupSummary(likes = likes.size, playlists = created, missing = missing, completed = completed)
     }
 
     /** Canciones del teléfono: por su id de MediaStore (mismo teléfono) o por título, artista y duración. */

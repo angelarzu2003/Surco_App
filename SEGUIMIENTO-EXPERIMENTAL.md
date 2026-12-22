@@ -1316,6 +1316,21 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Falta:**
   - probar todo en el teléfono;
 
+### 2.0.117 (experimental): los 20 arreglos de la revisión del código y descargas automáticas (21–22/12)
+
+- **Hecho:** pausa mientras carga (aro), siguiente tras un error, temporizador (al terminar la canción y volumen que
+  vuelve), aleatorio recordado, ▶ de audífonos con la app cerrada, seguir la cola cuando ya terminó, orden manual sobre
+  una automática en espera, cambiar de formato sin perder el archivo, progreso en memoria, videos por calidad, artista
+  exacto, deshacer conserva el enlace, respaldo sobre una lista existente, letras sin tiempos que se vuelven a buscar,
+  fundido sin mirar cada 200 ms, Exp ya no ofrece la estable, y transmisión (pausa, temporizador y video/música).
+- **Revisión:** 1006 pruebas, solo fallan las 2 conocidas de `EncryptedSettingsTest`; ktlint, Detekt, Lint y APK bien.
+- **Probado en el emulador:** todo lo de reproducción, temporizador (hora fija y fin de canción), fundido, aleatorio, ▶ con
+  la app cerrada, cambio de formato con y sin corte de red, "Solo mientras se carga".
+- **Sin probar:** transmitir (necesita la Xbox o la TV), dos calidades de un video a la vez, restaurar un respaldo y
+  cancelar el temporizador a medio bajar el volumen.
+- **Encontrado al probar, para la 2.0.118:** una descarga que YouTube rechaza (HTTP 403) no prueba otro plan; un cambio de
+  formato fallido no avisa; en el menú ⋮ "Descargando…" cancela sin decirlo y no deja bajar ya lo que espera al cargador.
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

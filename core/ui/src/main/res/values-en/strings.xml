@@ -238,6 +238,7 @@
     <string name="restore_folder_choose">Give access</string>
     <string name="restore_folder_skip">Online songs only</string>
     <string name="backup_imported" tools:ignore="PluralsCandidate">Imported: %1$d likes and %2$d playlists (%3$d songs not found)</string>
+    <string name="backup_completed" tools:ignore="PluralsCandidate">%1$s. Missing songs were added to %2$d playlists you already had</string>
     <string name="backup_failed">Couldn\'t do it: the file isn\'t a Surco backup or couldn\'t be read.</string>
     <string name="action_move_to_top">Move to top</string>
     <string name="action_move_to_bottom">Move to bottom</string>

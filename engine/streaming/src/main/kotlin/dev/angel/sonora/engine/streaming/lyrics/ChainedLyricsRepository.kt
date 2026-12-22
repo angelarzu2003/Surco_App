@@ -41,13 +41,29 @@ class ChainedLyricsRepository @Inject constructor(
 
     private suspend fun load(track: Track, force: Boolean): Lyrics? {
         val cached = cache.get(track.id)
-        if (cached?.found == true) return cached.toLyrics()
+        if (cached?.found == true) return (betterThan(cached, track, force) ?: cached).toLyrics()
         val askOnline = force || cached == null || clock.nowMs() - cached.fetchedAtMs > RETRY_MISSING.inWholeMilliseconds
 
         // Primero la letra que trae el propio archivo: funciona sin red, es la que eligió quien lo etiquetó y se
         // vuelve a mirar aunque antes no hubiera letra (leerla es local y el archivo pudo re-etiquetarse).
         val entry = fromFile(track) ?: if (askOnline && network.canStream.value) fromOnline(track) else null
         return (entry ?: cached)?.toLyrics()
+    }
+
+    /**
+     * Una letra sin tiempos guardada hace [RETRY_PLAIN] se busca otra vez: la sincronizada pudo fallar ese día o subirse
+     * después. La que trae el archivo no se toca (la eligió quien lo etiquetó). null si no hay nada mejor.
+     */
+    private suspend fun betterThan(cached: CachedLyrics, track: Track, force: Boolean): CachedLyrics? {
+        val due = force || clock.nowMs() - cached.fetchedAtMs > RETRY_PLAIN.inWholeMilliseconds
+        val improvable = !cached.isFinal() && cached.source != LyricsSource.EMBEDDED
+        if (!improvable || !due || !network.canStream.value) return null
+        val search = searchOnline(track)
+        val better = search.best?.takeIf { it.isFinal() }
+        // Sin nada mejor se queda la de antes, y no se vuelve a preguntar en unos días (salvo que una fuente fallara).
+        val keep = better ?: cached.copy(fetchedAtMs = clock.nowMs()).takeUnless { search.someFailed }
+        keep?.let { cache.put(track.id, it) }
+        return better
     }
 
     private suspend fun fromFile(track: Track): CachedLyrics? {
@@ -61,6 +77,14 @@ class ChainedLyricsRepository @Inject constructor(
 
     /** `null` si no se encontró y alguna fuente no respondió: no se guarda nada y se intentará la próxima vez. */
     private suspend fun fromOnline(track: Track): CachedLyrics? {
+        val search = searchOnline(track)
+        val missing = CachedLyrics(null, null, instrumental = false, found = false, fetchedAtMs = clock.nowMs())
+        return (search.best ?: missing.takeUnless { search.someFailed || search.nobodyAsked })?.also { cache.put(track.id, it) }
+    }
+
+    private class Search(val best: CachedLyrics?, val someFailed: Boolean, val nobodyAsked: Boolean)
+
+    private suspend fun searchOnline(track: Track): Search {
         var best: CachedLyrics? = null
         var someFailed = false
         val order = settings.settings.first().lyricsSources.mapNotNull(providers::get)
@@ -76,8 +100,7 @@ class ChainedLyricsRepository @Inject constructor(
             if (entry != null && (best == null || entry.isFinal())) best = entry
             if (best?.isFinal() == true) break
         }
-        val missing = CachedLyrics(null, null, instrumental = false, found = false, fetchedAtMs = clock.nowMs())
-        return (best ?: missing.takeUnless { someFailed || order.isEmpty() })?.also { cache.put(track.id, it) }
+        return Search(best, someFailed, nobodyAsked = order.isEmpty())
     }
 
     /** Ya no hay nada mejor que buscar en las demás fuentes. */
@@ -90,5 +113,6 @@ class ChainedLyricsRepository @Inject constructor(
 
     private companion object {
         val RETRY_MISSING = 1.days
+        val RETRY_PLAIN = 3.days
     }
 }

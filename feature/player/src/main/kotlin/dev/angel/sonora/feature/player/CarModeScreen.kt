@@ -130,8 +130,8 @@ fun CarModeScreen(onExit: () -> Unit, viewModel: CarModeViewModel = hiltViewMode
                     viewModel::previous,
                 )
                 BigRoundButton(
-                    icon = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                    icon = if (state.showsPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    label = stringResource(if (state.showsPause) R.string.player_pause else R.string.player_play),
                     size = PLAY_BUTTON,
                     background = MaterialTheme.colorScheme.primary,
                     onClick = viewModel::togglePlayPause,

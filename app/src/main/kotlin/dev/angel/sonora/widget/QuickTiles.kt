@@ -24,7 +24,7 @@ class PlayPauseTileService : TileService() {
         qsTile?.apply {
             label = getString(R.string.tile_play)
             subtitleIfSupported(state.current?.title)
-            this.state = if (state.isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            this.state = if (state.showsPause) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             updateTile()
         }
     }

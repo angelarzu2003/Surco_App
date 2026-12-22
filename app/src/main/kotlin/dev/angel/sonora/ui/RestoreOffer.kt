@@ -36,6 +36,7 @@ import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.folders.rememberFilesAccessRequest
 import dev.angel.sonora.core.ui.folders.rememberPhoneAccessRequest
+import dev.angel.sonora.core.ui.format.backupImportedText
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
@@ -271,7 +272,7 @@ fun FirstRun(viewModel: FirstRunViewModel = hiltViewModel()) {
         messenger.show(
             when (shown) {
                 RestoreResult.Failed -> resources.getString(R.string.backup_failed)
-                is RestoreResult.Done -> with(shown.summary) { resources.getString(R.string.backup_imported, likes, playlists, missing) }
+                is RestoreResult.Done -> resources.backupImportedText(shown.summary)
             },
         )
         viewModel.onResultShown()

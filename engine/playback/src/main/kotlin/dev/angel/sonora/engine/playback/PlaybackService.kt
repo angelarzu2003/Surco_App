@@ -195,11 +195,11 @@ class PlaybackService : MediaLibraryService() {
             DlnaCastController.Hooks(
                 onPlayerChanged = eventRecorder::follow,
                 onCompleted = eventRecorder::markNextTransitionAsCompleted,
+                stopsAfterTrack = { sleepTimer?.stopsAfterTrack == true },
+                onStoppedAfterTrack = { sleepTimer?.onTrackEnded() },
             ),
         )
-        sleepTimer = SleepTimerController(player, scope, System::currentTimeMillis) { timer ->
-            built.setSessionExtras(SleepTimerCommands.toBundle(timer))
-        }.also { it.start() }
+        startSleepTimer(built, player, fader)
         // Donde te quedaste: la cola vuelve en pausa al abrir la app (ver LastSession).
         val last = LastSession(this, libraryRepository)
         lastSession = last
@@ -207,6 +207,18 @@ class PlaybackService : MediaLibraryService() {
             last.restoreInto(player)
             last.watch(player, scope)
         }
+    }
+
+    /** El temporizador de apagado controla lo que suena de verdad (también en la Xbox) y frena el fundido. */
+    private fun startSleepTimer(session: MediaSession, player: ExoPlayer, fader: Crossfader) {
+        val timer = SleepTimerController(player, { session.player }, { fader.isMixing }, scope, System::currentTimeMillis) { chosen ->
+            session.setSessionExtras(SleepTimerCommands.toBundle(chosen))
+            fader.wake()
+        }
+        timer.start()
+        fader.blocked = { timer.holdsTransitions }
+        fader.gain = { timer.gain }
+        sleepTimer = timer
     }
 
     /**
@@ -363,6 +375,19 @@ class PlaybackService : MediaLibraryService() {
             }
             sleepTimer?.set(SleepTimerCommands.fromBundle(args))
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        /** ▶ con la app cerrada ([PlaybackButtonReceiver]) o desde la tarjeta de música de Android: donde te quedaste. */
+        @OptIn(UnstableApi::class)
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            val last = lastSession
+            val loaded = last?.load() ?: throw UnsupportedOperationException("Nada que retomar")
+            if (isForPlayback) last.applyModes(loaded, mediaSession.player)
+            MediaSession.MediaItemsWithStartPosition(loaded.items, loaded.index, loaded.positionMs)
         }
 
         /** La biblioteca solo se expone a la propia app, al sistema y a Android Auto. */

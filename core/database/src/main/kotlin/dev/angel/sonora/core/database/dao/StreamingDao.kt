@@ -29,9 +29,6 @@ interface StreamingDao {
     @Upsert
     suspend fun upsertDownload(download: DownloadEntity)
 
-    @Query("UPDATE downloads SET downloadedBytes = :bytes WHERE trackId = :trackId")
-    suspend fun updateProgress(trackId: Long, bytes: Long)
-
     @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE trackId = :trackId")
     suspend fun markFailed(trackId: Long, error: String?)
 

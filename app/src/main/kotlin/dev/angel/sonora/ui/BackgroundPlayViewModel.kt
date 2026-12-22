@@ -125,7 +125,7 @@ class BackgroundPlayViewModel @Inject constructor(
     fun resume() {
         done()
         val state = playback.state.value
-        if (state.current != null && !state.isPlaying) playback.togglePlayPause()
+        if (state.current != null && !state.showsPause) playback.togglePlayPause()
     }
 
     fun done() {

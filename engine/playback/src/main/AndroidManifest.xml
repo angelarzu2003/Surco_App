@@ -33,6 +33,16 @@
             </intent-filter>
         </service>
 
+        <!-- ▶ de los audífonos o el Bluetooth con la app cerrada: retoma la última cola. Exportado: lo manda el sistema. -->
+        <receiver
+            android:name="dev.angel.sonora.engine.playback.PlaybackButtonReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

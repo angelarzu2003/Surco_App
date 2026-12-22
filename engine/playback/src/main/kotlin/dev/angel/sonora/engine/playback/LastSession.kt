@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.playback
 
 import android.content.Context
 import androidx.core.content.edit
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import dev.angel.sonora.core.domain.repository.LibraryRepository
@@ -79,23 +80,48 @@ internal class LastSession(context: Context, private val library: LibraryReposit
         }
     }
 
-    /** Vuelve a poner la cola guardada, en pausa. No hace nada si ya se empezó a escuchar otra cosa. */
-    suspend fun restoreInto(player: Player) {
-        if (player.mediaItemCount > 0) return
-        val saved = read() ?: return
+    /** La cola guardada con sus canciones, lista para ponerla; null si no hay nada que retomar. */
+    class Loaded(
+        val items: List<MediaItem>,
+        val index: Int,
+        val positionMs: Long,
+        val shuffle: Boolean,
+        val repeatMode: Int,
+        val title: String?,
+    )
+
+    suspend fun load(): Loaded? {
+        val saved = read() ?: return null
         val trackIds = saved.ids.mapNotNull(MediaIds::trackId)
         val tracks = library.getTracks(trackIds.distinct()).associateBy { it.id }
         val found = saved.ids.map { id -> MediaIds.trackId(id)?.let(tracks::get)?.toMediaItem(id) }
         val (items, index, keepsCurrent) = remap(found, saved.index)
+        if (items.isEmpty()) return null
+        return Loaded(items, index, if (keepsCurrent) saved.positionMs else 0L, saved.shuffle, saved.repeatMode, saved.title)
+    }
+
+    /** Vuelve a poner la cola guardada, en pausa. No hace nada si ya se empezó a escuchar otra cosa. */
+    suspend fun restoreInto(player: Player) {
+        if (player.mediaItemCount > 0) return
+        val loaded = load() ?: return
         // Mientras se leía la base, el usuario pudo poner otra cosa: eso gana.
-        if (items.isEmpty() || player.mediaItemCount > 0) return
-        player.setMediaItems(items, index, if (keepsCurrent) saved.positionMs else 0L)
-        player.shuffleModeEnabled = saved.shuffle
-        player.repeatMode = saved.repeatMode
-        saved.title?.let { player.playlistMetadata = MediaMetadata.Builder().setTitle(it).build() }
+        if (player.mediaItemCount > 0) return
+        player.setMediaItems(loaded.items, loaded.index, loaded.positionMs)
+        applyModes(loaded, player)
+    }
+
+    /** Aleatorio, repetir y el nombre de la lista. */
+    fun applyModes(loaded: Loaded, player: Player) {
+        player.shuffleModeEnabled = loaded.shuffle
+        player.repeatMode = loaded.repeatMode
+        loaded.title?.let { player.playlistMetadata = MediaMetadata.Builder().setTitle(it).build() }
     }
 
     companion object {
+        /** Hay una cola guardada que se puede retomar. */
+        fun exists(context: Context): Boolean =
+            !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_IDS, null).isNullOrBlank()
+
         internal const val PREFS = "ultima_sesion"
         internal const val KEY_IDS = "ids"
         private const val KEY_INDEX = "index"

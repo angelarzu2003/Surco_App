@@ -7,7 +7,6 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
@@ -53,12 +52,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Transmitir por DLNA ("Play To" de la Xbox, Smart TVs): busca los aparatos con SSDP, el teléfono sirve cada canción
@@ -80,14 +82,17 @@ class DlnaCastController @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val renderers = ConcurrentHashMap<String, Pair<DlnaRenderer, String>>()
     private var searchJob: Job? = null
+    private var connectJob: Job? = null
+
+    /** El "detente" de la transmisión anterior: la nueva lo espera, o llegaría después y la cortaría. */
+    private var closing: Job? = null
 
     private var session: MediaSession? = null
     private var local: Player? = null
     private var hooks: Hooks? = null
     private var active: CastPlayer? = null
     private var server: CastServer? = null
-    private var wifiLock: WifiManager.WifiLock? = null
-    private var wakeLock: PowerManager.WakeLock? = null
+    private val locks = CastLocks(context)
 
     /** Lo que el servicio necesita saber al transmitir (para que las escuchas cuenten igual que en el teléfono). */
     class Hooks(
@@ -95,6 +100,9 @@ class DlnaCastController @Inject constructor(
         val onPlayerChanged: (Player) -> Unit,
         /** La canción terminó en el aparato y se pasa sola a la siguiente: fue una escucha completa. */
         val onCompleted: () -> Unit,
+        /** El temporizador de apagado pidió parar al terminar la canción. */
+        val stopsAfterTrack: () -> Boolean,
+        val onStoppedAfterTrack: () -> Unit,
     )
 
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -183,19 +191,24 @@ class DlnaCastController @Inject constructor(
             state.update { it.copy(error = CastError.NOT_PLAYING) }
             return
         }
+        connectJob?.cancel()
         if (active != null) disconnect()
         stopBrowser()
+        // Un video que se estaba viendo ahí o en otro aparato: solo se transmite una cosa a la vez.
+        stopVideo()
         diagnostics.event(AREA, "conectando a ${device.model ?: "aparato"} (${if (needsWav(device)) "WAV" else "original"})")
         state.update { it.copy(connecting = device, error = null) }
         val castServer = CastServer(newSource = media::castDataSource)
-        scope.launch {
+        connectJob = scope.launch {
             try {
+                awaitClosing()
                 withContext(Dispatchers.IO) {
                     castServer.start(bindAddress(host))
                     // Que el aparato responda antes de soltar el reproductor del teléfono.
                     renderer.transportState()
                 }
             } catch (e: CancellationException) {
+                castServer.stop()
                 throw e
             } catch (_: IOException) {
                 castServer.stop()
@@ -229,11 +242,13 @@ class DlnaCastController @Inject constructor(
             scope = scope,
             deviceLabel = context.getString(R.string.cast_on_device, label),
             onCompleted = { hooks?.onCompleted?.invoke() },
+            stopsAfterTrack = { hooks?.stopsAfterTrack?.invoke() == true },
+            onStoppedAfterTrack = { hooks?.onStoppedAfterTrack?.invoke() },
             onLost = { disconnect(CastError.DEVICE_FAILED) },
             log = { diagnostics.event(AREA, it) },
         )
         active = player
-        holdLocks()
+        locks.hold()
         session.player = player
         hooks?.onPlayerChanged?.invoke(player)
         player.start()
@@ -265,6 +280,7 @@ class DlnaCastController @Inject constructor(
             state.update { it.copy(error = problem ?: CastError.NO_WIFI) }
             return
         }
+        connectJob?.cancel()
         if (active != null) disconnect()
         stopBrowser()
         val renderer = BrowserRenderer(SystemClock::elapsedRealtime)
@@ -304,6 +320,7 @@ class DlnaCastController @Inject constructor(
             disconnect(CastError.NOT_PLAYING)
             return
         }
+        stopVideo()
         diagnostics.event(AREA, "el navegador tomó la música")
         // Funcionó en esta dirección: la próxima vez se da por anclada en la Xbox (y se avisa si cambia).
         session.address?.let(browserMemory::remember)
@@ -378,19 +395,26 @@ class DlnaCastController @Inject constructor(
      */
     override fun castVideo(device: CastDevice, video: CastVideo) {
         val (renderer, host) = renderers[device.id] ?: return
+        connectJob?.cancel()
         if (active != null) disconnect()
+        // La página para el navegador que seguía esperando: si la abrían después, se mezclaba con el video.
+        stopBrowser()
         stopVideo()
         videoState.value = VideoCastStatus(device, video, positionMs = video.startMs)
         diagnostics.event(AREA, "video ${video.height}p${video.fps} a ${device.model ?: "aparato"}")
         videoJob = scope.launch {
             try {
+                awaitClosing()
                 withContext(Dispatchers.IO) {
                     val server = CastServer(newSource = media::castDataSource).also { it.start(bindAddress(host)) }
+                    // Se detuvo mientras arrancaba: nadie más lo cerraría.
+                    if (!isActive) server.stop()
+                    ensureActive()
                     videoServer = server
                     videoTarget = VideoTarget(renderer, host, video)
                     sendVideo(video.startMs)
                 }
-                holdLocks()
+                locks.hold()
                 pollVideo()
             } catch (e: CancellationException) {
                 throw e
@@ -471,14 +495,17 @@ class DlnaCastController @Inject constructor(
     override fun stopVideo() {
         val target = videoTarget
         val server = videoServer
-        videoJob?.cancel()
+        val sending = videoJob
+        sending?.cancel()
         videoJob = null
         videoTarget = null
         videoServer = null
         if (videoState.value == null && target == null) return
         videoState.value = null
         diagnostics.event(AREA, "video detenido")
-        scope.launch(Dispatchers.IO) {
+        closing = scope.launch(Dispatchers.IO) {
+            // Si se estaba mandando, primero termina eso: el "detente" tiene que llegar después.
+            sending?.join()
             try {
                 target?.renderer?.stop()
             } catch (_: IOException) {
@@ -486,10 +513,17 @@ class DlnaCastController @Inject constructor(
             }
             server?.stop()
         }
-        if (active == null) releaseLocks()
+        if (active == null) locks.release()
+    }
+
+    /** Espera a que el aparato reciba el "detente" de lo anterior (sin quedarse colgado si no responde). */
+    private suspend fun awaitClosing() {
+        withTimeoutOrNull(CLOSING_WAIT_MS) { closing?.join() }
     }
 
     private fun disconnect(error: CastError?) {
+        // Cancelar mientras conecta: antes seguía y la música se iba al aparato igual.
+        connectJob?.cancel()
         val player = active ?: run {
             stopBrowser()
             state.update { it.copy(connecting = null, error = error ?: it.error) }
@@ -500,6 +534,7 @@ class DlnaCastController @Inject constructor(
         browser = null
         diagnostics.event(AREA, "desconectado${error?.let { " por $it" }.orEmpty()}")
         val (positionMs, _) = player.finish()
+        closing = player.stopping
         val local = local
         if (local != null) {
             session?.player = local
@@ -513,7 +548,7 @@ class DlnaCastController @Inject constructor(
         server = null
         File(context.cacheDir, WAV_DIR).deleteRecursively()
         File(context.cacheDir, ART_DIR).deleteRecursively()
-        releaseLocks()
+        locks.release()
         state.update { it.copy(connected = null, connecting = null, error = error, browserAddress = null) }
     }
 
@@ -718,31 +753,7 @@ class DlnaCastController @Inject constructor(
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
-    /** Mientras se transmite, el teléfono sigue sirviendo audio aunque la pantalla esté apagada. */
-    @Suppress("DEPRECATION")
-    private fun holdLocks() {
-        val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
-        wifiLock = wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "surco-cast")?.apply {
-            setReferenceCounted(false)
-            acquire()
-        }
-        val power = context.getSystemService(PowerManager::class.java)
-        wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "surco:cast")?.apply {
-            setReferenceCounted(false)
-            acquire(MAX_WAKE_MS)
-        }
-    }
-
-    private fun releaseLocks() {
-        wifiLock?.takeIf { it.isHeld }?.release()
-        wifiLock = null
-        wakeLock?.takeIf { it.isHeld }?.release()
-        wakeLock = null
-    }
-
     internal companion object {
-        /** Tope por si algo falla y nadie suelta el bloqueo: 6 horas. */
-        private const val MAX_WAKE_MS = 6L * 60 * 60 * 1000
         private const val PREFS = "cast"
 
         /** Puerto fijo para la página del navegador (si está ocupado, otro cualquiera). */
@@ -782,6 +793,9 @@ class DlnaCastController @Inject constructor(
         /** Cuánto se espera, ya mandada la canción, para preguntarle al aparato qué datos tiene. */
         private const val METADATA_CHECK_MS = 8_000L
         private const val VIDEO_MAX_MISSES = 5
+
+        /** Lo que tarda como mucho un aparato en aceptar "detente" (las conexiones se cortan a los 5 s). */
+        private const val CLOSING_WAIT_MS = 6_000L
         private val WAV_DEVICES = listOf("xbox", "windows media player", "windows media")
         private const val WAV_MIME = "audio/wav"
         private const val WAV_DIR = "cast-wav"

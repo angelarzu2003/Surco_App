@@ -84,6 +84,11 @@ internal class StreamRecovery(
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         // Una cola nueva (el usuario eligió otra lista o canción) vuelve a tener sus intentos.
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) skippedInARow = 0
+        // "Siguiente" o "Anterior" (también desde los audífonos o la notificación) con el reproductor detenido por un
+        // error: cambiaba la canción y se quedaba en silencio. Con [Player.getPlayerError] solo tras un fallo: al
+        // transmitir, el del teléfono también está detenido y no debe ponerse a sonar.
+        val stoppedByError = player.playbackState == Player.STATE_IDLE && player.playerError != null
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && stoppedByError && player.playWhenReady) player.prepare()
         prefetchFromCurrent()
     }
 

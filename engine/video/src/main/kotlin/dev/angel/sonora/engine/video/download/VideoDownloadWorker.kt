@@ -61,16 +61,19 @@ class VideoDownloadWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     private val title get() = inputData.getString(KEY_TITLE).orEmpty()
-    private val notificationId get() = inputData.getString(KEY_ID).hashCode()
+
+    /** Cada calidad del mismo video es otra descarga: con el mismo nombre, dos a la vez escribían en los mismos archivos. */
+    private val name get() = listOfNotNull(inputData.getString(KEY_ID), inputData.getString(KEY_LABEL)).joinToString("-")
+    private val notificationId get() = name.hashCode()
 
     override suspend fun doWork(): Result {
-        val id = inputData.getString(KEY_ID) ?: return Result.failure()
+        if (inputData.getString(KEY_ID) == null) return Result.failure()
         val videoUrl = inputData.getString(KEY_VIDEO_URL) ?: return Result.failure()
         val audioUrl = inputData.getString(KEY_AUDIO_URL) ?: return Result.failure()
         val webm = inputData.getBoolean(KEY_WEBM, false)
         val dir = File(applicationContext.cacheDir, "video-downloads").apply { mkdirs() }
-        val parts = listOf(File(dir, "$id.video"), File(dir, "$id.audio"))
-        val out = File(dir, "$id.${if (webm) "webm" else "mp4"}")
+        val parts = listOf(File(dir, "$name.video"), File(dir, "$name.audio"))
+        val out = File(dir, "$name.${if (webm) "webm" else "mp4"}")
         return try {
             promote(0)
             val sizes = listOf(videoUrl, audioUrl).map { size(it) }
@@ -90,8 +93,13 @@ class VideoDownloadWorker @AssistedInject constructor(
             // Sin red, URL vencida o algo raro al unir: se avisa; reintentar con la misma URL casi nunca sirve.
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            notifyFailed()
-            if (e is IOException && runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+            if (e is IOException && runAttemptCount < MAX_RETRIES) {
+                Result.retry()
+            } else {
+                // Solo cuando ya no se va a intentar: antes decía "falló" y la descarga podía terminar bien después.
+                notifyFailed()
+                Result.failure()
+            }
         } finally {
             (parts + out).forEach { it.delete() }
         }
@@ -230,6 +238,7 @@ class VideoDownloadWorker @AssistedInject constructor(
 
     internal companion object {
         const val KEY_ID = "id"
+        const val KEY_LABEL = "label"
         const val KEY_TITLE = "title"
         const val KEY_VIDEO_URL = "video"
         const val KEY_AUDIO_URL = "audio"
@@ -263,6 +272,7 @@ class WorkManagerVideoDownloads @Inject constructor(@ApplicationContext private 
             .setInputData(
                 workDataOf(
                     VideoDownloadWorker.KEY_ID to request.id,
+                    VideoDownloadWorker.KEY_LABEL to request.video.label,
                     VideoDownloadWorker.KEY_TITLE to request.title,
                     VideoDownloadWorker.KEY_VIDEO_URL to request.video.url,
                     VideoDownloadWorker.KEY_AUDIO_URL to request.audio.url,

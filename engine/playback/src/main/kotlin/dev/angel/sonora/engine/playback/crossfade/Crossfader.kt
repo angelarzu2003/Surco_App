@@ -13,9 +13,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Crossfade sobre un único ExoPlayer (el de la sesión): al llegar al final, el resto de la canción
@@ -37,7 +39,26 @@ internal class Crossfader(
 ) : Player.Listener {
 
     var crossfadeMs: Long = 0
+        set(value) {
+            field = value
+            wake()
+        }
     var automix: Boolean = false
+        set(value) {
+            field = value
+            wake()
+        }
+
+    /** El temporizador de apagado está por detener la música: no se mezcla con la siguiente. */
+    var blocked: () -> Boolean = { false }
+
+    /** Volumen general (baja con el temporizador de apagado); el fundido se aplica encima. */
+    var gain: () -> Float = { 1f }
+
+    val isMixing: Boolean get() = fade?.isActive == true
+
+    /** Algo cambió (salto, pausa, cola, ajustes): se vuelve a mirar cuándo toca mezclar. */
+    private val wakeUps = Channel<Unit>(Channel.CONFLATED)
 
     /** Calcula el plan de Automix para (actual, siguiente); lo pone el servicio. */
     var planner: suspend (current: MediaItem, next: MediaItem, durationMs: Long) -> AutomixPlan? = { _, _, _ -> null }
@@ -57,8 +78,9 @@ internal class Crossfader(
         monitor = scope.launch {
             while (isActive) {
                 if (automix) refreshPlan()
-                if (fade?.isActive != true && shouldStart()) begin()
-                delay(MONITOR_INTERVAL_MS)
+                if (!isMixing && shouldStart()) begin()
+                val wait = nextCheckMs()
+                if (wait == null) wakeUps.receive() else withTimeoutOrNull(wait) { wakeUps.receive() }
             }
         }
     }
@@ -73,6 +95,21 @@ internal class Crossfader(
         tail = null
     }
 
+    fun wake() {
+        wakeUps.trySend(Unit)
+    }
+
+    /** Cuánto esperar para volver a mirar; null: hasta que algo cambie (en pausa, sin fundido o sin siguiente). */
+    private fun nextCheckMs(): Long? {
+        if (blocked()) return null
+        val hasNext = player.hasNextMediaItem()
+        val repeatOne = player.repeatMode == Player.REPEAT_MODE_ONE
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
+        val startAt = plan.takeIf { automix && hasNext && !repeatOne }?.startAtMs
+            ?: CrossfadePolicy.startAt(crossfadeMs, duration, hasNext, repeatOne)
+        return CrossfadePolicy.nextCheckMs(startAt, player.currentPosition, player.playbackParameters.speed, player.isPlaying)
+    }
+
     /** Recalcula el plan cuando cambia la canción actual o la siguiente (la cola se puede reordenar). */
     private fun refreshPlan() {
         val current = player.currentMediaItem ?: return
@@ -84,10 +121,14 @@ internal class Crossfader(
         plan = null
         planning?.cancel()
         if (next == null) return
-        planning = scope.launch { plan = planner(current, next, duration) }
+        planning = scope.launch {
+            plan = planner(current, next, duration)
+            wake()
+        }
     }
 
     private fun shouldStart(): Boolean {
+        if (blocked()) return false
         val automixPlan = plan.takeIf { automix }
         if (automixPlan != null) {
             val nextSongComes = player.hasNextMediaItem() && player.repeatMode != Player.REPEAT_MODE_ONE
@@ -149,8 +190,8 @@ internal class Crossfader(
             val steps = (fadeMs / STEP_MS).coerceAtLeast(1)
             for (step in 1..steps) {
                 val progress = step.toFloat() / steps
-                player.volume = CrossfadePolicy.fadeIn(progress)
-                tailPlayer.volume = CrossfadePolicy.fadeOut(progress)
+                player.volume = CrossfadePolicy.fadeIn(progress) * gain()
+                tailPlayer.volume = CrossfadePolicy.fadeOut(progress) * gain()
                 delay(STEP_MS)
             }
             finishFade()
@@ -184,11 +225,15 @@ internal class Crossfader(
     private fun finishFade() {
         fade?.cancel()
         fade = null
-        player.volume = 1f
+        player.volume = gain()
         tail?.run {
             stop()
             clearMediaItems()
         }
+    }
+
+    override fun onEvents(player: Player, events: Player.Events) {
+        if (events.containsAny(*WAKE_ON)) wake()
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -208,7 +253,16 @@ internal class Crossfader(
     }
 
     private companion object {
-        const val MONITOR_INTERVAL_MS = 200L
+        val WAKE_ON = intArrayOf(
+            Player.EVENT_TIMELINE_CHANGED,
+            Player.EVENT_MEDIA_ITEM_TRANSITION,
+            Player.EVENT_PLAYBACK_STATE_CHANGED,
+            Player.EVENT_IS_PLAYING_CHANGED,
+            Player.EVENT_POSITION_DISCONTINUITY,
+            Player.EVENT_REPEAT_MODE_CHANGED,
+            Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+            Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+        )
         const val STEP_MS = 50L
         const val TAG = "SonoraAutomix"
 

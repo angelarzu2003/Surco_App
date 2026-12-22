@@ -6,16 +6,20 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.StreamCandidate
+import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 class WorkManagerDownloader @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -26,38 +30,73 @@ class WorkManagerDownloader @Inject constructor(
 
     private val workManager get() = WorkManager.getInstance(context)
 
-    override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) {
+    override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) = enqueue(tracks, preferred, automatic = false)
+
+    override suspend fun enqueueAutomatic(tracks: List<Track>) = enqueue(tracks, preferred = null, automatic = true)
+
+    private suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?, automatic: Boolean) {
         // Los archivos locales ya están en el teléfono.
         val remote = tracks.filter { it.isRemote }.distinctBy { it.id }
         if (remote.isEmpty()) return
-        // Elegir otro formato reemplaza la descarga anterior (y su archivo) en vez de quedarse con la vieja.
-        if (preferred != null) {
-            remote.forEach { track ->
-                files.deleteIfOwned(store.file(track.id)?.path)
-                store.delete(track.id)
-            }
-        }
+        // Con otro formato, la descarga anterior sigue lista hasta que la nueva esté completa (ver DownloadWorker): antes
+        // se borraba primero y, si la nueva fallaba, la canción se quedaba sin archivo.
         store.markQueued(remote.map { it.id })
-        val network = if (settings.get().downloadOnWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+        val current = settings.get()
+        val waiting = if (automatic) emptySet() else waitingAutomatic()
         remote.forEach { track ->
-            val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-                .setInputData(
-                    workDataOf(
-                        DownloadWorker.KEY_TRACK_ID to track.id.value,
-                        DownloadWorker.KEY_PREFERRED_MIME to preferred?.mimeType,
-                        DownloadWorker.KEY_PREFERRED_KBPS to (preferred?.bitrateKbps ?: 0),
-                        DownloadWorker.KEY_PREFERRED_BITS to (preferred?.bitDepth ?: 0),
-                    ),
-                )
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).setRequiresStorageNotLow(true).build())
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
-                .addTag(TAG)
-                .build()
-            // Con un formato elegido se reemplaza lo que hubiera en cola para esa canción.
-            val policy = if (preferred != null) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-            workManager.enqueueUniqueWork(workName(track), policy, request)
+            // Con un formato elegido se reemplaza lo que hubiera en cola para esa canción; también lo automático que
+            // esperaba al cargador: lo que pides tú baja enseguida.
+            val replace = preferred != null || track.id.value in waiting
+            val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            val order = DownloadOrder.of(track.id.value, automatic, preferred)
+            workManager.enqueueUniqueWork(workName(track), policy, request(order, current).build())
         }
     }
+
+    /** Las automáticas que todavía no empiezan. */
+    private suspend fun waitingAutomatic(): Set<Long> = workManager.getWorkInfosByTagFlow(TAG).first()
+        .filter { it.state == WorkInfo.State.ENQUEUED }
+        .mapNotNull { DownloadOrder.fromTags(it.tags) }
+        .filter { it.automatic }
+        .mapTo(HashSet()) { it.trackId }
+
+    override suspend fun applyRules() {
+        val current = settings.get()
+        workManager.getWorkInfosByTagFlow(TAG).first().filter { !it.state.isFinished }.forEach { info ->
+            val order = DownloadOrder.fromTags(info.tags) ?: return@forEach
+            // El mismo trabajo con otras condiciones: no pierde su lugar ni corta lo que ya está bajando.
+            if (info.constraints != constraints(order, current)) workManager.updateWork(request(order, current).setId(info.id).build())
+        }
+    }
+
+    override suspend fun repair() {
+        val pending = store.observeAll().first().filter { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING }
+        pending.forEach { download ->
+            val works = workManager.getWorkInfosForUniqueWorkFlow(workName(download.track)).first()
+            if (works.all { it.state.isFinished }) store.markFailed(download.track.id, INTERRUPTED)
+        }
+    }
+
+    private fun constraints(order: DownloadOrder, current: StreamingSettings): Constraints = Constraints.Builder()
+        .setRequiredNetworkType(if (current.downloadOnWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .setRequiresStorageNotLow(true)
+        // Lo que pides tú baja enseguida; lo automático puede esperar al cargador.
+        .setRequiresCharging(order.automatic && current.keepWhileCharging)
+        .build()
+
+    private fun request(order: DownloadOrder, current: StreamingSettings) = OneTimeWorkRequestBuilder<DownloadWorker>()
+        .setInputData(
+            workDataOf(
+                DownloadWorker.KEY_TRACK_ID to order.trackId,
+                DownloadWorker.KEY_PREFERRED_MIME to order.mime,
+                DownloadWorker.KEY_PREFERRED_KBPS to order.kbps,
+                DownloadWorker.KEY_PREFERRED_BITS to order.bits,
+            ),
+        )
+        .setConstraints(constraints(order, current))
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+        .addTag(TAG)
+        .apply { order.tags().forEach(::addTag) }
 
     override suspend fun remove(track: Track) {
         workManager.cancelUniqueWork(workName(track))
@@ -70,5 +109,6 @@ class WorkManagerDownloader @Inject constructor(
     private companion object {
         const val TAG = "sonora-download"
         const val BACKOFF_SECONDS = 30L
+        const val INTERRUPTED = "Se interrumpió"
     }
 }

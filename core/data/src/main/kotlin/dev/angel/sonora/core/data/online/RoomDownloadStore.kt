@@ -15,18 +15,30 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 @Singleton
 class RoomDownloadStore @Inject constructor(private val dao: StreamingDao, @IoDispatcher private val io: CoroutineDispatcher) :
     DownloadStore {
 
-    override fun observeAll(): Flow<List<Download>> = dao.observeDownloads().map { rows -> rows.map { it.toDomain() } }
+    /**
+     * Cuánto va de cada descarga, solo en memoria. Antes se guardaba en la tabla cada 512 KB y, como las listas de la
+     * biblioteca también la miran (para saber qué está descargado), se volvían a leer enteras varias veces por segundo.
+     */
+    private val progress = MutableStateFlow<Map<Long, Long>>(emptyMap())
 
-    override fun observe(id: TrackId): Flow<Download?> = dao.observeDownload(id.value).map { it?.toDomain() }
+    override fun observeAll(): Flow<List<Download>> = combine(dao.observeDownloads(), progress) { rows, live ->
+        rows.map { it.toDomain(live) }
+    }
 
-    override suspend fun get(id: TrackId): Download? = withContext(io) { dao.getDownload(id.value)?.toDomain() }
+    override fun observe(id: TrackId): Flow<Download?> =
+        combine(dao.observeDownload(id.value), progress) { row, live -> row?.toDomain(live) }.distinctUntilChanged()
+
+    override suspend fun get(id: TrackId): Download? = withContext(io) { dao.getDownload(id.value)?.toDomain(progress.value) }
 
     override suspend fun file(id: TrackId): DownloadedFile? = withContext(io) {
         val row = dao.getDownload(id.value)?.download ?: return@withContext null
@@ -64,9 +76,7 @@ class RoomDownloadStore @Inject constructor(private val dao: StreamingDao, @IoDi
         it.copy(state = DownloadState.RUNNING.name, provider = provider.key, totalBytes = totalBytes, downloadedBytes = 0, error = null)
     }
 
-    override suspend fun updateProgress(id: TrackId, downloadedBytes: Long) = withContext(io) {
-        dao.updateProgress(id.value, downloadedBytes)
-    }
+    override suspend fun updateProgress(id: TrackId, downloadedBytes: Long) = progress.update { it + (id.value to downloadedBytes) }
 
     override suspend fun markDone(id: TrackId, file: DownloadedFile) = update(id) {
         it.copy(
@@ -82,21 +92,29 @@ class RoomDownloadStore @Inject constructor(private val dao: StreamingDao, @IoDi
         )
     }
 
-    override suspend fun markFailed(id: TrackId, error: String?) = withContext(io) { dao.markFailed(id.value, error) }
+    override suspend fun markFailed(id: TrackId, error: String?) = withContext(io) {
+        dao.markFailed(id.value, error)
+        forgetProgress(id)
+    }
 
-    override suspend fun delete(id: TrackId) = withContext(io) { dao.deleteDownload(id.value) }
+    override suspend fun delete(id: TrackId) = withContext(io) {
+        dao.deleteDownload(id.value)
+        forgetProgress(id)
+    }
+
+    private fun forgetProgress(id: TrackId) = progress.update { it - id.value }
 
     private suspend fun update(id: TrackId, transform: (DownloadEntity) -> DownloadEntity) = withContext(io) {
         dao.getDownload(id.value)?.download?.let { dao.upsertDownload(transform(it)) }
-        Unit
+        forgetProgress(id)
     }
 }
 
-private fun DownloadWithTrack.toDomain() = Download(
+private fun DownloadWithTrack.toDomain(progress: Map<Long, Long>) = Download(
     // La pantalla de descargas no muestra "Me gusta"; se evita otra consulta por fila.
     track = track.toDomain(liked = false, downloaded = download.state == DownloadEntity.DONE),
     state = DownloadState.entries.firstOrNull { it.name == download.state } ?: DownloadState.FAILED,
-    downloadedBytes = download.downloadedBytes,
+    downloadedBytes = progress[download.trackId]?.takeIf { download.state == DownloadState.RUNNING.name } ?: download.downloadedBytes,
     totalBytes = download.totalBytes,
     provider = download.provider?.let(ProviderId::fromKey),
     createdAtMs = download.createdAt,

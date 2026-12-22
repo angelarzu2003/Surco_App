@@ -70,6 +70,7 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SonoraDialog
+import dev.angel.sonora.core.ui.format.backupImportedText
 import dev.angel.sonora.core.ui.format.genreName
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChip
@@ -232,7 +233,7 @@ fun YourDataRoute(
                 is BackupResult.Ok -> if (result.exported) {
                     resources.getString(SettingsR.string.backup_exported, result.summary.likes, result.summary.playlists)
                 } else {
-                    resources.getString(R.string.backup_imported, result.summary.likes, result.summary.playlists, result.summary.missing)
+                    resources.backupImportedText(result.summary)
                 }
             },
         )

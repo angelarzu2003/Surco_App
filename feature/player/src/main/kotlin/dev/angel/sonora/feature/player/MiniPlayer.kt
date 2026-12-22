@@ -94,12 +94,15 @@ fun MiniPlayer(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = viewModel::togglePlayPause) {
-                    if (state.isPlaying) {
-                        Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause))
-                    } else {
-                        Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play))
+                Box(contentAlignment = Alignment.Center) {
+                    IconButton(onClick = viewModel::togglePlayPause) {
+                        if (state.showsPause) {
+                            Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause))
+                        } else {
+                            Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play))
+                        }
                     }
+                    LoadingRing(state.isLoading, Modifier.size(MINI_RING))
                 }
                 IconButton(onClick = viewModel::skipNext, enabled = state.hasNext) {
                     Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next))
@@ -121,6 +124,7 @@ fun MiniPlayer(
 }
 
 private val MINI_ARTWORK = 46.dp
+private val MINI_RING = 38.dp
 private val PROGRESS_INSET = 28.dp
 
 /**

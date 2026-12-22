@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Search
@@ -79,6 +80,7 @@ fun OfflineRoute(
             keepTopPlayed = viewModel::keepTopPlayed,
             keepLiked = viewModel::keepLiked,
             keepPlaylist = viewModel::keepPlaylist,
+            keepWhileCharging = viewModel::keepWhileCharging,
         ),
     )
 }
@@ -92,6 +94,7 @@ class OfflineActions(
     val keepTopPlayed: (Boolean) -> Unit,
     val keepLiked: (Boolean) -> Unit,
     val keepPlaylist: (Long, Boolean) -> Unit,
+    val keepWhileCharging: (Boolean) -> Unit = {},
 )
 
 /** [videos]: cuántos videos hay descargados; null = no se usan los videos y la fila no sale. */
@@ -174,6 +177,15 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? =
                     onChange = actions.keepLiked,
                 )
             }
+            item(key = "keep_charging") {
+                KeepRow(
+                    icon = Icons.Rounded.BatteryChargingFull,
+                    title = stringResource(DownloadsR.string.offline_keep_charging),
+                    description = stringResource(DownloadsR.string.offline_keep_charging_desc),
+                    checked = keep.keepWhileCharging,
+                    onChange = actions.keepWhileCharging,
+                )
+            }
             if (state.playlists.isNotEmpty()) {
                 item(key = "h_lists") { SectionHeader(stringResource(R.string.library_playlists)) }
                 items(state.playlists, key = { "p${it.id.value}" }) { playlist ->
@@ -204,6 +216,13 @@ private fun ReadyCard(state: OfflineUiState) {
                     pluralStringResource(DownloadsR.plurals.offline_pending, state.pending, state.pending),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (state.failed > 0) {
+                Text(
+                    pluralStringResource(DownloadsR.plurals.offline_failed, state.failed, state.failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             state.storage?.let { storage ->

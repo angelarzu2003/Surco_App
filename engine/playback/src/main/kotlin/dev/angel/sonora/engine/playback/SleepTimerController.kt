@@ -13,11 +13,15 @@ import kotlinx.coroutines.launch
 /**
  * Temporizador de apagado (plan v1). Vive en el servicio, así sigue corriendo aunque se cierre la app.
  * A la hora fija baja el volumen unos segundos antes de pausar; "al terminar la canción" usa la pausa al final
- * de la pista de ExoPlayer.
+ * de la pista de ExoPlayer. Al transmitir, lo que se pausa es lo que suena en el aparato ([output]).
  */
 @OptIn(UnstableApi::class)
 internal class SleepTimerController(
     private val player: ExoPlayer,
+    /** Lo que suena de verdad: [player] o, al transmitir, el del aparato. */
+    private val output: () -> Player,
+    /** Hay un fundido entre canciones: el volumen lo lleva el fundido (que ya cuenta [gain]). */
+    private val mixing: () -> Boolean,
     private val scope: CoroutineScope,
     private val now: () -> Long,
     private val onChanged: (SleepTimer?) -> Unit,
@@ -26,6 +30,21 @@ internal class SleepTimerController(
     private var job: Job? = null
     var current: SleepTimer? = null
         private set
+
+    /** 1 siempre, menos mientras el temporizador baja el volumen. */
+    var gain: Float = 1f
+        private set
+
+    /** "Al terminar la canción": la actual termina de verdad, sin mezclarla con la siguiente. */
+    val stopsAfterTrack: Boolean get() = current == SleepTimer.EndOfTrack
+
+    /** No empezar un fundido: la música está por detenerse. */
+    val holdsTransitions: Boolean get() = stopsAfterTrack || gain < 1f
+
+    /** Al transmitir, el aparato terminó la canción y ahí se quedó. */
+    fun onTrackEnded() {
+        if (stopsAfterTrack) set(null)
+    }
 
     fun start() = player.addListener(this)
 
@@ -56,13 +75,27 @@ internal class SleepTimerController(
     }
 
     private suspend fun fadeOutAndPause() {
-        val start = player.volume
-        for (step in FADE_STEPS downTo 0) {
-            player.volume = start * step / FADE_STEPS
-            delay(FADE_MS / FADE_STEPS)
+        if (output() !== player) {
+            // En la Xbox o la TV no se baja el volumen: es el del aparato.
+            delay(FADE_MS)
+            output().pause()
+            return
         }
-        player.pause()
-        player.volume = start
+        try {
+            for (step in FADE_STEPS downTo 0) {
+                volume(step.toFloat() / FADE_STEPS)
+                delay(FADE_MS / FADE_STEPS)
+            }
+            output().pause()
+        } finally {
+            // También si se cancela o se cambia el temporizador a medio bajar: antes el volumen se quedaba bajo.
+            volume(1f)
+        }
+    }
+
+    private fun volume(value: Float) {
+        gain = value
+        if (!mixing()) player.volume = value
     }
 
     private companion object {

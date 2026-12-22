@@ -41,7 +41,11 @@ data class PlaybackState(
     /** 0.5×–2×; cambia el ritmo sin cambiar el tono. */
     val speed: Float = 1f,
     val sleepTimer: SleepTimer? = null,
+    /** Ya se pidió reproducir y todavía carga: el botón muestra la pausa (se puede cancelar) y un aro. */
+    val isLoading: Boolean = false,
 ) {
+    /** El botón principal pausa: suena o está por sonar. */
+    val showsPause: Boolean get() = isPlaying || isLoading
     val current: QueueItem? get() = queue.getOrNull(currentIndex)
     val hasNext: Boolean get() = repeatMode != RepeatMode.OFF || currentIndex < queue.lastIndex
 }

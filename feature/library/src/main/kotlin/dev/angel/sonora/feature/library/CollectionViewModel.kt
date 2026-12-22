@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.model.AlbumSummary
+import dev.angel.sonora.core.domain.model.ArtistMatch
 import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
@@ -138,9 +139,8 @@ class CollectionViewModel @Inject constructor(
         ) {
             return@flow
         }
-        val artist = value.normalized()
         val albums = found.bySource.values.flatten()
-            .filter { it.album.isNotBlank() && it.artist.normalized().contains(artist) }
+            .filter { it.album.isNotBlank() && ArtistMatch.isBy(value, it.artist) }
             .distinctBy { "${it.title.normalized()}|${it.album.normalized()}" }
             .groupBy { it.album.normalized() }
             .map { (key, tracks) ->

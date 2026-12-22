@@ -282,7 +282,7 @@ fun FullPlayer(
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)
                             // 3.0: la portada "respira": en pausa se achica un poco y al sonar vuelve con un rebote suave.
                             val breath by animateFloatAsState(
-                                targetValue = if (state.isPlaying || eco) 1f else PAUSED_ARTWORK_SCALE,
+                                targetValue = if (state.showsPause || eco) 1f else PAUSED_ARTWORK_SCALE,
                                 animationSpec = spring(dampingRatio = ARTWORK_SPRING_DAMPING, stiffness = Spring.StiffnessLow),
                                 label = "portada",
                             )
@@ -502,7 +502,8 @@ private fun PlayerDetails(
         Spacer(Modifier.height(8.dp))
 
         Controls(
-            isPlaying = state.isPlaying,
+            isPlaying = state.showsPause,
+            isLoading = state.isLoading,
             shuffle = state.shuffleEnabled,
             repeat = state.repeatMode,
             hasNext = state.hasNext,
@@ -616,6 +617,7 @@ private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit
 @Composable
 private fun Controls(
     isPlaying: Boolean,
+    isLoading: Boolean,
     shuffle: Boolean,
     repeat: RepeatMode,
     hasNext: Boolean,
@@ -646,31 +648,34 @@ private fun Controls(
         IconButton(onClick = onPrevious, modifier = Modifier.size(CONTROL_SIZE)) {
             Icon(Icons.Rounded.SkipPrevious, stringResource(PlayerR.string.player_previous), Modifier.size(ICON_SIZE))
         }
-        FilledIconButton(
-            onClick = onPlayPause,
-            modifier = Modifier.size(PLAY_BUTTON_SIZE),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.onSurface,
-                contentColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.surface) {
-                // 3.0: el ícono cambia girando un poco y creciendo, en vez de saltar de uno a otro.
-                AnimatedContent(
-                    targetState = isPlaying,
-                    transitionSpec = {
-                        (scaleIn(tween(ICON_ANIMATION_MS), initialScale = 0.6f) + fadeIn(tween(ICON_ANIMATION_MS))) togetherWith
-                            (scaleOut(tween(ICON_ANIMATION_MS), targetScale = 0.6f) + fadeOut(tween(ICON_ANIMATION_MS)))
-                    },
-                    label = "reproducir",
-                ) { playing ->
-                    if (playing) {
-                        Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause), Modifier.size(ICON_SIZE))
-                    } else {
-                        Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play), Modifier.size(ICON_SIZE))
+        Box(contentAlignment = Alignment.Center) {
+            FilledIconButton(
+                onClick = onPlayPause,
+                modifier = Modifier.size(PLAY_BUTTON_SIZE),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.surface) {
+                    // 3.0: el ícono cambia girando un poco y creciendo, en vez de saltar de uno a otro.
+                    AnimatedContent(
+                        targetState = isPlaying,
+                        transitionSpec = {
+                            (scaleIn(tween(ICON_ANIMATION_MS), initialScale = 0.6f) + fadeIn(tween(ICON_ANIMATION_MS))) togetherWith
+                                (scaleOut(tween(ICON_ANIMATION_MS), targetScale = 0.6f) + fadeOut(tween(ICON_ANIMATION_MS)))
+                        },
+                        label = "reproducir",
+                    ) { playing ->
+                        if (playing) {
+                            Icon(Icons.Rounded.Pause, stringResource(PlayerR.string.player_pause), Modifier.size(ICON_SIZE))
+                        } else {
+                            Icon(Icons.Rounded.PlayArrow, stringResource(PlayerR.string.player_play), Modifier.size(ICON_SIZE))
+                        }
                     }
                 }
             }
+            LoadingRing(isLoading, Modifier.size(PLAY_BUTTON_SIZE))
         }
         IconButton(onClick = onNext, enabled = hasNext, modifier = Modifier.size(CONTROL_SIZE)) {
             Icon(Icons.Rounded.SkipNext, stringResource(PlayerR.string.player_next), Modifier.size(ICON_SIZE))

@@ -4,6 +4,7 @@
     <string name="artwork_description">Artwork</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
+    <string name="player_loading">Loading</string>
     <string name="player_next">Next</string>
     <string name="player_previous">Previous</string>
     <string name="player_shuffle_on">Shuffle on</string>

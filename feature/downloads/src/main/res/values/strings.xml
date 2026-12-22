@@ -15,8 +15,10 @@
     <string name="downloads_select_all">Seleccionar todo</string>
     <string name="offline_downloaded">Descargadas</string>
     <string name="offline_keep_title">Mantener descargado</string>
-    <string name="offline_keep_hint_wifi">Lo que enciendas se baja solo con Wi‑Fi y se mantiene al día. Apagarlo no borra lo ya descargado.</string>
-    <string name="offline_keep_hint_any">Lo que enciendas se baja solo, también con datos móviles, y se mantiene al día. Apagarlo no borra lo ya descargado.</string>
+    <string name="offline_keep_hint_wifi">Lo que enciendas se baja solo con Wi‑Fi y se revisa una vez al día, aunque la app esté cerrada: se agrega lo que falte y se reintenta lo que falló. Apagarlo no borra lo ya descargado.</string>
+    <string name="offline_keep_hint_any">Lo que enciendas se baja solo, también con datos móviles, y se revisa una vez al día, aunque la app esté cerrada: se agrega lo que falte y se reintenta lo que falló. Apagarlo no borra lo ya descargado.</string>
+    <string name="offline_keep_charging">Solo mientras se carga</string>
+    <string name="offline_keep_charging_desc">Lo automático espera al cargador. Lo que descargas tú baja al momento.</string>
     <string name="offline_keep_top">Tus %1$d más escuchadas</string>
     <string name="offline_keep_top_desc">Cambian solas según lo que escuchas</string>
     <string name="offline_keep_liked">Tus Me gusta</string>
@@ -29,6 +31,11 @@
         <item quantity="one">Bajando %d canción…</item>
         <item quantity="many">Bajando %d canciones…</item>
         <item quantity="other">Bajando %d canciones…</item>
+    </plurals>
+    <plurals name="offline_failed">
+        <item quantity="one">%d no se pudo bajar (la ves en Descargadas)</item>
+        <item quantity="many">%d no se pudieron bajar (las ves en Descargadas)</item>
+        <item quantity="other">%d no se pudieron bajar (las ves en Descargadas)</item>
     </plurals>
     <string name="offline_videos">Videos descargados</string>
     <plurals name="offline_videos_count">

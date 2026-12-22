@@ -44,6 +44,9 @@ internal class CastPlayer(
     private val deviceLabel: String,
     /** Justo antes de pasar sola a la siguiente: esa canción se escuchó completa (para el recomendador). */
     private val onCompleted: () -> Unit,
+    /** Temporizador "al terminar la canción": no pasar a la siguiente. */
+    private val stopsAfterTrack: () -> Boolean,
+    private val onStoppedAfterTrack: () -> Unit,
     /** El aparato dejó de responder o no pudo con varias canciones seguidas. */
     private val onLost: () -> Unit,
     /** Para el registro de diagnóstico: qué hizo el aparato (nunca el nombre de la canción). */
@@ -52,6 +55,15 @@ internal class CastPlayer(
 
     /** Si la canción ya terminó en el aparato, aunque no diga bien la posición. */
     private val trackEnd = TrackEnd { SystemClock.elapsedRealtime() }
+
+    private val pauseGuard = PauseGuard()
+
+    /** Terminó la canción y el temporizador la detuvo ahí: ▶ sigue con la siguiente. */
+    private var heldAtEnd = false
+
+    /** El último "detente" al aparato, para no mandarle otra cosa antes de que lo procese. */
+    var stopping: Job? = null
+        private set
 
     private var wantPlay = local.playWhenReady
     private var loading = true
@@ -112,7 +124,7 @@ internal class CastPlayer(
         pollJob?.cancel()
         prepared?.second?.cancel()
         prepared = null
-        scope.launch(Dispatchers.IO + NonCancellable) { quietly { renderer.stop() } }
+        stopping = scope.launch(Dispatchers.IO + NonCancellable) { quietly { renderer.stop() } }
         return estimate() to wantPlay
     }
 
@@ -162,7 +174,11 @@ internal class CastPlayer(
         stamp = SystemClock.elapsedRealtime()
         wantPlay = playWhenReady
         lastCommandAt = stamp
-        if (ended && playWhenReady) {
+        pauseGuard.asked(playWhenReady)
+        if (heldAtEnd && playWhenReady) {
+            heldAtEnd = false
+            advance()
+        } else if (ended && playWhenReady) {
             ended = false
             castCurrent(0)
         } else {
@@ -240,6 +256,7 @@ internal class CastPlayer(
         pendingStart = 0
         loading = true
         ended = false
+        heldAtEnd = false
         remotePlaying = false
         sawPlaying = false
         remoteDurationMs = 0
@@ -399,7 +416,7 @@ internal class CastPlayer(
                 sawPlaying = true
                 loading = false
                 remotePlaying = true
-                if (settled) wantPlay = true
+                if (settled) onRemotePlaying()
                 update()
                 // Pasó del final sin detenerse (la empezó de nuevo sola o se quedó ahí): la siguiente.
                 if (settled && trackEnd.overran) {
@@ -425,11 +442,23 @@ internal class CastPlayer(
 
     private fun duration(): Long = remoteDurationMs.takeIf { it > 0 } ?: local.currentMediaItem?.mediaMetadata?.durationMs ?: 0L
 
+    /** Sigue sonando: o no hizo caso todavía a la pausa (se repite) o se reanudó desde el aparato. */
+    private fun onRemotePlaying() {
+        if (!wantPlay && pauseGuard.shouldRepeat()) {
+            lastCommandAt = SystemClock.elapsedRealtime()
+            log("el aparato no hizo caso a la pausa: se repite")
+            scope.launch(Dispatchers.IO) { quietly { renderer.pause() } }
+        } else {
+            wantPlay = true
+        }
+    }
+
     /**
      * En pausa en el aparato. Si ya había sonado, se pausó desde el control de la Xbox; si nunca sonó, es que se cargó en
      * pausa (Media Player de la Xbox) y se le vuelve a dar Play.
      */
     private fun onRemotePaused(settled: Boolean) {
+        pauseGuard.confirmed()
         loading = false
         remotePlaying = false
         update()
@@ -466,12 +495,29 @@ internal class CastPlayer(
     private fun onRemoteStopped(transport: String) {
         sawPlaying = false
         remotePlaying = false
+        pauseGuard.confirmed()
         val atEnd = trackEnd.atEnd(duration())
         val where = if (atEnd) "al final" else "a mitad"
         log("el aparato quedó en $transport $where (${trackEnd.progressMs / MS_PER_S} de ${duration() / MS_PER_S} s)")
         when {
             !atEnd -> wantPlay = false
 
+            stopsAfterTrack() -> {
+                // En la última de la cola no queda nada con qué seguir: es el final normal.
+                heldAtEnd = local.hasNextMediaItem() || local.repeatMode == Player.REPEAT_MODE_ONE
+                wantPlay = false
+                if (!heldAtEnd) ended = true
+                scope.launch(Dispatchers.IO) { quietly { renderer.stop() } }
+                onStoppedAfterTrack()
+            }
+
+            else -> advance()
+        }
+    }
+
+    /** La canción se escuchó completa: la siguiente, la misma si se repite, o el final de la cola. */
+    private fun advance() {
+        when {
             local.repeatMode == Player.REPEAT_MODE_ONE -> castCurrent(0)
 
             local.hasNextMediaItem() -> {

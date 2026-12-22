@@ -69,6 +69,8 @@ class MediaControllerPlaybackController @Inject constructor(
     private val seedSource = SecureRandom()
     private var shuffleCount = 0
     private var lastShuffle: List<String> = emptyList()
+    private val shuffleMemory = ShuffleMemory(context)
+    private var shuffleRestored = false
 
     private val queueChanges = QueueChanges()
 
@@ -117,6 +119,13 @@ class MediaControllerPlaybackController @Inject constructor(
         controller = connected
         sleepTimer = SleepTimerCommands.fromBundle(connected.sessionExtras)
         connected.addListener(listener)
+        if (!shuffleRestored) {
+            shuffleRestored = true
+            shuffleMemory.read()?.let { order ->
+                shuffleEnabled = true
+                originalOrder = order
+            }
+        }
         publish(connected, rebuildQueue = true)
         while (pending.isNotEmpty()) pending.removeFirst().invoke(connected)
     }
@@ -162,6 +171,7 @@ class MediaControllerPlaybackController @Inject constructor(
             c.playlistMetadata = MediaMetadata.Builder().setTitle(from).build()
             shuffleEnabled = shuffle
             originalOrder = items.mapIndexed { i, item -> item.mediaId to i }.toMap()
+            shuffleMemory.save(shuffleEnabled, originalOrder)
             if (shuffle) {
                 c.setMediaItems(freshShuffle(items), 0, 0)
             } else {
@@ -207,20 +217,25 @@ class MediaControllerPlaybackController @Inject constructor(
     }
 
     override fun togglePlayPause() = withController { c ->
-        when {
-            c.isPlaying -> c.pause()
+        when (PlayButton.of(c.isPlaying, c.playWhenReady, c.playbackState, c.hasNextMediaItem())) {
+            PlayButton.PAUSE -> c.pause()
 
-            c.playbackState == Player.STATE_IDLE -> {
+            PlayButton.PREPARE -> {
                 c.prepare()
                 c.play()
             }
 
-            c.playbackState == Player.STATE_ENDED -> {
+            PlayButton.CONTINUE -> {
+                c.seekToNextMediaItem()
+                c.play()
+            }
+
+            PlayButton.RESTART -> {
                 c.seekToDefaultPosition(0)
                 c.play()
             }
 
-            else -> c.play()
+            PlayButton.PLAY -> c.play()
         }
     }
 
@@ -238,6 +253,7 @@ class MediaControllerPlaybackController @Inject constructor(
         if (shuffleEnabled) {
             originalOrder = (0 until c.mediaItemCount).associate { c.getMediaItemAt(it).mediaId to it }
         }
+        shuffleMemory.save(shuffleEnabled, originalOrder)
         if (upcoming.size > 1) {
             val reordered = if (shuffleEnabled) {
                 freshShuffle(upcoming)
@@ -319,6 +335,7 @@ class MediaControllerPlaybackController @Inject constructor(
             error = player.playerError?.toAppError(),
             speed = player.playbackParameters.speed,
             sleepTimer = sleepTimer,
+            isLoading = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING,
         )
     }
 

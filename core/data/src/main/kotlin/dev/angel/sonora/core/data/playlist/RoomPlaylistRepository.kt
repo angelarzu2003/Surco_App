@@ -87,6 +87,8 @@ class RoomPlaylistRepository @Inject constructor(
                 createdAtMs = entity.createdAt,
                 updatedAtMs = entity.updatedAt,
                 previewArtwork = emptyList(),
+                // Sin el enlace, "Deshacer" devolvía la lista pero dejaba de actualizarse sola.
+                sourceUrl = entity.sourceUrl,
             )
             PlaylistSnapshot(playlist, entries)
         }

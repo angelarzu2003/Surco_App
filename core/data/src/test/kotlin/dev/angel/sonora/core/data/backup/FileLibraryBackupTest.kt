@@ -67,6 +67,23 @@ class FileLibraryBackupTest : DatabaseTest() {
 
         // Importar dos veces no duplica la lista ni los Me gusta.
         assertEquals(BackupSummary(likes = 0, playlists = 0, missing = 0), backup().restore(file))
+
+        // A una lista que ya existe se le agrega lo que le falta, y se dice.
+        playlists.removeEntry(restored.id, playlists.getEntries(restored.id).first().entryId)
+        assertEquals(BackupSummary(likes = 0, playlists = 0, missing = 0, completed = 1), backup().restore(file))
+        assertEquals(
+            setOf("Marea alta", "Glimpse of Us"),
+            playlists.getEntries(restored.id).mapTo(HashSet()) { it.track.title },
+        )
+    }
+
+    @Test
+    fun `undoing the deletion of an imported playlist keeps its link`() = runTest {
+        val id = playlists.create("De internet", "")
+        playlists.setSource(id, "https://www.youtube.com/playlist?list=PL1")
+        val snapshot = checkNotNull(playlists.delete(id))
+        playlists.restore(snapshot)
+        assertEquals("https://www.youtube.com/playlist?list=PL1", playlists.observePlaylists().first().single().sourceUrl)
     }
 
     @Test

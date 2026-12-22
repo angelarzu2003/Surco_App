@@ -185,7 +185,7 @@ class PlayerWidgetUpdater @Inject constructor(
     /** Lo que muestra el widget; si no cambia, no se vuelve a dibujar. */
     data class Shown(val title: String?, val artist: String?, val artworkUri: String?, val playing: Boolean) {
         companion object {
-            fun of(state: PlaybackState) = Shown(state.current?.title, state.current?.artist, state.current?.artworkUri, state.isPlaying)
+            fun of(state: PlaybackState) = Shown(state.current?.title, state.current?.artist, state.current?.artworkUri, state.showsPause)
         }
     }
 

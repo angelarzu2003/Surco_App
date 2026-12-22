@@ -115,6 +115,7 @@ internal object ReportApp {
             .put("fallidas", count[DownloadState.FAILED] ?: 0)
             .put("limiteMb", settings.streaming.downloadLimitMb)
             .put("guardarMasEscuchadas", settings.streaming.keepTopPlayed)
+            .put("guardarSoloCargando", settings.streaming.keepWhileCharging)
             .put(
                 "ultimosFallos",
                 JSONArray(

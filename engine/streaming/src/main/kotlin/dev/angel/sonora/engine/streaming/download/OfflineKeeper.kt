@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.download
 
+import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.Track
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -39,7 +42,8 @@ data class OfflineKeep(val topPlayed: Boolean, val liked: Boolean, val playlists
  * "Sin conexión": mantiene descargado lo elegido (tus más escuchadas, tus Me gusta, ciertas listas). Cuando algo de eso
  * cambia (un Me gusta nuevo, una canción agregada a la lista) se pone en cola lo que falte; [Downloader] respeta
  * "Descargar solo con Wi-Fi". Lo que ya tiene descarga (en curso, lista o fallida) no se vuelve a pedir: una que falló
- * no entra en un ciclo de reintentos. No borra nada: apagar un interruptor deja lo ya bajado.
+ * no entra en un ciclo de reintentos (el repaso diario, [refresh], la vuelve a intentar). No borra nada: apagar un
+ * interruptor deja lo ya bajado.
  */
 @Singleton
 class OfflineKeeper @Inject constructor(
@@ -48,6 +52,7 @@ class OfflineKeeper @Inject constructor(
     private val playlists: PlaylistRepository,
     private val downloads: DownloadStore,
     private val downloader: Downloader,
+    private val refreshWork: OfflineRefresh,
     @StreamingScope private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
@@ -56,13 +61,36 @@ class OfflineKeeper @Inject constructor(
     fun start() {
         if (job != null) return
         job = scope.launch {
+            runCatching { downloader.repair() }
+            launch {
+                settings.settings.map { it.streaming.downloadOnWifiOnly to it.streaming.keepWhileCharging }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect { runCatching { downloader.applyRules() } }
+            }
+            launch {
+                // El repaso diario sigue a los interruptores (Wi-Fi, cargador, nada que mantener).
+                settings.settings.map { OfflineRefreshPlan.of(it.streaming) }
+                    .distinctUntilChanged()
+                    .collect { runCatching { refreshWork.schedule(it) } }
+            }
             settings.settings.map { OfflineKeep.of(it.streaming) }
                 .distinctUntilChanged()
                 .flatMapLatest(::wanted)
                 // Agregar 20 canciones a una lista avisa 20 veces: se espera a que se calme.
                 .debounce(SETTLE_MS)
-                .collect { enqueueMissing(it) }
+                .collect { enqueueMissing(it, retryFailed = false) }
         }
+    }
+
+    /**
+     * El repaso diario ([OfflineRefreshWorker]): pone en cola lo que falte, también lo que falló antes (un día después
+     * puede que ya se pueda). Devuelve cuántas canciones puso en cola.
+     */
+    suspend fun refresh(): Int {
+        val keep = OfflineKeep.of(settings.settings.first().streaming)
+        if (keep.isEmpty) return 0
+        return enqueueMissing(wanted(keep).first(), retryFailed = true)
     }
 
     /** Las canciones que deberían estar descargadas según [keep]. */
@@ -76,13 +104,22 @@ class OfflineKeeper @Inject constructor(
         return combine(sources) { lists -> lists.flatMap { it } }
     }
 
-    private suspend fun enqueueMissing(tracks: List<Track>) {
-        val known = downloads.observeAll().first().mapTo(HashSet()) { it.track.id }
-        val missing = tracks.filter { it.isRemote && !it.downloaded && it.id !in known }.distinctBy { it.id }
-        if (missing.isNotEmpty()) downloader.enqueue(missing)
+    private suspend fun enqueueMissing(tracks: List<Track>, retryFailed: Boolean): Int {
+        val missing = missingFrom(tracks, downloads.observeAll().first(), retryFailed)
+        if (missing.isNotEmpty()) downloader.enqueueAutomatic(missing)
+        return missing.size
     }
 
     companion object {
+        /**
+         * Las de [tracks] que hay que pedir: en línea, sin archivo y sin descarga anotada. Lo que falló solo se repite con
+         * [retryFailed] (en el repaso diario): al momento entraría en un ciclo de reintentos.
+         */
+        fun missingFrom(tracks: List<Track>, known: List<Download>, retryFailed: Boolean): List<Track> {
+            val skip = known.filter { !retryFailed || it.state != DownloadState.FAILED }.mapTo(HashSet()) { it.track.id }
+            return tracks.filter { it.isRemote && !it.downloaded && it.id !in skip }.distinctBy { it.id }
+        }
+
         /** "Tus más escuchadas": cuántas se mantienen. */
         const val TOP_PLAYED = 50
 

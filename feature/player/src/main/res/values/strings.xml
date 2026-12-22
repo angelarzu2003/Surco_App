@@ -4,6 +4,7 @@
     <string name="artwork_description">Portada</string>
     <string name="player_play">Reproducir</string>
     <string name="player_pause">Pausar</string>
+    <string name="player_loading">Cargando</string>
     <string name="player_next">Siguiente</string>
     <string name="player_previous">Anterior</string>
     <string name="player_shuffle_on">Aleatorio activado</string>

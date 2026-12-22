@@ -144,6 +144,32 @@ class LyricsRepositoryTest {
         assertEquals("Solo texto", repository(plainLrcLib).get(track)?.plain)
     }
 
+    private fun savedPlain(ageMs: Long, source: LyricsSource = LyricsSource.LRCLIB) =
+        CachedLyrics(null, "Solo texto", instrumental = false, found = true, fetchedAtMs = NOW - ageMs, source = source)
+
+    @Test
+    fun `saved plain lyrics are replaced by synced ones after a few days`() = runTest {
+        cache.entries[track.id] = savedPlain(HOURS_25 * 3)
+        assertEquals("Con tiempo", repository(plainLrcLib, syncedPlus).get(track)?.synced?.single()?.text)
+        assertEquals(LyricsSource.LYRICS_PLUS, cache.entries.getValue(track.id).source)
+    }
+
+    @Test
+    fun `saved plain lyrics stay when there is nothing better, and wait again`() = runTest {
+        cache.entries[track.id] = savedPlain(HOURS_25 * 3)
+        val none = provider(LyricsSource.LRCLIB) { null }
+        assertEquals("Solo texto", repository(none).get(track)?.plain)
+        assertEquals(NOW, cache.entries.getValue(track.id).fetchedAtMs)
+    }
+
+    @Test
+    fun `recent plain lyrics and the ones inside the file are not searched again`() = runTest {
+        cache.entries[track.id] = savedPlain(HOURS_25)
+        assertEquals("Solo texto", repository(syncedPlus).get(track)?.plain)
+        cache.entries[track.id] = savedPlain(HOURS_25 * 3, LyricsSource.EMBEDDED)
+        assertEquals("Solo texto", repository(syncedPlus).get(track)?.plain)
+    }
+
     private companion object {
         const val NOW = 1_000_000_000L
         const val HOURS_23 = 23L * 60 * 60 * 1000

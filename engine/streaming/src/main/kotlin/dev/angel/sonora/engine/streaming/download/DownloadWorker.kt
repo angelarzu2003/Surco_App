@@ -63,6 +63,9 @@ class DownloadWorker @AssistedInject constructor(
 
     private var lastProvider: ProviderId? = null
 
+    /** La descarga anterior (se eligió otro formato): sigue lista y con su archivo hasta que la nueva esté completa. */
+    private var previous: DownloadedFile? = null
+
     override suspend fun doWork(): Result {
         val id = TrackId(inputData.getLong(KEY_TRACK_ID, -1))
         val track = library.getTracks(listOf(id)).firstOrNull()
@@ -71,6 +74,7 @@ class DownloadWorker @AssistedInject constructor(
             return Result.failure()
         }
         val remote = track.toRemote()
+        previous = store.file(id)?.takeIf { File(it.path).isFile }
         return try {
             val options = chain.resolveCandidates(remote, background = true).filter { it.url.startsWith("https://") }
             // Calidad de descarga independiente de la del streaming (Ajustes → Calidad de audio).
@@ -79,27 +83,40 @@ class DownloadWorker @AssistedInject constructor(
             val expected =
                 candidate.sizeBytes ?: candidate.bitrateKbps?.let { it * BYTES_PER_KBIT_SECOND * track.durationMs / MS_PER_SECOND }
             space.storage().problemFor(expected)?.let { problem ->
-                store.markFailed(id, problem.message)
+                markFailed(id, problem.message)
                 return Result.failure()
             }
             lastProvider = candidate.provider
-            store.markRunning(id, candidate.provider, candidate.sizeBytes)
+            markRunning(id, candidate.provider, candidate.sizeBytes)
             val file = download(track, remote, candidate)
             store.markDone(id, file)
+            previous?.path?.takeIf { it != file.path }?.let(files::deleteIfOwned)
             Result.success()
         } catch (e: CancellationException) {
             files.deletePartials(remote.source, remote.sourceId)
             throw e
-        } catch (e: IOException) {
+        } catch (
+            // Cualquier otro error (una respuesta rara de una fuente, por ejemplo) también es una descarga fallida: antes
+            // solo contaban los de red y archivo, y la canción se quedaba "Bajando" para siempre.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
             files.deletePartials(remote.source, remote.sourceId)
             failed(id, e)
         }
     }
 
-    private suspend fun failed(id: TrackId, e: IOException): Result {
+    private suspend fun markRunning(id: TrackId, provider: ProviderId, totalBytes: Long?) {
+        if (previous == null) store.markRunning(id, provider, totalBytes)
+    }
+
+    private suspend fun markFailed(id: TrackId, message: String?) {
+        if (previous == null) store.markFailed(id, message)
+    }
+
+    private suspend fun failed(id: TrackId, e: Exception): Result {
         if (e is RejectedFileException) lastProvider?.let { chain.reportBadContent(it, e.message.orEmpty()) }
         if (runAttemptCount + 1 < MAX_ATTEMPTS && e !is HttpStatusException && e !is NoSpaceException) return Result.retry()
-        store.markFailed(id, e.message?.take(MAX_ERROR_LENGTH))
+        markFailed(id, if (e is IOException) e.message?.take(MAX_ERROR_LENGTH) else e.javaClass.simpleName)
         return Result.failure()
     }
 
@@ -169,7 +186,7 @@ class DownloadWorker @AssistedInject constructor(
     ).copyTo(
         sink = sink,
         open = { start, end -> openChunk(candidate, start, end) },
-        onTotal = { total -> if (total != candidate.sizeBytes) store.markRunning(track.id, candidate.provider, total) },
+        onTotal = { total -> if (total != candidate.sizeBytes) markRunning(track.id, candidate.provider, total) },
         write = { input, out, offset -> copy(input, out, track.id, offset) },
     )
 

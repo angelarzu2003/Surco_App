@@ -245,6 +245,7 @@
     <string name="restore_folder_choose">Dar acceso</string>
     <string name="restore_folder_skip">Solo las de internet</string>
     <string name="backup_imported" tools:ignore="PluralsCandidate">Importados: %1$d Me gusta y %2$d listas (%3$d canciones no se encontraron)</string>
+    <string name="backup_completed" tools:ignore="PluralsCandidate">%1$s. A %2$d listas que ya tenías se les agregaron las canciones que faltaban</string>
     <string name="backup_failed">No se pudo: el archivo no es una copia de Surco o no se pudo leer.</string>
     <string name="action_move_to_top">Mover al principio</string>
     <string name="action_move_to_bottom">Mover al final</string>

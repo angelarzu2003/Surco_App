@@ -173,6 +173,15 @@ interface Downloader {
     /** [preferred]: el formato que se eligió en "opciones de calidad"; si ya no está, se usa el perfil de descarga. */
     suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate? = null)
 
+    /** Lo que "Sin conexión" baja solo: como [enqueue], pero con "Solo mientras carga" espera al cargador. */
+    suspend fun enqueueAutomatic(tracks: List<Track>) = enqueue(tracks)
+
+    /** Cambió "solo con Wi-Fi" o "solo mientras se carga": lo que ya esperaba en la cola sigue las reglas nuevas. */
+    suspend fun applyRules() = Unit
+
+    /** Lo que quedó "Bajando" o "En espera" sin nadie que lo baje pasa a fallido, para poder reintentarlo. */
+    suspend fun repair() = Unit
+
     /** Cancela si está en curso y borra el archivo. */
     suspend fun remove(track: Track)
 }

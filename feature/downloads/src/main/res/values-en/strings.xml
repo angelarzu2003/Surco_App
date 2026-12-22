@@ -14,8 +14,10 @@
     <string name="downloads_select_all">Select all</string>
     <string name="offline_downloaded">Downloaded</string>
     <string name="offline_keep_title">Keep downloaded</string>
-    <string name="offline_keep_hint_wifi">What you turn on downloads by itself on Wi‑Fi and stays up to date. Turning it off does not delete what is already downloaded.</string>
-    <string name="offline_keep_hint_any">What you turn on downloads by itself, also on mobile data, and stays up to date. Turning it off does not delete what is already downloaded.</string>
+    <string name="offline_keep_hint_wifi">What you turn on downloads by itself on Wi‑Fi and is checked once a day, even with the app closed: what is missing is added and what failed is tried again. Turning it off does not delete what is already downloaded.</string>
+    <string name="offline_keep_hint_any">What you turn on downloads by itself, also on mobile data, and is checked once a day, even with the app closed: what is missing is added and what failed is tried again. Turning it off does not delete what is already downloaded.</string>
+    <string name="offline_keep_charging">Only while charging</string>
+    <string name="offline_keep_charging_desc">Automatic downloads wait for the charger. What you download yourself starts right away.</string>
     <string name="offline_keep_top" tools:ignore="PluralsCandidate">Your %1$d most played</string>
     <string name="offline_keep_top_desc">They change with what you listen to</string>
     <string name="offline_keep_liked">Your likes</string>
@@ -26,6 +28,10 @@
     <plurals name="offline_pending">
         <item quantity="one">Downloading %d song…</item>
         <item quantity="other">Downloading %d songs…</item>
+    </plurals>
+    <plurals name="offline_failed">
+        <item quantity="one">%d could not be downloaded (see Downloaded)</item>
+        <item quantity="other">%d could not be downloaded (see Downloaded)</item>
     </plurals>
     <string name="offline_videos">Downloaded videos</string>
     <plurals name="offline_videos_count">

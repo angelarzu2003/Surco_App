@@ -33,6 +33,8 @@ data class OfflineUiState(
     val ready: Int = 0,
     val readyBytes: Long = 0,
     val pending: Int = 0,
+    /** Descargas que fallaron (las de "Mantener descargado" se reintentan en el repaso diario). */
+    val failed: Int = 0,
     val storage: DownloadStorage? = null,
     val streaming: StreamingSettings = StreamingSettings(),
     val likedCount: Int = 0,
@@ -73,6 +75,7 @@ class OfflineViewModel @Inject constructor(
             ready = done.size,
             readyBytes = done.sumOf { it.downloadedBytes },
             pending = items.count { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING },
+            failed = items.count { it.state == DownloadState.FAILED },
             storage = storage,
             streaming = streaming,
             likedCount = liked,
@@ -83,6 +86,8 @@ class OfflineViewModel @Inject constructor(
     fun keepTopPlayed(keep: Boolean) = update { it.copy(keepTopPlayed = keep) }
 
     fun keepLiked(keep: Boolean) = update { it.copy(keepLiked = keep) }
+
+    fun keepWhileCharging(only: Boolean) = update { it.copy(keepWhileCharging = only) }
 
     fun keepPlaylist(id: Long, keep: Boolean) = update { current ->
         current.copy(keepPlaylists = if (keep) current.keepPlaylists + id else current.keepPlaylists - id)

@@ -286,6 +286,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
         keepTopPlayed = keepTopPlayed,
         keepLiked = keepLiked,
         keepPlaylists = keepPlaylists,
+        keepWhileCharging = keepWhileCharging,
     )
 }
 
@@ -314,4 +315,5 @@ internal fun StreamingSettings.toStored() = StoredStreaming(
     keepTopPlayed = keepTopPlayed,
     keepLiked = keepLiked,
     keepPlaylists = keepPlaylists,
+    keepWhileCharging = keepWhileCharging,
 )
