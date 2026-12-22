@@ -19,6 +19,7 @@ import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 class WorkManagerDownloader @Inject constructor(
@@ -26,7 +27,10 @@ class WorkManagerDownloader @Inject constructor(
     private val store: DownloadStore,
     private val settings: CurrentSettings,
     private val files: DownloadFiles,
+    formatChanges: FormatChanges,
 ) : Downloader {
+
+    override val formatFailures: Flow<String> = formatChanges.failures
 
     private val workManager get() = WorkManager.getInstance(context)
 

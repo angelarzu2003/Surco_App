@@ -91,4 +91,15 @@
     <string name="home_language_pick">Language stations</string>
     <string name="home_language_done">Done</string>
     <string name="home_language_empty">No new songs for you in that language right now</string>
+    <string name="home_resume">Pick up where you left off</string>
+    <!-- Artist and what is left of the song: "Marina Solís, 1:38 left" -->
+    <string name="home_resume_left">%1$s, %2$s left</string>
+    <string name="home_resume_play">Keep listening</string>
+    <string name="home_resume_open">Open the player</string>
+    <string name="home_mix_artists">%1$s, %2$s and more</string>
+    <string name="home_picks_download">Download quick picks</string>
+    <plurals name="home_picks_downloading">
+        <item quantity="one">Downloading %d song</item>
+        <item quantity="other">Downloading %d songs</item>
+    </plurals>
 </resources>

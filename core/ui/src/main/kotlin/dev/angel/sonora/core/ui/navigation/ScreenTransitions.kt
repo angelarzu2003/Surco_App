@@ -8,7 +8,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -16,6 +18,8 @@ import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import dev.angel.sonora.core.ui.flight.LocalScreenArrival
+import dev.angel.sonora.core.ui.flight.ScreenArrival
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 
 /**
@@ -33,7 +37,18 @@ fun NavGraphBuilder.screen(
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
     composable(route, arguments) { entry ->
-        Box(Modifier.fadeWithoutLayer(this)) { content(entry) }
+        val shown = transition.animateFloat(transitionSpec = { tween(SCREEN_FADE_MS, easing = FastOutSlowInEasing) }, label = "shown") {
+            if (it == EnterExitState.Visible) 1f else 0f
+        }
+        val arrival = remember(transition) {
+            ScreenArrival(
+                entering = { transition.currentState != EnterExitState.Visible && transition.targetState == EnterExitState.Visible },
+                shown = { shown.value },
+            )
+        }
+        CompositionLocalProvider(LocalScreenArrival provides arrival) {
+            Box(Modifier.fadeWithoutLayer(this)) { content(entry) }
+        }
     }
 }
 

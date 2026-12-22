@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -90,6 +91,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -115,10 +117,12 @@ import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.ArtistLink
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
 import dev.angel.sonora.core.ui.component.titleMarquee
+import dev.angel.sonora.core.ui.flight.LocalArtworkFlight
 import dev.angel.sonora.core.ui.format.errorMessage
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.glass.GlassDefaults
@@ -127,8 +131,11 @@ import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.glass.liquidGlass
+import dev.angel.sonora.core.ui.glass.rememberPressProgress
+import dev.angel.sonora.core.ui.glass.sink
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.theme.rememberDominantColor
 import dev.angel.sonora.feature.player.R as PlayerR
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
@@ -280,6 +287,7 @@ fun FullPlayer(
                             )
                         } else {
                             val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)
+                            val flight = LocalArtworkFlight.current
                             // 3.0: la portada "respira": en pausa se achica un poco y al sonar vuelve con un rebote suave.
                             val breath by animateFloatAsState(
                                 targetValue = if (state.showsPause || eco) 1f else PAUSED_ARTWORK_SCALE,
@@ -291,15 +299,18 @@ fun FullPlayer(
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
                                     .then(shared)
                                     .testTag(ARTWORK_TAG)
+                                    .then(playerSpot { breath })
                                     .swipeToChangeTrack(
                                         canGoNext = state.hasNext,
-                                        onNext = viewModel::skipNext,
-                                        onPrevious = viewModel::swipeToPrevious,
+                                        onNext = withTouch(action = viewModel::skipNext),
+                                        onPrevious = withTouch(action = viewModel::swipeToPrevious),
                                     )
                                     // Solo el dibujo se achica: el área para deslizar sigue completa.
                                     .graphicsLayer {
                                         scaleX = breath
                                         scaleY = breath
+                                        // Mientras viaja desde el mini reproductor la dibuja FlyingArtwork.
+                                        alpha = flight?.playerAlpha ?: 1f
                                     }
                                     .clip(shape),
                             ) {
@@ -485,7 +496,7 @@ private fun PlayerDetails(
                 }
             }
             track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
-            FeedbackButtons(feedback, viewModel::toggleLike, viewModel::toggleDislike)
+            FeedbackButtons(feedback, withTouch(HapticFeedbackType.Confirm, viewModel::toggleLike), viewModel::toggleDislike)
         }
         // La calidad está en los ⋮ de cada canción; aquí solo los errores.
         state.error?.let { error ->
@@ -508,9 +519,9 @@ private fun PlayerDetails(
             repeat = state.repeatMode,
             hasNext = state.hasNext,
             onShuffle = viewModel::toggleShuffle,
-            onPrevious = viewModel::skipPrevious,
-            onPlayPause = viewModel::togglePlayPause,
-            onNext = viewModel::skipNext,
+            onPrevious = withTouch(action = viewModel::skipPrevious),
+            onPlayPause = withTouch(action = viewModel::togglePlayPause),
+            onNext = withTouch(action = viewModel::skipNext),
             onRepeat = viewModel::cycleRepeatMode,
         )
         Spacer(Modifier.height(12.dp))
@@ -649,9 +660,12 @@ private fun Controls(
             Icon(Icons.Rounded.SkipPrevious, stringResource(PlayerR.string.player_previous), Modifier.size(ICON_SIZE))
         }
         Box(contentAlignment = Alignment.Center) {
+            val interaction = remember { MutableInteractionSource() }
+            val press = rememberPressProgress(interaction)
             FilledIconButton(
                 onClick = onPlayPause,
-                modifier = Modifier.size(PLAY_BUTTON_SIZE),
+                interactionSource = interaction,
+                modifier = Modifier.size(PLAY_BUTTON_SIZE).graphicsLayer { sink(press()) },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.onSurface,
                     contentColor = MaterialTheme.colorScheme.surface,

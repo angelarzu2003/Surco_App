@@ -93,6 +93,9 @@ import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.CoverRole
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
@@ -515,7 +518,14 @@ private fun PlaylistHeader(playlist: Playlist, entries: List<PlaylistEntry>, onP
         CollageArtwork(
             models = playlist.artwork,
             contentDescription = null,
-            modifier = Modifier.size(HEADER_ARTWORK),
+            modifier = Modifier
+                .size(HEADER_ARTWORK)
+                .travellingCover(
+                    CoverKey.playlist(playlist.id.value),
+                    playlist.artwork,
+                    MaterialTheme.shapes.medium,
+                    role = CoverRole.HEADER,
+                ),
             shape = MaterialTheme.shapes.medium,
         )
         Spacer(Modifier.height(16.dp))

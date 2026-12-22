@@ -1,13 +1,15 @@
 package dev.angel.sonora.core.ui.glass
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +33,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.core.ui.theme.LocalPastelColors
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** Barra superior minimalista: sin fondo; el contenido y el fondo ambiental se ven detrás. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,17 +70,31 @@ fun SonoraTopBar(
     )
 }
 
-/** Progreso (0–1) de "presionado" con un resorte suave: el vidrio crece como una gota al tocarlo. */
+/**
+ * Progreso (0–1) de "presionado": se hunde enseguida y al soltar vuelve con un rebote suave. Un toque muy corto también
+ * llega al fondo antes de volver; si no, casi no se vería.
+ */
 @Composable
-fun rememberPressProgress(interactionSource: MutableInteractionSource): () -> Float {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val progress by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "press",
-    )
-    return { progress }
+fun rememberPressProgress(interactionSource: InteractionSource): () -> Float {
+    val progress = remember(interactionSource) { Animatable(0f) }
+    LaunchedEffect(interactionSource) {
+        var release: Job? = null
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    release?.cancel()
+                    progress.animateTo(1f, tween(PRESS_MS))
+                }
+
+                is PressInteraction.Release, is PressInteraction.Cancel -> release = launch { progress.animateTo(0f, RELEASE) }
+            }
+        }
+    }
+    return remember(progress) { { progress.value } }
 }
+
+private const val PRESS_MS = 70
+private val RELEASE = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
 
 /** Botón de vidrio líquido en cápsula. [tint] lo colorea (por ejemplo, con el acento en la acción principal). */
 @Composable

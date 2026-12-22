@@ -19,10 +19,10 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,7 @@ import dev.angel.sonora.core.domain.model.RecommendationReason
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.MenuAction
+import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.artistOrUnknown
@@ -118,6 +120,7 @@ fun TrackMenuSheet(
                 onDismiss()
                 action()
             }
+            val like = withTouch(HapticFeedbackType.Confirm, close(onToggleLike))
             // Acciones rápidas arriba: lo más usado y, sobre todo, BORRAR a la vista (no hasta abajo del menú).
             val downloaded = track.isRemote && download?.state == DownloadState.DONE
             Row(
@@ -126,9 +129,9 @@ fun TrackMenuSheet(
             ) {
                 QuickAction(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), close(onPlayNext))
                 if (track.liked) {
-                    QuickAction(Icons.Rounded.Favorite, stringResource(R.string.action_unlike), close(onToggleLike))
+                    QuickAction(Icons.Rounded.Favorite, stringResource(R.string.action_unlike), like)
                 } else {
-                    QuickAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.action_like), close(onToggleLike))
+                    QuickAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.action_like), like)
                 }
                 QuickAction(
                     Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -171,8 +174,15 @@ fun TrackMenuSheet(
                     null, DownloadState.FAILED ->
                         MenuRow(Icons.Rounded.Download, stringResource(R.string.action_download), close(onDownload))
 
-                    DownloadState.QUEUED, DownloadState.RUNNING ->
-                        MenuRow(Icons.Rounded.Downloading, stringResource(R.string.download_running), close(onRemoveDownload))
+                    // Esperando (al cargador, al Wi-Fi o su turno): lo que se pide a mano no espera al cargador.
+                    DownloadState.QUEUED -> {
+                        MenuRow(Icons.Rounded.Download, stringResource(R.string.action_download_now), close(onDownload))
+                        MenuRow(Icons.Rounded.Close, stringResource(R.string.action_cancel_download), close(onRemoveDownload))
+                    }
+
+                    // Antes decía "Descargando…" y al tocarlo se cancelaba sin avisar.
+                    DownloadState.RUNNING ->
+                        MenuRow(Icons.Rounded.Close, stringResource(R.string.action_cancel_download), close(onRemoveDownload))
 
                     // "Borrar descarga" ya está arriba, en las acciones rápidas.
                     DownloadState.DONE -> Unit

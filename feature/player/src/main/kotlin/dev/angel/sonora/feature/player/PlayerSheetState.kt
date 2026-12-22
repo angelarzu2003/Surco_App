@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import dev.angel.sonora.core.ui.flight.LocalArtworkFlight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -119,6 +121,7 @@ fun ExpandablePlayer(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
+    val flight = LocalArtworkFlight.current
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
     val startOffsetPx = with(density) { collapsedHeight.toPx() }
     val insetPx = with(density) { collapsedInset.toPx() }
@@ -155,7 +158,8 @@ fun ExpandablePlayer(
                     scaleX = scale
                     scaleY = scale
                     transformOrigin = CONTENT_ORIGIN
-                },
+                }
+                .onPlaced { flight?.playerRoot = it },
         ) { content() }
     }
 }

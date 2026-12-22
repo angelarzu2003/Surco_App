@@ -23,6 +23,7 @@ import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.RangedReply
 import dev.angel.sonora.core.domain.streaming.RangedTransfer
 import dev.angel.sonora.core.security.DownloadCipher
+import dev.angel.sonora.engine.streaming.chain.NoStreamException
 import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.toRemote
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
@@ -58,6 +59,7 @@ class DownloadWorker @AssistedInject constructor(
     private val network: NetworkStatus,
     private val cipher: DownloadCipher,
     private val space: DownloadSpace,
+    private val formatChanges: FormatChanges,
     private val flacMusicFinder: FlacMusicFinderProvider,
 ) : CoroutineWorker(context, params) {
 
@@ -76,19 +78,7 @@ class DownloadWorker @AssistedInject constructor(
         val remote = track.toRemote()
         previous = store.file(id)?.takeIf { File(it.path).isFile }
         return try {
-            val options = chain.resolveCandidates(remote, background = true).filter { it.url.startsWith("https://") }
-            // Calidad de descarga independiente de la del streaming (Ajustes → Calidad de audio).
-            val candidate = preferred(options) ?: CandidateSelector.pick(options, settings.get().downloadQuality, network.isMetered.value)
-                ?: throw IOException("Sin audio descargable")
-            val expected =
-                candidate.sizeBytes ?: candidate.bitrateKbps?.let { it * BYTES_PER_KBIT_SECOND * track.durationMs / MS_PER_SECOND }
-            space.storage().problemFor(expected)?.let { problem ->
-                markFailed(id, problem.message)
-                return Result.failure()
-            }
-            lastProvider = candidate.provider
-            markRunning(id, candidate.provider, candidate.sizeBytes)
-            val file = download(track, remote, candidate)
+            val file = fetch(track, remote) ?: return Result.failure()
             store.markDone(id, file)
             previous?.path?.takeIf { it != file.path }?.let(files::deleteIfOwned)
             Result.success()
@@ -101,22 +91,64 @@ class DownloadWorker @AssistedInject constructor(
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             files.deletePartials(remote.source, remote.sourceId)
-            failed(id, e)
+            failed(track, e)
         }
+    }
+
+    /**
+     * Baja la canción. Si YouTube rechaza la dirección que dio un plan (HTTP 403), se pide a los demás, como al
+     * reproducir: antes la descarga fallaba a la primera aunque la canción sonara bien. null si no hay espacio.
+     */
+    private suspend fun fetch(track: Track, remote: RemoteTrack): DownloadedFile? {
+        val refused = mutableSetOf<ProviderId>()
+        var refusal: HttpStatusException? = null
+        while (true) {
+            val candidate = choose(remote, refused, refusal)
+            val expected =
+                candidate.sizeBytes ?: candidate.bitrateKbps?.let { it * BYTES_PER_KBIT_SECOND * track.durationMs / MS_PER_SECOND }
+            space.storage().problemFor(expected)?.let { problem ->
+                markFailed(track, problem.message)
+                return null
+            }
+            lastProvider = candidate.provider
+            markRunning(track.id, candidate.provider, candidate.sizeBytes)
+            try {
+                return download(track, remote, candidate)
+            } catch (e: HttpStatusException) {
+                val wanted = inputData.getString(KEY_PREFERRED_MIME)
+                if (!OtherPlan.worthAsking(remote.source, candidate.provider, refused, wanted)) throw e
+                files.deletePartials(remote.source, remote.sourceId)
+                refused += candidate.provider
+                refusal = e
+            }
+        }
+    }
+
+    private suspend fun choose(remote: RemoteTrack, refused: Set<ProviderId>, refusal: HttpStatusException?): StreamCandidate {
+        val options = try {
+            chain.resolveCandidates(remote, background = true, skip = refused).filter { it.url.startsWith("https://") }
+        } catch (e: NoStreamException) {
+            // Ya no queda quién la dé: el motivo útil es el rechazo, no "ningún plan".
+            throw refusal ?: e
+        }
+        // Calidad de descarga independiente de la del streaming (Ajustes → Calidad de audio).
+        return preferred(options) ?: CandidateSelector.pick(options, settings.get().downloadQuality, network.isMetered.value)
+            ?: throw IOException("Sin audio descargable")
     }
 
     private suspend fun markRunning(id: TrackId, provider: ProviderId, totalBytes: Long?) {
         if (previous == null) store.markRunning(id, provider, totalBytes)
     }
 
-    private suspend fun markFailed(id: TrackId, message: String?) {
-        if (previous == null) store.markFailed(id, message)
+    private suspend fun markFailed(track: Track, message: String?) {
+        // Con la descarga anterior todavía ahí no hay nada fallido que enseñar en la lista: se avisa que sigue la de antes.
+        if (previous == null) store.markFailed(track.id, message) else formatChanges.failed(track.title)
     }
 
-    private suspend fun failed(id: TrackId, e: Exception): Result {
+    private suspend fun failed(track: Track, e: Exception): Result {
         if (e is RejectedFileException) lastProvider?.let { chain.reportBadContent(it, e.message.orEmpty()) }
         if (runAttemptCount + 1 < MAX_ATTEMPTS && e !is HttpStatusException && e !is NoSpaceException) return Result.retry()
-        markFailed(id, if (e is IOException) e.message?.take(MAX_ERROR_LENGTH) else e.javaClass.simpleName)
+        markFailed(track, if (e is IOException) e.message?.take(MAX_ERROR_LENGTH) else e.javaClass.simpleName)
         return Result.failure()
     }
 

@@ -100,6 +100,10 @@ import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.Messenger
 import dev.angel.sonora.core.ui.actions.TrackActions
+import dev.angel.sonora.core.ui.flight.CoverTravel
+import dev.angel.sonora.core.ui.flight.LocalArtworkFlight
+import dev.angel.sonora.core.ui.flight.LocalCoverTravel
+import dev.angel.sonora.core.ui.flight.TravellingCover
 import dev.angel.sonora.core.ui.glass.AmbientBackground
 import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.GlassWeight
@@ -300,6 +304,8 @@ fun SonoraAppUi(
 
                 ActionEvent.DownloadRemoved -> resources.getString(R.string.download_removed)
 
+                is ActionEvent.FormatKept -> resources.getString(R.string.download_format_kept, event.title)
+
                 is ActionEvent.RadioStarted -> resources.getString(R.string.radio_started, event.title)
 
                 ActionEvent.RadioEmpty -> resources.getString(R.string.radio_empty)
@@ -346,6 +352,9 @@ fun SonoraAppUi(
     val canStream by actionsViewModel.canStream.collectAsStateWithLifecycle()
     // Reproductor expandible guiado por el gesto (0 = mini, 1 = pantalla completa).
     val playerSheet = rememberPlayerSheetState(playerExpanded)
+    val flight = rememberArtworkFlight(playerSheet)
+    val covers = remember { CoverTravel() }
+    val eco = LocalEcoMode.current
     LaunchedEffect(playerExpanded) { playerSheet.animateTo(playerExpanded) }
     LaunchedEffect(playerSheet.expanded) { playerExpanded = playerSheet.expanded }
     // "Reportar un problema" sabe por dónde anduviste (solo en memoria): cada pantalla y el reproductor abierto.
@@ -367,6 +376,8 @@ fun SonoraAppUi(
         LocalMessenger provides messenger,
         LocalBackdrop provides backdrop.takeIf { liveGlass },
         LocalFloatingBarsPadding provides floatingBarsHeight,
+        LocalArtworkFlight provides flight,
+        LocalCoverTravel provides covers.takeUnless { eco },
     ) {
         Box(Modifier.fillMaxSize()) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
@@ -383,7 +394,13 @@ fun SonoraAppUi(
                     // Un control no puede refractar la capa de la que forma parte (el RenderThread entra en
                     // recursión infinita), así que el vidrio dentro de las pantallas solo refracta el fondo.
                     CompositionLocalProvider(LocalBackdrop provides backgroundBackdrop.takeIf { liveGlass }) {
-                        SonoraNavHost(navController, Modifier.fillMaxSize(), onImportLink = { linkImport = "" })
+                        SonoraNavHost(
+                            navController,
+                            Modifier.fillMaxSize(),
+                            onImportLink = { linkImport = "" },
+                            onOpenPlayer = { playerExpanded = true },
+                        )
+                        if (!eco) TravellingCover(covers)
                     }
                 }
 
@@ -434,6 +451,7 @@ fun SonoraAppUi(
                     sheet = playerSheet,
                 )
             }
+            FlyingArtworkLayer(flight, playerViewModel)
         }
 
         var tagFix by remember { mutableStateOf<Track?>(null) }
@@ -579,7 +597,7 @@ fun SonoraAppUi(
 }
 
 @Composable
-private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, onImportLink: () -> Unit) {
+private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, onImportLink: () -> Unit, onOpenPlayer: () -> Unit) {
     val back: () -> Unit = { navController.popBackStack() }
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
     val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
@@ -603,6 +621,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenOnboarding = navController::navigateToTasteOnboarding,
             onOpenRecap = navController::navigateToRecap,
             onOpenYear = navController::navigateToYearStory,
+            onOpenPlayer = onOpenPlayer,
             onBack = back,
             onOpenVideos = { VideoActivity.open(context) },
         )

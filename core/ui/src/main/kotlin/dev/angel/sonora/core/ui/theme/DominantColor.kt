@@ -1,5 +1,6 @@
-package dev.angel.sonora.feature.player
+package dev.angel.sonora.core.ui.theme
 
+import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -20,17 +21,22 @@ import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Color dominante de la portada para el degradado del reproductor (Palette sobre una miniatura). */
+/** Color dominante de la portada (Palette sobre una miniatura): el degradado del reproductor y la tarjeta de Inicio. */
 @Composable
-internal fun rememberDominantColor(model: String?, fallback: Color, darkTheme: Boolean): Color {
+fun rememberDominantColor(model: String?, fallback: Color, darkTheme: Boolean): Color {
     // Modo Eco: sin leer la portada ni calcular su paleta cada que cambia la canción.
     if (LocalEcoMode.current) return fallback
     val context = LocalContext.current
-    var color by remember { mutableStateOf(fallback) }
+    // La que ya se calculó sale desde el primer cuadro: al volver a Inicio la tarjeta aparecía gris un instante.
+    var color by remember { mutableStateOf(model?.let { known[it to darkTheme] } ?: fallback) }
 
     LaunchedEffect(model, darkTheme) {
         if (model == null) {
             color = fallback
+            return@LaunchedEffect
+        }
+        known[model to darkTheme]?.let {
+            color = it
             return@LaunchedEffect
         }
         val request = ImageRequest.Builder(context)
@@ -49,12 +55,15 @@ internal fun rememberDominantColor(model: String?, fallback: Color, darkTheme: B
             } else {
                 palette.lightVibrantSwatch ?: palette.lightMutedSwatch ?: palette.dominantSwatch
             }
-            swatch?.let { Color(it.rgb) } ?: fallback
+            swatch?.let { Color(it.rgb) }?.also { known.put(model to darkTheme, it) } ?: fallback
         }
     }
     val animated by animateColorAsState(color, animationSpec = tween(COLOR_ANIMATION_MS), label = "dominant")
     return animated
 }
 
+/** Los colores de las últimas portadas, por tema. */
+private val known = LruCache<Pair<String, Boolean>, Color>(KNOWN_COLORS)
+private const val KNOWN_COLORS = 64
 private const val PALETTE_SAMPLE_PX = 128
 private const val COLOR_ANIMATION_MS = 300

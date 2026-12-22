@@ -87,6 +87,8 @@ import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.playlistSubtitle
@@ -242,6 +244,7 @@ fun LibraryRoute(
                                         it.title,
                                         joinSubtitle(artistOrUnknown(it.artist), it.year?.toString()),
                                         it.artworkUri,
+                                        coverKey = CoverKey.album(it.id),
                                     )
                                 },
                                 grid = grid,
@@ -253,7 +256,14 @@ fun LibraryRoute(
                             val artists by viewModel.artists.collectAsStateWithLifecycle()
                             GroupList(
                                 items = artists?.map {
-                                    GroupItem(it.name, artistOrUnknown(it.name), songCount(it.trackCount), it.artworkUri, circle = true)
+                                    GroupItem(
+                                        it.name,
+                                        artistOrUnknown(it.name),
+                                        songCount(it.trackCount),
+                                        it.artworkUri,
+                                        circle = true,
+                                        coverKey = CoverKey.artist(it.name),
+                                    )
                                 },
                                 grid = grid,
                                 onClick = { onOpenCollection(CollectionType.ARTIST, it) },
@@ -263,7 +273,9 @@ fun LibraryRoute(
                         LibraryTab.GENRES -> {
                             val genres by viewModel.genres.collectAsStateWithLifecycle()
                             GroupList(
-                                items = genres?.map { GroupItem(it.name, it.name, songCount(it.trackCount), it.artworkUri) },
+                                items = genres?.map {
+                                    GroupItem(it.name, it.name, songCount(it.trackCount), it.artworkUri, coverKey = CoverKey.genre(it.name))
+                                },
                                 grid = grid,
                                 onClick = { onOpenCollection(CollectionType.GENRE, it) },
                             )
@@ -463,7 +475,14 @@ private fun PlaylistsTab(
         }
         val liked = GroupItem(LIKED_KEY, stringResource(LibraryR.string.library_liked_songs), null, null, liked = true)
         val items = listOf(liked) + playlists.map {
-            GroupItem(it.id.value.toString(), it.name, playlistSubtitle(it), it.artwork.firstOrNull(), collage = it.artwork)
+            GroupItem(
+                it.id.value.toString(),
+                it.name,
+                playlistSubtitle(it),
+                it.artwork.firstOrNull(),
+                collage = it.artwork,
+                coverKey = CoverKey.playlist(it.id.value),
+            )
         }
         // Mantener presionada una lista empieza a elegir (para borrar varias sin entrar); "Me gusta" no se elige.
         val selecting = selection.isNotEmpty()
@@ -578,11 +597,15 @@ internal data class GroupItem(
     val folder: Boolean = false,
     val liked: Boolean = false,
     val collage: List<String> = emptyList(),
+    /** Con la que su portada viaja a la pantalla que abre; null: no viaja. */
+    val coverKey: String? = null,
 )
 
 @Composable
-private fun GroupArtwork(item: GroupItem, modifier: Modifier) {
+private fun GroupArtwork(item: GroupItem, place: Modifier) {
     val shape = if (item.circle) CircleShape else MaterialTheme.shapes.small
+    val art = item.collage.ifEmpty { listOfNotNull(item.artworkUri) }
+    val modifier = item.coverKey?.let { place.travellingCover(it, art, shape) } ?: place
     val placeholder = when {
         item.liked -> Icons.Rounded.Favorite
         item.folder -> Icons.Rounded.Folder

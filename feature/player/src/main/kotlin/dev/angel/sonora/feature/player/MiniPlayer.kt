@@ -22,22 +22,29 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.PlaybackProgress
+import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
 import dev.angel.sonora.core.ui.component.titleMarquee
+import dev.angel.sonora.core.ui.flight.LocalArtworkFlight
+import dev.angel.sonora.core.ui.flight.flightSpot
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.liquidGlass
@@ -59,9 +66,22 @@ fun MiniPlayer(
     val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
     val current = state.current ?: return
     val expandLabel = stringResource(R.string.player_expand)
+    val flight = LocalArtworkFlight.current
+    val corner = with(LocalDensity.current) { (MINI_ARTWORK / 2).toPx() }
+    val spot = Modifier.size(MINI_ARTWORK).then(if (flight == null) Modifier else Modifier.flightSpot(corner) { flight.mini = it })
+    val hidden by remember(flight) { derivedStateOf { flight?.miniHidden == true } }
+    if (hidden) {
+        // La canción está en la tarjeta de Inicio: aquí solo se guarda el lugar (no se ve, no se toca ni se anuncia).
+        Box(modifier.fillMaxWidth().height(Dimens.MiniPlayerHeight).padding(start = ARTWORK_INSET), Alignment.CenterStart) { Box(spot) }
+        return
+    }
 
+    val playPause = withTouch(action = viewModel::togglePlayPause)
+    val next = withTouch(action = viewModel::skipNext)
+    val previous = withTouch(action = viewModel::skipPrevious)
     // Píldora de vidrio flotante; el progreso es una línea fina dentro de la píldora.
-    Box(modifier = modifier.fillMaxWidth().liquidGlass(CircleShape, GlassWeight.Bar)) {
+    val docked = if (flight == null) Modifier else Modifier.graphicsLayer { alpha = flight.dock.value.coerceIn(0f, 1f) }
+    Box(modifier = modifier.then(docked).fillMaxWidth().liquidGlass(CircleShape, GlassWeight.Bar)) {
         Column {
             Row(
                 modifier = Modifier
@@ -70,13 +90,13 @@ fun MiniPlayer(
                     .swipeGestures(
                         sheet = sheet,
                         onSwipeUp = onExpand,
-                        onSwipeLeft = viewModel::skipNext,
-                        onSwipeRight = viewModel::skipPrevious,
+                        onSwipeLeft = next,
+                        onSwipeRight = previous,
                     )
-                    .padding(start = 8.dp, end = 6.dp),
+                    .padding(start = ARTWORK_INSET, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(current.artworkUri, null, Modifier.size(MINI_ARTWORK), shape = CircleShape)
+                Artwork(current.artworkUri, null, spot.graphicsLayer { alpha = flight?.miniAlpha ?: 1f }, shape = CircleShape)
                 Spacer(Modifier.width(Dimens.ItemSpacing))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -95,7 +115,7 @@ fun MiniPlayer(
                     )
                 }
                 Box(contentAlignment = Alignment.Center) {
-                    IconButton(onClick = viewModel::togglePlayPause) {
+                    IconButton(onClick = playPause) {
                         if (state.showsPause) {
                             Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause))
                         } else {
@@ -104,7 +124,7 @@ fun MiniPlayer(
                     }
                     LoadingRing(state.isLoading, Modifier.size(MINI_RING))
                 }
-                IconButton(onClick = viewModel::skipNext, enabled = state.hasNext) {
+                IconButton(onClick = next, enabled = state.hasNext) {
                     Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next))
                 }
             }
@@ -124,6 +144,7 @@ fun MiniPlayer(
 }
 
 private val MINI_ARTWORK = 46.dp
+private val ARTWORK_INSET = 8.dp
 private val MINI_RING = 38.dp
 private val PROGRESS_INSET = 28.dp
 

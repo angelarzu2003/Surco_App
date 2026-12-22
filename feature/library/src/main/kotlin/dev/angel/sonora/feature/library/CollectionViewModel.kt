@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.ui.flight.CoverKey
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -74,6 +75,14 @@ class CollectionViewModel @Inject constructor(
         ?.let { name -> CollectionType.entries.firstOrNull { it.name == name } }
         ?: CollectionType.LIKED
     private val value: String = savedState.get<String>(CollectionArgs.VALUE).orEmpty()
+
+    /** Para que la portada viaje desde donde se abrió; "Me gusta" y las carpetas no tienen. */
+    val coverKey: String? = when (type) {
+        CollectionType.ALBUM -> value.toLongOrNull()?.let(CoverKey::album)
+        CollectionType.ARTIST -> CoverKey.artist(value)
+        CollectionType.GENRE -> CoverKey.genre(value)
+        CollectionType.LIKED, CollectionType.FOLDER -> null
+    }
 
     private val filter: TrackFilter = when (type) {
         CollectionType.ALBUM -> TrackFilter.Album(value.toLongOrNull() ?: -1)

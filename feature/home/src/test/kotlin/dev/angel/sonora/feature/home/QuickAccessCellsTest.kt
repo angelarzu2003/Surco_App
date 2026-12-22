@@ -11,16 +11,15 @@ import org.junit.Test
 
 class QuickAccessCellsTest {
     @Test
-    fun `only full rows of three are shown, up to nine`() {
-        assertEquals(9, visibleCells((1..14).toList()).size)
-        assertEquals(6, visibleCells((1..7).toList()).size)
-        assertEquals(3, visibleCells((1..5).toList()).size)
+    fun `the first list is big and the rest go two by two, up to nine`() {
+        assertEquals(Mosaic(1, listOf(listOf(2, 3), listOf(4, 5), listOf(6, 7), listOf(8, 9))), mosaicOf((1..14).toList()))
+        assertEquals(Mosaic(1, listOf(listOf(2, 3), listOf(4))), mosaicOf((1..4).toList()))
     }
 
     @Test
-    fun `fewer than a row are all shown`() {
-        assertEquals(listOf(1, 2), visibleCells(listOf(1, 2)))
-        assertEquals(emptyList<Int>(), visibleCells(emptyList<Int>()))
+    fun `a single list is shown alone and without lists there is no section`() {
+        assertEquals(Mosaic(1, emptyList()), mosaicOf(listOf(1)))
+        assertEquals(null, mosaicOf(emptyList<Int>()))
     }
 
     @Test

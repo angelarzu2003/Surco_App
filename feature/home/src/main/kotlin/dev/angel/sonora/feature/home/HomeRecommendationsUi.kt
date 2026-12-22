@@ -13,25 +13,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Mood
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R as UiR
+import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
@@ -172,23 +174,39 @@ internal fun OnboardingCard(onOpen: () -> Unit) {
 @Composable
 internal fun MixActions(tracks: List<Track>) {
     val actions = LocalTrackActions.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { actions.downloadMix(tracks) }) {
-            Icon(Icons.Rounded.DownloadForOffline, stringResource(UiR.string.mix_download))
-        }
-        LiquidIconButton(
-            icon = Icons.Rounded.PlayArrow,
-            contentDescription = stringResource(R.string.home_play_all),
-            onClick = { actions.playRecommended(tracks) },
-            modifier = Modifier.padding(start = 4.dp, end = 8.dp),
-        )
-    }
+    GlassActions(
+        downloadLabel = stringResource(UiR.string.mix_download),
+        onDownload = { actions.downloadMix(tracks) },
+        onPlay = { actions.playRecommended(tracks) },
+    )
+}
+
+/** Descargar (las que aún no están en el teléfono) y reproducir "Selecciones rápidas". */
+@Composable
+internal fun QuickPicksActions(picks: List<Track>) {
+    val actions = LocalTrackActions.current
+    val messenger = LocalMessenger.current
+    val resources = LocalResources.current
+    val missing = remember(picks) { picks.filter { !it.playableOffline } }
+    GlassActions(
+        downloadLabel = stringResource(R.string.home_picks_download),
+        onDownload = {
+            actions.download(missing)
+            // Con una sola ya avisa la propia descarga.
+            if (missing.size > 1) {
+                messenger.show(resources.getQuantityString(R.plurals.home_picks_downloading, missing.size, missing.size))
+            }
+        }.takeIf { missing.isNotEmpty() },
+        onPlay = { actions.play(picks) },
+    )
 }
 
 @Composable
-internal fun PlayAllButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-        Text(stringResource(R.string.home_play_all))
+private fun GlassActions(downloadLabel: String, onDownload: (() -> Unit)?, onPlay: () -> Unit) {
+    Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        onDownload?.let { LiquidIconButton(Icons.Rounded.Download, downloadLabel, onClick = it, size = ACTION_SIZE) }
+        LiquidIconButton(Icons.Rounded.PlayArrow, stringResource(R.string.home_play_all), onClick = onPlay, size = ACTION_SIZE)
     }
 }
+
+private val ACTION_SIZE = 38.dp

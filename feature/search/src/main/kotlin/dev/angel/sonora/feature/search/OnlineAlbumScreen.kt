@@ -62,6 +62,9 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.CoverRole
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -147,7 +150,15 @@ fun OnlineAlbumRoute(onBack: () -> Unit, viewModel: OnlineAlbumViewModel = hiltV
 private fun AlbumCover(album: OnlineAlbum, onBack: () -> Unit) {
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-        Artwork(album.artworkUrl, null, Modifier.fillMaxSize(), shape = RectangleShapeNoClip, placeholder = Icons.Rounded.Album)
+        val cover = Modifier
+            .fillMaxSize()
+            .travellingCover(
+                CoverKey.online(album.url),
+                listOfNotNull(album.artworkUrl),
+                RectangleShapeNoClip,
+                role = CoverRole.VEILED_HEADER,
+            )
+        Artwork(album.artworkUrl, null, cover, shape = RectangleShapeNoClip, placeholder = Icons.Rounded.Album)
         // Degradado hacia el fondo: la portada se funde con la pantalla, como en YouTube Music.
         Box(
             Modifier

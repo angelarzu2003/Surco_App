@@ -4,19 +4,30 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
@@ -24,6 +35,9 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.format.mixTitle
+import dev.angel.sonora.core.ui.glass.GlassDefaults
+import dev.angel.sonora.core.ui.glass.LiquidIconButton
+import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
 
@@ -36,24 +50,21 @@ import dev.angel.sonora.feature.home.R as HomeR
 @Composable
 internal fun QuickAccessSection(recs: HomeRecommendations) {
     val actions = LocalTrackActions.current
-    val shown = visibleCells(discoveryLists(recs))
-    if (shown.isEmpty()) return
+    val mosaic = mosaicOf(discoveryLists(recs)) ?: return
+    val play: (DiscoveryList, String) -> Unit = { list, title -> actions.playRecommended(list.mix.tracks, 0, title) }
     Column {
         SectionHeader(stringResource(HomeR.string.home_quick_access))
-        Column(
-            Modifier.padding(horizontal = Dimens.ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(CELL_SPACING),
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(CELL_SPACING),
         ) {
-            shown.chunked(COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(CELL_SPACING)) {
-                    row.forEach { list ->
+            item(key = mosaic.first.mix.id) { FeaturedCell(mosaic.first, play) }
+            items(mosaic.columns, key = { column -> column.first().mix.id }) { column ->
+                Column(Modifier.width(SMALL), verticalArrangement = Arrangement.spacedBy(ROW_SPACING)) {
+                    column.forEach { list ->
                         val title = mixTitle(list.mix, list.clusterIndex)
-                        DiscoveryCell(list.mix, title, Modifier.weight(1f)) {
-                            actions.playRecommended(list.mix.tracks, 0, title)
-                        }
+                        DiscoveryCell(list.mix, title) { play(list, title) }
                     }
-                    // Con menos de 3 (pocas en total) las celdas conservan su tamaño.
-                    repeat(COLUMNS - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
@@ -71,20 +82,67 @@ internal fun discoveryLists(recs: HomeRecommendations): List<DiscoveryList> {
     return (singles + clusters + others).filter { it.mix.items.isNotEmpty() }
 }
 
-/** Hasta [MAX_CELLS] y solo filas completas; si hay menos de una fila, las que haya. */
-internal fun <T> visibleCells(items: List<T>): List<T> {
-    val capped = items.take(MAX_CELLS)
-    return if (capped.size < COLUMNS) capped else capped.take(capped.size / COLUMNS * COLUMNS)
+/** Una lista en grande y las demás de dos en dos a su lado. */
+internal data class Mosaic<T>(val first: T, val columns: List<List<T>>)
+
+/** null si no hay ninguna; hasta [MAX_CELLS] en total. */
+internal fun <T> mosaicOf(items: List<T>): Mosaic<T>? {
+    val shown = items.take(MAX_CELLS)
+    return shown.firstOrNull()?.let { Mosaic(it, shown.drop(1).chunked(ROWS)) }
+}
+
+/** La lista más tuya, en grande, con ▶ de vidrio sobre su collage. */
+@Composable
+private fun FeaturedCell(list: DiscoveryList, onPlay: (DiscoveryList, String) -> Unit) {
+    val title = mixTitle(list.mix, list.clusterIndex)
+    val artists = remember(list.mix) { list.mix.tracks.map { it.artist }.filter { it.isNotBlank() }.distinct().take(NAMED_ARTISTS) }
+    // ▶ refracta el collage que tiene detrás, no el fondo de la app.
+    val backdrop = rememberLayerBackdrop()
+    val liveGlass = GlassDefaults.liveGlass()
+    Column(Modifier.width(BIG).clip(RoundedCornerShape(Dimens.CardCorner)).clickable { onPlay(list, title) }) {
+        Box {
+            CollageArtwork(
+                collage(list.mix),
+                contentDescription = null,
+                modifier = Modifier.size(BIG).then(if (liveGlass) Modifier.layerBackdrop(backdrop) else Modifier),
+                shape = RoundedCornerShape(Dimens.CardCorner),
+            )
+            CompositionLocalProvider(LocalBackdrop provides backdrop.takeIf { liveGlass }) {
+                // Es el mismo toque que la celda: TalkBack no lo anuncia dos veces.
+                LiquidIconButton(
+                    Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    onClick = { onPlay(list, title) },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).clearAndSetSemantics {},
+                    size = FEATURED_PLAY,
+                    tint = Color.White,
+                )
+            }
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (artists.size == NAMED_ARTISTS) {
+            Text(
+                stringResource(HomeR.string.home_mix_artists, artists[0], artists[1]),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+        }
+    }
 }
 
 @Composable
-private fun DiscoveryCell(mix: Mix, title: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick)) {
-        CollageArtwork(
-            mix.tracks.mapNotNull { it.artworkUri }.distinct().take(COLLAGE),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(CORNER)),
-        )
+private fun DiscoveryCell(mix: Mix, title: String, onClick: () -> Unit) {
+    Column(Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick)) {
+        CollageArtwork(collage(mix), contentDescription = null, modifier = Modifier.size(SMALL), shape = RoundedCornerShape(CORNER))
         Text(
             title,
             style = MaterialTheme.typography.bodySmall,
@@ -95,9 +153,16 @@ private fun DiscoveryCell(mix: Mix, title: String, modifier: Modifier = Modifier
     }
 }
 
-/** 3 filas de 3. */
+private fun collage(mix: Mix): List<String> = mix.tracks.mapNotNull { it.artworkUri }.distinct().take(COLLAGE)
+
+/** Una grande y hasta 4 columnas de 2. */
 private const val MAX_CELLS = 9
-private const val COLUMNS = 3
+private const val ROWS = 2
 private const val COLLAGE = 4
+private const val NAMED_ARTISTS = 2
+private val BIG = 206.dp
+private val SMALL = 98.dp
 private val CELL_SPACING = 12.dp
-private val CORNER = 8.dp
+private val ROW_SPACING = 6.dp
+private val FEATURED_PLAY = 46.dp
+private val CORNER = 14.dp

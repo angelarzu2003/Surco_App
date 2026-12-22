@@ -170,6 +170,9 @@ interface DownloadSpace {
 
 /** Descarga en segundo plano (respeta "solo con Wi-Fi"). */
 interface Downloader {
+    /** Canciones (su título) cuyo cambio de formato no se logró: siguen con el archivo que ya tenían. */
+    val formatFailures: Flow<String> get() = emptyFlow()
+
     /** [preferred]: el formato que se eligió en "opciones de calidad"; si ya no está, se usa el perfil de descarga. */
     suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate? = null)
 

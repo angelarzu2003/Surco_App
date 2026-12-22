@@ -34,6 +34,9 @@ sealed interface ActionEvent {
     data object Unavailable : ActionEvent
     data class DownloadStarted(val title: String) : ActionEvent
     data object DownloadRemoved : ActionEvent
+
+    /** No se logró bajar el otro formato; la canción sigue descargada como estaba. */
+    data class FormatKept(val title: String) : ActionEvent
     data class RadioStarted(val title: String) : ActionEvent
     data object RadioEmpty : ActionEvent
     data class Deleted(val count: Int) : ActionEvent
@@ -68,6 +71,10 @@ class TrackActionsViewModel @Inject constructor(
 
     private val _events = Channel<ActionEvent>(Channel.BUFFERED)
     val events: Flow<ActionEvent> = _events.receiveAsFlow()
+
+    init {
+        viewModelScope.launch { downloader.formatFailures.collect { _events.send(ActionEvent.FormatKept(it)) } }
+    }
 
     /** Sin red solo entra a la cola lo que suena sin conexión; si se tocó algo que no, se avisa. */
     fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, origin: PlayOrigin = PlayOrigin.MANUAL, from: String? = null) {

@@ -82,6 +82,9 @@ import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.CoverRole
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -174,6 +177,7 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
                         ),
                         artworkUri = state.artworkUri,
                         type = state.type,
+                        coverKey = viewModel.coverKey,
                         onPlay = { actions.play(state.tracks) },
                         onShuffle = { actions.play(state.tracks, shuffle = true) },
                         enabled = state.tracks.isNotEmpty(),
@@ -273,6 +277,7 @@ private fun Header(
     subtitle: String,
     artworkUri: String?,
     type: CollectionType,
+    coverKey: String?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     enabled: Boolean,
@@ -281,11 +286,13 @@ private fun Header(
         modifier = Modifier.fillMaxWidth().padding(Dimens.ScreenPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val shape = if (type == CollectionType.ARTIST) CircleShape else MaterialTheme.shapes.medium
+        val size = Modifier.size(HEADER_ARTWORK)
         Artwork(
             model = artworkUri.takeIf { type != CollectionType.LIKED },
             contentDescription = null,
-            modifier = Modifier.size(HEADER_ARTWORK),
-            shape = if (type == CollectionType.ARTIST) CircleShape else MaterialTheme.shapes.medium,
+            modifier = coverKey?.let { size.travellingCover(it, listOfNotNull(artworkUri), shape, role = CoverRole.HEADER) } ?: size,
+            shape = shape,
             placeholder = when (type) {
                 CollectionType.LIKED -> Icons.Rounded.Favorite
                 CollectionType.ARTIST -> Icons.Rounded.Person
@@ -343,10 +350,13 @@ private fun AlbumGridRow(row: List<ArtistAlbum>, onOpen: (ArtistAlbum) -> Unit) 
                     .clickable { onOpen(album) },
             ) {
                 Box {
+                    val square = Modifier.fillMaxWidth().aspectRatio(1f)
                     Artwork(
                         model = album.artworkUri,
                         contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        modifier = album.albumId?.let {
+                            square.travellingCover(CoverKey.album(it), listOfNotNull(album.artworkUri), MaterialTheme.shapes.medium)
+                        } ?: square,
                         shape = MaterialTheme.shapes.medium,
                         placeholder = Icons.Rounded.Album,
                     )

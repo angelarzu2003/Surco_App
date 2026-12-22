@@ -100,4 +100,16 @@
     <string name="home_language_pick">Estaciones por idioma</string>
     <string name="home_language_done">Listo</string>
     <string name="home_language_empty">Por ahora no encontré canciones nuevas para ti en ese idioma</string>
+    <string name="home_resume">Sigue donde te quedaste</string>
+    <!-- Artista y lo que falta de la canción: "Marina Solís, quedan 1:38" -->
+    <string name="home_resume_left">%1$s, quedan %2$s</string>
+    <string name="home_resume_play">Seguir escuchando</string>
+    <string name="home_resume_open">Abrir el reproductor</string>
+    <string name="home_mix_artists">%1$s, %2$s y más</string>
+    <string name="home_picks_download">Descargar selecciones rápidas</string>
+    <plurals name="home_picks_downloading">
+        <item quantity="one">Descargando %d canción</item>
+        <item quantity="many">Descargando %d canciones</item>
+        <item quantity="other">Descargando %d canciones</item>
+    </plurals>
 </resources>

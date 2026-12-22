@@ -1331,6 +1331,23 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Encontrado al probar, para la 2.0.118:** una descarga que YouTube rechaza (HTTP 403) no prueba otro plan; un cambio de
   formato fallido no avisa; en el menú ⋮ "Descargando…" cancela sin decirlo y no deja bajar ya lo que espera al cargador.
 
+### 2.0.118 (experimental): Inicio nuevo, la portada que viaja y botones que responden (22/12)
+
+- **Inicio** (como `Inicio-propuesta-2.0.118.png`, aprobada por el dueño): tarjeta "Sigue donde te quedaste" con el color de
+  la portada y los surcos del logo (`ResumeCard`), "Acceso rápido" en mosaico, y descargar y ▶ de vidrio en "Selecciones
+  rápidas". La tarjeta sale con una canción en pausa al abrir Inicio o volver a él; mientras se ve, no hay mini reproductor.
+- **La portada viaja:** tarjeta ↔ mini ↔ reproductor grande siguiendo al dedo (`ArtworkFlight`) y de una lista, álbum,
+  artista o género a su pantalla y de vuelta (`CoverTravel`). No se usa `SharedTransitionLayout`: mide dos veces todo lo que
+  tiene dentro, también al desplazar listas. En Modo Eco nada viaja.
+- **Al tocar:** el vidrio se hunde (antes crecía) y vibran reproducir, anterior, siguiente y me gusta (`withTouch`, la del sistema).
+- **Descargas:** si YouTube rechaza (HTTP 403) prueba otro plan; un cambio de formato fallido avisa que se queda el archivo
+  anterior; el menú ⋮ separa "Descargar ahora" y "Cancelar descarga".
+- **Revisión:** 1019 pruebas, solo fallan las 2 conocidas de `EncryptedSettingsTest`; ktlint, Detekt, Lint y APK bien.
+- **Probado en el emulador:** Inicio en oscuro, Rosa, Modo Eco y letra grande; todos los viajes, a cámara lenta.
+- **Sin probar:** la vibración, los tirones medidos en el teléfono (antes y después) y las correcciones de descargas en la app
+  (solo tienen pruebas automáticas).
+- **Emulador:** si queda `offline` al abrir con el estado guardado, abrirlo con `-no-snapshot` (y silenciarlo: sube a 5).
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

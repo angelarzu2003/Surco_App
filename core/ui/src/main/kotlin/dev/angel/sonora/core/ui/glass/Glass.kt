@@ -24,13 +24,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -85,8 +85,8 @@ object GlassDefaults {
     private val LightSurface = Color(0xFFFAFAFA)
     val ShadowRadius = 18.dp
 
-    /** Lo que se agranda un control al presionarlo (efecto "gota"). */
-    val PressGrowth = 4.dp
+    /** Lo que se hunde un control al presionarlo. */
+    val PressSink = 4.dp
 
     @Composable
     @ReadOnlyComposable
@@ -133,7 +133,7 @@ object GlassDefaults {
 
 /**
  * Convierte el elemento en vidrio líquido con la forma [shape].
- * [tint] colorea el vidrio (por ejemplo, el acento en el botón principal); [pressProgress] (0–1) lo hace crecer al tocarlo.
+ * [tint] colorea el vidrio (por ejemplo, el acento en el botón principal); [pressProgress] (0–1) lo hunde al tocarlo.
  */
 @Composable
 fun Modifier.liquidGlass(
@@ -147,7 +147,8 @@ fun Modifier.liquidGlass(
     val surface = GlassDefaults.surface(weight)
     if (backdrop == null) {
         // Sin fuente (Modo Eco, Android 11 o menos, vistas previas): un velo casi opaco, sin redibujar lo de detrás.
-        return clip(shape)
+        return graphicsLayer { sink(pressProgress()) }
+            .clip(shape)
             .background(if (tint.isSpecified) tint else surface.copy(alpha = FALLBACK_SURFACE_ALPHA))
             .then(if (fill.isSpecified) Modifier.background(fill) else Modifier)
     }
@@ -162,14 +163,7 @@ fun Modifier.liquidGlass(
         },
         highlight = { Highlight.Default },
         shadow = { shadow },
-        layerBlock = {
-            val progress = pressProgress()
-            if (progress > 0f) {
-                val scale = lerp(1f, 1f + GlassDefaults.PressGrowth.toPx() / size.height, progress)
-                scaleX = scale
-                scaleY = scale
-            }
-        },
+        layerBlock = { sink(pressProgress()) },
         onDrawSurface = {
             if (tint.isSpecified) {
                 drawRect(tint, blendMode = BlendMode.Hue)
@@ -180,6 +174,20 @@ fun Modifier.liquidGlass(
         },
     )
 }
+
+/**
+ * Encoge lo dibujado como si el dedo lo hundiera; con [progress] bajo 0 (el rebote al soltar) sobresale un poco. Lo ancho
+ * se encoge menos en proporción: si no, los extremos de un botón largo se moverían demasiado.
+ */
+fun GraphicsLayerScope.sink(progress: Float) {
+    val side = maxOf(size.height, size.width * WIDE_SHARE)
+    if (progress == 0f || side <= 0f) return
+    val scale = 1f - GlassDefaults.PressSink.toPx() / side * progress
+    scaleX = scale
+    scaleY = scale
+}
+
+private const val WIDE_SHARE = 0.5f
 
 /**
  * Fondo detrás de toda la app. Oscuro: negro profundo y limpio. Si algo suena, su portada muy difuminada

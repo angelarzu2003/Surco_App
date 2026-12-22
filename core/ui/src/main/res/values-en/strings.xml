@@ -98,6 +98,9 @@
     <string name="action_download">Download</string>
     <string name="download_started">Downloading “%s”</string>
     <string name="download_removed">Download removed</string>
+    <string name="download_format_kept">Couldn’t download “%s” in that format. You still have the one you had.</string>
+    <string name="action_download_now">Download now</string>
+    <string name="action_cancel_download">Cancel download</string>
     <string name="action_find_artwork">Find artwork</string>
     <string name="artwork_found">Artwork for “%s” downloaded</string>
     <string name="artwork_not_found">No artwork found for “%s”</string>

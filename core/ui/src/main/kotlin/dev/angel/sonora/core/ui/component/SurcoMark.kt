@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,22 +28,39 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SurcoMark(modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        val unit = size.minDimension / LOGO_SIZE
-        val stroke = Stroke(width = STROKE * unit, cap = StrokeCap.Round)
-        GROOVES.forEach { (radius, start, sweep) ->
-            val r = radius * unit
-            drawArc(
-                color = color,
-                startAngle = start,
-                sweepAngle = sweep,
-                useCenter = false,
-                topLeft = Offset(center.x - r, center.y - r),
-                size = Size(r * 2, r * 2),
-                style = stroke,
-            )
-        }
-        drawCircle(SurcoOrange, radius = DOT * unit, center = center)
+        drawSurcoGrooves(center, size.minDimension / LOGO_SIZE) { color }
     }
+}
+
+/**
+ * Los tres surcos del logo y su punto naranja, alrededor de [center]. [unit]: cuántos px mide cada una de las 47 partes
+ * del logo; [color]: el de cada surco, de afuera hacia adentro.
+ */
+fun DrawScope.drawSurcoGrooves(center: Offset, unit: Float, strokeWidth: Float = STROKE, color: (Int) -> Color) {
+    val stroke = Stroke(width = strokeWidth * unit, cap = StrokeCap.Round)
+    GROOVES.forEachIndexed { index, (radius, start, sweep) ->
+        val r = radius * unit
+        drawArc(
+            color = color(index),
+            startAngle = start,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = Offset(center.x - r, center.y - r),
+            size = Size(r * 2, r * 2),
+            style = stroke,
+        )
+    }
+    drawCircle(SurcoOrange, radius = DOT * unit, center = center)
+}
+
+/** El surco de afuera del logo como aro de avance: [progress] (0–1) recorre su misma abertura. */
+fun DrawScope.drawSurcoProgress(progress: Float, strokeWidth: Float, track: Color, color: Color) {
+    val (_, start, sweep) = GROOVES.first()
+    val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+    val arc = Size(size.width - strokeWidth, size.height - strokeWidth)
+    drawArc(track, start, sweep, useCenter = false, topLeft, arc, style = stroke)
+    if (progress > 0f) drawArc(color, start, sweep * progress.coerceAtMost(1f), useCenter = false, topLeft, arc, style = stroke)
 }
 
 /** "Surco" con el logo a la izquierda, en una sola línea: el título de Inicio. */

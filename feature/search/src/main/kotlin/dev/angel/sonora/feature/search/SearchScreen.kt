@@ -72,6 +72,8 @@ import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.playlistSubtitle
 import dev.angel.sonora.core.ui.format.songCount
@@ -340,7 +342,8 @@ private fun LazyListScope.albums(local: List<AlbumSummary>, online: List<OnlineA
             open.used()
             open.album(album.id)
         }) {
-            Artwork(album.artworkUri, null, it, placeholder = Icons.Rounded.Album)
+            val place = it.travellingCover(CoverKey.album(album.id), listOfNotNull(album.artworkUri), MaterialTheme.shapes.small)
+            Artwork(album.artworkUri, null, place, placeholder = Icons.Rounded.Album)
         }
     }
     items(online, key = { "oa${it.url}" }) { album ->
@@ -348,7 +351,8 @@ private fun LazyListScope.albums(local: List<AlbumSummary>, online: List<OnlineA
             open.used()
             open.online.openAlbum(album)
         }) {
-            Artwork(album.artworkUrl, null, it, placeholder = Icons.Rounded.Album)
+            val place = it.travellingCover(CoverKey.online(album.url), listOfNotNull(album.artworkUrl), MaterialTheme.shapes.small)
+            Artwork(album.artworkUrl, null, place, placeholder = Icons.Rounded.Album)
         }
     }
 }
@@ -361,7 +365,8 @@ private fun LazyListScope.artists(local: List<ArtistSummary>, online: List<Onlin
             open.used()
             open.artist(artist.name)
         }) {
-            Artwork(artist.artworkUri, null, it, shape = CircleShape, placeholder = Icons.Rounded.Person)
+            val place = it.travellingCover(CoverKey.artist(artist.name), listOfNotNull(artist.artworkUri), CircleShape)
+            Artwork(artist.artworkUri, null, place, shape = CircleShape, placeholder = Icons.Rounded.Person)
         }
     }
     items(online, key = { "or${it.url}" }) { artist ->
@@ -406,7 +411,11 @@ private fun PlaylistResult(playlist: Playlist, open: OpenActions) {
         if (playlist.artwork.isEmpty()) {
             Artwork(null, null, it, placeholder = Icons.AutoMirrored.Rounded.QueueMusic)
         } else {
-            CollageArtwork(playlist.artwork, null, it)
+            CollageArtwork(
+                playlist.artwork,
+                null,
+                it.travellingCover(CoverKey.playlist(playlist.id.value), playlist.artwork, MaterialTheme.shapes.small),
+            )
         }
     }
 }

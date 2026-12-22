@@ -50,6 +50,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.feature.player.R
@@ -127,16 +128,22 @@ fun CarModeScreen(onExit: () -> Unit, viewModel: CarModeViewModel = hiltViewMode
                     stringResource(R.string.player_previous),
                     SMALL_BUTTON,
                     CAR_SURFACE,
-                    viewModel::previous,
+                    withTouch(action = viewModel::previous),
                 )
                 BigRoundButton(
                     icon = if (state.showsPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     label = stringResource(if (state.showsPause) R.string.player_pause else R.string.player_play),
                     size = PLAY_BUTTON,
                     background = MaterialTheme.colorScheme.primary,
-                    onClick = viewModel::togglePlayPause,
+                    onClick = withTouch(action = viewModel::togglePlayPause),
                 )
-                BigRoundButton(Icons.Rounded.SkipNext, stringResource(R.string.player_next), SMALL_BUTTON, CAR_SURFACE, viewModel::next)
+                BigRoundButton(
+                    Icons.Rounded.SkipNext,
+                    stringResource(R.string.player_next),
+                    SMALL_BUTTON,
+                    CAR_SURFACE,
+                    withTouch(action = viewModel::next),
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Shortcut(Icons.Rounded.AutoAwesome, stringResource(R.string.car_for_you), viewModel::playForYou)

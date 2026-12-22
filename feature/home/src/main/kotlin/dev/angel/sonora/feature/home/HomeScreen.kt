@@ -1,5 +1,10 @@
 package dev.angel.sonora.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -69,6 +75,8 @@ import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonFeed
 import dev.angel.sonora.core.ui.component.SurcoTitle
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.mixTitle
 import dev.angel.sonora.core.ui.format.songCount
@@ -88,7 +96,9 @@ fun HomeRoute(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenVideos: () -> Unit = {},
+    onOpenPlayer: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
+    resume: ResumeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
@@ -115,6 +125,7 @@ fun HomeRoute(
         onOpenOnboarding = onOpenOnboarding,
         onOpenRecap = onOpenRecap,
         onOpenVideos = onOpenVideos,
+        resume = rememberResumeSlot(resume, onOpenPlayer),
     )
 }
 
@@ -134,6 +145,7 @@ fun HomeScreen(
     onOpenVideos: () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    resume: ResumeSlot = ResumeSlot(),
 ) {
     val videos = LocalVideosEnabled.current
     val pendingUpdate = LocalPendingUpdate.current
@@ -199,6 +211,7 @@ fun HomeScreen(
                         onOpenOnboarding,
                         onOpenRecap,
                         topPadding = padding.calculateTopPadding(),
+                        resume = resume,
                     )
                 }
             }
@@ -214,19 +227,30 @@ private fun HomeContent(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     topPadding: Dp,
+    resume: ResumeSlot,
     modifier: Modifier = Modifier,
 ) {
     val actions = LocalTrackActions.current
+    val list = rememberLazyListState()
+    ReportResumeCard(list, resume.visible)
     val recs = state.recommendations
     // La próxima actualización (al deslizar) ya con sus portadas descargadas.
     PreloadArtwork(recs.upcoming.firstOrNull()?.tracks.orEmpty().mapNotNull { it.artworkUri }.take(PRELOAD_NEXT_ARTWORK))
     // La lista pasa por debajo del encabezado y se desvanece al acercarse (sin el corte rectangular de antes).
     LazyColumn(
         modifier.fillMaxSize().fadeUnderTopBar(topPadding),
+        state = list,
         contentPadding = PaddingValues(top = topPadding, bottom = LocalFloatingBarsPadding.current + 24.dp),
     ) {
         item(key = "moods") {
             HomeChips(state.mood?.mood, state.language?.code, state.languages, chips.onMood, chips.onLanguage, chips.onAddLanguage)
+        }
+        resume.song?.let { song ->
+            item(key = RESUME_KEY) {
+                AnimatedVisibility(resume.visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    ResumeCard(song, resume.progress, resume.onResume, resume.onOpen)
+                }
+            }
         }
         state.mood?.let { mood -> item(key = "mood_mix") { StationSection(mood.mix, stringResource(HomeR.string.mood_empty)) } }
         state.language?.let { language ->
@@ -239,7 +263,7 @@ private fun HomeContent(
         if (state.quickPicks.isNotEmpty()) {
             item(key = "quick_picks") {
                 val picks = state.quickPicks.take(MAX_QUICK_PICKS)
-                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { PlayAllButton { actions.play(picks) } })
+                SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { QuickPicksActions(picks) })
                 QuickPicks(picks) { index -> actions.play(picks, index) }
             }
         }
@@ -358,7 +382,12 @@ private fun PlaylistCarousel(playlists: List<Playlist>, onOpen: (PlaylistId) -> 
                 subtitle = songCount(playlist.trackCount),
                 onClick = { onOpen(playlist.id) },
             ) { artworkModifier ->
-                CollageArtwork(playlist.artwork, contentDescription = null, modifier = artworkModifier)
+                CollageArtwork(
+                    playlist.artwork,
+                    contentDescription = null,
+                    modifier = artworkModifier
+                        .travellingCover(CoverKey.playlist(playlist.id.value), playlist.artwork, MaterialTheme.shapes.small),
+                )
             }
         }
     }

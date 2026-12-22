@@ -55,6 +55,8 @@ import dev.angel.sonora.core.ui.component.MediaCard
 import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
+import dev.angel.sonora.core.ui.flight.CoverKey
+import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -143,7 +145,7 @@ fun OnlineArtistRoute(onBack: () -> Unit, onOpenAlbum: (OnlineAlbum) -> Unit, vi
                         ) {
                             items(state.albums, key = { it.url }) { album ->
                                 MediaCard(title = album.title, subtitle = null, onClick = { onOpenAlbum(album) }) {
-                                    Artwork(album.artworkUrl, null, it, placeholder = Icons.Rounded.Album)
+                                    AlbumArt(album, it)
                                 }
                             }
                         }
@@ -186,7 +188,7 @@ private fun LazyListScope.artistTabs(
             ) {
                 row.forEach { album ->
                     MediaCard(album.title, null, { onOpenAlbum(album) }, Modifier.weight(1f), width = null) {
-                        Artwork(album.artworkUrl, null, it, placeholder = Icons.Rounded.Album)
+                        AlbumArt(album, it)
                     }
                 }
                 repeat(ALBUM_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
@@ -211,3 +213,10 @@ private const val ALBUM_COLUMNS = 2
 
 private val ARTIST_PHOTO = 160.dp
 private const val SKELETON_ROWS = 6
+
+/** Portada de un álbum que viaja a su pantalla al abrirlo. */
+@Composable
+private fun AlbumArt(album: OnlineAlbum, modifier: Modifier) {
+    val place = modifier.travellingCover(CoverKey.online(album.url), listOfNotNull(album.artworkUrl), MaterialTheme.shapes.small)
+    Artwork(album.artworkUrl, null, place, placeholder = Icons.Rounded.Album)
+}
