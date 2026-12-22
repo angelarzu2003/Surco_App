@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -42,7 +41,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.Artwork
-import dev.angel.sonora.core.ui.component.drawSurcoGrooves
 import dev.angel.sonora.core.ui.component.drawSurcoProgress
 import dev.angel.sonora.core.ui.flight.LocalArtworkFlight
 import dev.angel.sonora.core.ui.flight.flightSpot
@@ -59,8 +57,8 @@ import dev.angel.sonora.core.ui.theme.rememberDominantColor
 import kotlinx.coroutines.flow.Flow
 
 /**
- * "Sigue donde te quedaste": la canción en pausa, en grande, con el color de su portada y los surcos del logo de fondo.
- * El aro de ▶ dice por dónde ibas. Tocar la tarjeta abre el reproductor.
+ * "Sigue donde te quedaste": la canción en pausa, en una tarjeta baja con el color de su portada. El aro de ▶
+ * dice por dónde ibas. Tocar la tarjeta abre el reproductor.
  */
 @Composable
 internal fun ResumeCard(song: ResumeSong, progress: Flow<PlaybackProgress>, onResume: () -> Unit, onOpen: () -> Unit) {
@@ -81,17 +79,16 @@ internal fun ResumeCard(song: ResumeSong, progress: Flow<PlaybackProgress>, onRe
     ) {
         Canvas(Modifier.matchParentSize().then(if (liveGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
             drawRect(Brush.linearGradient(listOf(colors.top, colors.bottom), Offset.Zero, Offset(size.width, size.height)))
-            val coverEnd = (CARD_PADDING + COVER).toPx()
-            val center = Offset(coverEnd + (size.width - coverEnd) * GROOVE_CENTER_X, (CARD_PADDING + COVER * GROOVE_CENTER_Y).toPx())
-            drawSurcoGrooves(center, GROOVE_UNIT.toPx(), GROOVE_STROKE) { Color.White.copy(alpha = GROOVE_ALPHAS[it]) }
         }
         CompositionLocalProvider(LocalBackdrop provides backdrop.takeIf { liveGlass }) {
-            Column(Modifier.heightIn(min = MIN_HEIGHT).padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                Modifier.padding(CARD_PADDING),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 ResumeCover(song.artworkUri)
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ResumeTexts(song, played, Modifier.weight(1f).align(Alignment.CenterVertically))
-                    ResumeButton(played.fraction, withTouch(action = onResume))
-                }
+                ResumeTexts(song, played, Modifier.weight(1f))
+                ResumeButton(played.fraction, withTouch(action = onResume))
             }
         }
     }
@@ -121,12 +118,12 @@ private fun ResumeTexts(song: ResumeSong, played: PlaybackProgress, modifier: Mo
     Column(modifier) {
         Text(
             stringResource(R.string.home_resume),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = Color.White.copy(alpha = SOFT_TEXT),
         )
         Text(
             song.title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -147,6 +144,8 @@ private fun ResumeTexts(song: ResumeSong, played: PlaybackProgress, modifier: Mo
 private fun ResumeButton(fraction: Float, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val press = rememberPressProgress(interaction)
+    // Sin vidrio (Modo Eco) no va el velo del tema: en Rosa y Claro taparía el ▶ blanco; la tarjeta siempre es oscura.
+    val tint = if (LocalBackdrop.current == null) Color.Transparent else Color.Unspecified
     Box(Modifier.size(RING), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             drawSurcoProgress(fraction, RING_STROKE.toPx(), track = Color.White.copy(alpha = RING_TRACK), color = Color.White)
@@ -155,7 +154,7 @@ private fun ResumeButton(fraction: Float, onClick: () -> Unit) {
             Modifier
                 .size(BUTTON)
                 .interactionStates(interaction, CircleShape)
-                .liquidGlass(CircleShape, GlassWeight.Control, fill = Color.White.copy(alpha = BUTTON_FILL), pressProgress = press)
+                .liquidGlass(CircleShape, GlassWeight.Control, tint, Color.White.copy(alpha = BUTTON_FILL), press)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -165,22 +164,14 @@ private fun ResumeButton(fraction: Float, onClick: () -> Unit) {
 }
 
 private val MAX_WIDTH = 560.dp
-private val MIN_HEIGHT = 268.dp
-private val CARD_PADDING = 18.dp
-private val COVER = 150.dp
-private val COVER_CORNER = 18.dp
-private val COVER_SHADOW = 10.dp
-private val RING = 84.dp
-private val RING_STROKE = 4.5.dp
+private val CARD_PADDING = 14.dp
+private val COVER = 76.dp
+private val COVER_CORNER = 14.dp
+private val COVER_SHADOW = 6.dp
+private val RING = 60.dp
+private val RING_STROKE = 3.5.dp
 private const val RING_TRACK = 0.28f
-private val BUTTON = 62.dp
-private val BUTTON_ICON = 34.dp
+private val BUTTON = 48.dp
+private val BUTTON_ICON = 28.dp
 private const val BUTTON_FILL = 0.2f
 private const val SOFT_TEXT = 0.88f
-
-/** Cada una de las 47 partes del logo, a este tamaño: los surcos asoman detrás de la portada. */
-private val GROOVE_UNIT = 5.4.dp
-private const val GROOVE_STROKE = 2.4f
-private const val GROOVE_CENTER_X = 0.54f
-private const val GROOVE_CENTER_Y = 0.57f
-private val GROOVE_ALPHAS = listOf(0.17f, 0.13f, 0.1f)

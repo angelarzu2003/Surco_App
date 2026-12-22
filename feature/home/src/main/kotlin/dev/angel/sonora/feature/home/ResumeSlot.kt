@@ -66,4 +66,4 @@ internal fun ReportResumeCard(list: LazyListState, visible: Boolean) {
 internal const val RESUME_KEY = "resume"
 
 /** Lo que se desliza la tarjeta bajo el encabezado antes de que su portada se vaya al mini reproductor. */
-private val HIDDEN_AT = 70.dp
+private val HIDDEN_AT = 45.dp

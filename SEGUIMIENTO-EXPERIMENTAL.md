@@ -1348,6 +1348,16 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
   (solo tienen pruebas automáticas).
 - **Emulador:** si queda `offline` al abrir con el estado guardado, abrirlo con `-no-snapshot` (y silenciarlo: sube a 5).
 
+### 2.0.119 (experimental): la tarjeta de Inicio, baja (22/12)
+
+- **"Sigue donde te quedaste"** en una fila (portada, textos y ▶) y sin los surcos de fondo: el dueño preguntó qué era el
+  cuadro grande y eligió hacerlo bajo. Mide 104 dp (antes unos 285); con letra grande crece.
+- **Corregido (venía de la 2.0.118):** sin vidrio (Modo Eco) y en Rosa, el ▶ de la tarjeta y el del mosaico "Para ti" eran
+  blancos sobre un botón casi blanco.
+- **Revisión:** ktlint, Detekt, Lint, APK y las pruebas de `core:ui`, `feature:home` y `app`, bien.
+- **Probado en el emulador:** oscuro, Rosa, Modo Eco, Rosa con Eco y letra grande; seguir, abrir y volver, y la portada que
+  viaja al mini al reproducir y al deslizar. Sigue sin probarse en el teléfono, como la 2.0.118.
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

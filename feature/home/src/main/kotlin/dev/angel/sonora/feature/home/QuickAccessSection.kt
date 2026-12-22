@@ -115,7 +115,8 @@ private fun FeaturedCell(list: DiscoveryList, onPlay: (DiscoveryList, String) ->
                     onClick = { onPlay(list, title) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).clearAndSetSemantics {},
                     size = FEATURED_PLAY,
-                    tint = Color.White,
+                    // Sin vidrio (Modo Eco) el botón es del color del tema: en Rosa y Claro, blanco no se vería.
+                    tint = Color.White.takeIf { liveGlass },
                 )
             }
         }

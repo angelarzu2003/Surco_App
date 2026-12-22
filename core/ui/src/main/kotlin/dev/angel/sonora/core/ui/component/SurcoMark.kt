@@ -28,20 +28,17 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SurcoMark(modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
     Canvas(modifier) {
-        drawSurcoGrooves(center, size.minDimension / LOGO_SIZE) { color }
+        drawSurcoGrooves(size.minDimension / LOGO_SIZE, color)
     }
 }
 
-/**
- * Los tres surcos del logo y su punto naranja, alrededor de [center]. [unit]: cuántos px mide cada una de las 47 partes
- * del logo; [color]: el de cada surco, de afuera hacia adentro.
- */
-fun DrawScope.drawSurcoGrooves(center: Offset, unit: Float, strokeWidth: Float = STROKE, color: (Int) -> Color) {
-    val stroke = Stroke(width = strokeWidth * unit, cap = StrokeCap.Round)
-    GROOVES.forEachIndexed { index, (radius, start, sweep) ->
+/** Los tres surcos del logo y su punto naranja. [unit]: cuántos px mide cada una de las 47 partes del logo. */
+private fun DrawScope.drawSurcoGrooves(unit: Float, color: Color) {
+    val stroke = Stroke(width = STROKE * unit, cap = StrokeCap.Round)
+    GROOVES.forEach { (radius, start, sweep) ->
         val r = radius * unit
         drawArc(
-            color = color(index),
+            color = color,
             startAngle = start,
             sweepAngle = sweep,
             useCenter = false,

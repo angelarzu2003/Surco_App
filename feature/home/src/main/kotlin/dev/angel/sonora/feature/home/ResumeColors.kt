@@ -24,7 +24,7 @@ internal data class ResumeColors(val top: Color, val bottom: Color) {
         private const val STEP = 0.01f
         private const val BOTTOM_SHADE = 0.55f
 
-        /** Con margen sobre 4.5:1: encima van los surcos claros y el texto es algo transparente. */
+        /** Con margen sobre 4.5:1: el texto es algo transparente. */
         private const val TEXT_CONTRAST = 6f
     }
 }

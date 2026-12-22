@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 /** Lo que muestra la tarjeta "Sigue donde te quedaste"; [playing]: ya suena (o está por sonar). */
 data class ResumeSong(val title: String, val artist: String, val artworkUri: String?, val playing: Boolean)
 
-/** La canción que se quedó en pausa, para la tarjeta grande de Inicio. */
+/** La canción que se quedó en pausa, para la tarjeta "Sigue donde te quedaste" de Inicio. */
 @HiltViewModel
 class ResumeViewModel @Inject constructor(private val playback: PlaybackController) : ViewModel() {
 
