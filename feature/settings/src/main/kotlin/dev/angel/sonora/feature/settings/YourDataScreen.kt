@@ -54,6 +54,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AnalysisProgress
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.TasteSummary
@@ -68,6 +70,7 @@ import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.actions.launchOrTell
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.format.backupImportedText
@@ -152,8 +155,9 @@ class YourDataViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.DATA_SAVE, e)
                 BackupResult.Failed
             }
         }
@@ -280,7 +284,7 @@ fun YourDataRoute(
                         headlineContent = { Text(stringResource(SettingsR.string.your_data_pause)) },
                         supportingContent = { Text(stringResource(SettingsR.string.your_data_pause_hint)) },
                         trailingContent = { Switch(checked = state.historyPaused, onCheckedChange = null) },
-                        colors = Transparent,
+                        colors = TransparentItem,
                         modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHistoryPaused(!state.historyPaused) },
                     )
                     // Copia de Me gusta y listas: para pasarlos a la versión experimental, de vuelta, o a otro teléfono.
@@ -289,7 +293,7 @@ fun YourDataRoute(
                             headlineContent = { Text(stringResource(SettingsR.string.backup_save_device)) },
                             supportingContent = { Text(stringResource(SettingsR.string.backup_save_device_desc)) },
                             leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
-                            colors = Transparent,
+                            colors = TransparentItem,
                             modifier = Modifier.clickable(onClick = viewModel::saveBackupToDevice),
                         )
                     }
@@ -297,8 +301,8 @@ fun YourDataRoute(
                         headlineContent = { Text(stringResource(SettingsR.string.backup_export)) },
                         supportingContent = { Text(stringResource(SettingsR.string.backup_export_desc)) },
                         leadingContent = { Icon(Icons.Rounded.Upload, contentDescription = null) },
-                        colors = Transparent,
-                        modifier = Modifier.clickable { exportFile.launch(BACKUP_FILE_NAME) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable { exportFile.launchOrTell(context, BACKUP_FILE_NAME) },
                     )
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.backup_auto)) },
@@ -310,9 +314,9 @@ fun YourDataRoute(
                         },
                         leadingContent = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
                         trailingContent = { Switch(checked = autoFolder != null, onCheckedChange = null) },
-                        colors = Transparent,
+                        colors = TransparentItem,
                         modifier = Modifier.clickable(role = Role.Switch) {
-                            if (autoFolder == null) pickFolder.launch(null) else viewModel.setAutoBackupFolder(null)
+                            if (autoFolder == null) pickFolder.launchOrTell(context, null) else viewModel.setAutoBackupFolder(null)
                         },
                     )
                     if (autoFolder != null) {
@@ -324,21 +328,25 @@ fun YourDataRoute(
                                 null
                             },
                             leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
-                            colors = Transparent,
+                            colors = TransparentItem,
                             modifier = Modifier.clickable(onClick = viewModel::backupNow),
                         )
                     }
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.backup_import)) },
                         leadingContent = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                        colors = Transparent,
-                        modifier = Modifier.clickable { importFile.launch(arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream")) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable {
+                            importFile.launchOrTell(context, arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream"))
+                        },
                     )
-                    ServiceImportItem(serviceImport, onPick = { pickExport.launch(EXPORT_MIMES) }, onDismiss = services::dismiss)
+                    ServiceImportItem(serviceImport, onPick = {
+                        pickExport.launchOrTell(context, EXPORT_MIMES)
+                    }, onDismiss = services::dismiss)
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.your_data_change_taste)) },
                         leadingContent = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                        colors = Transparent,
+                        colors = TransparentItem,
                         modifier = Modifier.clickable(onClick = onChangeTaste),
                     )
                     ListItem(
@@ -348,7 +356,7 @@ fun YourDataRoute(
                         leadingContent = {
                             Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         },
-                        colors = Transparent,
+                        colors = TransparentItem,
                         modifier = Modifier.clickable { confirmForget = true },
                     )
                 }
@@ -451,8 +459,6 @@ private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
     }
 }
 
-private val Transparent @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
-
 private const val BACKUP_MIME = "application/json"
 
 /** El .zip de Google Takeout o de Spotify (algunos exploradores lo marcan como binario); también un CSV o JSON suelto. */
@@ -500,7 +506,7 @@ private fun ServiceImportItem(state: ExportImportState, onPick: () -> Unit, onDi
             )
         },
         leadingContent = { Icon(Icons.Rounded.LibraryAdd, contentDescription = null) },
-        colors = Transparent,
+        colors = TransparentItem,
         modifier = Modifier.clickable(enabled = !busy) {
             if (state is ExportImportState.Done || state is ExportImportState.Failed) onDismiss()
             onPick()

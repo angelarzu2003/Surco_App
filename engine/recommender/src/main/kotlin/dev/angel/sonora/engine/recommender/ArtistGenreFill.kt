@@ -1,10 +1,13 @@
 package dev.angel.sonora.engine.recommender
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.repository.ArtistGenreStore
 import dev.angel.sonora.core.domain.repository.artistGenreKey
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 /**
  * La música sin etiqueta de género toma la de su artista ([ArtistGenreStore]): así entra en "Tus mixes" por género, en
@@ -23,13 +26,28 @@ internal class ArtistGenreFill @Inject constructor(private val store: ArtistGenr
         }
     }
 
-    /** Pregunta, una por una, por los primeros [limit] de [artists] que todavía no se preguntaron. */
+    /**
+     * Pregunta, una por una, por los primeros [limit] de [artists] que todavía no se preguntaron. Si no contestan (sin red,
+     * o Android la corta al salir de la app) no se anota nada: antes quedaba como "nadie lo sabe" durante un mes.
+     */
     suspend fun learn(artists: List<String>, limit: Int) {
         artists.filter { it.isNotBlank() }
             .distinctBy(::artistGenreKey)
             .filterNot { store.asked(it) }
             .take(limit)
-            .forEach { artist -> store.remember(artist, source.genreOf(artist)) }
+            .forEach { artist ->
+                val genre = try {
+                    source.genreOf(artist)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
+                    Faults.note(ErrorCode.RECO_GENRES, e)
+                    return
+                }
+                store.remember(artist, genre)
+            }
     }
 
     companion object {

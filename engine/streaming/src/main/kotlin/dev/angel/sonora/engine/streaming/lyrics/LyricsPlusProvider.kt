@@ -94,8 +94,14 @@ class LyricsPlusProvider @Inject constructor(private val client: OkHttpClient) :
             val words = line.syllabus.filterNot { it.isBackground }
             // Solo si las palabras forman la línea: si falta texto, es mejor la línea entera sin marcas.
             val whole = compact(words.joinToString("") { it.text }) == compact(line.text)
-            val body = if (words.isNotEmpty() && whole) words.joinToString("") { "<${stamp(it.time)}>${it.text}" } else line.text
+            val body = if (words.isNotEmpty() && whole) words.joinToString("", transform = ::timed) else line.text
             return "[${stamp(line.time)}]${body.replace('\n', ' ').trim()}"
+        }
+
+        /** La palabra entre sus marcas de principio y final (si la fuente dice cuánto dura). */
+        private fun timed(word: LyricsPlusWord): String {
+            val end = if (word.duration > 0) "<${stamp(word.time + word.duration)}>" else ""
+            return "<${stamp(word.time)}>${word.text}$end"
         }
 
         private fun compact(text: String): String = text.filterNot { it.isWhitespace() }
@@ -126,4 +132,9 @@ internal data class LyricsPlusMetadata(val title: String = "", val artist: Strin
 internal data class LyricsPlusLine(val time: Double = 0.0, val text: String = "", val syllabus: List<LyricsPlusWord> = emptyList())
 
 @Serializable
-internal data class LyricsPlusWord(val time: Double = 0.0, val text: String = "", val isBackground: Boolean = false)
+internal data class LyricsPlusWord(
+    val time: Double = 0.0,
+    val duration: Double = 0.0,
+    val text: String = "",
+    val isBackground: Boolean = false,
+)

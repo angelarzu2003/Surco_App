@@ -2,6 +2,8 @@ package dev.angel.sonora.engine.recommender
 
 import dev.angel.sonora.core.domain.config.RankWeights
 import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.HomeRecommendations
@@ -221,9 +223,10 @@ class DefaultRecommender @Inject internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Sin tandas por delante, el próximo deslizar hace la actualización completa.
+            Faults.note(ErrorCode.RECO_QUEUE, e)
         }
     }
 
@@ -530,9 +533,10 @@ class DefaultRecommender @Inject internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Sin recomendaciones nuevas Inicio sigue mostrando lo anterior; no vale la pena tumbar la app.
+            Faults.note(ErrorCode.RECO_HOME, e)
         }
     }
 
@@ -802,9 +806,9 @@ class DefaultRecommender @Inject internal constructor(
             throw e
         } catch (
             // Sin red o el archivo no se pudo escribir: se intenta en la próxima actualización.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            Unit
+            Faults.note(ErrorCode.RECO_GENRES, e)
         }
     }
 
@@ -814,8 +818,9 @@ class DefaultRecommender @Inject internal constructor(
         throw e
     } catch (
         // Una fuente caída no impide recomendar con lo demás.
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.RECO_GENRES, e)
         emptyList()
     }
 

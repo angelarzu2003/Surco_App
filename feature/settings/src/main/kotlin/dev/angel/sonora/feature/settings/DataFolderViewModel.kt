@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.actions.LocalMessenger
@@ -99,8 +101,9 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
         folder.save()
         true
     } catch (
-        @Suppress("SwallowedException") e: IOException,
+        e: IOException,
     ) {
+        Faults.note(ErrorCode.DATA_SAVE, e)
         false
     }
 

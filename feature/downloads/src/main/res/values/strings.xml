@@ -11,7 +11,7 @@
         <item quantity="many">¿Borrar %d descargas?</item>
         <item quantity="other">¿Borrar %d descargas?</item>
     </plurals>
-    <string name="downloads_delete_message">Se borran los archivos del teléfono. Las canciones siguen en tu biblioteca y se pueden escuchar en línea.</string>
+    <string name="downloads_delete_message">Se borran los archivos del teléfono. Las canciones siguen en tu biblioteca y se pueden escuchar en línea. No vuelven a bajarse solas.</string>
     <string name="downloads_select_all">Seleccionar todo</string>
     <string name="offline_downloaded">Descargadas</string>
     <string name="offline_keep_title">Mantener descargado</string>
@@ -32,6 +32,15 @@
         <item quantity="many">Bajando %d canciones…</item>
         <item quantity="other">Bajando %d canciones…</item>
     </plurals>
+    <plurals name="offline_waiting">
+        <item quantity="one">%d canción en espera</item>
+        <item quantity="many">%d canciones en espera</item>
+        <item quantity="other">%d canciones en espera</item>
+    </plurals>
+    <string name="offline_waiting_wifi_charger">La descarga empieza sola con Wi‑Fi y el teléfono cargando.</string>
+    <string name="offline_waiting_charger">La descarga empieza sola cuando pongas el teléfono a cargar.</string>
+    <string name="offline_waiting_wifi">La descarga empieza sola cuando haya Wi‑Fi.</string>
+    <string name="offline_waiting_network">La descarga empieza sola en cuanto se pueda.</string>
     <plurals name="offline_failed">
         <item quantity="one">%d no se pudo bajar (la ves en Descargadas)</item>
         <item quantity="many">%d no se pudieron bajar (las ves en Descargadas)</item>

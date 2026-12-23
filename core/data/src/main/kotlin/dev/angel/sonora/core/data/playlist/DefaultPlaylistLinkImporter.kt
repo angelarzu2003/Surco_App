@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.data.playlist
 
 import dev.angel.sonora.core.data.di.ApplicationScope
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.repository.LinkImportError
@@ -84,8 +86,9 @@ class DefaultPlaylistLinkImporter @Inject constructor(
                 throw e
             } catch (
                 // Una lista que ya no se puede leer (privada, borrada) no impide actualizar las demás.
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.PLAYLIST_REFRESH, e)
                 0
             }
         }

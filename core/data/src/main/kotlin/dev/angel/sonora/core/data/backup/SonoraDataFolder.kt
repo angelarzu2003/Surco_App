@@ -11,6 +11,7 @@ import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.DownloadState
@@ -202,7 +203,7 @@ class SonoraDataFolder @Inject constructor(
                     .debounce(CHANGE_DELAY_MS)
                     // Si la base no se puede leer (dañada, sin espacio), se anota y queda el guardado periódico: un
                     // error aquí no debe cerrar la app.
-                    .catch { e -> problems.record(WATCH_PROBLEM, e) }
+                    .catch { e -> problems.record(ErrorCode.DATA_WATCH, e) }
                     .collect { saveQuietly() }
             }
             while (true) {
@@ -228,7 +229,7 @@ class SonoraDataFolder @Inject constructor(
             // Sin espacio o la carpeta se borró a mano: se intenta en el próximo cambio.
             e: IOException,
         ) {
-            problems.record("guardar-datos", e)
+            problems.record(ErrorCode.DATA_SAVE, e)
         }
     }
 
@@ -361,10 +362,10 @@ class SonoraDataFolder @Inject constructor(
         // Una copia dañada (p. ej. editada a mano) no rompe nada: se trata como si no hubiera datos.
         e: SerializationException,
     ) {
-        problems.record(READ_PROBLEM, e)
+        problems.record(ErrorCode.DATA_READ, e)
         null
     } catch (e: IOException) {
-        problems.record(READ_PROBLEM, e)
+        problems.record(ErrorCode.DATA_READ, e)
         null
     }
 
@@ -425,7 +426,6 @@ class SonoraDataFolder @Inject constructor(
         const val DATA_FILE = "surco-datos.json"
         const val OLD_DATA_FILE = "sonora-datos.json"
         private val OLD_DOWNLOAD_DIRS = listOf("Descargas", "downloads")
-        private const val READ_PROBLEM = "leer-datos"
         private const val PREVIOUS_DIR = "anteriores"
         private const val PREVIOUS_PREFIX = "surco-datos-"
 
@@ -439,7 +439,6 @@ class SonoraDataFolder @Inject constructor(
         private const val INSERT_CHUNK = 500
         private const val KEEP_PREVIOUS = 3
         private const val CHANGE_DELAY_MS = 5_000L
-        const val WATCH_PROBLEM = "vigilar-datos"
         private const val PERIODIC_MS = 15 * 60 * 1000L
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val MAX_FILE_BYTES = 20L * 1024 * 1024

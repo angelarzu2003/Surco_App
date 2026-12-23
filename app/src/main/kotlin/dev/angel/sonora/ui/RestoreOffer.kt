@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.LibraryBackup
@@ -132,7 +133,7 @@ class FirstRunViewModel @Inject constructor(
             // Sin espacio o sin permiso al final: el guardado automático lo intenta en el próximo cambio.
             e: IOException,
         ) {
-            problems.record("guardar-datos", e)
+            problems.record(ErrorCode.DATA_SAVE, e)
         }
     }
 
@@ -169,7 +170,7 @@ class FirstRunViewModel @Inject constructor(
             } catch (
                 @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
-                problems.record("restaurar-carpeta", e)
+                problems.record(ErrorCode.DATA_RESTORE, e, "de la carpeta")
                 _result.value = RestoreResult.Failed
                 _step.value = FirstRunStep.Offer
             }
@@ -186,7 +187,7 @@ class FirstRunViewModel @Inject constructor(
                 // Si no se pudo apartar se escribe encima; la copia del día queda en anteriores/.
                 e: IOException,
             ) {
-                problems.record("apartar-datos", e)
+                problems.record(ErrorCode.DATA_SAVE, e, "apartar los de antes")
             }
             decided()
             next()
@@ -200,7 +201,7 @@ class FirstRunViewModel @Inject constructor(
             val preview = try {
                 backup.inspect(source)
             } catch (e: IOException) {
-                problems.record("leer-respaldo", e)
+                problems.record(ErrorCode.DATA_READ, e, "el archivo elegido")
                 _result.value = RestoreResult.Failed
                 return@launch
             }
@@ -245,7 +246,7 @@ class FirstRunViewModel @Inject constructor(
         } catch (
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            problems.record("restaurar-respaldo", e)
+            problems.record(ErrorCode.DATA_RESTORE, e)
             _result.value = RestoreResult.Failed
             _step.value = FirstRunStep.Offer
         }

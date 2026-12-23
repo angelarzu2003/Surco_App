@@ -6,10 +6,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,7 +15,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +23,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -74,19 +67,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -95,8 +84,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,14 +102,13 @@ import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.playback.CastStatus
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.ArtistLink
-import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
 import dev.angel.sonora.core.ui.component.titleMarquee
-import dev.angel.sonora.core.ui.flight.LocalArtworkFlight
 import dev.angel.sonora.core.ui.format.errorMessage
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.glass.GlassDefaults
@@ -134,12 +120,9 @@ import dev.angel.sonora.core.ui.glass.liquidGlass
 import dev.angel.sonora.core.ui.glass.rememberPressProgress
 import dev.angel.sonora.core.ui.glass.sink
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
-import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.core.ui.theme.rememberDominantColor
 import dev.angel.sonora.feature.player.R as PlayerR
-import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 
 /** Reproductor a pantalla completa: portada grande sobre un degradado con el color de la portada. */
 @Composable
@@ -196,7 +179,6 @@ fun FullPlayer(
     // El reproductor tiene su propia fuente de vidrio: la cápsula de controles difumina este fondo.
     val playerBackdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
-    val eco = LocalEcoMode.current
     Box(Modifier.fillMaxSize().verticalSwipes(sheet, queue, onCollapse)) {
         PlayerBackdrop(
             artworkUri = current?.artworkUri,
@@ -213,116 +195,19 @@ fun FullPlayer(
                     .safeDrawingPadding()
                     .padding(horizontal = PLAYER_PADDING),
             ) {
-                val collapse: @Composable () -> Unit = {
-                    // Encima de la portada: sin recorte, al deslizarla puede pasar por aquí y no debe tapar los botones.
-                    Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 4.dp)) {
-                        LiquidIconButton(
-                            icon = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(PlayerR.string.player_collapse),
-                            onClick = onCollapse,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        val playing = track
-                        if (onQualityOptions != null && playing != null) {
-                            LiquidIconButton(
-                                icon = Icons.Rounded.HighQuality,
-                                contentDescription = stringResource(R.string.action_quality_options),
-                                onClick = { onQualityOptions(playing) },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        LiquidIconButton(
-                            icon = castIcon(castStatus),
-                            contentDescription = stringResource(PlayerR.string.cast_action),
-                            onClick = { castOpen = true },
-                            tint = MaterialTheme.colorScheme.primary.takeIf { castStatus.connected != null },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(PlayerR.string.car_mode), onClick = { carOpen = true })
-                    }
+                val topBar: @Composable () -> Unit = {
+                    PlayerTopBar(track, castStatus, onCollapse, onQualityOptions, onCast = { castOpen = true }, onCar = { carOpen = true })
                 }
                 // La portada usa el espacio que sobra: el cuadrado más grande que cabe. Así los controles
                 // nunca quedan fuera de la pantalla en teléfonos pequeños, en horizontal o en pantalla dividida.
-                val artwork: @Composable (Modifier, Modifier) -> Unit = { modifier, shared ->
+                val artwork: @Composable (Modifier) -> Unit = { modifier ->
                     // Sin recorte: al deslizar la portada para cambiar de canción sale completa por el borde de la
                     // pantalla en vez de verse cortada por los lados de su caja.
                     Box(modifier, contentAlignment = Alignment.Center) {
                         if (lyricsOpen) {
-                            // La letra ocupa el lugar de la portada; título y controles siguen abajo. El avance se lee
-                            // solo aquí y en la barra: el resto del reproductor no se recompone a cada instante.
-                            val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
-                            // Solo con la letra abierta: las pruebas del reproductor no la abren.
-                            val translator: LyricsTranslationViewModel = hiltViewModel()
-                            val translation by translator.state.collectAsStateWithLifecycle()
-                            LaunchedEffect(lyrics) { translator.show((lyrics as? LyricsUiState.Ready)?.lyrics) }
-                            val romanizer: LyricsRomanizationViewModel = hiltViewModel()
-                            val romanization by romanizer.state.collectAsStateWithLifecycle()
-                            val canRomanize by romanizer.available.collectAsStateWithLifecycle()
-                            LaunchedEffect(lyrics) { romanizer.show((lyrics as? LyricsUiState.Ready)?.lyrics) }
-                            var card by remember { mutableStateOf<Pair<Lyrics, Int>?>(null) }
-                            card?.let { (shown, line) ->
-                                LyricsCardSheet(
-                                    lyrics = shown,
-                                    startAt = line,
-                                    song = LyricsCardSong(
-                                        current?.title.orEmpty(),
-                                        current?.artist.orEmpty(),
-                                        current?.artworkUri,
-                                        dominant,
-                                    ),
-                                    onDismiss = { card = null },
-                                )
-                            }
-                            LyricsView(
-                                state = lyrics,
-                                positionMs = progress.positionMs,
-                                onSeek = viewModel::seekTo,
-                                onClose = { lyricsOpen = false },
-                                translation = translation,
-                                onTranslate = translator::toggle,
-                                romanization = romanization,
-                                onRomanize = if (canRomanize) romanizer::toggle else null,
-                                onShare = { shown -> card = shown to shown.lineAt(progress.positionMs) },
-                                onRetry = viewModel::retryLyrics,
-                            )
+                            PlayerLyrics(state, lyrics, viewModel, dominant, onClose = { lyricsOpen = false })
                         } else {
-                            val shape = RoundedCornerShape(Dimens.PlayerArtworkCorner)
-                            val flight = LocalArtworkFlight.current
-                            // 3.0: la portada "respira": en pausa se achica un poco y al sonar vuelve con un rebote suave.
-                            val breath by animateFloatAsState(
-                                targetValue = if (state.showsPause || eco) 1f else PAUSED_ARTWORK_SCALE,
-                                animationSpec = spring(dampingRatio = ARTWORK_SPRING_DAMPING, stiffness = Spring.StiffnessLow),
-                                label = "portada",
-                            )
-                            Box(
-                                Modifier
-                                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                    .then(shared)
-                                    .testTag(ARTWORK_TAG)
-                                    .then(playerSpot { breath })
-                                    .swipeToChangeTrack(
-                                        canGoNext = state.hasNext,
-                                        onNext = withTouch(action = viewModel::skipNext),
-                                        onPrevious = withTouch(action = viewModel::swipeToPrevious),
-                                    )
-                                    // Solo el dibujo se achica: el área para deslizar sigue completa.
-                                    .graphicsLayer {
-                                        scaleX = breath
-                                        scaleY = breath
-                                        // Mientras viaja desde el mini reproductor la dibuja FlyingArtwork.
-                                        alpha = flight?.playerAlpha ?: 1f
-                                    }
-                                    .clip(shape),
-                            ) {
-                                Artwork(
-                                    model = current?.artworkUri,
-                                    contentDescription = stringResource(PlayerR.string.artwork_description),
-                                    shape = shape,
-                                    modifier = Modifier.matchParentSize(),
-                                )
-                                // Visualizador (si está encendido): barras que siguen la música sobre la portada.
-                                if (!eco) VisualizerOverlay(Modifier.matchParentSize(), visualizer)
-                            }
+                            PlayerCover(state, viewModel, visualizer)
                         }
                     }
                 }
@@ -345,9 +230,9 @@ fun FullPlayer(
                 if (maxWidth > maxHeight) {
                     // Horizontal: portada a la izquierda y controles a la derecha, como en YouTube Music.
                     Column(Modifier.fillMaxSize()) {
-                        collapse()
+                        topBar()
                         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp), Modifier)
+                            artwork(Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp))
                             Spacer(Modifier.width(PLAYER_PADDING))
                             Column(
                                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -357,8 +242,8 @@ fun FullPlayer(
                     }
                 } else {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        collapse()
-                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), Modifier)
+                        topBar()
+                        artwork(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp))
                         details(true)
                         QueueGrip(onOpen = { queue.animateTo(true) }) {
                             Text(
@@ -412,6 +297,43 @@ fun FullPlayer(
     }
     if (speedOpen) {
         SpeedSheet(current = state.speed, onSelect = viewModel::setSpeed, onDismiss = { speedOpen = false })
+    }
+}
+
+/** Arriba: cerrar, calidad, transmitir y modo auto. */
+@Composable
+private fun PlayerTopBar(
+    track: Track?,
+    castStatus: CastStatus,
+    onCollapse: () -> Unit,
+    onQualityOptions: ((Track) -> Unit)?,
+    onCast: () -> Unit,
+    onCar: () -> Unit,
+) {
+    // Encima de la portada: sin recorte, al deslizarla puede pasar por aquí y no debe tapar los botones.
+    Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 4.dp)) {
+        LiquidIconButton(
+            icon = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = stringResource(PlayerR.string.player_collapse),
+            onClick = onCollapse,
+        )
+        Spacer(Modifier.weight(1f))
+        if (onQualityOptions != null && track != null) {
+            LiquidIconButton(
+                icon = Icons.Rounded.HighQuality,
+                contentDescription = stringResource(R.string.action_quality_options),
+                onClick = { onQualityOptions(track) },
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        LiquidIconButton(
+            icon = castIcon(castStatus),
+            contentDescription = stringResource(PlayerR.string.cast_action),
+            onClick = onCast,
+            tint = MaterialTheme.colorScheme.primary.takeIf { castStatus.connected != null },
+        )
+        Spacer(Modifier.width(8.dp))
+        LiquidIconButton(Icons.Rounded.DirectionsCar, stringResource(PlayerR.string.car_mode), onClick = onCar)
     }
 }
 
@@ -705,62 +627,6 @@ private fun Controls(
 }
 
 /**
- * Deslizar la portada cambia de canción: hacia la izquierda la siguiente, hacia la derecha la anterior (igual que el
- * mini reproductor, el modo coche y las demás apps de música; antes iba al revés y, en la primera canción de la
- * cola, deslizar a la izquierda volvía a empezar la misma). La portada
- * sigue al dedo; si no pasa del umbral (o no hay siguiente), regresa a su lugar. Al cambiar, sale por el lado del
- * gesto y la nueva entra por el contrario.
- */
-@Composable
-private fun Modifier.swipeToChangeTrack(canGoNext: Boolean, onNext: () -> Unit, onPrevious: () -> Unit): Modifier {
-    val offset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
-    val next by rememberUpdatedState(onNext)
-    val previous by rememberUpdatedState(onPrevious)
-    return this
-        .pointerInput(canGoNext) {
-            val width = size.width.toFloat()
-            detectHorizontalDragGestures(
-                onDragEnd = {
-                    scope.launch {
-                        val x = offset.value
-                        val action = when {
-                            x < -threshold && canGoNext -> next
-                            x > threshold -> previous
-                            else -> null
-                        }
-                        if (action == null) {
-                            offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
-                        } else {
-                            val direction = if (x > 0) 1f else -1f
-                            offset.animateTo(direction * width, tween(SWIPE_OUT_MS))
-                            action()
-                            offset.snapTo(-direction * width * SWIPE_ENTER_FRACTION)
-                            offset.animateTo(0f, tween(SWIPE_IN_MS))
-                        }
-                    }
-                },
-                onDragCancel = { scope.launch { offset.animateTo(0f) } },
-            ) { change, dragAmount ->
-                change.consume()
-                scope.launch { offset.snapTo(offset.value + dragAmount) }
-            }
-        }
-        .graphicsLayer {
-            translationX = offset.value
-            alpha = 1f - (abs(offset.value) / size.width.coerceAtLeast(1f) * SWIPE_FADE).coerceIn(0f, SWIPE_FADE)
-        }
-}
-
-internal const val ARTWORK_TAG = "player-artwork"
-private val SWIPE_THRESHOLD = 72.dp
-private const val SWIPE_OUT_MS = 160
-private const val SWIPE_IN_MS = 220
-private const val SWIPE_ENTER_FRACTION = 0.35f
-private const val SWIPE_FADE = 0.6f
-
-/**
  * Gestos verticales del reproductor; el primer movimiento decide a quién le toca todo el gesto:
  * - Hacia arriba sube la cola ([queue]) con el dedo, desde abajo y sin saltos: se ve toda la animación, se puede
  *   detener o regresar a medio camino y al soltar se abre o se cierra según la velocidad y la posición.
@@ -811,8 +677,6 @@ private const val BACKDROP_ART_PX = 128
 private const val BACKDROP_FADE_MS = 600
 private const val TITLE_ANIMATION_MS = 320
 private const val ICON_ANIMATION_MS = 180
-private const val PAUSED_ARTWORK_SCALE = 0.88f
-private const val ARTWORK_SPRING_DAMPING = 0.6f
 private val PLAYER_PADDING = 24.dp
 private val CONTROL_SIZE = 56.dp
 private val PLAY_BUTTON_SIZE = 72.dp

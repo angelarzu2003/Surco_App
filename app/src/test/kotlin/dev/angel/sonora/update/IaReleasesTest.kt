@@ -77,7 +77,6 @@ class IaReleasesTest {
         """.trimIndent()
         assertEquals(mapOf("mapa.bin" to "abc", "prueba.json" to "def"), IaReleases.checksums(manifest))
         assertFalse("manifiesto.json" in IaReleases.checksums(manifest))
-        assertEquals("2026-11-29-paso596k", IaReleases.manifestVersion(manifest))
         assertEquals(emptyMap<String, String>(), IaReleases.checksums("no es json"))
     }
 

@@ -28,7 +28,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object ServiceExportParser {
     private const val MAX_FILE_BYTES = 20 * 1024 * 1024
-    private const val MAX_TOTAL_BYTES = 200 * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 60 * 1024 * 1024
     private const val MAX_FILES = 3_000
     private const val BUFFER = 64 * 1024
 

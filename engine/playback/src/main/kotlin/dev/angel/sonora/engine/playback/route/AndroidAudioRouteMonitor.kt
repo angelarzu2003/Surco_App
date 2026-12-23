@@ -23,6 +23,8 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.core.domain.model.AudioRoute
 import dev.angel.sonora.core.domain.model.BluetoothCodecFlags
@@ -144,7 +146,7 @@ class AndroidAudioRouteMonitor @Inject constructor(@ApplicationContext private v
         val before = store.get(id)?.inUse
         // Una bajada de códec con la música sonando ("la calidad baja de golpe") queda en el registro de fallos, con su hora.
         if (before != null && inUse != null && inUse.kind.rank < before.kind.rank) {
-            problems.record(PROBLEM_WHERE, CodecDrop("${before.kind.displayName} → ${inUse.kind.displayName}"))
+            problems.record(ErrorCode.PLAY_BLUETOOTH_CODEC, detail = "${before.kind.displayName} → ${inUse.kind.displayName}")
         }
         store.save(Headphones(id, name, inUse, capabilities, System.currentTimeMillis()))
         mainHandler.post { refresh() }
@@ -196,8 +198,9 @@ class AndroidAudioRouteMonitor @Inject constructor(@ApplicationContext private v
             profile.supportedCodecTypes.map { it.codecName }.filter { it.isNotBlank() }.distinct()
         } catch (
             // Algunos fabricantes protegen o no implementan esta API.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.PLAY_BLUETOOTH_CODEC, e)
             emptyList()
         }
     }
@@ -236,7 +239,6 @@ class AndroidAudioRouteMonitor @Inject constructor(@ApplicationContext private v
         const val ACTION_CODEC_CONFIG_CHANGED = "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED"
         const val NO_ADDRESS = "00:00:00:00:00:00"
         const val UNKNOWN_ID = "sin-direccion"
-        const val PROBLEM_WHERE = "audifonos"
 
         val MEDIA_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -244,9 +246,6 @@ class AndroidAudioRouteMonitor @Inject constructor(@ApplicationContext private v
             .build()
     }
 }
-
-/** Los audífonos pasaron a un códec peor (p. ej. "LDAC → SBC"): se anota en el registro de fallos, no se muestra. */
-class CodecDrop(change: String) : Exception("Los audífonos bajaron de códec: $change")
 
 /** Clasificación de dispositivos de salida, compartida con el registro de escuchas. */
 @SuppressLint("InlinedApi")

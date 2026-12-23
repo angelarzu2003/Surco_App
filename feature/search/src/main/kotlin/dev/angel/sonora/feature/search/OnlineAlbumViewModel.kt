@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.Track
@@ -79,8 +81,9 @@ class OnlineAlbumViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_ALBUM, e)
                 OnlineAlbumState.Failed
             }
         }
@@ -111,8 +114,9 @@ class OnlineAlbumViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_ALBUM, e)
                 AlbumMessage.FAILED
             }
         }

@@ -11,6 +11,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Collections
+import java.util.Locale
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -372,6 +373,17 @@ class DlnaTest {
 <service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/rc</controlURL></service>
 <service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>control/avt</controlURL></service>
 </serviceList></device></root>"""
+        }
+    }
+
+    @Test
+    fun `times use plain digits in every phone language`() {
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+            assertEquals("1:02:03", DlnaRenderer.formatTime(3_723_000))
+        } finally {
+            Locale.setDefault(before)
         }
     }
 }

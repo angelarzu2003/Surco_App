@@ -2,13 +2,15 @@ package dev.angel.sonora.engine.streaming.artwork
 
 import android.graphics.BitmapFactory
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.SongMatch
 import dev.angel.sonora.core.domain.repository.SongQuery
 import dev.angel.sonora.core.domain.streaming.SourceProvider
-import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.net.getJson
+import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
 import javax.inject.Inject
@@ -155,8 +157,9 @@ class OnlineArtworkSearch @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
         null
     }
 
@@ -290,8 +293,9 @@ class OnlineArtworkSearch @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
             return null
         }
         return found.firstOrNull { candidate ->
@@ -302,7 +306,7 @@ class OnlineArtworkSearch @Inject constructor(
 
     private suspend fun fetch(url: String): ByteArray {
         val request = Request.Builder().url(url).build()
-        return client.newCall(request).await().use { response ->
+        return client.newCall(request).read { response ->
             val body = response.body
             val problem = when {
                 !response.isSuccessful -> "HTTP ${response.code}"

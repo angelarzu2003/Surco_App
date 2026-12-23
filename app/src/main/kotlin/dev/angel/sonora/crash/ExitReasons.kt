@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.feature.report.ProcessExits
 import java.io.IOException
@@ -49,6 +50,7 @@ object ExitReasons {
             val described = ProcessExits.describe(context, exit)
             val summary = "${ProcessExits.line(described)} · $at"
             diagnostics.event("salida", summary)
+            ProcessExits.errorCode(described)?.let { Faults.note(it, detail = "salió $at") }
             if (described.serious) {
                 val report = CrashReports.header(at) + summary + "\n\n" + trace(exit)
                 CrashReports.storeExternal(context, report)

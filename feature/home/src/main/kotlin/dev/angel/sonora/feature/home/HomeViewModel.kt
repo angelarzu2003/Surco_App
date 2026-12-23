@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.config.LibraryConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
@@ -188,9 +190,9 @@ class HomeViewModel @Inject constructor(
                 throw e
             } catch (
                 // Sin red o el recomendador falló: queda lo que ya se veía.
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
-                Unit
+                Faults.note(ErrorCode.RECO_HOME, e)
             }
             prefetched.clear()
             refreshes.value++
@@ -253,8 +255,9 @@ class HomeViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.RECO_MOOD, e)
         null
     }
 
@@ -273,8 +276,9 @@ class HomeViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.RECO_MOOD, e)
                 null
             }
             mood.value = MoodState(selected, mix ?: Mix("mood-${selected.name}", MixKind.MOOD, selected.name, emptyList()))
@@ -311,9 +315,10 @@ class HomeViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Solo era una ayuda: al tocarla se resuelve como siempre.
+            Faults.note(ErrorCode.PLAY_PREPARE_NEXT, e)
         }
     }
 

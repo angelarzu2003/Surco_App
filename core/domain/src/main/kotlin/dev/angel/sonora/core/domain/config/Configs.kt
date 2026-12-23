@@ -53,7 +53,6 @@ data class ResilienceConfig(
      * tres seguidas bloqueaban YouTube 30 s y la 2.ª y la 3.ª canción de la radio fallaban.
      */
     val prefetchResolveTimeout: Duration = 10.seconds,
-    val firstByteTimeout: Duration = 2.seconds,
     val failuresToOpenCircuit: Int = 3,
     val circuitCooldown: Duration = 15.minutes,
     /**
@@ -105,10 +104,6 @@ data class StreamingConfig(
     /** MusicBrainz (nombre → MBID) y ListenBrainz (artistas similares): abiertos y sin clave. */
     val musicBrainzApiUrl: String = "https://musicbrainz.org/ws/2",
     val listenBrainzLabsUrl: String = "https://labs.api.listenbrainz.org",
-    /** Last.fm (artistas similares cuando ListenBrainz no conoce al artista). */
-    val lastFmApiUrl: String = "https://ws.audioscrobbler.com/2.0/",
-    /** API key incluida al compilar (`secrets.properties`); la escrita en Ajustes tiene prioridad. */
-    val lastFmBuiltInKey: String = "",
     /** AcoustID (huellas acústicas, metadatos de MusicBrainz). */
     val acoustIdApiUrl: String = "https://api.acoustid.org/v2/lookup",
     /** Clave de aplicación incluida al compilar (`secrets.properties`); la escrita en Ajustes tiene prioridad. */
@@ -172,7 +167,6 @@ data class RecommenderConfig(
     val recentPenalty: Float = 0.3f,
     /** Mismo artista más de estas veces seguidas se penaliza. */
     val maxSameArtistInARow: Int = 2,
-    val sameArtistPenalty: Float = 0.25f,
     /** MMR: 1 = solo relevancia, 0 = solo diversidad. */
     val mmrLambda: Float = 0.7f,
     /** Radio y mixes: transiciones con tempo dentro de ±8 % y tonalidad compatible en la rueda Camelot. */

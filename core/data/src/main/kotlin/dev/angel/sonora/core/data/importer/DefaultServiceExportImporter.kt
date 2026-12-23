@@ -7,6 +7,8 @@ import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
@@ -136,8 +138,9 @@ class DefaultServiceExportImporter @Inject constructor(
         throw e
     } catch (
         // Un .zip dañado, un archivo que no es texto o un error al guardar: se avisa sin cerrar la app.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.PLAYLIST_IMPORT, e)
         ExportImportState.Failed(ExportImportError.UNREADABLE)
     }
 
@@ -211,8 +214,9 @@ class DefaultServiceExportImporter @Inject constructor(
         throw e
     } catch (
         // Una canción que no se encuentra (o una búsqueda que falla) no detiene las demás.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.PLAYLIST_IMPORT, e)
         null
     }
 

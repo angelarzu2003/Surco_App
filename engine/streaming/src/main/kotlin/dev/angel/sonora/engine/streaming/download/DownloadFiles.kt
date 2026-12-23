@@ -3,6 +3,8 @@ package dev.angel.sonora.engine.streaming.download
 import android.content.Context
 import android.os.storage.StorageManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.UserDataFolder
@@ -44,9 +46,11 @@ class DownloadFiles @Inject constructor(@ApplicationContext private val context:
             val storage = context.getSystemService(StorageManager::class.java)
             storage.allocateBytes(storage.getUuidForPath(dir), bytes)
             true
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.DOWNLOAD_RESERVE, e)
             false
-        } catch (_: IllegalArgumentException) {
+        } catch (e: IllegalArgumentException) {
+            Faults.note(ErrorCode.DOWNLOAD_RESERVE, e)
             false
         }
     }

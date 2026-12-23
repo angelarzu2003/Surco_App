@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import dev.angel.sonora.core.domain.model.ExploreGenre
+import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.navigation.screen
 
 const val EXPLORE_ROUTE = "explore"
@@ -24,4 +25,4 @@ fun NavGraphBuilder.exploreScreens(
     }
 }
 
-fun NavController.navigateToGenre(genre: ExploreGenre) = navigate("explore/genre/${genre.name}")
+fun NavController.navigateToGenre(genre: ExploreGenre) = openScreen("explore/genre/${genre.name}")

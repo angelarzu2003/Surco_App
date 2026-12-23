@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.video
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.VideoPage
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.WatchedVideo
@@ -51,13 +53,16 @@ class VideoSearchViewModel @Inject constructor(private val source: VideoSource, 
         if (query.isEmpty()) return
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            _state.update { it.copy(searching = true, searchFailed = false, results = emptyList(), hasMore = false) }
+            // Buscar cancela un "cargar más" a medias: sin quitar su marca, no volvía a cargar más nunca.
+            _state.update {
+                it.copy(searching = true, loadingMore = false, searchFailed = false, results = emptyList(), hasMore = false)
+            }
             val page = attempt { source.search(query) }
             lastPage = page
             _state.update {
                 it.copy(
                     searching = false,
-                    results = page?.items.orEmpty(),
+                    results = page?.items.orEmpty().distinctBy { video -> video.id },
                     searchFailed = page == null,
                     searched = true,
                     hasMore = page?.next != null,
@@ -75,10 +80,9 @@ class VideoSearchViewModel @Inject constructor(private val source: VideoSource, 
             val page = attempt { source.more(previous) }
             if (page != null) lastPage = page
             _state.update { current ->
-                val seen = current.results.map { it.id }.toSet()
                 current.copy(
                     loadingMore = false,
-                    results = current.results + page?.items.orEmpty().filterNot { it.id in seen },
+                    results = (current.results + page?.items.orEmpty()).distinctBy { it.id },
                     hasMore = page?.next != null,
                 )
             }
@@ -99,8 +103,9 @@ class VideoSearchViewModel @Inject constructor(private val source: VideoSource, 
         throw e
     } catch (
         // Sin conexión o YouTube cambió: la pantalla ofrece reintentar.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_RESULTS, e)
         null
     }
 

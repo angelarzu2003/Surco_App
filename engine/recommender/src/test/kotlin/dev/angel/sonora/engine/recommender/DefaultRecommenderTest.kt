@@ -587,7 +587,7 @@ class DefaultRecommenderTest {
 
     @Test
     fun `songs without a genre tag take the genre of their artist for your mixes`() = runTest {
-        // Lo de Nube no trae etiqueta, pero ya se sabe que Nube es lo-fi (Last.fm, iTunes o la búsqueda de carátulas).
+        // Lo de Nube no trae etiqueta, pero ya se sabe que Nube es lo-fi (iTunes o la búsqueda de carátulas).
         library.tracks.value = rock + lofi.map { it.copy(genre = null) }
         genreStore.genres["nube"] = "lo-fi, chillhop"
         listenToRock()

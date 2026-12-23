@@ -36,6 +36,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.recommendation.Recommender
@@ -67,9 +69,7 @@ data class OnboardingUiState(
     val artists: List<String> = emptyList(),
     val selectedArtists: Set<String> = emptySet(),
     val selectedGenres: Set<ExploreGenre> = emptySet(),
-) {
-    val selectionCount: Int get() = selectedArtists.size + selectedGenres.size
-}
+)
 
 /** Arranque en frío (plan): elegir 3–5 artistas y géneros favoritos. */
 @HiltViewModel
@@ -133,9 +133,10 @@ class TasteOnboardingViewModel @Inject constructor(library: LibraryRepository, p
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
                 // Aunque falle el guardado, la pantalla no se queda trabada.
+                Faults.note(ErrorCode.RECO_ONBOARDING, e)
             }
             onDone()
         }

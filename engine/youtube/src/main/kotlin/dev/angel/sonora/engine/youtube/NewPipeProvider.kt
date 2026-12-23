@@ -4,6 +4,8 @@ import android.content.Context
 import android.telephony.TelephonyManager
 import com.grack.nanojson.JsonObject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -67,8 +69,9 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
             emptyList()
         } catch (
             // Los videos son un extra: si fallan, quedan las canciones.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.SEARCH_SOURCE, e)
             emptyList()
         }
         return SearchRescue.withVideos(songs, videos, limit)
@@ -99,8 +102,9 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
             emptyList()
         } catch (
             // Cualquier cambio de YouTube en este cliente solo hace que se use el camino de siempre.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.SOURCE_YOUTUBE, e)
             emptyList()
         }
         visionOs.ifEmpty { extractorCandidates(track) }
@@ -161,7 +165,8 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
                 // El parámetro "n" se descifra con el reproductor de YouTube (sin eso responde 403); "cpn" como NewPipe.
                 val deobfuscated = try {
                     YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, format.getString("url"))
-                } catch (_: ParsingException) {
+                } catch (e: ParsingException) {
+                    Faults.note(ErrorCode.SOURCE_YOUTUBE, e)
                     return@mapNotNull null
                 }
                 VisionOsFormat(

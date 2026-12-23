@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongFilter
@@ -82,12 +84,15 @@ class ExploreViewModel @Inject constructor(
             browsable.forEach { source ->
                 launch {
                     val result = try {
-                        SectionState.Ready(if (source == TrackSource.YOUTUBE) popular() else catalog.trending(source, genre))
+                        val tracks = if (source == TrackSource.YOUTUBE) popular() else catalog.trending(source, genre)
+                        // La lista usa el id de clave: uno repetido cerraría la app.
+                        SectionState.Ready(tracks.distinctBy { it.sourceId })
                     } catch (e: CancellationException) {
                         throw e
                     } catch (
-                        @Suppress("TooGenericExceptionCaught") _: Exception,
+                        @Suppress("TooGenericExceptionCaught") e: Exception,
                     ) {
+                        Faults.note(ErrorCode.RECO_EXPLORE, e)
                         SectionState.Failed
                     }
                     _state.update { current ->

@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.DownloadStore
@@ -19,6 +20,7 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import dev.angel.sonora.core.domain.streaming.Downloader
+import dev.angel.sonora.core.domain.streaming.FlacWatch
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OfflineCovers
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
@@ -41,6 +43,7 @@ import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.StreamProbe
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
+import dev.angel.sonora.engine.streaming.download.FlacWatchStore
 import dev.angel.sonora.engine.streaming.download.MissingCoverFinder
 import dev.angel.sonora.engine.streaming.download.OfflineCoverStore
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
@@ -67,7 +70,6 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 
@@ -147,9 +149,12 @@ abstract class StreamingBindings {
     abstract fun qualityOptions(impl: DefaultQualityOptionsFinder): QualityOptionsFinder
 
     @Binds
+    abstract fun flacWatch(impl: FlacWatchStore): FlacWatch
+
+    @Binds
     abstract fun similarArtists(impl: CombinedSimilarArtists): SimilarArtistsSource
 
-    /** El género de un artista (Last.fm o iTunes) para la música sin etiqueta. */
+    /** El género de un artista (iTunes) para la música sin etiqueta. */
     @Binds
     abstract fun artistGenres(impl: OnlineArtistGenres): ArtistGenreSource
 
@@ -229,5 +234,5 @@ object StreamingProviders {
     @Provides
     @Singleton
     @StreamingScope
-    fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    fun scope(): CoroutineScope = backgroundScope(Dispatchers.IO)
 }

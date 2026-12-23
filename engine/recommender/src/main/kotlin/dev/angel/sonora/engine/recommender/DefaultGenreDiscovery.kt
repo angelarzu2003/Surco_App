@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.recommender
 
 import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
@@ -142,8 +144,9 @@ class DefaultGenreDiscovery @Inject internal constructor(
         throw e
     } catch (
         // Una fuente caída no impide mostrar lo de las demás.
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.RECO_SIMILAR_ARTISTS, e)
         emptyList()
     }
 

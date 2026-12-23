@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.testing
 
 import androidx.paging.PagingData
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.ErrorReason
 import dev.angel.sonora.core.domain.model.AddToPlaylistResult
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.AppSettings
@@ -47,6 +49,7 @@ import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.repository.AppNotes
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
@@ -57,9 +60,12 @@ import dev.angel.sonora.core.domain.repository.LyricsRepository
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
+import dev.angel.sonora.core.domain.repository.ProblemCount
+import dev.angel.sonora.core.domain.repository.ProblemEntry
 import dev.angel.sonora.core.domain.repository.ProviderHealthStore
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
+import dev.angel.sonora.core.domain.repository.SelfCheck
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
@@ -549,15 +555,35 @@ class FakeUserDataFolder(
 
 /** Guarda en memoria lo que se anota, en el orden en que pasó. */
 class FakeProblemLog : dev.angel.sonora.core.domain.repository.ProblemLog {
-    val recorded = mutableListOf<Pair<String, Throwable>>()
+    val recorded = mutableListOf<ProblemEntry>()
 
-    override fun record(where: String, error: Throwable) {
-        recorded += where to error
+    override fun record(what: ErrorCode, error: Throwable?, detail: String?) {
+        recorded += ProblemEntry(atMs = 0L, what, ErrorReason.of(error), listOfNotNull(detail, error?.toString()).joinToString(" · "))
     }
 
-    override suspend fun recent() = recorded.reversed().map { (where, error) ->
-        dev.angel.sonora.core.domain.repository.ProblemEntry(atMs = 0L, where = where, error = error.toString())
+    override suspend fun recent() = recorded.reversed()
+
+    override suspend fun counts() = recorded.groupBy { it.code }.values.map { same ->
+        ProblemCount(same.first().what, same.first().reason, same.size, firstMs = 0L, lastMs = 0L, version = "prueba")
     }
+}
+
+class FakeAppNotes(val lines: MutableList<String> = mutableListOf()) : AppNotes {
+    override fun session(line: String) {
+        lines += line
+    }
+
+    override suspend fun sessions() = lines.toList()
+}
+
+class FakeSelfCheck(var result: List<String> = emptyList()) : SelfCheck {
+    var runs = 0
+
+    override suspend fun runIfDue() {
+        runs++
+    }
+
+    override suspend fun last() = result
 }
 
 /** Guarda en memoria lo que se anota: [resolutions] y [plays] en el orden en que pasó. */

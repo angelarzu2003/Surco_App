@@ -73,7 +73,6 @@ internal fun VideoScreen(
     val vertical = size.height > size.width
     var verticalFullscreen by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(VideoSheet.NONE) }
-    val castDevices by viewModel.castDevices.collectAsStateWithLifecycle()
     val casting by viewModel.casting.collectAsStateWithLifecycle()
     // Abierto desde la lista (búsqueda, historial, relacionados): atrás vuelve a ella. Desde un enlace: cierra.
     var cameFromList by rememberSaveable { mutableStateOf(false) }
@@ -208,27 +207,41 @@ internal fun VideoScreen(
             )
         }
     }
+    VideoSheets(sheet, state, viewModel, onDownload = download, onClose = { sheet = VideoSheet.NONE })
+}
+
+/** La hoja abierta sobre el video: calidad y opciones, descargar o transmitir. */
+@Composable
+private fun VideoSheets(
+    sheet: VideoSheet,
+    state: VideoUiState,
+    viewModel: VideoViewModel,
+    onDownload: (DownloadOption) -> Unit,
+    onClose: () -> Unit,
+) {
+    val castDevices by viewModel.castDevices.collectAsStateWithLifecycle()
+    val casting by viewModel.casting.collectAsStateWithLifecycle()
     when (sheet) {
         VideoSheet.OPTIONS -> QualitySheet(
             state = state,
             onChoose = {
-                sheet = VideoSheet.NONE
+                onClose()
                 viewModel.choose(it)
             },
             onChooseAudio = {
-                sheet = VideoSheet.NONE
+                onClose()
                 viewModel.choose(if (state.auto) null else state.quality, it)
             },
             onBackgroundAudio = viewModel::setBackgroundAudio,
-            onDismiss = { sheet = VideoSheet.NONE },
+            onDismiss = onClose,
         )
 
         VideoSheet.DOWNLOAD -> state.details?.let { details ->
             DownloadSheet(
                 details = details,
                 listening = state.audio,
-                onDownload = download,
-                onDismiss = { sheet = VideoSheet.NONE },
+                onDownload = onDownload,
+                onDismiss = onClose,
             )
         }
 
@@ -236,14 +249,14 @@ internal fun VideoScreen(
             devices = castDevices,
             casting = casting,
             onSearch = viewModel::searchCast,
-            onCast = { device -> if (!viewModel.castTo(device)) sheet = VideoSheet.NONE },
+            onCast = { device -> if (!viewModel.castTo(device)) onClose() },
             onToggle = viewModel::toggleCast,
             onSeek = viewModel::seekCast,
             onStop = {
                 viewModel.stopCast()
-                sheet = VideoSheet.NONE
+                onClose()
             },
-            onDismiss = { sheet = VideoSheet.NONE },
+            onDismiss = onClose,
         )
 
         VideoSheet.NONE -> Unit

@@ -19,7 +19,6 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.recommendation.AnalysisResult
-import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
 import dev.angel.sonora.core.domain.recommendation.AudioAnalyzer
 import dev.angel.sonora.core.domain.recommendation.Clusters
 import dev.angel.sonora.core.domain.recommendation.IaModels
@@ -250,19 +249,6 @@ class FakeAudioAnalyzer(override val version: Int = 1) : AudioAnalyzer {
     }
 }
 
-class FakeAnalysisScheduler : AnalysisScheduler {
-    var periodic = 0
-    var now = 0
-    override fun schedulePeriodic() {
-        periodic++
-    }
-    var retried = 0
-    override fun runNow(retryFailed: Boolean) {
-        now++
-        if (retryFailed) retried++
-    }
-}
-
 class FakeRecommender : Recommender {
     val home = MutableStateFlow(HomeRecommendations())
     val summary = MutableStateFlow(TasteSummary(0, 0, 0, emptyList(), emptyList(), emptyList(), AnalysisProgress(0, 0, 0)))
@@ -313,12 +299,14 @@ class FakeArtistGenreStore(val genres: MutableMap<String, String?> = mutableMapO
     }
 }
 
-/** Lo que "sabe" Last.fm/iTunes de cada artista (por nombre tal cual); anota a quién se preguntó. */
+/** Lo que "sabe" iTunes de cada artista (por nombre tal cual); anota a quién se preguntó. */
 class FakeArtistGenreSource(val known: Map<String, String> = emptyMap()) : ArtistGenreSource {
     val asked = mutableListOf<String>()
+    var failure: Exception? = null
 
     override suspend fun genreOf(artist: String): String? {
         asked += artist
+        failure?.let { throw it }
         return known[artist]
     }
 }

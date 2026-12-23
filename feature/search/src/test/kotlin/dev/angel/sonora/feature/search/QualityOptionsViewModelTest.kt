@@ -5,9 +5,11 @@ import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.streaming.FlacWatch
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
+import dev.angel.sonora.core.domain.streaming.WatchedSong
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,6 +31,37 @@ class QualityOptionsViewModelTest {
     private val network = object : NetworkStatus {
         override val canStream = MutableStateFlow(true)
         override val isMetered = MutableStateFlow(false)
+    }
+
+    private val watch = object : FlacWatch {
+        val songs = mutableSetOf<WatchedSong>()
+        override suspend fun isWatching(song: WatchedSong) = song in songs
+        override suspend fun setWatching(song: WatchedSong, watching: Boolean) {
+            if (watching) songs += song else songs -= song
+        }
+    }
+
+    @Test
+    fun `without FLAC it offers the best online version and can keep looking`() = runTest(main.dispatcher) {
+        val best = option(ProviderId.NEWPIPE, "audio/webm; codecs=\"opus\"")
+        val onPhone = best.copy(remote = null)
+        val viewModel = viewModel(FakeQualityOptionsFinder(listOf(onPhone, best), emptyList()))
+        advanceUntilIdle()
+        viewModel.searchFlac()
+        advanceUntilIdle()
+        assertEquals(best, viewModel.state.value.bestOnline)
+
+        viewModel.watchFlac(true)
+        advanceUntilIdle()
+        assertEquals(1, watch.songs.size)
+
+        // Más tarde sale: se muestra y el aviso ya no hace falta.
+        val later = viewModel(FakeQualityOptionsFinder(listOf(best), listOf(option(ProviderId.OWNED_FLAC, "audio/flac"))))
+        advanceUntilIdle()
+        assertEquals(true, later.state.value.watchingFlac)
+        later.searchFlac()
+        advanceUntilIdle()
+        assertEquals(0, watch.songs.size)
     }
 
     @Test
@@ -97,6 +130,17 @@ class QualityOptionsViewModelTest {
     }
 
     @Test
+    fun `it does not say there is no FLAC when another source already has it`() = runTest(main.dispatcher) {
+        val viewModel = viewModel(FakeQualityOptionsFinder(listOf(option(ProviderId.JAMENDO, "audio/flac")), emptyList()))
+        advanceUntilIdle()
+
+        viewModel.searchFlac()
+        advanceUntilIdle()
+
+        assertEquals(FlacSearchStatus.FOUND, viewModel.state.value.flacSearchStatus)
+    }
+
+    @Test
     fun `a failed FLAC lookup is distinct from a missing song`() = runTest(main.dispatcher) {
         val finder = FakeQualityOptionsFinder(emptyList(), emptyList(), failFlacSearch = true)
         val viewModel = viewModel(finder)
@@ -118,6 +162,7 @@ class QualityOptionsViewModelTest {
         ),
         finder,
         network,
+        watch,
     )
 
     private fun option(provider: ProviderId, mimeType: String): QualityOption {

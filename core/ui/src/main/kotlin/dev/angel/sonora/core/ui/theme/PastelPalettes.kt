@@ -87,6 +87,7 @@ data class PastelColors(val scheme: ColorScheme, val glass: Color, val blobs: Li
                 surfaceContainerHighest = highest,
                 inverseSurface = ink,
                 inverseOnSurface = raised,
+                inversePrimary = high,
                 outline = Hsl(hue, saturation, OUTLINE_LIGHTNESS).color,
                 outlineVariant = high,
                 error = Color(0xFFC62844),
@@ -109,9 +110,6 @@ data class PastelColors(val scheme: ColorScheme, val glass: Color, val blobs: Li
             val companion = Hsl((hue + COMPANION_SHIFT) % FULL_TURN, pastelSaturation, COMPANION_LIGHTNESS).color
             return from(base, companion)
         }
-
-        /** El color del fondo cuando se elige [color] en la rueda (para la vista previa). */
-        fun pastelBase(color: Color): Color = fromCustom(color).scheme.background
 
         private fun darkenUntil(start: Hsl, ok: (Color) -> Boolean): Color {
             var lightness = start.lightness

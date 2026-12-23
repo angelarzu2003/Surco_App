@@ -77,7 +77,6 @@ data class StoredStreaming(
     val ownedFlacCatalogUrl: String = "",
     val jamendoEnabled: Boolean = true,
     val jamendoClientId: String = "",
-    val lastFmApiKey: String = "",
     val acoustIdKey: String = "",
     val youtubeEnabled: Boolean = true,
     val newPipeEnabled: Boolean = true,
@@ -97,6 +96,7 @@ data class StoredStreaming(
     val keepLiked: Boolean = false,
     val keepPlaylists: Set<Long> = emptySet(),
     val keepWhileCharging: Boolean = false,
+    val keepExcept: Set<Long> = emptySet(),
 ) {
     /** Como [dev.angel.sonora.core.domain.model.StreamingSettings]: nunca imprime claves, tokens ni direcciones. */
     override fun toString(): String = "StoredStreaming(credenciales=ocultas)"

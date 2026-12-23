@@ -20,6 +20,8 @@ import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.config.LibraryConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AppError
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.FolderSummary
@@ -92,22 +94,29 @@ class MediaStoreLibraryScanner @Inject constructor(
             val current = settings.settings.first()
             _state.value = ScanState.Scanning
             _state.value = try {
-                val fromPhone = if (phone) queryMediaStore(downloads.keptLocalIds().toSet()) else emptyList()
+                val kept = downloads.keptLocalIds().toSet()
+                // Antes y después de leer: si la tarjeta se monta a la mitad, lo leído no la incluye. Cuando termina, MediaStore
+                // avisa y se vuelve a revisar todo.
+                val cardsReady = PhoneStorage.cardsReady(context)
+                val fromPhone = if (phone) PhoneStorage.whenReady({ PhoneStorage.isReady(context) }) { queryMediaStore(kept) } else null
+                val phoneKnown = fromPhone != null && cardsReady && PhoneStorage.cardsReady(context)
                 val scan = folderReader.read(current.musicFolders, sync.known()) { done, total ->
                     _scanProgress.value = ScanProgress(done, total)
                 }
-                val all = LocalTrackSync.merge(fromPhone, scan.tracks)
+                val all = LocalTrackSync.merge(fromPhone.orEmpty(), scan.tracks)
                 _musicFolders.value = scan.folders
                 _availableFolders.value = LocalTrackSync.foldersOf(all)
                 val visible = all.filterNot { LocalTrackSync.isExcluded(it.folder, current.excludedFolders) }
-                // Sin permiso o sin acceso a una carpeta no se sabe qué hay ahí: no es lo mismo que si se hubiera borrado.
-                sync.replace(visible) { uri -> (!phone && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
+                // Sin permiso, sin almacenamiento o tarjeta montados, o sin acceso a una carpeta no se sabe qué hay ahí: no es
+                // lo mismo que si se hubiera borrado.
+                sync.replace(visible) { uri -> (!phoneKnown && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
             } catch (e: CancellationException) {
                 throw e
             } catch (
                 // Se traduce a un error tipado que la UI sabe mostrar; el detalle no le sirve al usuario.
-                @Suppress("SwallowedException") e: SecurityException,
+                e: SecurityException,
             ) {
+                Faults.note(ErrorCode.LIBRARY_SCAN, e)
                 ScanState.Failed(AppError.PermissionDenied)
             } catch (e: IllegalStateException) {
                 ScanState.Failed(AppError.Unexpected(e.message))

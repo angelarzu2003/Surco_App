@@ -20,6 +20,7 @@ import dev.angel.sonora.crash.ExitReasons
 import dev.angel.sonora.engine.streaming.download.DownloadMover
 import dev.angel.sonora.engine.streaming.download.OfflineCoverStore
 import dev.angel.sonora.engine.streaming.download.OfflineKeeper
+import dev.angel.sonora.health.SessionNotes
 import javax.inject.Inject
 
 /** Sin trabajo pesado al arrancar: el escaneo empieza cuando hay permiso y la UI ya está visible. */
@@ -41,10 +42,13 @@ class SonoraApp :
 
     @Inject lateinit var diagnostics: Diagnostics
 
+    @Inject lateinit var sessionNotes: SessionNotes
+
     override fun onCreate() {
         super.onCreate()
         CrashReports.install(this)
         AppDiagnostics.log = diagnostics
+        sessionNotes.start(this)
         diagnostics.event("inicio", "abre la app")
         // Cómo se cerró las veces anteriores (motor nativo, congelada): Android lo cuenta; se pregunta en otro hilo.
         Thread({ ExitReasons.collect(this, diagnostics) }, "salidas").apply { isDaemon = true }.start()

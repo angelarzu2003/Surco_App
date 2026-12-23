@@ -103,9 +103,4 @@ internal object IaReleases {
     /** Un artista por línea; las vacías y las que empiezan con "#" (comentarios) no cuentan. */
     fun parseAiList(text: String): Set<String> =
         text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
-
-    /** La versión que escribe la PC en el manifiesto ("2026-11-29-paso596k"). */
-    fun manifestVersion(manifest: String): String? = runCatching { JSONObject(manifest).optString("version") }.getOrNull()?.takeIf {
-        it.isNotBlank()
-    }
 }

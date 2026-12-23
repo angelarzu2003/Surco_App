@@ -259,7 +259,7 @@ private fun PastelBlobs(colors: List<Color>) {
 private val BLOB_CENTERS = listOf(0.05f to 0.08f, 0.95f to 0.22f, 0.15f to 0.62f, 0.9f to 0.85f)
 private const val PASTEL_BLOB_RADIUS = 0.75f
 
-private const val FALLBACK_SURFACE_ALPHA = 0.92f
+private const val FALLBACK_SURFACE_ALPHA = 0.97f
 private const val TINT_ALPHA = 0.75f
 private const val AMBIENT_ART_PX = 128
 private const val AMBIENT_ART_HEIGHT = 0.75f

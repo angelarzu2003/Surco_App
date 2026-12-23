@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.SongFilter
@@ -21,11 +23,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -44,6 +50,10 @@ data class OnlineState(
     val hasSources: Boolean = true,
     val albums: List<OnlineAlbum> = emptyList(),
     val artists: List<OnlineArtist> = emptyList(),
+    /** Todavía se buscan los álbumes y artistas (llegan aparte de las canciones). */
+    val browserLoading: Boolean = false,
+    /** Los álbumes o los artistas no se pudieron pedir: no es lo mismo que "no hay". */
+    val browserFailed: Boolean = false,
 )
 
 @HiltViewModel
@@ -68,61 +78,76 @@ class SearchViewModel @Inject constructor(
     /** Cada "Reintentar" vuelve a preguntar a los catálogos con el mismo texto. */
     private val onlineRetries = MutableStateFlow(0)
 
-    /** Más espera que la local: cada letra no debe ser una petición a cada catálogo. */
+    /**
+     * Más espera que la local: cada letra no debe ser una petición a cada catálogo. Los álbumes y artistas llegan por su
+     * lado: antes esperaban a que contestara (o se rindiera) la fuente de canciones más lenta.
+     */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val online: StateFlow<OnlineState> = combine(query.debounce(ONLINE_DEBOUNCE_MS), onlineRetries) { text, _ -> text }
-        .transformLatest { text ->
+        .flatMapLatest { text ->
             val trimmed = text.trim()
             if (trimmed.length < MIN_ONLINE_QUERY) {
-                emit(OnlineState(query = text))
-                return@transformLatest
-            }
-            emit(OnlineState(query = text, loading = true))
-            coroutineScope {
-                val albums = async { orEmpty { browser.albums(trimmed) } }
-                val artists = async { orEmpty { browser.artists(trimmed) } }
-                // Cada fuente aparece en cuanto responde; "cargando" sigue hasta que contesta la última.
-                var last = OnlineSearchResults(text, emptyMap())
-                val preloadedSources = HashSet<TrackSource>()
-                try {
-                    catalog.searchProgressive(trimmed).collect { partial ->
-                        last =
-                            partial.copy(
-                                query = text,
-                                bySource = partial.bySource.mapValues { (_, tracks) ->
-                                    SongFilter.remoteSongs(tracks)
-                                },
-                            )
-                        emit(OnlineState(query = text, loading = true, results = last))
-                        // La fuente que va arriba recibe la precarga en cuanto aparece, sin esperar a la más lenta. Si
-                        // después llega otra con mejores resultados (YouTube suele contestar después de Audius) y pasa
-                        // arriba, también la suya: es la que se toca. Va dentro de este bloque: si se escribe otra cosa,
-                        // transformLatest la cancela junto con la búsqueda.
-                        val leader = leadingSongs(last)
-                        if (leader != null && leader.first !in preloadedSources && preloadedSources.size < MAX_PRELOADED_SOURCES) {
-                            preloadedSources += leader.first
-                            launch { prefetch(leader.second) }
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (
-                    @Suppress("TooGenericExceptionCaught") _: Exception,
-                ) {
-                    // Se queda con lo que alcanzó a llegar.
+                flowOf(OnlineState(query = text))
+            } else {
+                combine(onlineSongs(catalog, text, trimmed), browse(browser, trimmed)) { songs, found ->
+                    songs.copy(
+                        loading = songs.loading || found == null,
+                        albums = found?.albums.orEmpty(),
+                        artists = found?.artists.orEmpty(),
+                        browserLoading = found == null,
+                        browserFailed = found != null && (found.albums == null || found.artists == null),
+                    )
                 }
-                emit(
-                    OnlineState(
-                        query = text,
-                        results = last,
-                        hasSources = last.bySource.isNotEmpty() || last.failed.isNotEmpty(),
-                        albums = albums.await(),
-                        artists = artists.await(),
-                    ),
-                )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OnlineState())
+
+    /** Las canciones: cada fuente aparece en cuanto responde; "cargando" sigue hasta que contesta la última. */
+    private fun onlineSongs(catalog: OnlineCatalog, text: String, trimmed: String): Flow<OnlineState> = flow {
+        emit(OnlineState(query = text, loading = true))
+        coroutineScope {
+            var last = OnlineSearchResults(text, emptyMap())
+            val preloadedSources = HashSet<TrackSource>()
+            try {
+                catalog.searchProgressive(trimmed).collect { partial ->
+                    last =
+                        partial.copy(query = text, bySource = partial.bySource.mapValues { (_, tracks) -> SongFilter.remoteSongs(tracks) })
+                    emit(OnlineState(query = text, loading = true, results = last))
+                    // La fuente que va arriba recibe la precarga en cuanto aparece, sin esperar a la más lenta. Si después
+                    // llega otra con mejores resultados (YouTube suele contestar después de Audius) y pasa arriba, también la
+                    // suya: es la que se toca. Va dentro de este bloque: si se escribe otra cosa, se cancela con la búsqueda.
+                    val leader = leadingSongs(last)
+                    if (leader != null && leader.first !in preloadedSources && preloadedSources.size < MAX_PRELOADED_SOURCES) {
+                        preloadedSources += leader.first
+                        launch { prefetch(leader.second) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                // Se queda con lo que alcanzó a llegar.
+                Faults.note(ErrorCode.SEARCH_RESULTS, e)
+            }
+            emit(OnlineState(query = text, results = last, hasSources = last.bySource.isNotEmpty() || last.failed.isNotEmpty()))
+        }
+    }
+
+    /** Lo que dio YouTube Music; null en lo que no contestó. */
+    private class Found(val albums: List<OnlineAlbum>?, val artists: List<OnlineArtist>?)
+
+    /** null mientras se busca. */
+    private fun browse(browser: OnlineBrowser, trimmed: String): Flow<Found?> = flow {
+        emit(null)
+        emit(
+            coroutineScope {
+                val albums = async { orNull { browser.albums(trimmed) } }
+                val artists = async { orNull { browser.artists(trimmed) } }
+                Found(albums.await(), artists.await())
+            },
+        )
+    }
 
     /** Búsquedas recientes (se muestran con el campo vacío). */
     val recent: StateFlow<List<String>> = history.recentSearches
@@ -145,8 +170,9 @@ class SearchViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_SUGGESTIONS, e)
                 emptyList()
             }
             emit(
@@ -176,9 +202,10 @@ class SearchViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Solo era una ayuda: al tocarla se resuelve como siempre.
+            Faults.note(ErrorCode.PLAY_PREPARE_NEXT, e)
         }
     }
 
@@ -220,14 +247,15 @@ class SearchViewModel @Inject constructor(
         },
     )
 
-    private suspend fun <T> orEmpty(block: suspend () -> List<T>): List<T> = try {
+    private suspend fun <T> orNull(block: suspend () -> List<T>): List<T>? = try {
         block()
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
-        emptyList()
+        Faults.note(ErrorCode.SEARCH_RESULTS, e)
+        null
     }
 
     private companion object {

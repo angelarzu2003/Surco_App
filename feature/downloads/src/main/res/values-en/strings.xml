@@ -10,7 +10,7 @@
         <item quantity="one">Delete %d download?</item>
         <item quantity="other">Delete %d downloads?</item>
     </plurals>
-    <string name="downloads_delete_message">The files are deleted from the phone. The songs stay in your library and can still be played online.</string>
+    <string name="downloads_delete_message">The files are deleted from the phone. The songs stay in your library and can still be played online. They will not download again on their own.</string>
     <string name="downloads_select_all">Select all</string>
     <string name="offline_downloaded">Downloaded</string>
     <string name="offline_keep_title">Keep downloaded</string>
@@ -29,6 +29,14 @@
         <item quantity="one">Downloading %d song…</item>
         <item quantity="other">Downloading %d songs…</item>
     </plurals>
+    <plurals name="offline_waiting">
+        <item quantity="one">%d song waiting</item>
+        <item quantity="other">%d songs waiting</item>
+    </plurals>
+    <string name="offline_waiting_wifi_charger">The download starts on its own on Wi‑Fi while the phone is charging.</string>
+    <string name="offline_waiting_charger">The download starts on its own when you charge the phone.</string>
+    <string name="offline_waiting_wifi">The download starts on its own when there is Wi‑Fi.</string>
+    <string name="offline_waiting_network">The download starts on its own as soon as it can.</string>
     <plurals name="offline_failed">
         <item quantity="one">%d could not be downloaded (see Downloaded)</item>
         <item quantity="other">%d could not be downloaded (see Downloaded)</item>

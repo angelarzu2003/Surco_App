@@ -8,7 +8,9 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.repository.AppNotes
 import dev.angel.sonora.core.domain.repository.Diagnostics
+import dev.angel.sonora.core.domain.repository.SelfCheck
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -26,7 +28,7 @@ import kotlinx.coroutines.withContext
 /**
  * [Diagnostics] en dos archivos dentro de la app (`diagnostico/registro.txt` y el anterior, `registro.1.txt`): cuando
  * el actual pasa de [ROTATE_BYTES] se vuelve el anterior, así nunca ocupa más de ~2 MB. Se escribe en un solo hilo
- * aparte (la pantalla no espera). Cada línea pasa por [redact]: sin direcciones web, rutas ni `content://`.
+ * aparte (la pantalla no espera). Cada línea pasa por [Redaction]: sin direcciones web, rutas ni `content://`.
  */
 @Singleton
 class FileDiagnostics @Inject constructor(@ApplicationContext private val context: Context) : Diagnostics {
@@ -94,7 +96,7 @@ class FileDiagnostics @Inject constructor(@ApplicationContext private val contex
 
         private fun line(area: String, message: String): String {
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date())
-            return "$time [$area] ${redact(message).take(MAX_LINE)}\n"
+            return "$time [$area] ${Redaction.clean(message).take(MAX_LINE)}\n"
         }
 
         @Synchronized
@@ -118,32 +120,19 @@ class FileDiagnostics @Inject constructor(@ApplicationContext private val contex
         } catch (_: IOException) {
             ""
         }
-
-        /**
-         * Sin nada del usuario: de cada URL queda el esquema y el host; se ocultan `content://` y las rutas del
-         * almacenamiento (igual que en los reportes de cierre). Las líneas de una traza (`at paquete.Clase(...)`) quedan.
-         */
-        fun redact(text: String): String = text.lines().joinToString("\n") { line ->
-            if (STACK_FRAME.matches(line)) {
-                line
-            } else {
-                line.replace(CONTENT_URI, "content://<oculto>")
-                    .replace(URL) { "${it.groupValues[1]}://${it.groupValues[2]}/…" }
-                    .replace(STORAGE_PATH, "<ruta>")
-            }
-        }
-
-        private val STACK_FRAME = Regex("""^\s*at [\w$.<>]+\(.*\)\s*$""")
-        private val CONTENT_URI = Regex("""content://\S+""")
-        private val URL = Regex("""\b(https?)://([^/\s?#:]+(?::\d+)?)\S*""")
-        private val STORAGE_PATH = Regex("""/(?:storage|sdcard|data/user|data/data)/\S+""")
     }
 }
 
-/** Registro de cómo va la app (sin datos del usuario). */
+/** Registro de cómo va la app, sus sesiones y su revisión diaria (sin datos del usuario). */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DiagnosticsModule {
     @Binds
     abstract fun bindDiagnostics(impl: FileDiagnostics): Diagnostics
+
+    @Binds
+    abstract fun bindAppNotes(impl: FileAppNotes): AppNotes
+
+    @Binds
+    abstract fun bindSelfCheck(impl: AppSelfCheck): SelfCheck
 }

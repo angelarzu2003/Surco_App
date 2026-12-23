@@ -15,6 +15,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.repository.DownloadedVideos
 import java.io.File
@@ -57,7 +59,8 @@ class MediaStoreDownloadedVideos @Inject constructor(@ApplicationContext private
     override suspend fun delete(video: DownloadedVideo): Boolean = withContext(Dispatchers.IO) {
         try {
             context.contentResolver.delete(video.uri.toUri(), null, null) > 0
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            Faults.note(ErrorCode.VIDEO_FILES, e)
             false
         }
     }
@@ -72,8 +75,13 @@ class MediaStoreDownloadedVideos @Inject constructor(@ApplicationContext private
         }
         val rows = try {
             context.contentResolver.query(collection, COLUMNS, "$column LIKE ?", arrayOf(pattern), ORDER)
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
             // Android 9 o menos sin permiso de archivos.
+            Faults.note(ErrorCode.VIDEO_FILES, e)
+            null
+        } catch (e: IllegalArgumentException) {
+            // Recién encendido el teléfono, el almacenamiento aún no está montado.
+            Faults.note(ErrorCode.VIDEO_FILES, e)
             null
         }
         return rows?.use { cursor ->

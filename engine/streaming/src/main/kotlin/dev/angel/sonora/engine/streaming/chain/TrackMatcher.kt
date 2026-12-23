@@ -62,6 +62,13 @@ object TrackMatcher {
         return title == normalize(withoutArtist(other.title, other.artist.ifBlank { reference.artist }))
     }
 
+    /** "Shakira - Hips Don't Lie" subida por otro canal: la canción con el artista de su título. null si ya es el suyo. */
+    fun namedInTitle(track: RemoteTrack): RemoteTrack? {
+        val (artist, title) = track.title.split(TITLE_DASH, limit = 2).map { it.trim() }.takeIf { it.size == 2 } ?: return null
+        val known = normalize(artist).isNotEmpty() && normalize(title).isNotEmpty()
+        return track.copy(title = title, artist = artist).takeIf { known && !sameArtist(channelArtist(track.artist), artist) }
+    }
+
     /** La misma canción tocada en un concierto: mismo título y artista, y cualquier duración. */
     fun sameSongLive(reference: RemoteTrack, other: RemoteTrack): Boolean {
         val studio = reference.copy(durationMs = 1)

@@ -1,5 +1,7 @@
 package dev.angel.sonora.feature.report
 
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /** Qué tipo de problema es; lo primero que se elige (y lo que sale en el asunto del correo). */
@@ -88,6 +90,8 @@ data class ReportDraft(
     val appVersion: String,
     val device: String,
     val android: String,
+    /** Lo que ha fallado, en códigos ("REP-01·R05 (3)"); vacío si no hay nada anotado. */
+    val codes: String = "",
 )
 
 /** Asunto y texto del correo: se leen de un vistazo y el código sirve para buscarlo. */
@@ -109,11 +113,15 @@ object ReportText {
         }
         appendLine()
         appendLine("Surco ${draft.appVersion} · Android ${draft.android} · ${draft.device}")
+        if (draft.codes.isNotEmpty()) appendLine("${labels.codes}: ${draft.codes}")
         appendLine("${labels.code}: ${draft.code}")
     }
 
     /** "SR-K3F9QZ": corto para dictarlo, con la hora para que no se repita. */
     fun newCode(nowMs: Long): String = "SR-" + nowMs.toString(CODE_RADIX).uppercase(Locale.ROOT).takeLast(CODE_LENGTH)
+
+    /** "23/12 14:03:22": el reporte se lee en español y casi siempre el mismo día. */
+    fun time(atMs: Long): String = SimpleDateFormat("dd/MM HH:mm:ss", Locale.ROOT).format(Date(atMs))
 
     private const val CODE_RADIX = 36
     private const val CODE_LENGTH = 6
@@ -127,4 +135,5 @@ data class ReportLabels(
     val song: String,
     val description: String,
     val code: String,
+    val codes: String = "Fallos anotados",
 )

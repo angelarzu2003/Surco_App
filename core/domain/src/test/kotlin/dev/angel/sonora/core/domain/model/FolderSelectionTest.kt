@@ -31,8 +31,7 @@ class FolderSelectionTest {
     }
 
     @Test
-    fun `groups by the first segment and spots non music folders`() {
-        assertEquals("WhatsApp/", FolderSelection.groupOf("WhatsApp/Media/Audio/"))
+    fun `spots non music folders`() {
         assertTrue(FolderSelection.looksLikeNonMusic("WhatsApp/Media/Voice Notes/"))
         assertTrue(FolderSelection.looksLikeNonMusic("Recordings/"))
         assertFalse(FolderSelection.looksLikeNonMusic("Music/Rock/"))

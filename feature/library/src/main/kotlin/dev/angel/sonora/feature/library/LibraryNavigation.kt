@@ -6,6 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.navigation.screen
 
 const val LIBRARY_ROUTE = "library"
@@ -20,7 +21,7 @@ internal object CollectionArgs {
 
 fun NavController.navigateToCollection(type: CollectionType, value: String? = null) {
     val query = value?.let { "?${CollectionArgs.VALUE}=${Uri.encode(it)}" }.orEmpty()
-    navigate("collection/${type.name}$query")
+    openScreen("collection/${type.name}$query")
 }
 
 fun NavController.navigateToAlbum(albumId: Long) = navigateToCollection(CollectionType.ALBUM, albumId.toString())

@@ -197,7 +197,7 @@ private fun Segments(count: Int, current: Int, progress: Float, modifier: Modifi
 
 @Composable
 private fun PageContent(page: StoryPage, recap: Recap) {
-    val scroll = page == StoryPage.FINAL || page == StoryPage.SONGS
+    val scroll = page == StoryPage.SONGS
     Column(
         Modifier
             .fillMaxSize()
@@ -251,7 +251,7 @@ private fun Minutes(recap: Recap) {
     Label(stringResource(R.string.year_story_minutes_label))
     Text(number.format(shown), style = TextStyle(color = INK, fontSize = 72.sp, fontWeight = FontWeight.Black), maxLines = 1)
     Text(pluralStringResource(R.plurals.recap_minutes, recap.minutes.toInt().coerceAtLeast(0)), style = title())
-    val hours = (recap.minutes / MINUTES_PER_HOUR).toInt()
+    val hours = if (recap.minutes >= MINUTES_PER_HOUR) roundedHours(recap.minutes) else 0
     val days = hours / HOURS_PER_DAY
     when {
         days >= 1 -> Text(pluralStringResource(R.plurals.year_story_days, days, days), style = body())
@@ -358,13 +358,13 @@ private fun ColumnScope.Discovery(recap: Recap) {
     }
 }
 
-/** La tarjeta de siempre para compartir y, debajo, escuchar el top del año. */
+/** La tarjeta de siempre (si no cabe, se desliza) y, siempre a la vista, compartirla y escuchar el top del año. */
 @Composable
-private fun Final(recap: Recap) {
+private fun ColumnScope.Final(recap: Recap) {
     val actions = LocalTrackActions.current
     val title = stringResource(R.string.year_story_title, recap.period.year)
     Label(stringResource(R.string.year_story_final_label))
-    ShareableRecap(recap)
+    ShareableRecap(recap, Modifier.weight(1f, fill = false), buttonInView = true)
     if (recap.topTracks.isNotEmpty()) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             StoryButton(stringResource(R.string.year_story_play_top), icon = true) {
@@ -451,5 +451,4 @@ private const val TRACK_ALPHA = 0.3f
 private const val GLASS_FILL_ALPHA = 0.12f
 private const val GLASS_BORDER_ALPHA = 0.25f
 private const val BUTTON_TINT_ALPHA = 0.22f
-private const val MINUTES_PER_HOUR = 60L
 private const val HOURS_PER_DAY = 24

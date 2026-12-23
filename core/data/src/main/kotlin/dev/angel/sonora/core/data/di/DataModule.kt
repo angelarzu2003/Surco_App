@@ -14,7 +14,6 @@ import dev.angel.sonora.core.data.importer.DefaultServiceExportImporter
 import dev.angel.sonora.core.data.library.MediaStoreLibraryScanner
 import dev.angel.sonora.core.data.library.RoomBlockedArtists
 import dev.angel.sonora.core.data.library.RoomLibraryRepository
-import dev.angel.sonora.core.data.library.RoomQuickAccessRepository
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomLyricsCache
 import dev.angel.sonora.core.data.online.RoomProviderHealthStore
@@ -33,6 +32,7 @@ import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.RecommenderConfig
 import dev.angel.sonora.core.domain.config.ResilienceConfig
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.recommendation.SignalStore
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
@@ -50,7 +50,6 @@ import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import dev.angel.sonora.core.domain.repository.ProblemLog
 import dev.angel.sonora.core.domain.repository.ProviderHealthStore
-import dev.angel.sonora.core.domain.repository.QuickAccessRepository
 import dev.angel.sonora.core.domain.repository.RecapRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
@@ -62,7 +61,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -140,7 +138,7 @@ object DataProvidersModule {
     @Provides
     @Singleton
     @ApplicationScope
-    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    fun provideApplicationScope(): CoroutineScope = backgroundScope(Dispatchers.Default)
 }
 
 /** Historial de búsquedas, archivos de listas, carpeta Sonora y Acceso rápido (Fase 7, ADR 0029 y 0031). */
@@ -167,9 +165,6 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindUserDataFolder(impl: SonoraDataFolder): UserDataFolder
-
-    @Binds
-    abstract fun bindQuickAccessRepository(impl: RoomQuickAccessRepository): QuickAccessRepository
 
     @Binds
     abstract fun bindBlockedArtists(impl: RoomBlockedArtists): BlockedArtists

@@ -59,6 +59,16 @@ class OnlineArtistViewModelTest {
         assertTrue(model.state.value.failed)
     }
 
+    /** YouTube Music bloqueado por un rato (23/12/2026): la búsqueda de canciones sí contestaba. */
+    @Test
+    fun `without its albums the page still shows its songs`() = runTest(main.dispatcher.scheduler) {
+        val catalog = FlakyCatalog(listOf(song("k1", "Never Going Home", "Kungs")), emptyFirst = 0)
+        val model = viewModel(catalog, "Kungs", FakeOnlineBrowser().apply { fails = true })
+        advanceUntilIdle()
+        assertEquals(false, model.state.value.failed)
+        assertEquals(listOf("Never Going Home"), model.state.value.songs.map { it.title })
+    }
+
     @Test
     fun `the artist counts although youtube writes the name with other signs`() = runTest(main.dispatcher.scheduler) {
         val songs = listOf(

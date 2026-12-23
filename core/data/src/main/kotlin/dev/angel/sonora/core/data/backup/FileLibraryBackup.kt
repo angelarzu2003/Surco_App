@@ -11,6 +11,8 @@ import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
@@ -96,8 +98,9 @@ class FileLibraryBackup @Inject constructor(
     private fun parse(text: String): BackupFile = try {
         JSON.decodeFromString(BackupFile.serializer(), text)
     } catch (
-        @Suppress("SwallowedException") e: SerializationException,
+        e: SerializationException,
     ) {
+        Faults.note(ErrorCode.DATA_READ, e)
         throw IOException("No es una copia de Surco")
     }
 

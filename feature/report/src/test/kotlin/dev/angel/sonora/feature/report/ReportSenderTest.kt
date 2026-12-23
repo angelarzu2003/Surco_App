@@ -7,6 +7,8 @@ import android.content.pm.ResolveInfo
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -37,6 +39,30 @@ class ReportSenderTest {
         pkgs.forEach { packages.addResolveInfoForIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), app(it)) }
 
     private fun takesAttachments(pkg: String) = packages.addResolveInfoForIntent(Intent(email).setPackage(pkg), app(pkg))
+
+    @Test
+    fun `a huge photo is read already reduced`() {
+        assertEquals("captura del teléfono, tal cual", 1, ReportSender.sampleSize(1080, 2400))
+        assertEquals(2, ReportSender.sampleSize(4000, 3000))
+        assertEquals("108 megapíxeles", 4, ReportSender.sampleSize(12_000, 9_000))
+        assertEquals("no es una imagen", 1, ReportSender.sampleSize(-1, -1))
+    }
+
+    @Test
+    fun `everything goes in one small package, with the summary first`() {
+        val log = "2026-12-23 10:00:00.000 [reproducción] canción: siguiente sola (youtube, 25 en cola)\n".repeat(20_000)
+        val files = listOf(PackedFile("LEEME.txt", "Canción · ¿qué pasó?"), PackedFile("registro.txt", log))
+        val out = ByteArrayOutputStream()
+
+        ReportSender.pack(files, out)
+
+        val read = ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.map { PackedFile(it.name, zip.readBytes().decodeToString()) }.toList()
+        }
+        assertEquals(files, read)
+        assertTrue("${out.size()} de ${log.length}", out.size() * 10 < log.length)
+        assertEquals("surco-SR-1.zip", ReportSender.packageName(ReportMail("SR-1", "", "", files)))
+    }
 
     @Test
     fun `only mail apps that take attachments are offered, each with the whole mail`() {

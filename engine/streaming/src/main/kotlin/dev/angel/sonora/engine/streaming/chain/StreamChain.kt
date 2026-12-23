@@ -1,6 +1,10 @@
 package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.config.ResilienceConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.ErrorReason
+import dev.angel.sonora.core.domain.diagnostics.ExplainedError
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -14,6 +18,7 @@ import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.NoSourceLeft
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StartupResolution
@@ -44,20 +49,31 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Ningún plan pudo entregar audio para la canción. */
-open class NoStreamException(message: String) : IOException(message)
+open class NoStreamException(message: String) :
+    IOException(message),
+    NoSourceLeft,
+    ExplainedError {
+    override val reason: ErrorReason get() = ErrorReason.NO_SOURCE_LEFT
+}
 
 /** El proveedor devolvió URLs fuera de sus dominios permitidos (ver [UrlPolicy]). */
 class DisallowedUrlException : IOException("URL no permitida")
 
 /** Sin red (o en "Solo descargadas"): ni se intenta, y no cuenta como fallo de ningún proveedor. */
-class OfflineException : NoStreamException("Sin conexión")
+class OfflineException : NoStreamException("Sin conexión") {
+    override val reason: ErrorReason get() = ErrorReason.NO_INTERNET
+}
 
 /**
  * La canción no se puede ver (borrada, bloqueada en el país, solo para mayores, de pago): es cosa de la canción, no del
  * plan. No cuenta como fallo del plan: antes, tres canciones así seguidas (pasa en mixes y radios) bloqueaban NewPipe
  * 15 minutos y todas las demás canciones iban a los planes lentos.
  */
-class SongUnavailableException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class SongUnavailableException(message: String, cause: Throwable? = null) :
+    IOException(message, cause),
+    ExplainedError {
+    override val reason: ErrorReason get() = ErrorReason.SONG_UNAVAILABLE
+}
 
 /**
  * Cadena de respaldo (ADR 0007): Plan 0 (descarga) → caché de URLs → proveedores de la fuente en orden fijo
@@ -343,8 +359,9 @@ class StreamChain @Inject constructor(
                     resolveStream(source, id, Wait.AHEAD)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: IOException) {
+                } catch (e: IOException) {
                     // Si falla ahora, se reintenta al reproducirla.
+                    Faults.note(ErrorCode.PLAY_PREPARE_NEXT, e)
                 }
             }
     }
@@ -369,9 +386,10 @@ class StreamChain @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
                 // Sin red o YouTube cambió: no pasa nada, la canción lo intentará por su cuenta.
+                Faults.note(ErrorCode.SOURCE_YOUTUBE, e)
             }
         }
     }
@@ -413,8 +431,9 @@ class StreamChain @Inject constructor(
             throw e
         } catch (
             // Cualquier error al buscar solo descarta este camino: siguen los otros catálogos.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.PLAY_OTHER_UPLOAD, e)
             return null
         }
         val other = found.firstOrNull {
@@ -439,7 +458,8 @@ class StreamChain @Inject constructor(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.PLAY_OTHER_UPLOAD, e)
             null
         }
         if (local != null) {

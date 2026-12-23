@@ -42,7 +42,6 @@ class CurrentSettings @Inject constructor(
             ytDlpUrl = "",
             ytDlpToken = "",
             jamendoClientId = "",
-            lastFmApiKey = "",
             acoustIdKey = "",
         )
     }

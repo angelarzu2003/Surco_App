@@ -61,6 +61,22 @@ jobs:
       - name: Pruebas unitarias, Robolectric y Compose
         run: ./gradlew testDebugUnitTest --continue
 
+      # El nombre de cada prueba que falló, en el aviso del fallo: así no hay que bajar los reportes para saber cuál fue.
+      - name: Pruebas que fallaron
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+          for path in glob.glob('**/build/test-results/**/*.xml', recursive=True):
+              for case in ET.parse(path).getroot().iter('testcase'):
+                  for failure in case.findall('failure'):
+                      why = (failure.get('message') or failure.text or '').splitlines()[:3]
+                      where = [line.strip() for line in (failure.text or '').splitlines() if 'dev.angel' in line][:2]
+                      text = ' | '.join([case.get('classname', '').split('.')[-1] + ' > ' + case.get('name', ''), *why, *where])
+                      print('::error::' + text[:900].replace('%', '%25'))
+          EOF
+
       - name: Android Lint (incluye revisiones de seguridad)
         run: ./gradlew :app:lintDebug
 

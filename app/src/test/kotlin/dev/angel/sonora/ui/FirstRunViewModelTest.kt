@@ -1,5 +1,6 @@
 package dev.angel.sonora.ui
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.repository.BackupPreview
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.LibraryBackup
@@ -156,7 +157,7 @@ class FirstRunViewModelTest {
         assertEquals(RestoreResult.Failed, model.result.value)
         assertEquals(FirstRunStep.Offer, model.step.value)
         assertFalse(settings.current.value.restoreOffered)
-        assertEquals("queda anotado por qué no se pudo leer", listOf("leer-respaldo"), problems.recorded.map { it.first })
+        assertEquals("queda anotado por qué no se pudo leer", listOf(ErrorCode.DATA_READ), problems.recorded.map { it.what })
     }
 
     @Test

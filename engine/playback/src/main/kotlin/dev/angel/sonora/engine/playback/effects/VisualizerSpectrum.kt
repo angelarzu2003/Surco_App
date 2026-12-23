@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.media.audiofx.Visualizer
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,8 +57,11 @@ class VisualizerSpectrum @Inject constructor(@ApplicationContext private val con
                 captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(MAX_CAPTURE_SIZE)
                 scalingMode = Visualizer.SCALING_MODE_NORMALIZED
             }
-        } catch (_: RuntimeException) {
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
+        ) {
             // Sin permiso, efecto ocupado o salida bit-perfect: sin visualizador, la música sigue igual.
+            Faults.note(ErrorCode.PLAY_VISUALIZER, e)
             close()
             return@callbackFlow
         }

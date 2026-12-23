@@ -1,14 +1,10 @@
 package dev.angel.sonora.feature.settings
 
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import dev.angel.sonora.core.ui.share.SaveToDownloads
 import java.io.File
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -33,24 +29,6 @@ internal object DiagnosticsLogActions {
         return Intent.createChooser(send, null)
     }
 
-    /** En Descargas: con MediaStore desde Android 10 (sin permisos); antes, directo a la carpeta. */
-    fun saveToDownloads(context: Context, text: String): Boolean = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, name())
-                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-            }
-            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Sin lugar")
-            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: throw IOException("Sin archivo")
-        } else {
-            @Suppress("DEPRECATION")
-            val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
-            File(folder, name()).writeText(text)
-        }
-        true
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
+    fun saveToDownloads(context: Context, text: String): Boolean =
+        SaveToDownloads.save(context, name(), "text/plain") { it.write(text.toByteArray()) }
 }

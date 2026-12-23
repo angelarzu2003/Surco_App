@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -86,5 +87,19 @@ class ProcessExitsTest {
         assertEquals(200L, ProcessExits.cutWhilePlaying(exits, sinceMs = 0)?.atMs)
         assertNull(ProcessExits.cutWhilePlaying(exits, sinceMs = 200))
         assertNull(ProcessExits.cutWhilePlaying(listOf(exit(700, ApplicationExitInfo.REASON_LOW_MEMORY, null)), sinceMs = 0))
+    }
+
+    @Test
+    fun `every way of closing has its code and leaving on purpose has none`() {
+        val expected = mapOf(
+            exit(1, ApplicationExitInfo.REASON_CRASH, "sonando · youtube") to ErrorCode.APP_CRASH,
+            exit(1, ApplicationExitInfo.REASON_CRASH_NATIVE, null) to ErrorCode.APP_NATIVE_CRASH,
+            exit(1, ApplicationExitInfo.REASON_ANR, null) to ErrorCode.APP_FROZEN,
+            exit(1, ApplicationExitInfo.REASON_LOW_MEMORY, "sonando · youtube") to ErrorCode.APP_CUT_WHILE_PLAYING,
+            exit(1, ApplicationExitInfo.REASON_LOW_MEMORY, "en pausa · youtube") to ErrorCode.APP_KILLED_BY_MEMORY,
+            exit(1, ApplicationExitInfo.REASON_USER_REQUESTED, null) to null,
+            exit(1, ApplicationExitInfo.REASON_PACKAGE_UPDATED, null) to null,
+        )
+        expected.forEach { (exit, code) -> assertEquals("${exit.code}", code, ProcessExits.errorCode(exit)) }
     }
 }

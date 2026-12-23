@@ -16,6 +16,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.angel.sonora.R
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.security.SignedEnvelope
@@ -79,7 +81,7 @@ class IaDownloadWorker @AssistedInject constructor(
             }
             install(variant, published, partial)
         } catch (e: IOException) {
-            retryOrFail("descarga del modelo ${variant.key}: ${e.message}")
+            retryOrFail("descarga del modelo ${variant.key}", e)
         }
     }
 
@@ -273,8 +275,8 @@ class IaDownloadWorker @AssistedInject constructor(
     /** Marca junto a [file]: su copia del espejo no coincidió con el manifiesto; se baja de GitHub. */
     private fun mirrorFailed(file: File) = File(file.parentFile, file.name + MIRROR_FAILED)
 
-    private fun retryOrFail(reason: String): Result {
-        diagnostics.event(IaModelManager.AREA, reason)
+    private fun retryOrFail(reason: String, error: Exception? = null): Result {
+        Faults.note(ErrorCode.IA_DOWNLOAD, error, reason)
         return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure()
     }
 

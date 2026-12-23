@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AcousticFingerprint
 import dev.angel.sonora.core.domain.model.TagSuggestion
 import dev.angel.sonora.core.domain.model.Track
@@ -51,8 +53,9 @@ class NativeFingerprinter @Inject constructor(@ApplicationContext private val co
         platform.decode(uri, null, FINGERPRINT_MS, fromStart = true)
     } catch (
         // MediaCodec lanza IllegalStateException / IllegalArgumentException con archivos que no entiende.
-        @Suppress("TooGenericExceptionCaught") _: RuntimeException,
+        @Suppress("TooGenericExceptionCaught") e: RuntimeException,
     ) {
+        Faults.note(ErrorCode.LIBRARY_RECOGNITION, e)
         null
     }
 

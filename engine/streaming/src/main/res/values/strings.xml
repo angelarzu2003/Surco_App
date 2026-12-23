@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
+    <string name="flac_watch_channel">Canciones que ya salieron en FLAC</string>
+    <string name="flac_watch_found">“%1$s” ya está en FLAC</string>
+    <string name="flac_watch_found_text">Toca para ver las opciones y descargarla.</string>
+</resources>

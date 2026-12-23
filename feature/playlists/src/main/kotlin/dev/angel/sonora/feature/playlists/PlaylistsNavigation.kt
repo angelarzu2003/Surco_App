@@ -5,12 +5,13 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.navigation.screen
 
 internal const val PLAYLIST_ID_ARG = "playlistId"
 private const val PLAYLIST_ROUTE = "playlist/{$PLAYLIST_ID_ARG}"
 
-fun NavController.navigateToPlaylist(id: PlaylistId) = navigate("playlist/${id.value}")
+fun NavController.navigateToPlaylist(id: PlaylistId) = openScreen("playlist/${id.value}")
 
 fun NavGraphBuilder.playlistScreen(onBack: () -> Unit) {
     screen(

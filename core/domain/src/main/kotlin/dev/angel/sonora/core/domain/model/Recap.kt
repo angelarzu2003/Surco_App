@@ -136,15 +136,17 @@ object RecapCalculator {
             topTracks = byTrack.entries.sortedWith(compareBy(RANKING) { it.value }).take(TOP).map { it.key to it.value },
             topGenres = genres(played),
             averageBpm = averageBpm(inRange),
-            favoriteHour = inRange.groupBy { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).hour }
-                .maxByOrNull { (_, list) -> list.sumOf { listenedMs(it) } }?.key,
+            favoriteHour = favorite(inRange) { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).hour },
             discovery = newIds.map { it to byTrack.getValue(it) }.sortedWith(compareBy(RANKING) { it.second }).firstOrNull(),
             newTracks = newIds.size,
-            favoriteMonth = inRange.groupBy { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).monthValue }
-                .maxByOrNull { (_, list) -> list.sumOf { listenedMs(it) } }?.key,
+            favoriteMonth = favorite(inRange) { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).monthValue },
             longestStreakDays = longestStreak(played.map { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).toLocalDate() }),
         )
     }
+
+    /** La hora o el mes con más tiempo; a igualdad (todo importado: sin tiempo), con más escuchas. Antes salía cualquiera. */
+    private fun favorite(events: List<RecapEvent>, part: (RecapEvent) -> Int): Int? = events.groupBy(part).entries
+        .maxWithOrNull(compareBy({ (_, list) -> list.sumOf { listenedMs(it) } }, { (_, list) -> list.count(::counts) }))?.key
 
     private fun mostPlayed(list: List<RecapEvent>): Long =
         list.groupBy { it.trackId }.minWith(compareBy(RANKING) { (_, plays) -> tally(plays) }).key

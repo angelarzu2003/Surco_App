@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.youtube
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LinkedPlaylist
@@ -54,7 +56,8 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         while (Page.isValid(next) && items.size < MAX_TRACKS) {
             val page = PlaylistInfo.getMoreItems(ServiceList.YouTube, url, next)
             items += page.items
-            next = page.nextPage
+            // Una página vacía que promete otra daría vueltas sin fin.
+            next = page.nextPage.takeIf { page.items.isNotEmpty() }
         }
         val tracks = with(newPipe) { items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toRemote() } }.take(MAX_TRACKS)
         LinkedPlaylist(name = info.name.orEmpty(), found = tracks, total = tracks.size)
@@ -103,8 +106,9 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
             throw e
         } catch (
             // Video borrado o privado (oEmbed responde 401/404), o sin red: esa canción queda fuera.
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.PLAYLIST_LINK, e)
             return null
         }
         val o = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
@@ -132,8 +136,9 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
             throw e
         } catch (
             // Una búsqueda que falla deja fuera solo esa canción.
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.PLAYLIST_LINK, e)
             return null
         }
         return results.firstOrNull { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, DURATION_TOLERANCE_MS) }

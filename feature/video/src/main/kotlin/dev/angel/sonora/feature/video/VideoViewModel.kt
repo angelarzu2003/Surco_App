@@ -14,6 +14,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.AudioKind
 import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
@@ -45,10 +48,8 @@ import dev.angel.sonora.feature.video.R
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -180,10 +181,11 @@ class VideoViewModel @Inject constructor(
     private var openJob: Job? = null
 
     /** Guardar el avance al cerrar sigue aunque la pantalla ya no exista (viewModelScope ya está cancelado). */
-    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val persistScope = backgroundScope(Dispatchers.IO, ErrorCode.VIDEO_PROGRESS)
 
     private val errors = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
+            Faults.note(ErrorCode.VIDEO_LOAD, error, error.errorCodeName)
             if (!tryNext(player.currentPosition)) _state.update { it.copy(failed = true) }
         }
     }
@@ -308,7 +310,7 @@ class VideoViewModel @Inject constructor(
         // Los en vivo quedan en el historial (para volver a abrirlos) pero sin posición.
         val position = if (details.durationMs > 0) player.currentPosition.takeIf { it > 0 } ?: return else 0L
         val video = VideoResult(details.id, details.title, details.channel, details.durationMs, details.thumbnailUrl)
-        persistScope.launch { runCatching { history.save(video, position) } }
+        persistScope.launch { history.save(video, position) }
     }
 
     /** SponsorBlock en paralelo con el video: si llega después de que empezó, los saltos se ponen en ese momento. */
@@ -354,8 +356,9 @@ class VideoViewModel @Inject constructor(
         throw e
     } catch (
         // Sin conexión, video privado o YouTube cambió: la pantalla ofrece reintentar.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.VIDEO_LOAD, e)
         null
     }
 

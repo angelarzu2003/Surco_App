@@ -89,14 +89,7 @@ data class AudioRoute(
     val bitPerfect: Boolean = false,
     /** Los audífonos Bluetooth conectados, con lo que se sabe de su códec (null si la salida no es Bluetooth). */
     val headphones: Headphones? = null,
-) {
-    /** El teléfono soporta un codec de alta resolución (LDAC, LHDC, aptX HD/Adaptive). */
-    val supportsHighResCodec: Boolean get() = supportedCodecs.any { codec -> HIGH_RES_CODECS.any { codec.contains(it, ignoreCase = true) } }
-
-    private companion object {
-        val HIGH_RES_CODECS = listOf("LDAC", "LHDC", "aptX HD", "aptX Adaptive", "aptX Lossless")
-    }
-}
+)
 
 /** Señal implícita para el recomendador (tabla PlayEvent del plan). */
 data class PlayEvent(

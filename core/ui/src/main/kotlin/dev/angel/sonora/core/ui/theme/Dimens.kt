@@ -10,7 +10,6 @@ object Dimens {
     val RowArtworkCorner = 14.dp
     val CardArtwork = 152.dp
     val CardCorner = 22.dp
-    val QuickPickArtwork = 56.dp
     val MiniPlayerHeight = 64.dp
     val MinTouchTarget = 48.dp
     val PlayerArtworkCorner = 28.dp

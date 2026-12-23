@@ -3,7 +3,10 @@ package dev.angel.sonora.feature.home.recap
 import androidx.compose.ui.graphics.Color
 import dev.angel.sonora.core.domain.model.Recap
 
-/** Las páginas de la historia; las que no tienen datos (sin descubrimiento, por ejemplo) se saltan. */
+/**
+ * Las páginas de la historia; las que no tienen datos (sin descubrimiento, por ejemplo) se saltan. La de los minutos, si
+ * todo vino de otra app: se sabe qué sonó, pero no cuánto, y un "0" gigante no dice nada.
+ */
 internal enum class StoryPage(val top: Color, val bottom: Color) {
     INTRO(INTRO_TOP, INTRO_BOTTOM),
     MINUTES(MINUTES_TOP, MINUTES_BOTTOM),
@@ -17,6 +20,7 @@ internal enum class StoryPage(val top: Color, val bottom: Color) {
     companion object {
         fun of(recap: Recap): List<StoryPage> = entries.filter { page ->
             when (page) {
+                MINUTES -> recap.minutes > 0
                 ARTIST -> recap.topArtists.isNotEmpty()
                 SONGS -> recap.topTracks.isNotEmpty()
                 MOMENTS -> recap.favoriteHour != null || recap.favoriteMonth != null || recap.longestStreakDays > 1

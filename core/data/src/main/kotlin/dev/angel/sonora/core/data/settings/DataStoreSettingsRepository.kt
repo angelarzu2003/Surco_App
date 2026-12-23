@@ -267,7 +267,6 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
         ownedFlacCatalogUrl = ownedFlacCatalogUrl.trim().trimEnd('/'),
         jamendoEnabled = jamendoEnabled,
         jamendoClientId = jamendoClientId.trim(),
-        lastFmApiKey = lastFmApiKey.trim(),
         acoustIdKey = acoustIdKey.trim(),
         youtubeEnabled = youtubeEnabled,
         newPipeEnabled = newPipeEnabled,
@@ -287,6 +286,7 @@ internal fun StoredStreaming.toDomain(): StreamingSettings {
         keepLiked = keepLiked,
         keepPlaylists = keepPlaylists,
         keepWhileCharging = keepWhileCharging,
+        keepExcept = keepExcept,
     )
 }
 
@@ -296,7 +296,6 @@ internal fun StreamingSettings.toStored() = StoredStreaming(
     ownedFlacCatalogUrl = ownedFlacCatalogUrl,
     jamendoEnabled = jamendoEnabled,
     jamendoClientId = jamendoClientId,
-    lastFmApiKey = lastFmApiKey,
     acoustIdKey = acoustIdKey,
     youtubeEnabled = youtubeEnabled,
     newPipeEnabled = newPipeEnabled,
@@ -316,4 +315,5 @@ internal fun StreamingSettings.toStored() = StoredStreaming(
     keepLiked = keepLiked,
     keepPlaylists = keepPlaylists,
     keepWhileCharging = keepWhileCharging,
+    keepExcept = keepExcept,
 )

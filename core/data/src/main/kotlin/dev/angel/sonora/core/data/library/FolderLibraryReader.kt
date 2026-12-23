@@ -17,6 +17,8 @@ import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.config.LibraryConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.FolderVolume
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.QualityClassifier
@@ -130,12 +132,14 @@ class FolderLibraryReader @Inject constructor(
     private fun listing(root: String): List<AudioDocument>? = try {
         tree.audioDocuments(root)
     } catch (
-        @Suppress("SwallowedException") e: SecurityException,
+        e: SecurityException,
     ) {
+        Faults.note(ErrorCode.LIBRARY_FOLDER, e)
         null
     } catch (
-        @Suppress("SwallowedException") e: IllegalArgumentException,
+        e: IllegalArgumentException,
     ) {
+        Faults.note(ErrorCode.LIBRARY_FOLDER, e)
         null
     }
 
@@ -368,8 +372,9 @@ class RetrieverTagReader @Inject constructor(@ApplicationContext private val con
             )
         } catch (
             // MediaMetadataRetriever lanza RuntimeException con archivos que no entiende: se nombra por su archivo.
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException,
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
         ) {
+            Faults.note(ErrorCode.LIBRARY_TAGS, e)
             AudioTags()
         } finally {
             try {

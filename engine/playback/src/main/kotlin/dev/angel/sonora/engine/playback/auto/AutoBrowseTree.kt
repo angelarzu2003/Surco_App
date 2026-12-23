@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.PlayOrigin
@@ -110,8 +112,9 @@ class AutoBrowseTree @Inject constructor(
             throw e
         } catch (
             // Sin red o catálogo caído: el auto muestra "sin resultados", no un error.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.SEARCH_RESULTS, e)
             emptyList()
         }
         return if (online.isEmpty()) emptyList() else catalog.save(online)

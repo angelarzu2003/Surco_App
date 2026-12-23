@@ -1420,6 +1420,103 @@ La 2.0.122 se compiló y probó, pero no se envió; todo sale junto en la 2.0.12
 - **También:** portadas de Audius desde su nodo principal, la tarjeta de Inicio en una línea y las etiquetas de Tu año más chicas.
 - **Revisión:** ktlint, Detekt y 1059 pruebas (solo fallan las 2 de `EncryptedSettingsTest` de esta PC).
 
+### 2.0.124 (experimental): la vía nueva de YouTube, de verdad en el teléfono (22/12)
+
+La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban o se quedaban "cargando".
+
+- **Causa:** `InnerTubeProvider` leía la respuesta en el hilo de quien llamaba; en la app era el principal y Android lanza
+  `NetworkOnMainThreadException`. Fallaba siempre, desde antes: era el último plan y no se notaba. En la PC no se ve.
+- **Arreglo:** `Call.read` (Http.kt) lee y cierra en un hilo de red; lo usan InnerTube, la comprobación de direcciones, las
+  carátulas, los tamaños de calidad, AcoustID, la radio de YouTube Music y `InternetProbe`. Usar `read`, no `await().use`.
+- **Sin ninguna fuente:** `NoSourceLeft` marca el error; no se reintenta la carga y tras una vuelta más pasa a la siguiente.
+- **Formato elegido al descargar:** si "YouTube directo" no lo tiene (solo da AAC), se busca en los demás planes.
+- **Para ver qué plan falla:** Reportar un problema → "Enviar reporte" deja `cache/shared/report/diagnostico-*.json` con el
+  último error de cada plan (en el emulador, con `adb root`).
+
+### 2.0.125 (experimental, sin publicar): FLAC probado contra el sitio real y letras que avanzan con la voz (22/12)
+
+- **Unión con la otra sesión** (`3e045ed`): vale su `chooseFormat` (se quitó `lackingFormat`) y todo lo de red usa `Call.read`.
+- **20 canciones en el emulador, 2.0.124 → 2.0.125:** la original en 9 → 13; otra versión (vivo, demo, remix) en 4 → 0; sin
+  encontrar 7 → 7. Tardan de 10 a 21 s.
+- **Las 7 que faltan no son del buscador:** Tití Me Preguntó, Hello, Despechá, La Incondicional, Halo y Ella Baila Sola no están
+  en las 6 primeras hojas del sitio; De Música Ligera, solo en vivo y como "Soda Estereo". Mirar más hojas no sirve.
+- **Video de otro canal** ("Shakira - Hips Don't Lie", de "7clouds Rock"): se busca con el artista del título
+  (`TrackMatcher.namedInTitle`) y el nombre exacto. Solo con prueba automática.
+- **Descarga:** *Ghosts I–IV* (Creative Commons), 24 bits/96 kHz, 28 MB en 15 s, archivo completo; con la red cortada a los 3 MB
+  terminó sola al volver.
+- **Redes con filtro:** el DNS de seguridad de algunos proveedores de internet desvía flacmusicfinder.top y "Buscar en FLAC" falla.
+  En el emulador se probó con `-dns-server 1.1.1.1`.
+- **Letras:** el resaltado avanza palabra por palabra (LyricsPlus). Visto en el emulador; el video quedó para después.
+- **APK final en el emulador (23/12):** arranque de una canción en línea ~2 s; primer FLAC a los 7.6 s y el segundo a los 17.6 s;
+  un FLAC de 42 MB bajando mientras se buscaba y bajaba otro: los dos completos y sin errores. En el teléfono, sin probar.
+- **Primer FLAC sin esperar a los demás** (`findFlacProgressive`) y, si no hay, bajar la mejor calidad o "Avisarme si sale en FLAC"
+  (`FlacWatch`, cada 3 días). En el emulador: el aviso se guarda, se quita y su enlace abre la canción. La notificación, sin ver.
+- **80 canciones al azar (23/12), sorteadas de 2,131 antes de medir:** la original en 21 (26 %) y una en vivo. No se cambió la búsqueda.
+- **Fuentes con licencia libre para esas 80:** Internet Archive 0. Wikimedia Commons y Bandcamp no contestaron a un programa, sin dato.
+  Jamendo sin medir. No se agregan más sitios con música comercial sin permiso.
+- **Permiso FLAC:** fue solo para esto; vuelve a valer "no tocar el buscador FLAC externo".
+
+### 3.0.0 (estable, compilada; sin publicar hasta que el dueño lo pida): pruebas completas y cierre al encender (23/12)
+
+- **2.0.125 en el Vivo del dueño:** arranque en frío 1.1 s, canciones en 0.45–0.85 s, letras sin tirones, las 15 descargas
+  fallidas terminaron con "Reintentar", y todas las pantallas y Ajustes abren sin cierres.
+- **Cierre al abrir la app recién encendido el teléfono** (`Volume external_primary not found`), también en la estable: Android
+  aún no monta el almacenamiento. Además, una lectura vacía en ese momento podía borrar las canciones del teléfono con sus
+  "Me gusta". `PhoneStorage.whenReady` espera hasta 30 s y, si no hay almacenamiento, no se borra nada.
+- **Cómo repetirlo:** `adb shell sm unmount "emulated;0"`, abrir la app y luego `sm mount "emulated;0"`. Con la 2.0.125 se
+  cierra siempre; con el arreglo sigue abierta y conserva canciones y "Me gusta" (montaje rápido y a los 42 s).
+  Lanzarla con `am start` justo después de `adb reboot` no sirve: solo arranca el widget.
+- **"Tu año":** 236 minutos decía "3 horas"; ahora redondea a la más cercana.
+- **Pruebas automáticas de los 21 módulos:** 1117; solo fallan las 2 conocidas de `EncryptedSettingsTest` en esta PC (en GitHub
+  pasan). ktlint, Detekt y Lint, bien.
+- **APK estable en el emulador, encima de la 2.0.110:** siguen canciones, "Me gusta", lista, descarga (suena sin internet),
+  búsquedas, tema y la canción donde iba; el recorrido sale una sola vez. Canción en línea, letras, Explorar y video a 1080p
+  bien; 6,000 toques al azar sin cierres; instalación desde cero bien.
+- **"La música se cortó" tras `pm clear`** no es un error: Android conserva el registro de cierres al borrar los datos.
+- **Sin probar en el teléfono:** la 3.0.0 estable, vibración, Xbox, widget y reproducir un video.
+- **Pulido y seguridad antes de publicar (23/12, mismo número 3.0.0; reemplaza al primer APK):**
+  - `surco://cancion/?q=%zz` (o `music.youtube.com/search?q=%zz` compartido) cerraba la app y cualquier página web podía
+    provocarlo. `SharedMusic.decodeQuery` lo deja tal cual. También pasaba en la 2.0.110.
+  - Un código `surco://lista/…` se podía inflar sin límite: tope de 512 KB y 500 canciones (también para texto con enlaces).
+  - Importar de otros servicios guardaba hasta 200 MB de texto en memoria: ahora 60 MB.
+  - La foto del reporte se lee ya achicada (`ReportSender.sampleSize`).
+  - Tarjeta SD que se monta tarde: se perdían los "Me gusta" de sus canciones (visto en el emulador con
+    `sm set-virtual-disk` + `sm unmount`). `PhoneStorage.cardsReady` se mira antes y después de leer MediaStore.
+  - Letra muy grande: el artista se cortaba en la barra del reproductor y "Sin conexión" en la de abajo.
+  - "Tu año": compartir y escuchar siempre a la vista; con solo historial importado ya no sale "0 minutos" ni una hora
+    favorita al azar.
+  - Importar solo un historial decía "Importar (0)". En Modo Eco se leía el texto de detrás de las barras.
+  - Revisado sin hallazgos: suplantar a los controles del sistema contra `PlaybackService` (6 identidades, rechazadas),
+    servidor de transmisión, letras incrustadas, respaldos, listas M3U, secretos en git e historial.
+  - Los temporales de las pruebas van a `D:\sonora-temp\tmp`: llenaban C: y hacían fallar 85 pruebas sin motivo.
+- **Búsqueda de fallos que no se ven (23/12, sigue siendo la 3.0.0):**
+  - **Fallos con código:** todo lo que se atrapa en silencio pasa por `Faults.note(ErrorCode…)` y queda en
+    `files/diagnostico/` (`conteo`, `problemas`, `sesiones`, `revision`). Glosario: `docs/codigos-de-error.md` (una prueba
+    comprueba que coincida con `ErrorCode`). Nunca lleva canciones, búsquedas, rutas ni direcciones IP.
+  - **Soporte:** un solo ZIP (`LEEME.txt`, `registro.txt`, `datos-tecnicos.json`), con volver a abrir el correo y copia en Descargas.
+  - **Last.fm fuera:** desde el 1/12/2026 contesta 403 "Pro Required" a las claves de quien no paga. Lo sustituye Deezer
+    (`DeezerSimilarArtists`, sin clave); el género queda con iTunes. `lastFmApiKey` ya no se lee de `secrets.properties`.
+  - **MusicBrainz** contesta 503 a ratos: un segundo intento y luego Deezer.
+  - **Wi-Fi con página de acceso:** una página en vez de datos ya no corta la búsqueda de letras ni la de artistas parecidos,
+    ni reemplaza la lista de artistas hechos con IA.
+  - **Pantallas partidas** en archivos más chicos (`SonoraAppUi`, `FullPlayer`, `PlaylistDetailScreen`, `LibraryScreen`,
+    `VideoScreen`), `openScreen`/`BackOnce` contra el doble toque y claves repetidas quitadas de las listas.
+  - **"No contestó" ya no es "no hay":** la búsqueda (artistas, álbumes y "Sin resultados") avisa y deja reintentar; la página
+    del artista muestra sus canciones aunque fallen sus álbumes; un género que no se pudo preguntar no queda como
+    desconocido 30 días (Android corta la red al salir de la app).
+  - **LRCLIB:** contestaba 400 a las canciones sin duración (las de Inicio que aún no suenan): ahora se buscan por nombre.
+  - **`writeSafely`:** lo aprendido (nombres reales y géneros) se guarda entero o nada, por si se apaga el teléfono.
+  - **Búsqueda:** los álbumes y artistas de YouTube Music salen en cuanto llegan, sin esperar a la fuente más lenta.
+  - **"Sin conexión" dice qué espera** (`DownloadActivity`, de las condiciones reales de WorkManager): decía "Bajando N
+    canciones…" horas enteras mientras esperaba el cargador, y parecía trabado.
+  - **Borrar una descarga que se mantiene** (`StreamingSettings.keepExcept`): volvía a bajar a los 3 s y "Borrar" parecía no
+    servir. Ahora no regresa sola; vuelve si se descarga a mano o si se enciende algún interruptor de "Mantener descargado".
+  - **Ojo al probar:** tras miles de toques automáticos, Google bloqueó por un rato la búsqueda de YouTube Music para la red de
+    la PC (403, página "Sorry…"; en las notas, `BUS-06·R05`). Se quita solo: no insistir.
+  - **Emulador:** 6 450 toques al azar (sin conservar actividades, con poca memoria y sin red): ningún cierre. Hubo un "no
+    responde" esperando a la tarjeta gráfica simulada, no a código de la app.
+- **Lo que sigue:** `docs/plan-3.0.1.md` (solo la lista; no se empieza hasta cerrar la 3.0.0).
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

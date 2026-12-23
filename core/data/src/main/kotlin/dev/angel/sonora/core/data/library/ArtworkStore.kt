@@ -31,8 +31,6 @@ class ArtworkStore internal constructor(private val dir: File) {
         return file.toUri().toString()
     }
 
-    fun isStored(uri: String?): Boolean = uri != null && uri.startsWith("file:") && uri.contains("/$DIR/")
-
     /** Borra las imágenes que ya ninguna canción usa (p. ej. si se borró el archivo de música). */
     fun prune(keep: Set<String>) {
         dir.listFiles()?.filter { it.toUri().toString() !in keep }?.forEach { it.delete() }

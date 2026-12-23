@@ -1,6 +1,9 @@
 package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.files.writeSafely
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.security.SignedEnvelope
 import dev.angel.sonora.engine.streaming.net.await
@@ -39,8 +42,10 @@ data class SourcePolicy(
     companion object {
         /** La política de un sobre firmado; null si no es auténtica o no se entiende. */
         fun fromSigned(envelope: String, signatures: SignedEnvelope): SourcePolicy? = try {
-            signatures.open(envelope)?.let { parse(Json.parseToJsonElement(it.decodeToString()).jsonObject) }
-        } catch (_: IllegalArgumentException) {
+            signatures.open(envelope) { Faults.note(ErrorCode.SOURCE_POLICY, it) }
+                ?.let { parse(Json.parseToJsonElement(it.decodeToString()).jsonObject) }
+        } catch (e: IllegalArgumentException) {
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
             null
         }
 
@@ -108,16 +113,17 @@ class SourcePolicyStore(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Sin red, sin archivo publicado o GitHub caído: sigue la política que hay.
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
         }
     }
 
     private suspend fun accept(body: String) {
         val policy = SourcePolicy.fromSigned(body, signatures) ?: return
         if (policy.version <= current.version) return
-        withContext(Dispatchers.IO) { save(body) }
+        withContext(Dispatchers.IO) { file.writeSafely(body) }
         fetched = policy
     }
 
@@ -129,16 +135,6 @@ class SourcePolicyStore(
             if (source.request(MAX_POLICY_BYTES + 1)) return null
             source.buffer.readUtf8()
         }
-
-    private fun save(body: String) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(body)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
-    }
 
     private companion object {
         const val MAX_POLICY_BYTES = 64L * 1024

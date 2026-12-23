@@ -1,5 +1,10 @@
 package dev.angel.sonora.feature.search
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,10 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,15 +35,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.QualityLevel
@@ -109,8 +121,12 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 } else {
+                    val list = rememberLazyListState()
+                    // El FLAC entra arriba: que se vea llegar aunque la lista esté más abajo.
+                    LaunchedEffect(state.flacOptions.isNotEmpty()) { if (state.flacOptions.isNotEmpty()) list.animateScrollToItem(0) }
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth(),
+                        state = list,
                         contentPadding = PaddingValues(
                             start = Dimens.ScreenPadding,
                             end = Dimens.ScreenPadding,
@@ -142,14 +158,14 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
                         }
                     }
                 }
-                FlacSearchFooter(state, viewModel::searchFlac)
+                FlacSearchFooter(state, viewModel::searchFlac, viewModel::watchFlac)
             }
         }
     }
 }
 
 @Composable
-private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit) {
+private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit, onWatch: (Boolean) -> Unit) {
     val status = state.flacSearchStatus
     Column(
         modifier = Modifier
@@ -160,10 +176,7 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit)
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (status) {
-            FlacSearchStatus.NOT_FOUND -> Text(
-                stringResource(SearchR.string.options_flac_not_found),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            FlacSearchStatus.NOT_FOUND -> NoFlacOptions(state, onWatch)
 
             FlacSearchStatus.FAILED -> Text(
                 stringResource(SearchR.string.options_flac_failed),
@@ -172,7 +185,7 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit)
 
             else -> Unit
         }
-        if (status != FlacSearchStatus.FOUND) {
+        if (status != FlacSearchStatus.FOUND && status != FlacSearchStatus.NOT_FOUND) {
             LiquidButton(
                 onClick = onSearch,
                 modifier = Modifier.fillMaxWidth(),
@@ -195,6 +208,46 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit)
                 )
             }
         }
+    }
+}
+
+/** Sin FLAC: bajar lo mejor que sí hay y, si se quiere, un aviso para cuando salga. */
+@Composable
+private fun NoFlacOptions(state: QualityOptionsUiState, onWatch: (Boolean) -> Unit) {
+    val actions = LocalTrackActions.current
+    val context = LocalContext.current
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val best = state.bestOnline
+    val format = best?.let { formatLine(it) }
+    Text(
+        if (format == null) {
+            stringResource(SearchR.string.options_flac_not_found)
+        } else {
+            stringResource(SearchR.string.options_flac_not_found_best, format)
+        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+    best?.remote?.let { remote ->
+        LiquidButton(onClick = { actions.downloadOption(remote, best.candidate) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Download, contentDescription = null)
+            Text(stringResource(SearchR.string.options_flac_download_best, format.orEmpty()))
+        }
+    }
+    LiquidButton(
+        onClick = {
+            val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (!state.watchingFlac && !granted) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            onWatch(!state.watchingFlac)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(
+            if (state.watchingFlac) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+            contentDescription = null,
+        )
+        Text(stringResource(if (state.watchingFlac) SearchR.string.options_flac_watching else SearchR.string.options_flac_watch))
     }
 }
 

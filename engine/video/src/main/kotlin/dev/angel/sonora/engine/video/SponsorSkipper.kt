@@ -5,6 +5,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.PlayerMessage
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.SkipSegment
 
 /**
@@ -33,7 +35,7 @@ class SponsorSkipper(private val player: ExoPlayer, private val onSkipped: (Skip
                     .setPosition(segment.startMs)
                     .setDeleteAfterDelivery(false)
                     .send()
-            }.onSuccess { messages += it }
+            }.onSuccess { messages += it }.onFailure { Faults.note(ErrorCode.VIDEO_SKIP_PARTS, it) }
         }
     }
 

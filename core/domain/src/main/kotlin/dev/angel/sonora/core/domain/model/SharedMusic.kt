@@ -91,6 +91,8 @@ object SharedMusic {
             }
         }
         if (songs.isEmpty()) return null
+        // Nadie comparte más: un texto con miles de enlaces buscaría cada uno en internet.
+        while (songs.size > MAX_CODED) songs.removeAt(songs.lastIndex)
         val name = NAME.find(text.lineSequence().first())?.groupValues?.get(1)?.takeIf { songs.size > 1 }
         return Shared(name, songs)
     }
@@ -102,8 +104,17 @@ object SharedMusic {
 
     private fun surcoSongId(url: String): String? = SONG_CODE_ID.find(url)?.groupValues?.get(1)
 
-    private fun surcoSongQuery(url: String): String? = SONG_CODE_QUERY.find(url)?.groupValues?.get(1)
-        ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8.name()) }
+    private fun surcoSongQuery(url: String): String? = SONG_CODE_QUERY.find(url)?.groupValues?.get(1)?.let(::decodeQuery)
+
+    /**
+     * Un `%` mal escrito no es un escape: queda tal cual. El enlace puede venir de cualquier página web, y sin atraparlo
+     * bastaba tocar `surco://cancion/?q=%zz` para cerrar la app.
+     */
+    private fun decodeQuery(text: String): String = try {
+        java.net.URLDecoder.decode(text, Charsets.UTF_8.name())
+    } catch (_: IllegalArgumentException) {
+        text
+    }
 
     /** Nombre y una línea por canción (id, título, artista separados por tabulador), comprimido y en base64 para enlaces. */
     private fun encodeList(name: String, tracks: List<Track>): String {
@@ -125,7 +136,7 @@ object SharedMusic {
     private fun decodeList(code: String): Shared? {
         val plain = try {
             val packed = java.util.Base64.getUrlDecoder().decode(code)
-            java.util.zip.InflaterInputStream(packed.inputStream()).use { it.readBytes() }.toString(Charsets.UTF_8)
+            java.util.zip.InflaterInputStream(packed.inputStream()).use(::readList)
         } catch (
             // Un código cortado o alterado: como si no hubiera código.
             @Suppress("SwallowedException") _: IllegalArgumentException,
@@ -137,13 +148,25 @@ object SharedMusic {
             return null
         }
         val lines = plain.split('\n')
-        val songs = lines.drop(1).mapNotNull { line ->
+        val songs = lines.drop(1).take(MAX_CODED).mapNotNull { line ->
             val parts = line.split('\t')
             val id = parts.getOrNull(0)?.takeIf { it.length == VIDEO_ID_LENGTH }
             val title = parts.getOrNull(1).orEmpty()
             Song(title, parts.getOrNull(2).orEmpty(), id).takeIf { id != null || title.isNotBlank() }
         }
         return Shared(lines.first().takeIf { it.isNotBlank() && songs.size > 1 }, songs).takeIf { songs.isNotEmpty() }
+    }
+
+    /** Con tope: un código corto y malicioso se podía inflar a cientos de MB y dejar la app sin memoria. */
+    private fun readList(input: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(BUFFER_BYTES)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return out.toString(Charsets.UTF_8.name())
+            out.write(buffer, 0, read)
+            if (out.size() > MAX_LIST_BYTES) throw java.io.IOException("Lista demasiado grande")
+        }
     }
 
     private fun describe(track: Track): String = if (track.artist.isBlank()) track.title else "${track.title}$DASH${track.artist}"
@@ -156,8 +179,7 @@ object SharedMusic {
         return match.groupValues[1].takeIf { it.length == VIDEO_ID_LENGTH }
     }
 
-    private fun searchQuery(url: String): String? = SEARCH_QUERY.find(url)?.groupValues?.get(1)
-        ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8.name()) }
+    private fun searchQuery(url: String): String? = SEARCH_QUERY.find(url)?.groupValues?.get(1)?.let(::decodeQuery)
 
     private const val WATCH = "https://music.youtube.com/watch?v="
     private const val SEARCH = "https://music.youtube.com/search?q="
@@ -166,6 +188,10 @@ object SharedMusic {
 
     /** Canciones dentro del código de una lista: unas 500 caben de sobra en un mensaje de WhatsApp. */
     private const val MAX_CODED = 500
+
+    /** [MAX_CODED] canciones con nombres largos ocupan unos 100 KB. */
+    private const val MAX_LIST_BYTES = 512 * 1024
+    private const val BUFFER_BYTES = 8 * 1024
     private const val SONG_CODE = "surco://cancion/"
     private const val LIST_CODE = "surco://lista/"
     private val SURCO_CODE = Regex("""surco://(?:cancion|lista)/\S+""")

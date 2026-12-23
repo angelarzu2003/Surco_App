@@ -5,6 +5,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.TranslationResult
 import dev.angel.sonora.core.domain.model.TranslationResult.Reason
 import dev.angel.sonora.core.domain.repository.LyricsTranslator
@@ -49,8 +51,9 @@ class OnlineLyricsTranslator @Inject constructor(private val client: OkHttpClien
             throw e
         } catch (
             // Sin red a mitad, el traductor caído o una respuesta con otra forma.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LYRICS_TRANSLATE, e)
             TranslationResult.Failed(if (network.canStream.value) Reason.ERROR else Reason.OFFLINE)
         }
         // Un fallo no se recuerda: al volver la red puede salir.

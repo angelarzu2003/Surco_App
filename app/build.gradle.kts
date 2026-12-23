@@ -12,7 +12,6 @@ plugins {
 /** Campos de BuildConfig con claves de servicios y su nombre en `secrets.properties`. */
 val secretFields = mapOf(
     "ACOUSTID_CLIENT_KEY" to "acoustIdClientKey",
-    "LASTFM_API_KEY" to "lastFmApiKey",
     "JAMENDO_CLIENT_ID" to "jamendoClientId",
     "OWNED_FLAC_CATALOG_URL" to "ownedFlacCatalogUrl",
 )
@@ -22,12 +21,10 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 323
-        versionName = "2.0.123"
+        versionCode = 330
+        versionName = "3.0.0"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
-        // API key de Last.fm (artistas similares), también desde secrets.properties.
-        buildConfigField("String", "LASTFM_API_KEY", "\"${sonoraSecret("lastFmApiKey")}\"")
         // Client ID de Jamendo (música Creative Commons), también desde secrets.properties.
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"${sonoraSecret("jamendoClientId")}\"")
         // URL pública del catálogo FLAC propio; vacía = usar el buscador FLAC integrado.

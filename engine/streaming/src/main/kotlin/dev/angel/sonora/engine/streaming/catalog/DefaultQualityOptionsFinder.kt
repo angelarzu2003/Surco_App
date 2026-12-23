@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.catalog
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -19,8 +21,8 @@ import dev.angel.sonora.engine.streaming.chain.ProviderHealth
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.TrackMatcher
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
-import dev.angel.sonora.engine.streaming.net.await
 import dev.angel.sonora.engine.streaming.net.playerRequest
+import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
 import javax.inject.Inject
@@ -94,16 +96,29 @@ class DefaultQualityOptionsFinder @Inject constructor(
     private suspend fun sized(options: List<QualityOption>): List<QualityOption> =
         coroutineScope { options.map { option -> async { withSize(option) } }.awaitAll() }
 
-    override suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption> {
-        if (!network.canStream.value) return emptyList()
+    override suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption> =
+        findFlacProgressive(title, artist, durationMs).lastOrNull().orEmpty()
+
+    /** Que falle un archivo no descarta los demás; si no quedó ninguno, se dice que falló y no que no existe. */
+    override fun findFlacProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> = flow {
+        if (!network.canStream.value) return@flow
         val current = settings.get()
         val provider = providers.firstOrNull { it.id == ProviderId.OWNED_FLAC && it.isEnabled(current) }
             ?: throw IOException("El catálogo FLAC propio no está configurado")
         val reference = RemoteTrack(TrackSource.LOCAL, "", title, artist, durationMs = durationMs)
-        val options = flacOptions(provider, reference, current)
-            .filter { it.candidate.codec.isLossless }
-            .map { withSize(it) }
-        return sortOptions(options)
+        val limit = searchLimit(provider)
+        val matches = withTimeoutOrNull(limit) { flacMatches(provider, reference) } ?: throw IOException("FLAC search timed out")
+        val found = mutableListOf<QualityOption>()
+        var failed = false
+        // Uno por uno: el sitio lleva la cuenta en una sola sesión y dos a la vez se estorban.
+        for (match in matches) {
+            val formats = attempt(limit) { provider.resolve(match) }
+            if (formats == null) failed = true
+            val options = optionsFor(match, formats.orEmpty(), current).filter { it.candidate.codec.isLossless }.map { withSize(it) }
+            found += options
+            if (options.isNotEmpty()) emit(sortOptions(found))
+        }
+        if (found.isEmpty() && failed) throw IOException("FLAC resolution failed")
     }
 
     /**
@@ -206,15 +221,15 @@ class DefaultQualityOptionsFinder @Inject constructor(
             .distinctBy { it.lowercase() }
             .take(MAX_QUERIES)
 
-    /** Que falle una coincidencia no descarta las demás; si no quedó ninguna, se dice que falló y no que no existe. */
-    private suspend fun flacOptions(provider: SourceProvider, reference: RemoteTrack, current: StreamingSettings): List<QualityOption> {
-        val limit = searchLimit(provider)
-        val matches = withTimeoutOrNull(limit) { findMatches(provider, reference) } ?: throw IOException("FLAC search timed out")
-        val resolved = matches.map { match -> match to attempt(limit) { provider.resolve(match) } }
-        val options = resolved.flatMap { (match, formats) -> optionsFor(match, formats.orEmpty(), current) }
-        if (options.isEmpty() && resolved.any { (_, formats) -> formats == null }) throw IOException("FLAC resolution failed")
-        return options
-    }
+    /**
+     * Un video subido por otro canal ("Shakira - Hips Don't Lie", de "7clouds Rock") no salía nunca: el canal no es el
+     * artista. Si con él no hay nada, se busca con el artista que dice el título, y entonces el nombre tiene que ser igual.
+     */
+    private suspend fun flacMatches(provider: SourceProvider, reference: RemoteTrack): List<RemoteTrack> =
+        findMatches(provider, reference).ifEmpty {
+            val named = TrackMatcher.namedInTitle(reference) ?: return@ifEmpty emptyList()
+            findMatches(provider, named).filter { TrackMatcher.sameTitle(named, it) }
+        }
 
     /**
      * Hasta [MATCHES_PER_SOURCE] de estudio y otros tantos conciertos descargables de la misma canción. Primero las del
@@ -278,7 +293,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
 
     private suspend fun headLength(candidate: StreamCandidate): Long? = attempt {
         val request = Request.Builder().url(candidate.url).head().apply { candidate.headers.forEach { (k, v) -> header(k, v) } }.build()
-        client.newCall(request).await().use { response -> response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 } }
+        client.newCall(request).read { response -> response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 } }
     }
 
     /**
@@ -286,7 +301,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
      * `Content-Range: bytes 0-0/<total>`.
      */
     private suspend fun rangeLength(candidate: StreamCandidate): Long? = attempt {
-        client.newCall(candidate.playerRequest("bytes=0-0")).await().use { response ->
+        client.newCall(candidate.playerRequest("bytes=0-0")).read { response ->
             response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()?.takeIf { it > 0 }
         }
     }
@@ -297,8 +312,9 @@ class DefaultQualityOptionsFinder @Inject constructor(
         throw e
     } catch (
         // Una fuente que falla no impide mostrar las demás.
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_QUALITY_OPTIONS, e)
         null
     }
 

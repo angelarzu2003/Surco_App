@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flac_watch_channel">Songs now available in FLAC</string>
+    <string name="flac_watch_found">“%1$s” is now in FLAC</string>
+    <string name="flac_watch_found_text">Tap to see the options and download it.</string>
+</resources>

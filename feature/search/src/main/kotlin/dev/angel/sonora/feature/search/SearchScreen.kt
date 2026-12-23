@@ -60,6 +60,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.R
@@ -189,7 +190,9 @@ fun SearchRoute(
     }
 }
 
-private val OnlineState.isEmpty: Boolean get() = results.isEmpty && albums.isEmpty() && artists.isEmpty()
+/** Internet contestó y no tiene nada. Sin red o con YouTube caído no se dice "Sin resultados": sale el aviso con Reintentar. */
+internal val OnlineState.isEmpty: Boolean
+    get() = results.isEmpty && albums.isEmpty() && artists.isEmpty() && browserAnswered && TrackSource.YOUTUBE !in results.failed
 
 @Composable
 private fun FilterChips(selected: SearchFilter, onSelect: (SearchFilter) -> Unit) {
@@ -251,8 +254,8 @@ private fun Results(
         val shownOnline = if (withOnline(SearchFilter.SONGS)) {
             onlineResults(online, actions, onUsed, onRetryOnline, if (filter == SearchFilter.ALL) SONGS_PREVIEW else Int.MAX_VALUE)
         } else {
-            if (online.loading && (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS)) {
-                item(key = "online_loading") { DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } } }
+            if (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS) {
+                onlineStatus(online, online.browserLoading, online.browserFailed, onRetryOnline)
             }
             emptySet()
         }
@@ -297,22 +300,30 @@ private fun Results(
  */
 private fun emptyTabText(filter: SearchFilter, results: SearchResults, online: OnlineState): Int? {
     // Listas es solo del teléfono: no espera a internet.
-    val settled = filter == SearchFilter.PLAYLISTS || (!online.loading && online.query == results.query)
+    val loading = if (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS) online.browserLoading else online.loading
+    val settled = filter == SearchFilter.PLAYLISTS || (!loading && online.query == results.query)
     return EMPTY_TAB_TEXT[filter]?.takeIf { settled && tabIsEmpty(filter, results, online) }
 }
 
 /** Sin canciones de internet, ni aviso de sin red o de un catálogo caído (esos ya se ven en la lista). */
 private val OnlineState.noSongs: Boolean get() = results.isEmpty && !results.offline && results.failed.isEmpty()
 
+/** YouTube Music contestó por los álbumes y artistas: solo entonces se puede decir que no hay. */
+private val OnlineState.browserAnswered: Boolean get() = !browserFailed && !results.offline
+
+private val OnlineState.noAlbums: Boolean get() = albums.isEmpty() && browserAnswered
+
+private val OnlineState.noArtists: Boolean get() = artists.isEmpty() && browserAnswered
+
 private fun tabIsEmpty(filter: SearchFilter, results: SearchResults, online: OnlineState): Boolean {
     val noOnlineSongs = online.noSongs
     return when (filter) {
         SearchFilter.ALL -> false
         SearchFilter.SONGS -> results.tracks.isEmpty() && noOnlineSongs
-        SearchFilter.ALBUMS -> results.albums.isEmpty() && online.albums.isEmpty()
-        SearchFilter.ARTISTS -> results.artists.isEmpty() && online.artists.isEmpty()
+        SearchFilter.ALBUMS -> results.albums.isEmpty() && online.noAlbums
+        SearchFilter.ARTISTS -> results.artists.isEmpty() && online.noArtists
         SearchFilter.PLAYLISTS -> results.playlists.isEmpty() && results.playlistHits.isEmpty()
-        SearchFilter.ONLINE -> noOnlineSongs && online.albums.isEmpty() && online.artists.isEmpty()
+        SearchFilter.ONLINE -> noOnlineSongs && online.noAlbums && online.noArtists
     }
 }
 
@@ -438,7 +449,9 @@ private fun LazyListScope.onlineResults(
     limit: Int,
 ): Set<String> {
     // Una canción concreta ("artista + título" o el título exacto): solo esa y lo de su artista, no parecidas de otros.
-    val merged = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }
+    val merged = SearchRelevance.merge(online.query, online.results.bySource)
+        .distinctBy { sameSongKey(it.title, it.artist) }
+        .distinctBy { it.source to it.sourceId }
     val tracks = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
     if (tracks.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
@@ -453,18 +466,23 @@ private fun LazyListScope.onlineResults(
             )
         }
     }
+    onlineStatus(online, online.loading, online.results.failed.isNotEmpty() || online.browserFailed, onRetry)
+    return tracks.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
+}
+
+/** Cómo va lo de internet: sin red, cargando ([loading]) o con algo que no contestó ([failed]). */
+private fun LazyListScope.onlineStatus(online: OnlineState, loading: Boolean, failed: Boolean, onRetry: () -> Unit) {
     when {
         online.results.offline -> item(key = "online_offline") { OfflineNote(onRetry) }
 
-        online.loading -> item(key = "online_loading") {
+        loading -> item(key = "online_loading") {
             DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } }
         }
 
-        online.results.failed.isNotEmpty() -> item(key = "online_failed") {
+        failed -> item(key = "online_failed") {
             OnlineNote(stringResource(SearchR.string.search_online_failed), onAction = onRetry)
         }
     }
-    return tracks.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
 }
 
 private const val ONLINE_SKELETON_ROWS = 3

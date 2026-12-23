@@ -70,23 +70,27 @@ internal fun ImportChoiceSheet(
         if (choosing.service == ExportService.SPOTIFY) SettingsR.string.import_choice_spotify else SettingsR.string.import_choice_youtube,
     )
 
+    // Un archivo puede traer solo el historial o solo "Me gusta": entonces no se habla de listas.
+    val hasLists = choosing.playlists.isNotEmpty()
     SonoraSheet(onDismissRequest = onCancel, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
-            stringResource(SettingsR.string.import_choice_title, service),
+            stringResource(if (hasLists) SettingsR.string.import_choice_title else SettingsR.string.import_choice_title_plain, service),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
         )
         Text(
-            stringResource(SettingsR.string.import_choice_desc),
+            stringResource(if (hasLists) SettingsR.string.import_choice_desc else SettingsR.string.import_choice_desc_plain),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp),
         )
-        Row(Modifier.padding(horizontal = 8.dp)) {
-            TextButton(onClick = { selected = choosing.playlists.map { it.index }.toSet() }) {
-                Text(stringResource(SettingsR.string.import_choice_all))
+        if (hasLists) {
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(onClick = { selected = choosing.playlists.map { it.index }.toSet() }) {
+                    Text(stringResource(SettingsR.string.import_choice_all))
+                }
+                TextButton(onClick = { selected = emptySet() }) { Text(stringResource(SettingsR.string.import_choice_none)) }
             }
-            TextButton(onClick = { selected = emptySet() }) { Text(stringResource(SettingsR.string.import_choice_none)) }
         }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = LIST_MAX_HEIGHT)) {
             items(choosing.playlists, key = { it.index }) { choice ->
@@ -150,7 +154,14 @@ internal fun ImportChoiceSheet(
             TextButton(onClick = onCancel) { Text(stringResource(SettingsR.string.import_choice_cancel)) }
             val count = selected.size
             PrimaryButton(onClick = { onConfirm(selected, liked, history) }, enabled = count > 0 || liked || history) {
-                Text(stringResource(SettingsR.string.import_choice_confirm, count))
+                // "Importar (0)" con el historial marcado parecía que no iba a hacer nada.
+                Text(
+                    if (count > 0) {
+                        stringResource(SettingsR.string.import_choice_confirm, count)
+                    } else {
+                        stringResource(SettingsR.string.import_choice_confirm_plain)
+                    },
+                )
             }
         }
     }

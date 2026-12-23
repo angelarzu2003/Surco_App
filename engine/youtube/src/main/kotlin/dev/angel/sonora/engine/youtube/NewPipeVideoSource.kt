@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.youtube
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioKind
 import dev.angel.sonora.core.domain.model.VideoAudio
 import dev.angel.sonora.core.domain.model.VideoChapter
@@ -16,6 +18,7 @@ import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.MediaFormat
@@ -55,7 +58,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         ServiceList.YouTube.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
 
     private fun page(query: String, items: ListExtractor.InfoItemsPage<InfoItem>) = VideoPage(
-        items = items.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
+        items = items.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() }.distinctBy { it.id },
         next = items.nextPage?.takeIf { Page.isValid(it) }?.let { SearchContinuation(query, it) },
     )
 
@@ -94,10 +97,12 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             audio = audio,
             muxed = muxed,
             hlsUrl = hls,
-            related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
+            // Sin repetidos: las listas usan el id (y el inicio del capítulo) de clave, y una clave repetida cierra la app.
+            related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() }.distinctBy { it.id },
             audioTracks = audioTracks,
             subtitles = subtitles(info.subtitles),
-            chapters = info.streamSegments.map { VideoChapter(it.title, it.startTimeSeconds * MS_PER_SECOND) },
+            chapters = info.streamSegments.map { VideoChapter(it.title, it.startTimeSeconds * MS_PER_SECOND) }
+                .distinctBy { it.startMs },
             allAudio = allAudio(directAudio, urls),
         )
     }
@@ -115,6 +120,9 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
                 description = if (description.type == Description.Type.HTML) plainText(description.content) else description.content,
             )
         }
+    }.onFailure {
+        if (it is CancellationException) throw it
+        Faults.note(ErrorCode.VIDEO_LOAD, it, "título original")
     }.getOrNull()
 
     /**
@@ -202,8 +210,9 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         throw e
     } catch (
         // Cualquier cambio de YouTube en ese cliente solo deja las URLs de siempre.
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.VIDEO_LOAD, e)
         if (Thread.currentThread().isInterrupted) throw InterruptedException()
         emptyList()
     }

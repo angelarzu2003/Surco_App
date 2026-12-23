@@ -15,17 +15,22 @@ import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.streaming.DownloadActivity
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 class WorkManagerDownloader @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: DownloadStore,
     private val settings: CurrentSettings,
+    private val savedSettings: SettingsRepository,
     private val files: DownloadFiles,
     formatChanges: FormatChanges,
 ) : Downloader {
@@ -33,6 +38,9 @@ class WorkManagerDownloader @Inject constructor(
     override val formatFailures: Flow<String> = formatChanges.failures
 
     private val workManager get() = WorkManager.getInstance(context)
+
+    override val activity: Flow<DownloadActivity>
+        get() = workManager.getWorkInfosByTagFlow(TAG).map(::downloadActivity).distinctUntilChanged()
 
     override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) = enqueue(tracks, preferred, automatic = false)
 
@@ -42,6 +50,7 @@ class WorkManagerDownloader @Inject constructor(
         // Los archivos locales ya están en el teléfono.
         val remote = tracks.filter { it.isRemote }.distinctBy { it.id }
         if (remote.isEmpty()) return
+        if (!automatic) savedSettings.updateStreaming { it.keepingAgain(remote.ids()) }
         // Con otro formato, la descarga anterior sigue lista hasta que la nueva esté completa (ver DownloadWorker): antes
         // se borraba primero y, si la nueva fallaba, la canción se quedaba sin archivo.
         store.markQueued(remote.map { it.id })
@@ -102,11 +111,21 @@ class WorkManagerDownloader @Inject constructor(
         .addTag(TAG)
         .apply { order.tags().forEach(::addTag) }
 
-    override suspend fun remove(track: Track) {
+    override suspend fun remove(track: Track) = remove(listOf(track))
+
+    override suspend fun remove(tracks: List<Track>) {
+        // Antes de borrar: "Sin conexión" ve que falta un archivo y lo pediría de nuevo a los pocos segundos.
+        savedSettings.updateStreaming { it.notKeeping(tracks.ids()) }
+        tracks.forEach { removeFile(it) }
+    }
+
+    private suspend fun removeFile(track: Track) {
         workManager.cancelUniqueWork(workName(track))
         files.deleteIfOwned(store.file(track.id)?.path)
         store.delete(track.id)
     }
+
+    private fun List<Track>.ids() = mapTo(HashSet()) { it.id.value }
 
     private fun workName(track: Track) = "download-${track.id.value}"
 
@@ -115,4 +134,14 @@ class WorkManagerDownloader @Inject constructor(
         const val BACKOFF_SECONDS = 30L
         const val INTERRUPTED = "Se interrumpió"
     }
+}
+
+/** Una condición solo cuenta si la piden todas las que esperan: si alguna puede empezar sin cargador, no es eso lo que falta. */
+internal fun downloadActivity(works: List<WorkInfo>): DownloadActivity {
+    val waiting = works.filter { !it.state.isFinished }.map { it.constraints }
+    return DownloadActivity(
+        running = works.any { it.state == WorkInfo.State.RUNNING },
+        needsWifi = waiting.isNotEmpty() && waiting.all { it.requiredNetworkType == NetworkType.UNMETERED },
+        needsCharger = waiting.isNotEmpty() && waiting.all { it.requiresCharging() },
+    )
 }

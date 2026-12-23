@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SonoraDialog
@@ -115,8 +117,9 @@ private fun deleteDocuments(resolver: ContentResolver, uris: List<Uri>): Boolean
     try {
         DocumentsContract.deleteDocument(resolver, uri)
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException,
+        @Suppress("TooGenericExceptionCaught") e: RuntimeException,
     ) {
+        Faults.note(ErrorCode.LIBRARY_DELETE, e)
         false
     }
 }
@@ -133,8 +136,9 @@ private fun deleteLegacy(resolver: ContentResolver, uris: List<Uri>): LegacyDele
                 LegacyDelete.NeedsPermission
             }
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException,
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
         ) {
+            Faults.note(ErrorCode.LIBRARY_DELETE, e)
             return LegacyDelete.Failed
         }
     }

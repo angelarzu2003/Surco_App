@@ -30,6 +30,17 @@ class OfflineKeeperTest {
         assertEquals(OfflineRefreshPlan(wifiOnly = true, whileCharging = true), plan)
     }
 
+    @Test
+    fun `a deleted download does not come back on its own`() {
+        val keeping = StreamingSettings(keepTopPlayed = true).notKeeping(setOf(1, 2))
+
+        assertEquals(setOf(1L, 2L), keeping.keepExcept)
+        // La vuelve a descargar a mano: se mantiene como las demás.
+        assertEquals(setOf(2L), keeping.keepingAgain(setOf(1)).keepExcept)
+        // Sin nada que mantener no hay nada que recordar.
+        assertEquals(emptySet<Long>(), StreamingSettings().notKeeping(setOf(1)).keepExcept)
+    }
+
     private fun download(id: Long, state: DownloadState) =
         Download(track(id), state, downloadedBytes = 0, totalBytes = null, provider = null, createdAtMs = 0)
 

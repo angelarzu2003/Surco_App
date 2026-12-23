@@ -71,6 +71,8 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Palette.NightHighest,
     inverseSurface = Palette.OnNight,
     inverseOnSurface = Palette.Night,
+    // El botón de los avisos ("Deshacer"): el acento, no el lila de fábrica.
+    inversePrimary = Palette.AccentDeep,
     outline = Color(0xFF3A3A46),
     outlineVariant = Color(0xFF26262F),
 )
@@ -94,6 +96,9 @@ private val LightColors = lightColorScheme(
     surfaceContainer = Palette.DayRaised,
     surfaceContainerHigh = Palette.DayHigh,
     surfaceContainerHighest = Palette.DayHighest,
+    inverseSurface = Palette.OnDay,
+    inverseOnSurface = Palette.Day,
+    inversePrimary = Palette.Accent,
     outline = Color(0xFFC6C6D0),
     outlineVariant = Color(0xFFE2E2EA),
 )

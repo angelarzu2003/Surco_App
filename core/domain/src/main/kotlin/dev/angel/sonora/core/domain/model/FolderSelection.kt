@@ -16,9 +16,6 @@ object FolderSelection {
 
     fun isIncluded(path: String, excluded: Set<String>): Boolean = excluded.none { path.startsWith(it) }
 
-    /** Primer nivel de la ruta ("Music/", "Download/", "WhatsApp/") para agrupar cientos de carpetas. */
-    fun groupOf(path: String): String = path.trimStart('/').substringBefore('/') + "/"
-
     fun looksLikeNonMusic(path: String): Boolean = NOT_MUSIC.containsMatchIn(path)
 
     /**

@@ -115,8 +115,6 @@ data class StreamingSettings(
     val ownedFlacCatalogUrl: String = "",
     /** Se obtiene gratis en devportal.jamendo.com. Sin él, Jamendo queda apagado. */
     val jamendoClientId: String = "",
-    /** Clave de API de Last.fm (opcional): artistas similares cuando ListenBrainz no conoce al artista. */
-    val lastFmApiKey: String = "",
     /** Clave de aplicación de AcoustID (opcional): "Corregir etiquetas" con la huella acústica. */
     val acoustIdKey: String = "",
     val youtubeEnabled: Boolean = true,
@@ -151,6 +149,8 @@ data class StreamingSettings(
     val keepPlaylists: Set<Long> = emptySet(),
     /** Lo que "Sin conexión" baja solo espera a que el teléfono esté cargando (lo que se descarga a mano no espera). */
     val keepWhileCharging: Boolean = false,
+    /** Descargas que el usuario borró: "Sin conexión" no las vuelve a bajar hasta que las pida o encienda algo de nuevo. */
+    val keepExcept: Set<Long> = emptySet(),
 ) {
     val jamendoReady: Boolean get() = jamendoEnabled && jamendoClientId.isNotBlank()
     val ownedFlacCatalogReady: Boolean get() = ownedFlacCatalogUrl.startsWith("https://")
@@ -160,7 +160,7 @@ data class StreamingSettings(
         "StreamingSettings(youtube=$youtubeEnabled, newPipe=$newPipeEnabled, audius=$audiusEnabled, jamendo=$jamendoEnabled, " +
             "archive=$archiveEnabled, " +
             "catalogoFlac=${ownedFlacCatalogUrl.isNotBlank()}, " +
-            "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, lastFm=${lastFmApiKey.isNotBlank()}, " +
+            "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, " +
             "acoustId=${acoustIdKey.isNotBlank()}, " +
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"
 

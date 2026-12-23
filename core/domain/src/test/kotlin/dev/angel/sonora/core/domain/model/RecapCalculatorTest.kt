@@ -88,6 +88,16 @@ class RecapCalculatorTest {
     }
 
     @Test
+    fun `with only imported plays the favorite hour and month are the ones with more plays`() {
+        fun imported(track: Long, at: Long) = event(track, at, listenedMs = 0).copy(imported = true)
+        val events = listOf(imported(1, at(2, 8, month = 3)), imported(1, at(3, 21)), imported(2, at(4, 21)))
+        val stats = RecapCalculator.compute(events, emptyMap(), RecapPeriod(2026).range(zone), zone)
+        assertEquals(0L, stats.minutes)
+        assertEquals(21, stats.favoriteHour)
+        assertEquals(10, stats.favoriteMonth)
+    }
+
+    @Test
     fun `the cover of the top artist is one of their songs even if none is in the top songs`() {
         // Faros suena más que nadie, pero repartida en seis canciones: ninguna llega a las cinco más escuchadas.
         val faros = (1L..6L).map { event(it, at(2, it.toInt()), artist = "Faros") }

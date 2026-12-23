@@ -7,6 +7,7 @@ import org.bouncycastle.crypto.params.MLDSAParameters
 import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
 import org.bouncycastle.crypto.signers.MLDSASigner
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -83,6 +84,16 @@ class SignedEnvelopeTest {
             assertNull(it, single.open(it))
             assertNull(it, double.open(it))
         }
+    }
+
+    @Test
+    fun `the reason of a rejection is told once and only when there is one`() {
+        val reasons = mutableListOf<Exception>()
+        double.open(envelope(), reasons::add)
+        assertEquals(emptyList<Exception>(), reasons)
+        double.open(envelope(quantumKey = null, quantum = null), reasons::add)
+        double.open(envelope(quantum = signature(mlDsaKey(2), payload)), reasons::add)
+        assertEquals(2, reasons.size)
     }
 
     @Test
