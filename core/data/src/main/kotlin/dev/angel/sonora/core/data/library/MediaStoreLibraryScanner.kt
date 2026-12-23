@@ -92,16 +92,18 @@ class MediaStoreLibraryScanner @Inject constructor(
             val current = settings.settings.first()
             _state.value = ScanState.Scanning
             _state.value = try {
-                val fromPhone = if (phone) queryMediaStore(downloads.keptLocalIds().toSet()) else emptyList()
+                val kept = downloads.keptLocalIds().toSet()
+                val fromPhone = if (phone) PhoneStorage.whenReady({ PhoneStorage.isReady(context) }) { queryMediaStore(kept) } else null
                 val scan = folderReader.read(current.musicFolders, sync.known()) { done, total ->
                     _scanProgress.value = ScanProgress(done, total)
                 }
-                val all = LocalTrackSync.merge(fromPhone, scan.tracks)
+                val all = LocalTrackSync.merge(fromPhone.orEmpty(), scan.tracks)
                 _musicFolders.value = scan.folders
                 _availableFolders.value = LocalTrackSync.foldersOf(all)
                 val visible = all.filterNot { LocalTrackSync.isExcluded(it.folder, current.excludedFolders) }
-                // Sin permiso o sin acceso a una carpeta no se sabe qué hay ahí: no es lo mismo que si se hubiera borrado.
-                sync.replace(visible) { uri -> (!phone && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
+                // Sin permiso, sin almacenamiento montado o sin acceso a una carpeta no se sabe qué hay ahí: no es lo mismo
+                // que si se hubiera borrado.
+                sync.replace(visible) { uri -> (fromPhone == null && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
             } catch (e: CancellationException) {
                 throw e
             } catch (

@@ -75,6 +75,9 @@ class MediaStoreDownloadedVideos @Inject constructor(@ApplicationContext private
         } catch (_: SecurityException) {
             // Android 9 o menos sin permiso de archivos.
             null
+        } catch (_: IllegalArgumentException) {
+            // Recién encendido el teléfono, el almacenamiento aún no está montado.
+            null
         }
         return rows?.use { cursor ->
             buildList {
