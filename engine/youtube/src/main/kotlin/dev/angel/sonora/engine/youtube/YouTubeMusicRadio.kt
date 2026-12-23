@@ -2,7 +2,7 @@ package dev.angel.sonora.engine.youtube
 
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
-import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
 import java.util.Locale
@@ -38,7 +38,7 @@ class YouTubeMusicRadio @Inject constructor(private val client: OkHttpClient) {
             .header("Referer", "$ORIGIN/")
             .post(body(videoId).toString().toRequestBody(JSON_TYPE))
             .build()
-        val text = client.newCall(request).await().use { response ->
+        val text = client.newCall(request).read { response ->
             if (!response.isSuccessful) throw IOException("YouTube Music respondió ${response.code}")
             response.body.string()
         }

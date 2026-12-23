@@ -3,7 +3,7 @@ package dev.angel.sonora.engine.streaming.chain
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
-import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.read
 import javax.inject.Inject
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -36,7 +36,7 @@ class HttpStreamProbe @Inject constructor(private val client: OkHttpClient) : St
             // Como la pide el reproductor: las del cliente visionOS van con POST y un GET recibe 403 aunque sirvan.
             if (candidate.provider == ProviderId.NEWPIPE) post(YOUTUBE_POST_BODY.toRequestBody())
         }.build()
-        client.newCall(request).await().use { response ->
+        client.newCall(request).read { response ->
             if (!response.isSuccessful && response.code != HTTP_RANGE_NOT_SATISFIABLE) {
                 throw HttpStatusException(response.code, "El audio no respondió (HTTP ${response.code})")
             }

@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.domain.streaming.NoSourceLeft
 import java.io.IOException
 import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
@@ -39,6 +40,15 @@ class RejectedAddressPolicyTest {
         assertEquals(C.TIME_UNSET, retryDelay(http(410)))
         assertEquals(C.TIME_UNSET, retryDelay(IOException("envuelta", http(403))))
     }
+
+    @Test
+    fun `when every source was tried the song is not asked for again`() {
+        assertEquals(C.TIME_UNSET, retryDelay(NothingLeft()))
+    }
+
+    private class NothingLeft :
+        IOException("Ningún plan"),
+        NoSourceLeft
 
     @Test
     fun `a network cut or a server error is still retried`() {

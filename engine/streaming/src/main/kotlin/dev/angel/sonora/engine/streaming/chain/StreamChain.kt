@@ -14,6 +14,7 @@ import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.NoSourceLeft
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StartupResolution
@@ -44,7 +45,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Ningún plan pudo entregar audio para la canción. */
-open class NoStreamException(message: String) : IOException(message)
+open class NoStreamException(message: String) :
+    IOException(message),
+    NoSourceLeft
 
 /** El proveedor devolvió URLs fuera de sus dominios permitidos (ver [UrlPolicy]). */
 class DisallowedUrlException : IOException("URL no permitida")

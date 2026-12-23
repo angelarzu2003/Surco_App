@@ -54,6 +54,12 @@ interface SourceProvider {
     suspend fun prepare() = Unit
 }
 
+/**
+ * La marca del error de [StreamResolver.resolve] cuando ya se probaron todas las fuentes: repetir la petición enseguida solo
+ * alarga el silencio (el reproductor llegó a pasar un minuto "cargando", 22/12/2026).
+ */
+interface NoSourceLeft
+
 /** Busca y explora en los catálogos en línea activos, y guarda en la base las pistas que el usuario toca. */
 interface OnlineCatalog {
     /** Fuentes que se pueden consultar con los ajustes actuales. */

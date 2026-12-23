@@ -24,23 +24,24 @@ val ApiJson = Json {
 /** Respuesta HTTP que no es 2xx. [code] permite distinguir 403/404/429 en el puntaje y el Diagnóstico. */
 class HttpStatusException(val code: Int, message: String) : IOException(message)
 
-/**
- * GET que se cancela junto con la corrutina (la cadena corta cada intento a los 3 s). El cuerpo se lee en un hilo de red:
- * leído en el de quien llama, una pantalla (hilo principal) recibía NetworkOnMainThreadException y esa fuente quedaba vacía.
- */
+/** GET que se cancela junto con la corrutina (la cadena corta cada intento a los 3 s). */
 suspend fun OkHttpClient.get(url: HttpUrl, headers: Map<String, String> = emptyMap()): String {
     val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
-    val response = newCall(request).await()
-    return withContext(Dispatchers.IO) {
-        response.use {
-            if (!it.isSuccessful) throw HttpStatusException(it.code, "HTTP ${it.code} en ${url.host}")
-            it.body.string()
-        }
+    return newCall(request).read {
+        if (!it.isSuccessful) throw HttpStatusException(it.code, "HTTP ${it.code} en ${url.host}")
+        it.body.string()
     }
 }
 
 suspend fun <T> OkHttpClient.getJson(url: HttpUrl, strategy: DeserializationStrategy<T>, headers: Map<String, String> = emptyMap()): T =
     ApiJson.decodeFromString(strategy, get(url, headers))
+
+/**
+ * Pide, lee con [block] y cierra la respuesta en un hilo de red. Con [await] a secas se lee en el hilo de quien llama: desde
+ * una pantalla (el principal) Android lanza NetworkOnMainThreadException, y cerrar sin leer también cuenta. Así "YouTube
+ * directo" fallaba siempre dentro de la app aunque YouTube le contestara bien (22/12/2026).
+ */
+suspend fun <T> Call.read(block: (Response) -> T): T = withContext(Dispatchers.IO) { await().use(block) }
 
 suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }

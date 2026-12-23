@@ -22,7 +22,7 @@ class InternetProbe(private val client: () -> OkHttpClient, private val urls: Li
     /** Solo vale el 204: la página de acceso de un Wi-Fi público contesta otra cosa. */
     private suspend fun answers(url: String): Boolean = try {
         val request = Request.Builder().url(url).header("Cache-Control", "no-cache, no-store").build()
-        withTimeoutOrNull(TIMEOUT_MS) { client().newCall(request).await().use { it.code == NO_CONTENT } } == true
+        withTimeoutOrNull(TIMEOUT_MS) { client().newCall(request).read { it.code == NO_CONTENT } } == true
     } catch (
         @Suppress("SwallowedException") e: IOException,
     ) {

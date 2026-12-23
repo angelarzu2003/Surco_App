@@ -17,7 +17,7 @@ import dev.angel.sonora.engine.streaming.chain.ProviderHealth
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.TrackMatcher
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
-import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
 import javax.inject.Inject
@@ -260,7 +260,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
 
     private suspend fun headLength(candidate: StreamCandidate): Long? = attempt {
         val request = Request.Builder().url(candidate.url).head().apply { candidate.headers.forEach { (k, v) -> header(k, v) } }.build()
-        client.newCall(request).await().use { response -> response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 } }
+        client.newCall(request).read { response -> response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 } }
     }
 
     /**
@@ -271,7 +271,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
         val request = Request.Builder().url(candidate.url).header("Range", "bytes=0-0").apply {
             candidate.headers.forEach { (k, v) -> header(k, v) }
         }.build()
-        client.newCall(request).await().use { response ->
+        client.newCall(request).read { response ->
             response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()?.takeIf { it > 0 }
         }
     }

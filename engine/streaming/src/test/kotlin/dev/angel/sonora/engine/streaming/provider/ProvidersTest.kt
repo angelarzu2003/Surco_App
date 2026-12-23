@@ -13,9 +13,13 @@ import dev.angel.sonora.engine.streaming.chain.HttpStreamProbe
 import dev.angel.sonora.engine.streaming.chain.OpenSourcePolicy
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -173,6 +177,30 @@ class ProvidersTest {
         assertEquals("POST", newPipe.method)
         assertEquals("bytes=1048576-1048576", newPipe.headers["Range"])
         assertEquals("GET", server.takeRequest().method)
+    }
+
+    /** En Android, leer o cerrar una respuesta en el hilo de la pantalla lanza NetworkOnMainThreadException. */
+    @Test
+    fun `youtube direct never reads the network on the caller's thread`() = runBlocking {
+        val readers = CopyOnWriteArrayList<Thread>()
+        val watched = client.newBuilder().eventListener(
+            object : EventListener() {
+                override fun responseBodyStart(call: Call) {
+                    readers += Thread.currentThread()
+                }
+            },
+        ).build()
+        json(
+            """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[
+              {"itag":140,"url":"https://rr1.googlevideo.com/videoplayback","mimeType":"audio/mp4","bitrate":130000}]}}""",
+        )
+        json("x")
+        val base = server.url("/").toString().trimEnd('/')
+        InnerTubeProvider(watched, config.copy(innerTubePlayerUrl = "$base/p")).resolve(remote(TrackSource.YOUTUBE, "dQw4w9WgXcQ"))
+        HttpStreamProbe(watched).check(StreamCandidate(ProviderId.INNERTUBE, "$base/audio", "audio/mp4"))
+
+        assertEquals("se leyeron las dos respuestas", 2, readers.size)
+        assertTrue("ninguna en el hilo de quien llama", readers.none { it === Thread.currentThread() })
     }
 
     @Test(expected = IOException::class)

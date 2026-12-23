@@ -1396,6 +1396,19 @@ La 2.0.122 se compiló y probó, pero no se envió; todo sale junto en la 2.0.12
 - **También:** portadas de Audius desde su nodo principal, la tarjeta de Inicio en una línea y las etiquetas de Tu año más chicas.
 - **Revisión:** ktlint, Detekt y 1059 pruebas (solo fallan las 2 de `EncryptedSettingsTest` de esta PC).
 
+### 2.0.124 (experimental): la vía nueva de YouTube, de verdad en el teléfono (22/12)
+
+La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban o se quedaban "cargando".
+
+- **Causa:** `InnerTubeProvider` leía la respuesta en el hilo de quien llamaba; en la app era el principal y Android lanza
+  `NetworkOnMainThreadException`. Fallaba siempre, desde antes: era el último plan y no se notaba. En la PC no se ve.
+- **Arreglo:** `Call.read` (Http.kt) lee y cierra en un hilo de red; lo usan InnerTube, la comprobación de direcciones, las
+  carátulas, los tamaños de calidad, AcoustID, la radio de YouTube Music y `InternetProbe`. Usar `read`, no `await().use`.
+- **Sin ninguna fuente:** `NoSourceLeft` marca el error; no se reintenta la carga y tras una vuelta más pasa a la siguiente.
+- **Formato elegido al descargar:** si "YouTube directo" no lo tiene (solo da AAC), se busca en los demás planes.
+- **Para ver qué plan falla:** Reportar un problema → "Enviar reporte" deja `cache/shared/report/diagnostico-*.json` con el
+  último error de cada plan (en el emulador, con `adb root`).
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

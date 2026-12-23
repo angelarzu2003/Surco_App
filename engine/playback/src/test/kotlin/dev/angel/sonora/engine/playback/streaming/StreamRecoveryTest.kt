@@ -13,9 +13,11 @@ import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
+import dev.angel.sonora.core.domain.streaming.NoSourceLeft
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.core.testing.FakeNetworkStatus
 import dev.angel.sonora.core.testing.FakeStreamResolver
+import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -86,6 +88,19 @@ class StreamRecoveryTest {
         assertEquals(1, reported.size)
         assertEquals(1, player.prepares)
     }
+
+    @Test
+    fun `when every source was tried it gives up after one more round`() {
+        repeat(3) {
+            recovery.onPlayerError(PlaybackException("nada", NothingLeft(), PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
+        }
+
+        assertEquals(1, player.prepares)
+    }
+
+    private class NothingLeft :
+        IOException("Ningún plan"),
+        NoSourceLeft
 
     @Test
     fun `without network nothing is asked`() {

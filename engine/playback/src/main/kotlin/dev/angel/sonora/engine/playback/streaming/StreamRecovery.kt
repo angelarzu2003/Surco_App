@@ -78,7 +78,7 @@ internal class StreamRecovery(
         }
         // Sin red no hay otro plan que pruebe: se pasa a la siguiente (las descargas y archivos locales sí suenan).
         val canRetry = item != null && remote != null && network.canStream.value && error.isRecoverable() &&
-            recoveriesFor(item) < playbackConfig.maxStreamRecoveries
+            recoveriesFor(item) < recoveriesAllowed(error)
         if (canRetry) {
             recoveries++
             // Si ya se cambió al rechazarla, la dirección guardada es la nueva: descartarla tiraría la buena.
@@ -150,6 +150,10 @@ internal class StreamRecovery(
             }
         }
     }
+
+    /** Si ya se probaron todas las fuentes, una vuelta más por si fue un tropiezo y se pasa a la siguiente canción. */
+    private fun recoveriesAllowed(error: PlaybackException): Int =
+        if (RejectedAddressPolicy.nothingLeft(error)) 1 else playbackConfig.maxStreamRecoveries
 
     private fun recoveriesFor(item: MediaItem): Int {
         if (recoveringMediaId != item.mediaId) {

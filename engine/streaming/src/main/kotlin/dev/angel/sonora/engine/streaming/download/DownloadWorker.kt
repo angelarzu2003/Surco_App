@@ -131,9 +131,22 @@ class DownloadWorker @AssistedInject constructor(
             // Ya no queda quién la dé: el motivo útil es el rechazo, no "ningún plan".
             throw refusal ?: e
         }
+        inputData.getString(KEY_PREFERRED_MIME)?.let { wanted ->
+            val lacking = OtherPlan.lackingFormat(remote.source, options, wanted)
+            if (lacking.isNotEmpty()) preferred(inOtherPlans(remote, refused + lacking, wanted))?.let { return it }
+        }
         // Calidad de descarga independiente de la del streaming (Ajustes → Calidad de audio).
         return preferred(options) ?: CandidateSelector.pick(options, settings.get().downloadQuality, network.isMetered.value)
             ?: throw IOException("Sin audio descargable")
+    }
+
+    /** El formato elegido, en los demás planes de YouTube: "YouTube directo" va primero y solo da AAC, no Opus. */
+    private suspend fun inOtherPlans(remote: RemoteTrack, skip: Set<ProviderId>, wanted: String): List<StreamCandidate> = try {
+        chain.resolveCandidates(remote, background = true, skip = skip)
+            .filter { it.url.startsWith("https://") && it.provider.source == remote.source && it.mimeType == wanted }
+    } catch (_: NoStreamException) {
+        // Nadie más lo da: se baja el mejor de los que sí hay, como siempre.
+        emptyList()
     }
 
     private suspend fun markRunning(id: TrackId, provider: ProviderId, totalBytes: Long?) {
