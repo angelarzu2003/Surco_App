@@ -8,6 +8,8 @@ Conviene regenerarlo cuando cambian mucho las pantallas de arranque (Inicio, tem
 
 ## Regenerar (emulador o teléfono con Android 13+)
 
+La variante `benchmark` es otra app (`dev.angel.sonora.benchmark`): convive con la estable y la experimental.
+
 Se instala a mano en vez de usar `connectedCheck`, que al terminar desinstala la app y borra sus datos.
 
 ```powershell

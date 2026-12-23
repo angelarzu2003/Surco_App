@@ -88,6 +88,18 @@ class RecapCalculatorTest {
     }
 
     @Test
+    fun `the cover of the top artist is one of their songs even if none is in the top songs`() {
+        // Faros suena más que nadie, pero repartida en seis canciones: ninguna llega a las cinco más escuchadas.
+        val faros = (1L..6L).map { event(it, at(2, it.toInt()), artist = "Faros") }
+        val others = (11L..15L).flatMap { id -> List(2) { event(id, at(3, it + 1), artist = "Artista $id") } }
+        val stats = RecapCalculator.compute(faros + others, emptyMap(), october.range(zone), zone)
+
+        assertEquals("Faros", stats.topArtists.first().name)
+        assertTrue(stats.topTracks.none { it.first in 1L..6L })
+        assertTrue(stats.topArtistTrack in 1L..6L)
+    }
+
+    @Test
     fun `top artists and genres rank by plays and genres merge spelling and split lists`() {
         val events = listOf(
             event(1, at(2, 10), artist = "Faros", genre = "Rock; Pop"),

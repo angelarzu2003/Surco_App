@@ -36,8 +36,6 @@ import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,8 +74,7 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.FastScrollbar
-import dev.angel.sonora.core.ui.component.PrimaryButton
-import dev.angel.sonora.core.ui.component.SecondaryButton
+import dev.angel.sonora.core.ui.component.PlayShuffleButtons
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
@@ -86,9 +83,9 @@ import dev.angel.sonora.core.ui.flight.CoverKey
 import dev.angel.sonora.core.ui.flight.CoverRole
 import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.artistOrUnknown
-import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
+import dev.angel.sonora.core.ui.format.songDuration
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -173,7 +170,7 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
                         subtitle = joinSubtitle(
                             state.subtitle?.let { if (isAlbum) artistOrUnknown(it) else it },
                             songCount(state.tracks.size),
-                            formatDuration(state.tracks.sumOf { it.durationMs }),
+                            songDuration(state.tracks.sumOf { it.durationMs }),
                         ),
                         artworkUri = state.artworkUri,
                         type = state.type,
@@ -310,28 +307,7 @@ private fun Header(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(onClick = onPlay, modifier = Modifier.weight(1f), enabled = enabled) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Text(
-                    stringResource(R.string.action_play),
-                    modifier = Modifier.padding(start = 8.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            SecondaryButton(onClick = onShuffle, modifier = Modifier.weight(1f), enabled = enabled) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                Text(
-                    stringResource(R.string.action_shuffle),
-                    modifier = Modifier.padding(start = 8.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        PlayShuffleButtons(onPlay, onShuffle, enabled = enabled)
     }
 }
 

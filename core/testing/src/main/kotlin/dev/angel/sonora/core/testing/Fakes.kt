@@ -333,6 +333,13 @@ class FakeOnlineCatalog : OnlineCatalog {
 class FakeRemoteTrackRepository : RemoteTrackRepository {
     val tracks = mutableMapOf<String, Track>()
 
+    /** Las portadas puestas a las que no tenían. */
+    val artwork = mutableMapOf<TrackId, String>()
+
+    override suspend fun setMissingArtwork(id: TrackId, url: String) {
+        artwork.getOrPut(id) { url }
+    }
+
     override suspend fun upsert(tracks: List<RemoteTrack>): List<Track> = tracks.map { remote ->
         this.tracks.getOrPut(remote.uri) {
             testTrack(id = (this.tracks.size + 1).toLong(), title = remote.title, artist = remote.artist)

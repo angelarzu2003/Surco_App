@@ -8,6 +8,7 @@ import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import javax.inject.Inject
@@ -53,6 +54,10 @@ class RoomRemoteTrackRepository @Inject constructor(
 
     override suspend fun get(source: TrackSource, sourceId: String): Track? = withContext(io) {
         trackDao.getBySource(source.key, sourceId)?.toDomain()
+    }
+
+    override suspend fun setMissingArtwork(id: TrackId, url: String) = withContext(io) {
+        trackDao.setMissingArtwork(id.value, url)
     }
 
     override suspend fun pruneOrphans(epochSec: Long, keep: Set<Long>): Int = withContext(io) {

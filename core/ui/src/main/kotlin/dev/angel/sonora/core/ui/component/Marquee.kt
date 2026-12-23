@@ -11,8 +11,9 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Nombres de canciones que no caben: en vez de cortarse con "…", después de un momento se deslizan hacia la izquierda
- * (lo del principio se va por la izquierda y lo que faltaba sale por la derecha) y vuelven a empezar, en bucle, hasta
- * verse completos. Si el nombre cabe, se queda quieto. Con "Quitar animaciones" del sistema se corta como antes.
+ * (lo del principio se va por la izquierda y lo que faltaba sale por la derecha), dan [MARQUEE_LAPS] vueltas y se quedan
+ * quietos en el principio: sin fin, cada cuadro redibujaba la lista y todo el vidrio de encima (batería y calor). Al
+ * volver a aparecer se deslizan otra vez. Con "Quitar animaciones" del sistema se corta como antes.
  */
 @Composable
 fun rememberMarqueeEnabled(): Boolean {
@@ -25,7 +26,7 @@ fun rememberMarqueeEnabled(): Boolean {
 /** El deslizamiento de [rememberMarqueeEnabled] para el texto de una sola línea al que se aplica. */
 fun Modifier.titleMarquee(enabled: Boolean): Modifier = if (enabled) {
     basicMarquee(
-        iterations = Int.MAX_VALUE,
+        iterations = MARQUEE_LAPS,
         initialDelayMillis = MARQUEE_START_DELAY_MS,
         repeatDelayMillis = MARQUEE_REPEAT_DELAY_MS,
         spacing = MarqueeSpacing(MARQUEE_GAP),
@@ -34,6 +35,8 @@ fun Modifier.titleMarquee(enabled: Boolean): Modifier = if (enabled) {
 } else {
     this
 }
+
+private const val MARQUEE_LAPS = 2
 
 /** Lo que se espera antes de empezar a deslizar (para leer el principio con calma) y entre vuelta y vuelta. */
 private const val MARQUEE_START_DELAY_MS = 1_500

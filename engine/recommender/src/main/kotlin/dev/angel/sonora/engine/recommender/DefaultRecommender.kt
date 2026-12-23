@@ -56,8 +56,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -126,12 +129,31 @@ class DefaultRecommender @Inject internal constructor(
     /** Elegiste gustos nuevos u olvidaste tus datos: Inicio se rehace de cero en vez de cambiar poco a poco. */
     @Volatile private var startOver = false
 
-    override fun observeHome(): Flow<HomeRecommendations> = home
+    override fun observeHome(): Flow<HomeRecommendations> = flow {
+        val watcher = scope.launch { refreshWhenBackOnline() }
+        try {
+            emitAll(home)
+        } finally {
+            watcher.cancel()
+        }
+    }
         .onStart {
             val stale = environment.nowMs() - lastRefreshMs > STALE_AFTER.inWholeMilliseconds
-            if (home.value == null || stale) scope.launch { refreshSafely() }
+            if (home.value == null || stale || shownOffline()) scope.launch { refreshSafely() }
         }
         .filterNotNull()
+
+    /**
+     * Al volver la red con Inicio a la vista se piden las de siempre. Antes "Sin conexión con los catálogos" se quedaba,
+     * ya con internet, hasta deslizar o reabrir la app un buen rato después.
+     */
+    private suspend fun refreshWhenBackOnline() {
+        // En otra tarea: salir de Inicio a la mitad no debe dejar la actualización sin terminar.
+        network.canStream.drop(1).collect { if (shownOffline()) scope.launch { refreshSafely() } }
+    }
+
+    /** Se ve lo del teléfono, armado sin red, y ahora sí hay. */
+    private fun shownOffline(): Boolean = home.value?.fromPhone == true && network.canStream.value
 
     /** La próxima [refresh] la pidió el usuario deslizando en Inicio. */
     @Volatile private var manualNext = false

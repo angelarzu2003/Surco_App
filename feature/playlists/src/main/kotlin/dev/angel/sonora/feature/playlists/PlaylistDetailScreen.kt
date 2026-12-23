@@ -6,11 +6,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,10 +30,8 @@ import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -72,7 +68,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,18 +82,17 @@ import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.FastScrollbar
+import dev.angel.sonora.core.ui.component.PlayShuffleButtons
 import dev.angel.sonora.core.ui.component.PlaylistDialog
-import dev.angel.sonora.core.ui.component.PrimaryButton
-import dev.angel.sonora.core.ui.component.SecondaryButton
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
 import dev.angel.sonora.core.ui.flight.CoverKey
 import dev.angel.sonora.core.ui.flight.CoverRole
 import dev.angel.sonora.core.ui.flight.travellingCover
-import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
+import dev.angel.sonora.core.ui.format.songDuration
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -541,33 +535,12 @@ private fun PlaylistHeader(playlist: Playlist, entries: List<PlaylistEntry>, onP
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = joinSubtitle(songCount(entries.size), formatDuration(entries.sumOf { it.track.durationMs })),
+            text = joinSubtitle(songCount(entries.size), songDuration(entries.sumOf { it.track.durationMs })),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(onClick = onPlay, modifier = Modifier.weight(1f), enabled = entries.isNotEmpty()) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Text(
-                    stringResource(R.string.action_play),
-                    modifier = Modifier.padding(start = 8.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            SecondaryButton(onClick = onShuffle, modifier = Modifier.weight(1f), enabled = entries.isNotEmpty()) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                Text(
-                    stringResource(R.string.action_shuffle),
-                    modifier = Modifier.padding(start = 8.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        PlayShuffleButtons(onPlay, onShuffle, enabled = entries.isNotEmpty())
     }
 }
 

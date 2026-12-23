@@ -4,12 +4,12 @@ import java.util.Locale
 
 /**
  * YouTube a veces manda la fecha de subida en inglés ("17 years ago", "Streamed 2 weeks ago") aunque se pida en
- * español; pasaba en los videos relacionados (anotado el 7/11). Con el teléfono en español se traduce; cualquier otro
- * texto o idioma queda como vino.
+ * español; pasaba en los videos relacionados (anotado el 7/11), y desde diciembre también abreviada ("9 mo ago"). Con el
+ * teléfono en español se traduce; cualquier otro texto o idioma queda como vino.
  */
 internal object UploadDates {
     private val ENGLISH = Regex(
-        "^(streamed\\s+)?(\\d+|an?|one)\\s+(second|minute|hour|day|week|month|year)s?\\s+ago$",
+        "^(streamed\\s+)?(\\d+|an?|one)\\s+(second|sec|minute|min|hour|hr|day|week|wk|month|mo|year|yr)s?\\.?\\s+ago$",
         RegexOption.IGNORE_CASE,
     )
 
@@ -24,12 +24,12 @@ internal object UploadDates {
 
     private fun spanishUnit(unit: String, count: Int): String {
         val (one, many) = when (unit) {
-            "second" -> "segundo" to "segundos"
-            "minute" -> "minuto" to "minutos"
-            "hour" -> "hora" to "horas"
+            "second", "sec" -> "segundo" to "segundos"
+            "minute", "min" -> "minuto" to "minutos"
+            "hour", "hr" -> "hora" to "horas"
             "day" -> "día" to "días"
-            "week" -> "semana" to "semanas"
-            "month" -> "mes" to "meses"
+            "week", "wk" -> "semana" to "semanas"
+            "month", "mo" -> "mes" to "meses"
             else -> "año" to "años"
         }
         return if (count == 1) one else many

@@ -45,6 +45,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,7 +80,6 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.glass.LiquidButton
-import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.feature.home.R
 import java.text.NumberFormat
@@ -125,7 +126,8 @@ private fun Story(recap: Recap, onClose: () -> Unit) {
         progress.snapTo(0f)
         if (last) return@LaunchedEffect
         if (eco) delay(PAGE_MS.toLong()) else progress.animateTo(1f, tween(PAGE_MS, easing = LinearEasing))
-        index++
+        // Un toque justo al cambiar sola pasaba del final, y luego había que volver dos veces.
+        index = (index + 1).coerceAtMost(pages.lastIndex)
     }
     if (index > 0) BackHandler { index-- }
     Box(
@@ -136,7 +138,7 @@ private fun Story(recap: Recap, onClose: () -> Unit) {
                 detectTapGestures { offset ->
                     when {
                         offset.x < size.width / THIRDS -> if (index > 0) index--
-                        !last -> index++
+                        !last -> index = (index + 1).coerceAtMost(pages.lastIndex)
                     }
                 }
             },
@@ -144,7 +146,7 @@ private fun Story(recap: Recap, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Segments(pages.size, index, progress.value, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-                LiquidIconButton(Icons.Rounded.Close, stringResource(UiR.string.action_close), onClick = onClose, tint = INK)
+                CloseButton(onClose)
             }
             AnimatedContent(
                 targetState = page,
@@ -162,6 +164,17 @@ private fun Story(recap: Recap, onClose: () -> Unit) {
                 PageContent(shown, recap)
             }
         }
+    }
+}
+
+/** Sobre los colores de la historia, no sobre los del tema: con el vidrio claro de Rosa la ✕ blanca no se veía. */
+@Composable
+private fun CloseButton(onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.iconButtonColors(containerColor = INK.copy(alpha = GLASS_FILL_ALPHA), contentColor = INK),
+    ) {
+        Icon(Icons.Rounded.Close, stringResource(UiR.string.action_close))
     }
 }
 
@@ -249,10 +262,15 @@ private fun Minutes(recap: Recap) {
 @Composable
 private fun ColumnScope.TopArtist(recap: Recap) {
     val artist = recap.topArtists.first()
-    val cover = recap.topTracks.firstOrNull { it.track.artist.trim() == artist.name }?.track ?: recap.topTracks.firstOrNull()?.track
     Label(stringResource(R.string.year_story_artist_label))
     Breathing(Modifier.align(Alignment.CenterHorizontally)) {
-        Artwork(cover?.artworkUri, contentDescription = null, shape = RoundedCornerShape(28.dp), modifier = Modifier.size(220.dp))
+        // Antes, si ninguna de sus canciones estaba entre las cinco más escuchadas, salía la portada de otro artista.
+        Artwork(
+            recap.topArtistTrack?.artworkUri,
+            contentDescription = null,
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.size(220.dp),
+        )
     }
     Text(
         artist.name,

@@ -333,7 +333,9 @@ class HomeViewModel @Inject constructor(
         fun stableRecommendations(shown: HomeRecommendations, fresh: HomeRecommendations): HomeRecommendations {
             val shownSomething = shown.forYou != null || shown.clusterMixes.isNotEmpty() || shown.discoveries != null
             // Las provisionales (sin internet todavía) sí se reemplazan una vez, cuando llegan las completas.
-            val replace = !shownSomething || shown.provisional || shown.needsOnboarding != fresh.needsOnboarding
+            // También las del teléfono al volver la red: antes seguía el aviso "Sin conexión" hasta deslizar.
+            val backOnline = shown.fromPhone && !fresh.fromPhone
+            val replace = !shownSomething || shown.provisional || backOnline || shown.needsOnboarding != fresh.needsOnboarding
             return if (replace) fresh else shown
         }
 

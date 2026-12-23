@@ -54,7 +54,7 @@ class RoomRecapRepository @Inject constructor(
         }
         val firstPlays = recapDao.firstPlaysBetween(range.first, end).associate { it.trackId to it.at }
         val stats = RecapCalculator.compute(events, firstPlays, range, zone)
-        val ids = (stats.topTracks.map { it.first } + listOfNotNull(stats.discovery?.first)).distinct()
+        val ids = (stats.topTracks.map { it.first } + listOfNotNull(stats.discovery?.first, stats.topArtistTrack)).distinct()
         val tracks = if (ids.isEmpty()) emptyMap() else trackDao.getTracks(ids).map { it.toDomain() }.associateBy { it.id.value }
         Recap(
             period = period,
@@ -71,6 +71,7 @@ class RoomRecapRepository @Inject constructor(
             newTracks = stats.newTracks,
             favoriteMonth = stats.favoriteMonth,
             longestStreakDays = stats.longestStreakDays,
+            topArtistTrack = stats.topArtistTrack?.let(tracks::get),
         )
     }
 

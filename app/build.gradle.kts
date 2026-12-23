@@ -22,8 +22,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 319
-        versionName = "2.0.119"
+        versionCode = 320
+        versionName = "2.0.120"
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // API key de Last.fm (artistas similares), también desde secrets.properties.
@@ -86,6 +86,8 @@ android {
         // generador del Baseline Profile (módulo :baselineprofile). Sin huella esperada: no es la de producción.
         create("benchmark") {
             initWith(getByName("release"))
+            // Otra app: con el mismo paquete y otra firma habría que desinstalar la estable (y perder sus datos).
+            applicationIdSuffix = ".benchmark"
             buildConfigField("String", "RELEASE_CERT_SHA256", "\"\"")
             // Firmada con la llave de depuración: las claves van tal cual (escondidas con otra huella serían basura).
             secretFields.forEach { (field, key) -> buildConfigField("String", field, "\"${sonoraSecret(key)}\"") }

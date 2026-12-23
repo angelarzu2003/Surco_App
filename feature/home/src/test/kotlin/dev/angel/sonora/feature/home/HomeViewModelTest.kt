@@ -162,6 +162,16 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `what was shown without internet is replaced when it comes back`() {
+        fun mix(id: Long) = Mix("forYou", MixKind.FOR_YOU, "", listOf(Recommendation(testTrack(id), RecommendationReason.Popular, 1f)))
+        val offline = HomeRecommendations(forYou = mix(1), fromPhone = true)
+        val online = HomeRecommendations(forYou = mix(2))
+
+        assertEquals(online, HomeViewModel.stableRecommendations(offline, online))
+        assertEquals(online, HomeViewModel.stableRecommendations(online, offline))
+    }
+
+    @Test
     fun `rescan asks the scanner`() {
         viewModel.rescan()
         assertEquals(1, scanner.scans)

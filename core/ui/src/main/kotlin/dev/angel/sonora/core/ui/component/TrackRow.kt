@@ -186,7 +186,11 @@ private fun TrackRowLayout(
                 }
             }
         }
-        trailing?.invoke()
+        trailing?.let { content ->
+            // Un título largo llegaba pegado a lo de la derecha ("Nile Rodg5.9 MB").
+            Spacer(Modifier.width(8.dp))
+            content()
+        }
         if (onMoreClick != null) {
             IconButton(onClick = onMoreClick) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))

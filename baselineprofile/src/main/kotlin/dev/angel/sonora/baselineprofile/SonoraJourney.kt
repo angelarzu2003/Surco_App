@@ -8,7 +8,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
-internal const val PACKAGE = "dev.angel.sonora"
+internal const val PACKAGE = "dev.angel.sonora.benchmark"
 private const val WAIT_MS = 15_000L
 
 /** Sin pedir permisos en pantalla: la biblioteca necesita leer la música. */
@@ -58,6 +58,27 @@ internal fun MacrobenchmarkScope.openSubscreens() {
     device.pressBack()
     device.waitForIdle()
     tap("Home|Inicio")
+}
+
+/**
+ * Lo de la 2.0.118: reproducir desde Inicio, abrir y cerrar el reproductor (la portada viaja), pausar y volver a Inicio,
+ * donde sale la tarjeta "Sigue donde te quedaste".
+ */
+internal fun MacrobenchmarkScope.playAndResume() {
+    waitForHome()
+    flingList(Direction.UP)
+    tapDescription("Play all|Reproducir todo")
+    device.wait(Until.hasObject(By.desc(Pattern.compile(PAUSE))), WAIT_MS)
+    tapDescription(PAUSE)
+    pressHome()
+    startActivityAndWait()
+    val card = By.text(Pattern.compile("Pick up where you left off|Sigue donde te quedaste"))
+    device.wait(Until.hasObject(card), TAP_WAIT_MS)
+    tapWhenReady(card)
+    device.pressBack()
+    device.waitForIdle()
+    flingList(Direction.DOWN)
+    flingList(Direction.UP)
 }
 
 /** La primera vez la app ofrece recuperar un respaldo: se empieza de cero para medir la app vacía de diálogos. */
@@ -127,6 +148,7 @@ private fun MacrobenchmarkScope.tapWhenReady(selector: BySelector) {
     }
 }
 
+private const val PAUSE = "Pause|Pausar"
 private const val TAP_ATTEMPTS = 3
 private const val SETTINGS_SCROLLS = 12
 private const val SCROLL_PERCENT = 0.8f

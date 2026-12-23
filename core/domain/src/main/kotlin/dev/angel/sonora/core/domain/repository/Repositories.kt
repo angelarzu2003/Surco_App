@@ -206,6 +206,9 @@ interface RemoteTrackRepository {
     suspend fun upsert(tracks: List<RemoteTrack>): List<Track>
     suspend fun get(source: TrackSource, sourceId: String): Track?
 
+    /** Pone [url] como portada de la canción solo si no tiene ninguna. */
+    suspend fun setMissingArtwork(id: TrackId, url: String)
+
     /**
      * Borra las que solo se abrieron (sin escuchas, listas, "Me gusta" ni descarga) antes de [epochSec], menos las de
      * [keep] (la cola guardada: borrarlas rompía la cola y, al terminar de sonar, la escucha no tenía canción).

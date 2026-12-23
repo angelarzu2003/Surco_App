@@ -44,9 +44,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -124,36 +126,40 @@ class DefaultRecommenderTest {
         signals.feedback[TrackId(11)] = Feedback.DISLIKE to now - day
     }
 
-    private fun TestScope.recommender(online: Boolean = false, scope: CoroutineScope = backgroundScope, ia: IaScorer = IaScorer.NONE) =
-        DefaultRecommender(
-            loader = TasteModelLoader(
-                library,
-                features,
-                signals,
-                taste,
-                vectors,
-                FakeAudioAnalyzer(),
-                RecommenderConfig(minClusters = 2, maxClusters = 2),
-                FakeNetworkStatus(online),
-                RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
-                genres,
-                backgroundScope,
-            ),
-            catalog = catalog,
-            similarArtists = similar,
-            relatedTracks = setOf(related),
-            network = FakeNetworkStatus(online),
-            signals = signals,
-            taste = taste,
-            featureStore = features,
-            analyzer = FakeAudioAnalyzer(),
-            settings = settings,
-            config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6),
-            environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
-            scope = scope,
-            blockedArtists = blocked,
-            ia = ia,
-        )
+    private fun TestScope.recommender(
+        online: Boolean = false,
+        scope: CoroutineScope = backgroundScope,
+        ia: IaScorer = IaScorer.NONE,
+        network: FakeNetworkStatus = FakeNetworkStatus(online),
+    ) = DefaultRecommender(
+        loader = TasteModelLoader(
+            library,
+            features,
+            signals,
+            taste,
+            vectors,
+            FakeAudioAnalyzer(),
+            RecommenderConfig(minClusters = 2, maxClusters = 2),
+            network,
+            RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
+            backgroundScope,
+        ),
+        catalog = catalog,
+        similarArtists = similar,
+        relatedTracks = setOf(related),
+        network = network,
+        signals = signals,
+        taste = taste,
+        featureStore = features,
+        analyzer = FakeAudioAnalyzer(),
+        settings = settings,
+        config = RecommenderConfig(minClusters = 2, maxClusters = 2, mixSize = 6),
+        environment = RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+        scope = scope,
+        blockedArtists = blocked,
+        ia = ia,
+    )
 
     /** La IA con respuestas fijas para las funciones nuevas (mejoras 5.2–5.4); no ordena ni filtra nada más. */
     private class MapScorer(
@@ -529,6 +535,22 @@ class DefaultRecommenderTest {
         }
         assertTrue(home.clusterMixes.filter { it.kind == MixKind.CLUSTER }.all { mix -> mix.tracks.any { it.isRemote } })
         assertFalse(home.fromPhone)
+    }
+
+    @Test
+    fun `when the connection comes back Home stops showing only the phone`() = runTest {
+        listenToRock()
+        onlineCatalog("Faros", "Ruta", "Soda Stereo")
+        val network = FakeNetworkStatus(online = false)
+        val recommender = recommender(network = network)
+        recommender.refresh()
+        val seen = mutableListOf<Boolean>()
+        backgroundScope.launch { recommender.observeHome().collect { seen += it.fromPhone } }
+        runCurrent()
+        assertEquals(listOf(true), seen)
+
+        network.canStream.value = true
+        assertFalse(recommender.observeHome().first { !it.fromPhone }.fromPhone)
     }
 
     @Test

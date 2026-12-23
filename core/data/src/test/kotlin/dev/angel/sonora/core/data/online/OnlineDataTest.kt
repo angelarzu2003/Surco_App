@@ -40,6 +40,16 @@ class OnlineDataTest : DatabaseTest() {
     }
 
     @Test
+    fun `a missing cover is filled in but an existing one is never replaced`() = runTest {
+        val (bare, covered) = remote.upsert(listOf(song, other.copy(artworkUrl = "https://a/propia.jpg")))
+        remote.setMissingArtwork(bare.id, "https://a/hallada.jpg")
+        remote.setMissingArtwork(covered.id, "https://a/hallada.jpg")
+
+        assertEquals("https://a/hallada.jpg", remote.get(song.source, song.sourceId)?.artworkUri)
+        assertEquals("https://a/propia.jpg", remote.get(other.source, other.sourceId)?.artworkUri)
+    }
+
+    @Test
     fun `a library rescan never deletes online tracks`() = runTest {
         val saved = remote.upsert(listOf(song)).single()
         seed(entity("1"))

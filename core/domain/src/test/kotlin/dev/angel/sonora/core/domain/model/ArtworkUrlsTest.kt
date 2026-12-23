@@ -1,6 +1,7 @@
 package dev.angel.sonora.core.domain.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +58,46 @@ class ArtworkUrlsTest {
             ),
             ArtworkUrls.candidates(url),
         )
+    }
+
+    @Test
+    fun `a small cover asks for a small file and a big one keeps the hd`() {
+        val google = "https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj"
+        assertEquals("https://lh3.googleusercontent.com/abc=w240-h240-l90-rj", ArtworkUrls.sized(google, 137))
+        assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-l90-rj", ArtworkUrls.sized(google, 300))
+        assertNull(ArtworkUrls.sized(google, 900))
+        val video = "https://i.ytimg.com/vi/aY3GDkQrXso/hq720.jpg"
+        assertEquals("https://i.ytimg.com/vi/aY3GDkQrXso/mqdefault.jpg", ArtworkUrls.sized(video, 180))
+        assertNull(ArtworkUrls.sized(video, 181))
+        val audius = "https://creatornode.audius.co/content/QmAbc/1000x1000.jpg"
+        assertEquals("https://creatornode.audius.co/content/QmAbc/150x150.jpg", ArtworkUrls.sized(audius, 137))
+        assertEquals("https://creatornode.audius.co/content/QmAbc/480x480.jpg", ArtworkUrls.sized(audius, 200))
+    }
+
+    @Test
+    fun `sizing never enlarges nor touches other artwork`() {
+        assertNull(ArtworkUrls.sized("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", 200))
+        assertNull(ArtworkUrls.sized("https://i.ytimg.com/vi/aY3GDkQrXso/hqdefault.jpg", 100))
+        assertNull(ArtworkUrls.sized("content://media/external/audio/albumart/12", 100))
+        assertNull(ArtworkUrls.sized("https://lh3.googleusercontent.com/abc=w1200-h1200", 0))
+    }
+
+    @Test
+    fun `every size of a cover has the same key`() {
+        listOf(
+            "https://i.ytimg.com/vi/aY3GDkQrXso/hqdefault.jpg?sqp=-oaymwEj",
+            "https://lh3.googleusercontent.com/abc=w120-h120-l90-rj",
+            "https://audius-creator-16.theblueprint.xyz/content/QmAbc/480x480.jpg",
+            "https://example.com/cover.png",
+        ).forEach { url ->
+            val key = ArtworkUrls.key(url)
+            assertTrue(key != null)
+            ArtworkUrls.candidates(url).forEach { candidate ->
+                assertEquals(key, ArtworkUrls.key(candidate))
+                ArtworkUrls.sized(candidate, 137)?.let { assertEquals(key, ArtworkUrls.key(it)) }
+            }
+        }
+        assertNull(ArtworkUrls.key("content://media/external/audio/albumart/12"))
     }
 
     @Test

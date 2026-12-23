@@ -199,6 +199,9 @@ interface TrackDao {
     @Query("UPDATE tracks SET artworkUri = :artworkUri WHERE source = 'local' AND sourceId = :sourceId")
     suspend fun setLocalArtwork(sourceId: String, artworkUri: String?)
 
+    @Query("UPDATE tracks SET artworkUri = :artworkUri WHERE id = :id AND artworkUri IS NULL")
+    suspend fun setMissingArtwork(id: Long, artworkUri: String)
+
     /** [album] null deja el que tenía. */
     @Query(
         "UPDATE tracks SET title = :title, artist = :artist, album = COALESCE(:album, album) " +

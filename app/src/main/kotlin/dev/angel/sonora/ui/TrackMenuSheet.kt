@@ -38,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,6 +116,7 @@ fun TrackMenuSheet(
                 overlineContent = reason?.let {
                     { Text(stringResource(R.string.recommended_because, reasonText(it)), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             fun close(action: () -> Unit): () -> Unit = {
                 onDismiss()
@@ -234,6 +236,7 @@ private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit, destr
     ListItem(
         headlineContent = { Text(label, color = tint) },
         leadingContent = { Icon(icon, contentDescription = null, tint = if (destructive) tint else LocalContentColor.current) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
 }

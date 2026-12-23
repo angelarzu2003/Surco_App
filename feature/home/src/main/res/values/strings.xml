@@ -38,7 +38,7 @@
     <string name="recap_title">Tu resumen</string>
     <string name="recap_card_message">Lo que más escuchaste en %1$s, listo para compartir</string>
     <string name="recap_brand">Surco · Tu resumen</string>
-    <string name="recap_plays">Reproducciones</string>
+    <string name="recap_plays">Escuchas</string>
     <string name="recap_songs">Canciones</string>
     <string name="recap_artists">Artistas</string>
     <string name="recap_top_artists">Top artistas</string>

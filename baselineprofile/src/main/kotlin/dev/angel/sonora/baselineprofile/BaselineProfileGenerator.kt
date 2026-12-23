@@ -21,5 +21,6 @@ class BaselineProfileGenerator {
         dismissFirstRun()
         browse()
         openSubscreens()
+        playAndResume()
     }
 }

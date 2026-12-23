@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.di
 
 import android.content.Context
 import dagger.Binds
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -11,11 +12,15 @@ import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
+import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LyricsRepository
+import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
+import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.OfflineCovers
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
@@ -36,6 +41,8 @@ import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.StreamProbe
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
+import dev.angel.sonora.engine.streaming.download.MissingCoverFinder
+import dev.angel.sonora.engine.streaming.download.OfflineCoverStore
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
 import dev.angel.sonora.engine.streaming.lyrics.ChainedLyricsRepository
 import dev.angel.sonora.engine.streaming.lyrics.LrcLibProvider
@@ -131,6 +138,9 @@ abstract class StreamingBindings {
     abstract fun downloader(impl: WorkManagerDownloader): Downloader
 
     @Binds
+    abstract fun offlineCovers(impl: OfflineCoverStore): OfflineCovers
+
+    @Binds
     abstract fun networkStatus(impl: AndroidNetworkStatus): NetworkStatus
 
     @Binds
@@ -192,6 +202,29 @@ object StreamingProviders {
         config: StreamingConfig,
         clock: Clock,
     ): SourcePolicyStore = SourcePolicyStore(File(context.noBackupFilesDir, "source-policy.json"), client, config, clock)
+
+    /** En los archivos de la app, no en la caché: Android puede vaciar la caché cuando quiera. */
+    @Provides
+    @Singleton
+    fun offlineCoverStore(
+        @ApplicationContext context: Context,
+        client: OkHttpClient,
+        downloads: DownloadStore,
+        network: NetworkStatus,
+        settings: SettingsRepository,
+        @StreamingScope scope: CoroutineScope,
+        // Perezosa: buscar portadas arma todos los catálogos y esto se crea al abrir la app.
+        search: Lazy<ArtworkSearch>,
+        tracks: RemoteTrackRepository,
+    ): OfflineCoverStore = OfflineCoverStore(
+        directory = File(context.noBackupFilesDir, "portadas-descargas"),
+        client = client,
+        downloads = downloads,
+        network = network,
+        settings = settings,
+        scope = scope,
+        missing = MissingCoverFinder(search::get, tracks),
+    )
 
     @Provides
     @Singleton

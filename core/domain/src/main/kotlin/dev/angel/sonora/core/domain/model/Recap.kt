@@ -49,6 +49,8 @@ data class Recap(
     val favoriteMonth: Int? = null,
     /** Más días seguidos con al menos una escucha. */
     val longestStreakDays: Int = 0,
+    /** La canción que más sonó del primero de [topArtists]: puede no estar en [topTracks]. */
+    val topArtistTrack: Track? = null,
 ) {
     val isEmpty: Boolean get() = plays == 0
 }
@@ -83,6 +85,7 @@ data class RecapStats(
     val newTracks: Int,
     val favoriteMonth: Int? = null,
     val longestStreakDays: Int = 0,
+    val topArtistTrack: Long? = null,
 )
 
 /**
@@ -122,12 +125,14 @@ object RecapCalculator {
         val byTrack = played.groupBy { it.trackId }.mapValues { (_, list) -> tally(list) }
         val newIds = byTrack.keys.filter { id -> firstPlays[id]?.let { it in range } == true }
         val artists = played.filter { it.artist.isNotBlank() }.groupBy { it.artist.trim() }
+        val topArtists = artists.map { (name, list) -> tally(list).copy(name = name) }.sortedWith(RANKING).take(TOP)
         return RecapStats(
             minutes = inRange.sumOf { listenedMs(it) } / MS_PER_MINUTE,
             plays = played.size,
             distinctTracks = byTrack.size,
             distinctArtists = artists.size,
-            topArtists = artists.map { (name, list) -> tally(list).copy(name = name) }.sortedWith(RANKING).take(TOP),
+            topArtists = topArtists,
+            topArtistTrack = topArtists.firstOrNull()?.let { mostPlayed(artists.getValue(it.name)) },
             topTracks = byTrack.entries.sortedWith(compareBy(RANKING) { it.value }).take(TOP).map { it.key to it.value },
             topGenres = genres(played),
             averageBpm = averageBpm(inRange),
@@ -140,6 +145,9 @@ object RecapCalculator {
             longestStreakDays = longestStreak(played.map { Instant.ofEpochMilli(it.startedAtMs).atZone(zone).toLocalDate() }),
         )
     }
+
+    private fun mostPlayed(list: List<RecapEvent>): Long =
+        list.groupBy { it.trackId }.minWith(compareBy(RANKING) { (_, plays) -> tally(plays) }).key
 
     /** Más días seguidos (en el calendario del teléfono) entre [days]. */
     fun longestStreak(days: List<LocalDate>): Int {

@@ -158,7 +158,12 @@ class VideoDownloadWorker @AssistedInject constructor(
             }
             val uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
                 ?: throw IOException("No se pudo crear el archivo")
-            resolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } }
+            val written = runCatching {
+                checkNotNull(resolver.openOutputStream(uri)).use { output -> file.inputStream().use { it.copyTo(output) } }
+            }
+            // Sin espacio, por ejemplo: que no quede un video vacío o cortado en la galería.
+            if (written.isFailure) resolver.delete(uri, null, null)
+            written.getOrThrow()
             resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
             return uri
         }

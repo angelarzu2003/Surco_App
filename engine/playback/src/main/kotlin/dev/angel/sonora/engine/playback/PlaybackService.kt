@@ -42,6 +42,7 @@ import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.core.domain.streaming.OfflineCovers
 import dev.angel.sonora.core.domain.streaming.StartupLog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import dev.angel.sonora.engine.playback.auto.AutoBrowseTree
@@ -100,6 +101,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var resilienceConfig: ResilienceConfig
 
     @Inject lateinit var networkStatus: NetworkStatus
+
+    @Inject lateinit var offlineCovers: OfflineCovers
 
     @Inject lateinit var routeMonitor: AndroidAudioRouteMonitor
 
@@ -185,9 +188,9 @@ class PlaybackService : MediaLibraryService() {
             .launchIn(scope)
 
         val builder = MediaLibrarySession.Builder(this, player, LibraryCallback())
+            .setBitmapLoader(OfflineCoverBitmapLoader.create(this, offlineCovers))
         sessionActivity()?.let(builder::setSessionActivity)
-        val built = builder.build()
-        session = built
+        val built = builder.build().also { session = it }
         // Transmitir a la Xbox o la TV (DLNA): toma el lugar del reproductor en la sesión mientras dura.
         castController.attach(
             built,

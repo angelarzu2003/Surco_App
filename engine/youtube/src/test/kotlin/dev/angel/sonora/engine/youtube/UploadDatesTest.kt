@@ -19,6 +19,15 @@ class UploadDatesTest {
     }
 
     @Test
+    fun `las abreviadas tambien pasan al espanol`() {
+        assertEquals("hace 9 meses", UploadDates.localize("9 mo ago", spanish))
+        assertEquals("hace 2 semanas", UploadDates.localize("2 wk ago", spanish))
+        assertEquals("hace 1 año", UploadDates.localize("1 yr ago", spanish))
+        assertEquals("hace 12 minutos", UploadDates.localize("12 min. ago", spanish))
+        assertEquals("Transmitido hace 5 horas", UploadDates.localize("Streamed 5 hrs ago", spanish))
+    }
+
+    @Test
     fun `lo que ya viene en espanol u otro texto no cambia`() {
         assertEquals("hace 17 años", UploadDates.localize("hace 17 años", spanish))
         assertEquals("Premiered Jan 5, 2020", UploadDates.localize("Premiered Jan 5, 2020", spanish))

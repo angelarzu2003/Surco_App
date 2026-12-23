@@ -235,7 +235,7 @@ private fun HomeContent(
     ReportResumeCard(list, resume.visible)
     val recs = state.recommendations
     // La próxima actualización (al deslizar) ya con sus portadas descargadas.
-    PreloadArtwork(recs.upcoming.firstOrNull()?.tracks.orEmpty().mapNotNull { it.artworkUri }.take(PRELOAD_NEXT_ARTWORK))
+    PreloadArtwork(recs.upcoming.firstOrNull()?.tracks.orEmpty().mapNotNull { it.artworkUri }.take(PRELOAD_NEXT_ARTWORK), Dimens.RowArtwork)
     // La lista pasa por debajo del encabezado y se desvanece al acercarse (sin el corte rectangular de antes).
     LazyColumn(
         modifier.fillMaxSize().fadeUnderTopBar(topPadding),
