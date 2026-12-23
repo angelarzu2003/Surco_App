@@ -1433,7 +1433,7 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
 - **Para ver qué plan falla:** Reportar un problema → "Enviar reporte" deja `cache/shared/report/diagnostico-*.json` con el
   último error de cada plan (en el emulador, con `adb root`).
 
-### 2.0.125 (experimental, en curso): FLAC probado contra el sitio real y letras que avanzan con la voz (22/12)
+### 2.0.125 (experimental, sin publicar): FLAC probado contra el sitio real y letras que avanzan con la voz (22/12)
 
 - **Unión con la otra sesión** (`3e045ed`): vale su `chooseFormat` (se quitó `lackingFormat`) y todo lo de red usa `Call.read`.
 - **20 canciones en el emulador, 2.0.124 → 2.0.125:** la original en 9 → 13; otra versión (vivo, demo, remix) en 4 → 0; sin
@@ -1446,7 +1446,9 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   terminó sola al volver.
 - **Redes con filtro:** el DNS de seguridad de algunos proveedores de internet desvía flacmusicfinder.top y "Buscar en FLAC" falla.
   En el emulador se probó con `-dns-server 1.1.1.1`.
-- **Letras:** el resaltado avanza palabra por palabra (LyricsPlus). **Sin probar en pantalla**; el video quedó para después.
+- **Letras:** el resaltado avanza palabra por palabra (LyricsPlus). Visto en el emulador; el video quedó para después.
+- **APK final en el emulador (23/12):** arranque de una canción en línea ~2 s; primer FLAC a los 7.6 s y el segundo a los 17.6 s;
+  un FLAC de 42 MB bajando mientras se buscaba y bajaba otro: los dos completos y sin errores. En el teléfono, sin probar.
 - **Primer FLAC sin esperar a los demás** (`findFlacProgressive`) y, si no hay, bajar la mejor calidad o "Avisarme si sale en FLAC"
   (`FlacWatch`, cada 3 días). En el emulador: el aviso se guarda, se quita y su enlace abre la canción. La notificación, sin ver.
 - **80 canciones al azar (23/12), sorteadas de 2,131 antes de medir:** la original en 21 (26 %) y una en vivo. No se cambió la búsqueda.
