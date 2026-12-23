@@ -63,6 +63,8 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.actions.LocalDownloadedOnly
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.TrackActions
 import dev.angel.sonora.core.ui.component.Artwork
@@ -452,14 +454,14 @@ private fun LazyListScope.onlineResults(
         }
     }
     when {
-        online.results.offline -> item(key = "online_offline") { OnlineNote(stringResource(SearchR.string.search_offline), onRetry) }
+        online.results.offline -> item(key = "online_offline") { OfflineNote(onRetry) }
 
         online.loading -> item(key = "online_loading") {
             DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } }
         }
 
         online.results.failed.isNotEmpty() -> item(key = "online_failed") {
-            OnlineNote(stringResource(SearchR.string.search_online_failed), onRetry)
+            OnlineNote(stringResource(SearchR.string.search_online_failed), onAction = onRetry)
         }
     }
     return tracks.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
@@ -473,9 +475,27 @@ internal fun sameSongKey(title: String, artist: String): String =
 
 private val SPACES = Regex("\\s+")
 
+/** Sin red, o con "Solo descargadas" (entonces ofrece apagarlo). Al volver a haber internet, la búsqueda se repite sola. */
+@Composable
+private fun OfflineNote(onRetry: () -> Unit) {
+    val canStream = LocalCanStream.current
+    val retry by rememberUpdatedState(onRetry)
+    LaunchedEffect(canStream) { if (canStream) retry() }
+    if (LocalDownloadedOnly.current) {
+        val actions = LocalTrackActions.current
+        OnlineNote(
+            stringResource(R.string.downloaded_only_notice),
+            stringResource(R.string.downloaded_only_turn_off),
+            actions::listenOnline,
+        )
+    } else {
+        OnlineNote(stringResource(SearchR.string.search_offline), onAction = onRetry)
+    }
+}
+
 /** Aviso de la búsqueda en línea (sin red, un catálogo que no respondió) con su "Reintentar". */
 @Composable
-private fun OnlineNote(text: String, onRetry: () -> Unit) {
+private fun OnlineNote(text: String, action: String = stringResource(R.string.action_retry), onAction: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = Dimens.ScreenPadding, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -486,7 +506,7 @@ private fun OnlineNote(text: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+        TextButton(onClick = onAction) { Text(action) }
     }
 }
 

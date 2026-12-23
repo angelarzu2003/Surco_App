@@ -107,6 +107,9 @@
     <string name="artwork_not_found">No se encontró la carátula de “%s”</string>
     <string name="settings_find_artwork_offline">Sin conexión: conéctate a internet para buscar carátulas.</string>
     <string name="offline_unavailable">Sin conexión: esta canción no está descargada</string>
+    <string name="downloaded_only_notice">\"Solo descargadas\" está encendido: Surco no busca música en internet.</string>
+    <string name="downloaded_only_turn_off">Escuchar en línea</string>
+    <string name="downloaded_only_unavailable">\"Solo descargadas\" está encendido y esta canción no está descargada</string>
     <string name="action_playing_quality">Calidad de lo que suena</string>
     <string name="action_quality_options">Opciones de calidad</string>
     <string name="action_share">Compartir</string>

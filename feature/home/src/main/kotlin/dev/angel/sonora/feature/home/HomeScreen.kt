@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -62,6 +64,7 @@ import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.actions.LocalDownloadedOnly
 import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
@@ -269,12 +272,22 @@ private fun HomeContent(
         }
         if (recs.fromPhone && recs.forYou != null) {
             item(key = "from_phone") {
-                Text(
-                    text = stringResource(HomeR.string.home_recommendations_from_phone),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp),
-                )
+                val byChoice = LocalDownloadedOnly.current
+                Column {
+                    Text(
+                        text = stringResource(
+                            if (byChoice) R.string.downloaded_only_notice else HomeR.string.home_recommendations_from_phone,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 4.dp),
+                    )
+                    if (byChoice) {
+                        TextButton(onClick = actions::listenOnline, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(stringResource(R.string.downloaded_only_turn_off))
+                        }
+                    }
+                }
             }
         }
         // "Acceso rápido": listas para conocer música nueva según tus gustos.

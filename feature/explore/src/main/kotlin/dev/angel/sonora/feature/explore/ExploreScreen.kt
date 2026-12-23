@@ -43,8 +43,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalDownloadedOnly
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.EmptyState
+import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
@@ -108,6 +110,19 @@ fun ExploreScreen(
         val sources = state.sources
         when {
             sources == null -> SkeletonTrackList(Modifier.padding(padding))
+
+            state.offline && LocalDownloadedOnly.current -> {
+                val actions = LocalTrackActions.current
+                EmptyState(
+                    icon = Icons.Rounded.CloudOff,
+                    title = stringResource(R.string.nav_explore),
+                    message = stringResource(R.string.downloaded_only_notice),
+                    modifier = Modifier.padding(padding),
+                    action = {
+                        PrimaryButton(onClick = actions::listenOnline) { Text(stringResource(R.string.downloaded_only_turn_off)) }
+                    },
+                )
+            }
 
             state.offline -> EmptyState(
                 icon = Icons.Rounded.CloudOff,

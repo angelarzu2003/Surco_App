@@ -106,6 +106,9 @@
     <string name="artwork_not_found">No artwork found for “%s”</string>
     <string name="settings_find_artwork_offline">No connection: connect to the internet to find artwork.</string>
     <string name="offline_unavailable">Offline: this song isn’t downloaded</string>
+    <string name="downloaded_only_notice">\"Downloaded only\" is on: Surco is not looking for music online.</string>
+    <string name="downloaded_only_turn_off">Listen online</string>
+    <string name="downloaded_only_unavailable">\"Downloaded only\" is on and this song is not downloaded</string>
     <string name="action_playing_quality">Now playing quality</string>
     <string name="action_quality_options">Quality options</string>
     <string name="action_share">Share</string>

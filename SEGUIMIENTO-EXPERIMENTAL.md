@@ -1358,6 +1358,28 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Probado en el emulador:** oscuro, Rosa, Modo Eco, Rosa con Eco y letra grande; seguir, abrir y volver, y la portada que
   viaja al mini al reproducir y al deslizar. Sigue sin probarse en el teléfono, como la 2.0.118.
 
+### 2.0.120 (experimental): portadas guardadas, optimizaciones y 9 arreglos de la prueba completa (22/12)
+
+- **Portadas sin conexión:** cada descarga guarda la suya (`OfflineCoverStore`); se ven en las listas, el reproductor, la
+  notificación y el widget en modo avión y con la caché vacía. A una descarga sin portada se le busca (`MissingCoverFinder`).
+- **Arreglado tras probar todas las funciones:** portada del artista y ✕ visible en Tu año, "Escuchas", Inicio vuelve solo al
+  regresar la red, "Reproducir" sin cortar, espacio antes del tamaño en Descargadas, hojas de un solo tono, texto de Buscar en
+  una línea y fechas de los videos relacionados en español.
+- **Dos APK** (`compilar_exp_telefono.ps1`): el del teléfono (solo arm64, 17 MB) y el del emulador.
+- **Probado en el emulador:** todas las funciones y luego los arreglos. Sin probar: vibración, transmitir y tirones en el teléfono.
+
+### 2.0.121 (experimental): "Sin conexión" con el wifi funcionando (22/12)
+
+- **Fallo (amigo del dueño, en la estable):** Explorar, Inicio y Buscar decían "Sin conexión", pero Videos cargaba.
+  `canStream` se apaga en dos casos: Android no valida la red (`NET_CAPABILITY_VALIDATED`) o está "Solo descargadas".
+- **Red sin validar:** `InternetProbe` pide un 204 y, si llega, hay internet; `reachable` repite la prueba cada vez más
+  espaciada (5 s a 5 min) mientras Android no la valide.
+- **"Solo descargadas":** Explorar, Inicio, Buscar y el aviso al tocar una canción lo dicen, con "Escuchar en línea" para apagarlo.
+- **También:** la búsqueda se repite sola al volver la red y la tarjeta de Inicio ya no dice "quedan 0:00".
+- **Revisión:** ktlint, Detekt, Lint y 1046 pruebas (solo fallan las 2 de `EncryptedSettingsTest` de esta PC).
+- **Probado en el emulador:** wifi sin validar, wifi sin internet y su vuelta, los avisos de "Solo descargadas", Rosa y Eco.
+- **Reproducirlo en el emulador:** `captive_portal_mode 1` (viene en 0) y rechazar con iptables lo del uid 1073 (NetworkStack).
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

@@ -19,10 +19,12 @@ import dev.angel.sonora.core.testing.FakeNetworkStatus
 import dev.angel.sonora.core.testing.FakeOnlineCatalog
 import dev.angel.sonora.core.testing.FakePlaybackController
 import dev.angel.sonora.core.testing.FakeRecommender
+import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
 import java.io.IOException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +42,7 @@ class TrackActionsViewModelTest {
     private val recommender = FakeRecommender()
     private val scanner = FakeLibraryScanner()
     private val network = FakeNetworkStatus()
+    private val settings = FakeSettingsRepository()
     private val downloaded = mutableListOf<Track>()
     private var downloadedPreferred: StreamCandidate? = null
     private val downloader = object : Downloader {
@@ -62,6 +65,7 @@ class TrackActionsViewModelTest {
         scanner = scanner,
         artwork = FakeArtworkFixer(),
         infiniteMix = InfiniteMix(playback, recommender, library, downloader),
+        settings = settings,
         network = network,
     )
 
@@ -96,6 +100,16 @@ class TrackActionsViewModelTest {
         viewModel().play(listOf(online(1), testTrack(2), online(3, downloaded = true)), startIndex = 2, shuffle = false)
 
         assertEquals("quedan dos y la elegida pasa a ser la segunda", listOf("play(2,1,false)"), playback.calls)
+    }
+
+    @Test
+    fun `listening online again turns off downloaded only`() = runTest {
+        settings.updateStreaming { it.copy(offlineMode = true) }
+
+        viewModel().listenOnline()
+        advanceUntilIdle()
+
+        assertEquals(false, settings.current.value.streaming.offlineMode)
     }
 
     @Test

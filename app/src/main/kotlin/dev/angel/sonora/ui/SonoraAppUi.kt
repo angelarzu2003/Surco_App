@@ -94,6 +94,7 @@ import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
+import dev.angel.sonora.core.ui.actions.LocalDownloadedOnly
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
@@ -247,6 +248,8 @@ fun SonoraAppUi(
 
             override fun startArtistRadio(name: String) = actionsViewModel.startArtistRadio(name)
 
+            override fun listenOnline() = actionsViewModel.listenOnline()
+
             override fun openArtist(name: String) {
                 playerExpanded = false
                 navController.navigateToOnlineArtist(OnlineArtist("", name))
@@ -295,10 +298,13 @@ fun SonoraAppUi(
     val resources = LocalResources.current
     LaunchedEffect(actionsViewModel, resources) {
         actionsViewModel.events.collect { event ->
+            val byChoice = event == ActionEvent.Unavailable && actionsViewModel.downloadedOnly.value
             val message = when (event) {
                 ActionEvent.OpenFailed -> resources.getString(R.string.online_open_error)
 
-                ActionEvent.Unavailable -> resources.getString(R.string.offline_unavailable)
+                ActionEvent.Unavailable -> resources.getString(
+                    if (byChoice) R.string.downloaded_only_unavailable else R.string.offline_unavailable,
+                )
 
                 is ActionEvent.DownloadStarted -> resources.getString(R.string.download_started, event.title)
 
@@ -332,6 +338,8 @@ fun SonoraAppUi(
             val notFound = (event as? ActionEvent.Artwork)?.takeIf { it.result == ArtworkLookup.NOT_FOUND }
             if (notFound != null) {
                 messenger.show(message, resources.getString(R.string.artwork_picker_action)) { artworkPicker = notFound.track }
+            } else if (byChoice) {
+                messenger.show(message, resources.getString(R.string.downloaded_only_turn_off)) { actionsViewModel.listenOnline() }
             } else {
                 messenger.show(message)
             }
@@ -350,6 +358,7 @@ fun SonoraAppUi(
     var floatingBarsHeight by remember { mutableStateOf(0.dp) }
 
     val canStream by actionsViewModel.canStream.collectAsStateWithLifecycle()
+    val downloadedOnly by actionsViewModel.downloadedOnly.collectAsStateWithLifecycle()
     // Reproductor expandible guiado por el gesto (0 = mini, 1 = pantalla completa).
     val playerSheet = rememberPlayerSheetState(playerExpanded)
     val flight = rememberArtworkFlight(playerSheet)
@@ -372,6 +381,7 @@ fun SonoraAppUi(
     }
     CompositionLocalProvider(
         LocalCanStream provides canStream,
+        LocalDownloadedOnly provides downloadedOnly,
         LocalTrackActions provides trackActions,
         LocalMessenger provides messenger,
         LocalBackdrop provides backdrop.takeIf { liveGlass },

@@ -18,13 +18,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** Conexión validada con internet (ConnectivityManager) y el ajuste "Solo descargadas". */
+/**
+ * Conexión con internet (ConnectivityManager, y [InternetProbe] si Android no la da por buena) y el ajuste "Solo
+ * descargadas".
+ */
 @Singleton
 class AndroidNetworkStatus @Inject constructor(
     @ApplicationContext context: Context,
     settings: CurrentSettings,
+    probe: InternetProbe,
     @StreamingScope scope: CoroutineScope,
 ) : NetworkStatus {
 
@@ -33,23 +38,26 @@ class AndroidNetworkStatus @Inject constructor(
     private val online = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                trySend(capabilities.hasInternet())
+                trySend(capabilities.link(network))
             }
 
             override fun onLost(network: Network) {
-                trySend(false)
+                trySend(Link(LinkState.NONE))
             }
         }
-        trySend(isOnlineNow())
+        trySend(linkNow())
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
-    }.distinctUntilChanged()
+    }.reachable(probe::reachable)
 
     override val canStream: StateFlow<Boolean> = combine(online, settings.flow) { connected, streaming ->
         connected &&
             !streaming.offlineMode
     }
-        .stateIn(scope, SharingStarted.Eagerly, initialValue = isOnlineNow())
+        .stateIn(scope, SharingStarted.Eagerly, initialValue = linkNow().state == LinkState.CONFIRMED)
+
+    override val downloadedOnly: StateFlow<Boolean> = settings.flow.map { it.offlineMode }
+        .stateIn(scope, SharingStarted.Eagerly, initialValue = false)
 
     private val metered = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
@@ -74,8 +82,14 @@ class AndroidNetworkStatus @Inject constructor(
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
 
-    private fun isOnlineNow(): Boolean = manager.getNetworkCapabilities(manager.activeNetwork)?.hasInternet() == true
+    private fun linkNow(): Link {
+        val network = manager.activeNetwork ?: return Link(LinkState.NONE)
+        return manager.getNetworkCapabilities(network)?.link(network) ?: Link(LinkState.NONE)
+    }
 
-    private fun NetworkCapabilities.hasInternet(): Boolean =
-        hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    private fun NetworkCapabilities.link(network: Network): Link = when {
+        !hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> Link(LinkState.NONE)
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> Link(LinkState.CONFIRMED, network.networkHandle)
+        else -> Link(LinkState.UNCONFIRMED, network.networkHandle)
+    }
 }

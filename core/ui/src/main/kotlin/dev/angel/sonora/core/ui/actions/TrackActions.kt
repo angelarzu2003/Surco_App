@@ -64,6 +64,9 @@ interface TrackActions {
 
     /** Radio de un artista: artistas parecidos y, como mucho, 1 de cada 3 canciones suyas (mejora 5.2 de la IA). */
     fun startArtistRadio(name: String) = Unit
+
+    /** Apaga "Solo descargadas": se vuelve a buscar y escuchar en línea. */
+    fun listenOnline() = Unit
 }
 
 /** Para vistas previas y pruebas de UI. */

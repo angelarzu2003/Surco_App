@@ -17,6 +17,7 @@ import dev.angel.sonora.core.domain.repository.ArtworkLookup
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
@@ -64,16 +65,25 @@ class TrackActionsViewModel @Inject constructor(
     private val scanner: LibraryScanner,
     private val artwork: ArtworkFixer,
     private val infiniteMix: InfiniteMix,
+    private val settings: SettingsRepository,
     network: NetworkStatus,
 ) : ViewModel() {
 
     val canStream: StateFlow<Boolean> = network.canStream
+
+    /** No se escucha en línea por el ajuste "Solo descargadas", no por falta de red. */
+    val downloadedOnly: StateFlow<Boolean> = network.downloadedOnly
 
     private val _events = Channel<ActionEvent>(Channel.BUFFERED)
     val events: Flow<ActionEvent> = _events.receiveAsFlow()
 
     init {
         viewModelScope.launch { downloader.formatFailures.collect { _events.send(ActionEvent.FormatKept(it)) } }
+    }
+
+    /** Apaga "Solo descargadas" desde el aviso que lo menciona. */
+    fun listenOnline() {
+        viewModelScope.launch { settings.updateStreaming { it.copy(offlineMode = false) } }
     }
 
     /** Sin red solo entra a la cola lo que suena sin conexión; si se tocó algo que no, se avisa. */

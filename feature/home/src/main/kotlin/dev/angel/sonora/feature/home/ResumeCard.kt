@@ -113,7 +113,8 @@ private fun ResumeCover(artworkUri: String?) {
 
 @Composable
 private fun ResumeTexts(song: ResumeSong, played: PlaybackProgress, modifier: Modifier) {
-    val left = (played.durationMs - played.positionMs).takeIf { played.durationMs > 0 && it > 0 }
+    // Menos de un segundo es "ya terminó": decía "quedan 0:00".
+    val left = (played.durationMs - played.positionMs).takeIf { played.durationMs > 0 && it >= ONE_SECOND_MS }
     val artist = artistOrUnknown(song.artist)
     Column(modifier) {
         Text(
@@ -170,6 +171,7 @@ private val COVER_CORNER = 14.dp
 private val COVER_SHADOW = 6.dp
 private val RING = 60.dp
 private val RING_STROKE = 3.5.dp
+private const val ONE_SECOND_MS = 1_000L
 private const val RING_TRACK = 0.28f
 private val BUTTON = 48.dp
 private val BUTTON_ICON = 28.dp

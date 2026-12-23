@@ -408,6 +408,7 @@ class FakeArtworkFixer : ArtworkFixer {
 /** Red controlable desde la prueba. */
 class FakeNetworkStatus(online: Boolean = true, metered: Boolean = false) : NetworkStatus {
     override val canStream = MutableStateFlow(online)
+    override val downloadedOnly = MutableStateFlow(false)
     override val isMetered = MutableStateFlow(metered)
 
     /** La red de ahora; otro valor es pasar a otra red (de datos a Wi-Fi). */
