@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadedFile
@@ -247,6 +248,31 @@ class StreamChainTest {
         saveSong()
         firstPlan.delayMs = 15_000
         assertEquals(ProviderId.INNERTUBE, chain().resolveCandidates(song, background = true).first().provider)
+    }
+
+    @Test
+    fun `a chosen format is asked to every plan until one has it`() = runTest {
+        saveSong()
+        // YouTube directo va primero y solo da AAC: lo elegido en Opus se bajaba en AAC.
+        firstPlan.mime = "audio/mp4; codecs=\"mp4a.40.2\""
+        val opus = chain().resolveFormat(song) { it.codec == AudioCodec.OPUS }
+        assertEquals(ProviderId.NEWPIPE, opus.single().provider)
+        assertEquals(0, thirdPlan.calls)
+    }
+
+    @Test
+    fun `a chosen format nobody has comes back empty instead of another format`() = runTest {
+        saveSong()
+        assertTrue(chain().resolveFormat(song) { it.codec == AudioCodec.FLAC }.isEmpty())
+        assertEquals(listOf(1, 1, 1), listOf(firstPlan.calls, secondPlan.calls, thirdPlan.calls))
+    }
+
+    @Test
+    fun `a chosen format skips the plans that already refused it`() = runTest {
+        saveSong()
+        val opus = chain().resolveFormat(song, skip = setOf(ProviderId.INNERTUBE, ProviderId.NEWPIPE)) { it.codec == AudioCodec.OPUS }
+        assertEquals(ProviderId.YTDLP, opus.single().provider)
+        assertEquals(0, firstPlan.calls + secondPlan.calls)
     }
 
     @Test
@@ -684,6 +710,7 @@ class StreamChainTest {
         var expiresInMs: Long? = null
         var searchResults: List<RemoteTrack> = emptyList()
         var urlOverride: String? = null
+        var mime = "audio/webm; codecs=\"opus\""
 
         var prepareFails = false
         var prepareCalls = 0
@@ -716,7 +743,7 @@ class StreamChainTest {
                     } else {
                         "https://${id.key}.example/${track.sourceId}"
                     },
-                    mimeType = "audio/webm; codecs=\"opus\"",
+                    mimeType = mime,
                     bitrateKbps = 160,
                     expiresAtMs = expiresInMs?.let { now + it },
                 ),

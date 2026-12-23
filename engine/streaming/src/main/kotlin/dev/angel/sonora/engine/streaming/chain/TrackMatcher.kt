@@ -55,6 +55,12 @@ object TrackMatcher {
         return !other.live && sameLength && sameArtist && sameTitle
     }
 
+    /** El título igual, no solo el comienzo ("X (Remix)" es otra grabación), con o sin el artista delante. */
+    fun sameTitle(reference: RemoteTrack, other: RemoteTrack): Boolean {
+        val title = normalize(withoutArtist(reference.title, reference.artist))
+        return title == normalize(withoutArtist(other.title, other.artist.ifBlank { reference.artist }))
+    }
+
     /** La misma canción tocada en un concierto: mismo título y artista, y cualquier duración. */
     fun sameSongLive(reference: RemoteTrack, other: RemoteTrack): Boolean {
         val studio = reference.copy(durationMs = 1)
@@ -77,10 +83,17 @@ object TrackMatcher {
         return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.startsWith(y) || y.startsWith(x))
     }
 
-    /** El artista puede venir vacío o con más nombres ("Daft Punk, Pharrell"); basta con que uno contenga al otro. */
+    /**
+     * El artista puede venir vacío o con más nombres ("Daft Punk, Pharrell"); basta con que uno contenga al otro, también
+     * en otro orden ("Bad Bunny, Jhay Cortez" y "Jhay Cortez & Bad Bunny").
+     */
     private fun sameArtist(a: String, b: String): Boolean {
         val x = normalize(a)
         val y = normalize(b)
-        return x.isEmpty() || y.isEmpty() || x.contains(y) || y.contains(x)
+        // Con uno vacío, el otro siempre lo "contiene".
+        if (x.contains(y) || y.contains(x)) return true
+        val xs = x.split(' ').toSet()
+        val ys = y.split(' ').toSet()
+        return xs.containsAll(ys) || ys.containsAll(xs)
     }
 }

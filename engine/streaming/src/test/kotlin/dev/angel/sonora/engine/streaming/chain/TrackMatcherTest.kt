@@ -20,6 +20,19 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun `the same artists in another order are the same`() {
+        val duo = reference.copy(artist = "Faros, Marea")
+        assertTrue(TrackMatcher.sameSong(duo, "Luz de Neón", "Marea & Faros", 200_000, tolerance))
+        assertFalse(TrackMatcher.sameSong(duo, "Luz de Neón", "Marea & Otros", 200_000, tolerance))
+    }
+
+    @Test
+    fun `a remix does not have the same title`() {
+        assertTrue(TrackMatcher.sameTitle(reference, reference.copy(title = "Faros - Luz de neon (Official Video)")))
+        assertFalse(TrackMatcher.sameTitle(reference, reference.copy(title = "Luz de Neón (Remix)")))
+    }
+
+    @Test
     fun `a video named artist - title is the same song only when that artist is the one before the dash`() {
         assertTrue(TrackMatcher.sameSong(reference, "Faros - Luz de Neón (Official Video)", "FarosVEVO", 200_000, tolerance))
         assertTrue(TrackMatcher.sameSong(reference, "Luz de Neón", "Faros", 200_000, tolerance))

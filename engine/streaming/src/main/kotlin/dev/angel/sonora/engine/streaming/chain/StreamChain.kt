@@ -234,6 +234,25 @@ class StreamChain @Inject constructor(
         skip: Set<ProviderId> = emptySet(),
     ): List<StreamCandidate> = candidatesFor(track, if (background) Wait.BACKGROUND else Wait.PLAYING, skip)
 
+    /**
+     * Las opciones de [track] en un formato concreto ([accept]), para descargar justo el que se eligió: se pregunta a cada
+     * plan de su fuente hasta que uno lo tenga. No basta con el primero que contesta ([resolveCandidates]): YouTube directo
+     * va antes y solo da AAC, así que lo elegido en Opus se bajaba en AAC. Vacía si ninguno lo dio; no se busca en otra
+     * subida ni en otro catálogo, porque se eligió esa versión.
+     */
+    suspend fun resolveFormat(
+        track: RemoteTrack,
+        skip: Set<ProviderId> = emptySet(),
+        accept: (StreamCandidate) -> Boolean,
+    ): List<StreamCandidate> {
+        if (!network.canStream.value) throw OfflineException()
+        val current = settings.get()
+        scope.launch { policy.refreshIfStale() }
+        return playbackOrder(providersFor(track.source, current).map { it.id }).filterNot { it in skip }.firstNotNullOfOrNull { id ->
+            attempt(id, Wait.BACKGROUND) { safeResolve(providers.getValue(id), track, current) }?.filter(accept)?.ifEmpty { null }
+        }.orEmpty()
+    }
+
     private suspend fun candidatesFor(track: RemoteTrack, wait: Wait, skip: Set<ProviderId>): List<StreamCandidate> {
         if (!network.canStream.value) throw OfflineException()
         val current = settings.get()

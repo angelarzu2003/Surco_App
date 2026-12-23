@@ -1380,6 +1380,21 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Probado en el emulador:** wifi sin validar, wifi sin internet y su vuelta, los avisos de "Solo descargadas", Rosa y Eco.
 - **Reproducirlo en el emulador:** `captive_portal_mode 1` (viene en 0) y rechazar con iptables lo del uid 1073 (NetworkStack).
 
+### Sin versión todavía (rama `mejoras-1-8`): el formato elegido se respeta y mejor "Opciones de calidad" (23/12)
+
+- **Elegir Opus bajaba AAC:** la descarga usaba lo que diera el primer plan que contestara, y desde la 2.0.123 ese es
+  YouTube directo, que solo da AAC. Ahora `StreamChain.resolveFormat` pregunta a cada plan hasta que uno tenga el formato
+  elegido (`WantedFormat`, por códec). Si ninguno lo tiene, la descarga falla con "No se consiguió en Opus" y se queda
+  el archivo que ya había. Las descargas sin formato elegido siguen igual.
+- **Las descargas de NewPipe daban 403:** se pedían con GET, y sus direcciones van con POST, como en el reproductor
+  (`playerRequest`, que ahora comparten la descarga y `StreamProbe`).
+- **"Opciones de calidad" junta los formatos de todos los planes** de YouTube (antes, solo los del primero que contestara) y
+  los muestra según llegan. yt-dlp solo se pregunta si faltó Opus.
+- **Encuentra más canciones:** si con el nombre completo no sale, busca sin "(Official Video)" ni "feat."; reconoce a los
+  mismos artistas en otro orden, y el título exacto va antes que los remixes.
+- **"Buscar en FLAC":** un resultado que falla ya no descarta los demás. `FlacMusicFinderProvider` no se tocó.
+- **Sin probar:** contra YouTube real y en el teléfono.
+
 ### 2.0.122 y 2.0.123 (experimental): recorrido de lo nuevo y YouTube sin rechazos (22/12)
 
 La 2.0.122 se compiló y probó, pero no se envió; todo sale junto en la 2.0.123.
