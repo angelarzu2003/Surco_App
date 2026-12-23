@@ -1396,8 +1396,12 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Buscador FLAC externo (`FlacMusicFinderProvider`):** el dueño permitió tocarlo **por única vez** (23/12), solo en cómo
   busca; después vuelve a valer "no tocar el buscador FLAC externo". Ignora acentos, signos y apóstrofos; quita del nombre
   del archivo el número de pista, el álbum y la calidad; entiende "Título - Artista"; pone la canción normal antes que
-  karaokes y remixes; y si ningún resultado tiene todas las palabras, busca sin acentos y en la segunda página. Resolver y
-  descargar siguen igual.
+  karaokes y remixes; y si ningún resultado tiene todas las palabras, busca sin acentos y en la segunda página.
+- **Abrir y bajar del buscador FLAC externo** (segundo permiso del dueño, también por única vez, 23/12): al bajar se espera
+  lo mismo que al buscar (30 s; se cortaba a los 20 y la canción que aparecía no se podía descargar) y, si falla una de las
+  peticiones para abrirla, se intenta otra vez. Si la red se corta, sigue donde iba con otra dirección, hasta 3 veces
+  (`FlacTransfer`). No se da por bueno un archivo a medias ni una página de error, se vigila el espacio libre mientras baja
+  y los bits y kHz guardados son los del propio archivo. El paso del reto del sitio no se tocó.
 - **Sin probar:** contra YouTube y el sitio FLAC reales, y en el teléfono.
 
 ### 2.0.122 y 2.0.123 (experimental): recorrido de lo nuevo y YouTube sin rechazos (22/12)

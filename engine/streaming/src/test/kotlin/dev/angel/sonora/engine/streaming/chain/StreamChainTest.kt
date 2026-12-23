@@ -29,7 +29,9 @@ import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -265,6 +267,16 @@ class StreamChainTest {
         saveSong()
         assertTrue(chain().resolveFormat(song) { it.codec == AudioCodec.FLAC }.isEmpty())
         assertEquals(listOf(1, 1, 1), listOf(firstPlan.calls, secondPlan.calls, thirdPlan.calls))
+    }
+
+    @Test
+    fun `a slow source gets its own time to open a download`() = runTest {
+        saveSong()
+        firstPlan.fail = true
+        secondPlan.fail = true
+        thirdPlan.searchTimeout = 30.seconds
+        thirdPlan.delayMs = 25_000
+        assertEquals(ProviderId.YTDLP, chain().resolveFormat(song) { true }.single().provider)
     }
 
     @Test
@@ -708,6 +720,7 @@ class StreamChainTest {
         var delayMs = 0L
         var calls = 0
         var expiresInMs: Long? = null
+        override var searchTimeout: Duration? = null
         var searchResults: List<RemoteTrack> = emptyList()
         var urlOverride: String? = null
         var mime = "audio/webm; codecs=\"opus\""

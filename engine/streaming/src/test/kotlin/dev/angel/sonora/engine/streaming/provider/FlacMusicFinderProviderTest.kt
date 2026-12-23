@@ -78,6 +78,13 @@ class FlacMusicFinderProviderTest {
     }
 
     @Test
+    fun `a renewed address must be from the file host`() {
+        assertEquals(true, FlacMusicFinderProvider.isFileNode("https://b4.hostuje.info/f-1.html?id=a"))
+        assertEquals(false, FlacMusicFinderProvider.isFileNode("http://b4.hostuje.info/f-1.html"))
+        assertEquals(false, FlacMusicFinderProvider.isFileNode("https://hostuje.info.example.com/f-1.html"))
+    }
+
+    @Test
     fun `searching the artist name ranks their tracks first`() {
         // "death of a bachelor panic at the disco": Panic! matchea 4 palabras, la web lo lista primero
         val songs = rank("death of a bachelor panic at the disco", always)

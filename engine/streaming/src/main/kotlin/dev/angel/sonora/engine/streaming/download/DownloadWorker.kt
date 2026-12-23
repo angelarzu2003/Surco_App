@@ -177,27 +177,24 @@ class DownloadWorker @AssistedInject constructor(
         val directory = files.current().also { writingTo = it }
         val partial = files.partial(remote.source, remote.sourceId, directory)
         val encrypt = settings.get().encryptDownloads && !files.isShared(directory)
+        var flac: FlacMusicFinderProvider.FlacInfo? = null
         val written = withContext(Dispatchers.IO) {
             val file = partial.outputStream()
             // Cifrado al escribir (los bloques llegan en orden): el audio nunca queda en claro en el disco.
             val sink = if (encrypt) cipher.encrypting(file, DownloadFiles.baseName(remote.source, remote.sourceId)) else file
             sink.use { output ->
                 if (candidate.provider == ProviderId.OWNED_FLAC && flacMusicFinder.isFinderTrack(remote.sourceId)) {
-                    var lastReported = 0L
-                    val result = flacMusicFinder.downloadUrl(candidate.url, output, config.maxDownloadBytes) { bytes ->
-                        if (bytes - lastReported >= PROGRESS_STEP_BYTES) {
-                            store.updateProgress(track.id, bytes)
-                            lastReported = bytes
-                        }
-                    }
-                    store.updateProgress(track.id, result.bytesWritten)
+                    val result = downloadFlac(track, remote, candidate, output, directory)
+                    flac = result.info
                     result.bytesWritten
                 } else {
                     downloadInChunks(candidate, output, track)
                 }
             }
         }
-        if (AudioContent.isTooSmall(written, track.durationMs)) throw RejectedFileException("El archivo no es la canción completa")
+        // Lo que dice el propio archivo, antes que lo que decía la página.
+        val durationMs = flac?.durationMs?.takeIf { it > 0 } ?: track.durationMs
+        if (AudioContent.isTooSmall(written, durationMs)) throw RejectedFileException("El archivo no es la canción completa")
         val mime = candidate.mimeType
         val target = files.target(remote.source, remote.sourceId, mime, encrypted = encrypt, directory = directory)
         if (!partial.renameTo(target)) throw IOException("No se pudo guardar la descarga")
@@ -205,10 +202,30 @@ class DownloadWorker @AssistedInject constructor(
             path = target.absolutePath,
             mimeType = mime,
             sizeBytes = written,
-            bitrateKbps = candidate.bitrateKbps ?: QualityClassifier.estimateBitrateKbps(written, track.durationMs),
-            sampleRateHz = candidate.sampleRateHz,
-            bitDepth = candidate.bitDepth,
+            bitrateKbps = candidate.bitrateKbps ?: QualityClassifier.estimateBitrateKbps(written, durationMs),
+            sampleRateHz = flac?.sampleRateHz ?: candidate.sampleRateHz,
+            bitDepth = flac?.bitsPerSample ?: candidate.bitDepth,
         )
+    }
+
+    /** Del buscador FLAC externo: cada dirección sirve una sola vez, así que no se puede bajar por bloques. */
+    private suspend fun downloadFlac(
+        track: Track,
+        remote: RemoteTrack,
+        candidate: StreamCandidate,
+        output: OutputStream,
+        directory: File,
+    ): FlacMusicFinderProvider.StreamedDownload {
+        var reported = 0L
+        val result = flacMusicFinder.downloadTo(remote, candidate.url, candidate.sizeBytes, output, config.maxDownloadBytes) { bytes ->
+            if (bytes - reported >= PROGRESS_STEP_BYTES) {
+                if (!files.reserve(directory, config.downloadReserveBytes)) throw NoSpaceException()
+                store.updateProgress(track.id, bytes)
+                reported = bytes
+            }
+        }
+        store.updateProgress(track.id, result.bytesWritten)
+        return result
     }
 
     /**

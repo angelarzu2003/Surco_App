@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.streaming.provider
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -39,7 +40,7 @@ interface FlacMusicFinder {
  *     sesión, y los metadatos FLAC reales (artista, título, Hz, canales, bits, álbum, año...).
  *  6. `POST file.php?id=<fileId>` con esos campos -> 302 -> `https://<nodo>.hostuje.info/f-<ts>.html
  *     ?id=...&sid=...`, que SIRVE el .flac (Content-Disposition: attachment). La URL es de UN SOLO
- *     USO: pedirla dos veces devuelve 302, por eso [download] la consume exactamente una vez.
+ *     USO: pedirla dos veces devuelve 302, por eso cada intento de [downloadTo] pide una nueva.
  *
  * Sin el paso de preload el POST responde "Twoja sesja wygasła" (sesión expirada).
  */
@@ -64,7 +65,17 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
     }
 
     /** Resuelve una canción hasta la URL directa (de un solo uso) del .flac en el nodo de hostuje. */
-    override fun resolve(song: RemoteTrack): Resolved {
+    override fun resolve(song: RemoteTrack): Resolved = try {
+        resolveOnce(song)
+    } catch (e: FileNotFoundException) {
+        // La página ya no existe: pedirla otra vez no la devuelve.
+        throw e
+    } catch (_: IOException) {
+        // Son varias peticiones seguidas y basta con que se caiga una: se intenta otra vez desde el principio.
+        resolveOnce(song)
+    }
+
+    private fun resolveOnce(song: RemoteTrack): Resolved {
         // 3) página de la canción -> token de descarga
         val page = parseTrackPage(http.getFlacMusic(song.sourceId), song.sourceId)
 
@@ -99,12 +110,23 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
         return Downloaded(target, info, info?.let { durationMs(it.totalSamples, it.sampleRateHz) } ?: 0L)
     }
 
-    suspend fun downloadUrl(
+    /**
+     * Baja [song] a [output] empezando por [directUrl]. Si se corta, pide otra dirección de la misma canción y sigue donde
+     * iba ([FlacTransfer]).
+     */
+    suspend fun downloadTo(
+        song: RemoteTrack,
         directUrl: String,
+        expectedBytes: Long?,
         output: OutputStream,
         maxBytes: Long,
         onProgress: suspend (Long) -> Unit,
-    ): StreamedDownload = http.streamToOutput(directUrl, output, maxBytes, onProgress)
+    ): StreamedDownload = FlacTransfer(maxBytes, expectedBytes, http::openFile, renew = { renewedUrl(song) })
+        .copyTo(directUrl, output, onProgress)
+
+    /** La primera dirección la revisa la cadena (UrlPolicy); las que se piden a media descarga, aquí. */
+    private fun renewedUrl(song: RemoteTrack): String =
+        resolve(song).directUrl.takeIf(::isFileNode) ?: throw IOException("El sitio FLAC dio una dirección no permitida")
 
     override fun isFinderTrack(sourceId: String): Boolean = isTrackPage(sourceId)
 
@@ -114,6 +136,7 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
         private const val STREAMINFO_BYTES = 64
         private const val PAGE_SIZE = 16
         private const val HEX = 16
+        private val FILE_DOMAINS = listOf("hostuje.net", "hostuje.info", "hostuje.org")
 
         // ---------------------------------------------------------------- URLs
 
@@ -154,6 +177,13 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
 
         /** Solo las filas que de verdad son un FLAC: lo demás no se puede bajar y le quitaba el lugar a otra. */
         private fun tracksIn(html: String): List<TrackHit> = parseSearch(html).filter { isTrackPage(it.pageUrl) }
+
+        /** Los servidores de donde se baja el archivo; siempre por HTTPS. */
+        internal fun isFileNode(url: String): Boolean {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return false
+            val host = uri.host.orEmpty()
+            return uri.scheme == "https" && FILE_DOMAINS.any { host == it || host.endsWith(".$it") }
+        }
 
         private fun isTrackPage(url: String): Boolean {
             val uri = runCatching { URI(url) }.getOrNull() ?: return false
@@ -411,7 +441,9 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
     )
 
     /** STREAMINFO del propio archivo. */
-    data class FlacInfo(val sampleRateHz: Int, val channels: Int, val bitsPerSample: Int, val totalSamples: Long)
+    data class FlacInfo(val sampleRateHz: Int, val channels: Int, val bitsPerSample: Int, val totalSamples: Long) {
+        val durationMs: Long get() = durationMs(totalSamples, sampleRateHz)
+    }
 
     // ----------------------------------------------------------------- HTTP
 
@@ -442,7 +474,9 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
                 val conn = open(current, redirect = false)
                 storeCookies(current, conn)
                 val location = conn.getHeaderField("Location")
-                if (conn.responseCode in 300..399 && !location.isNullOrBlank()) {
+                val code = conn.responseCode
+                conn.disconnect()
+                if (code in 300..399 && !location.isNullOrBlank()) {
                     current = URI(current).resolve(location).toString()
                 } else {
                     return current
@@ -512,47 +546,19 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
             return info
         }
 
-        suspend fun streamToOutput(
-            url: String,
-            output: OutputStream,
-            maxBytes: Long,
-            onProgress: suspend (Long) -> Unit,
-        ): StreamedDownload {
+        /** Pide el archivo desde el byte [offset]. Sin comprimir: si no, Android no dice cuánto pesa. */
+        internal fun openFile(url: String, offset: Long): FlacTransfer.Reply {
             val conn = open(url, redirect = true)
-            try {
-                storeCookies(url, conn)
-                val code = conn.responseCode
-                if (code !in 200..299) throw IOException("El servidor FLAC respondió HTTP $code")
-                val announced = conn.getHeaderField("Content-Length")?.toLongOrNull()
-                if (announced != null && announced > maxBytes) throw IOException("El archivo FLAC supera el límite de descarga")
-                var info: FlacInfo? = null
-                var bytesWritten = 0L
-                var head = ByteArray(0)
-                conn.inputStream.use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        bytesWritten += count
-                        if (bytesWritten > maxBytes) throw IOException("El archivo FLAC supera el límite de descarga")
-                        if (head.size < STREAMINFO_BYTES) {
-                            head += buffer.copyOfRange(0, minOf(count, STREAMINFO_BYTES - head.size))
-                            if (head.size >= STREAMINFO_BYTES) {
-                                if (String(head, 0, 4, Charsets.US_ASCII) != "fLaC") throw IOException("lo descargado no es un FLAC válido")
-                                info = flacInfo(head)
-                            }
-                        }
-                        output.write(buffer, 0, count)
-                        onProgress(bytesWritten)
-                    }
-                }
-                if (head.size < 4 || String(head, 0, 4, Charsets.US_ASCII) != "fLaC") {
-                    throw IOException("lo descargado no es un FLAC válido")
-                }
-                return StreamedDownload(bytesWritten, info)
-            } finally {
-                conn.disconnect()
-            }
+            conn.setRequestProperty("Accept-Encoding", "identity")
+            if (offset > 0) conn.setRequestProperty("Range", "bytes=$offset-")
+            storeCookies(url, conn)
+            return FlacTransfer.Reply(
+                code = conn.responseCode,
+                contentRange = conn.getHeaderField("Content-Range"),
+                contentLength = conn.getHeaderField("Content-Length")?.toLongOrNull(),
+                body = { conn.inputStream },
+                onClose = conn::disconnect,
+            )
         }
 
         // ------------------------------------------------------------ interna
