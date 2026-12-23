@@ -156,8 +156,9 @@ internal class LiteRtIaScorer @Inject constructor(
                     val user = model.engine.user(history, nowMs) ?: return@withLock skip("ninguna escucha del historial está en el mapa")
                     val scores = model.engine.score(user, candidates, explainFrom)
                     val took = SystemClock.elapsedRealtime() - start
-                    val budget = BUDGET_MS * (1 + candidates.size / model.batch)
-                    if (took > budget) return@withLock skip("tardó $took ms con ${candidates.size} candidatas (más de $budget)")
+                    val goal = GOAL_MS * (1 + candidates.size / model.batch)
+                    // Solo se anota: con el cálculo ya hecho, tirarlo por unos milisegundos dejaba las recomendaciones sin IA.
+                    if (took > goal) diagnostics.event(AREA, "orden con IA lento: $took ms con ${candidates.size} candidatas")
                     lastReason = null
                     scores
                 } catch (e: IllegalArgumentException) {
@@ -529,8 +530,8 @@ internal class LiteRtIaScorer @Inject constructor(
         const val LOAD_FACTOR = 0.75f
         val REQUIRED = listOf(MANIFEST, USER, SONG, MAP, DB)
 
-        /** Por cada lote de candidatas: más que esto y esa vez se usa el algoritmo de siempre (meta: 500 en menos de 50 ms). */
-        const val BUDGET_MS = 50L
+        /** La meta por cada lote de candidatas (500 en menos de 50 ms): si tarda más, se anota. */
+        const val GOAL_MS = 50L
 
         /** Los intérpretes quedan abiertos unos minutos entre una actualización y otra. */
         const val IDLE_MS = 3 * 60_000L
