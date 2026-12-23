@@ -18,7 +18,7 @@ interface ArtistGenreStore {
 
 /** Dónde preguntar el género de un artista (iTunes). Solo viaja el nombre del artista. */
 interface ArtistGenreSource {
-    /** Uno o varios géneros separados por comas, del más al menos claro; null si no lo conoce o no hay red. */
+    /** Uno o varios géneros separados por comas, del más al menos claro; null si no lo conoce. Lanza si no contestó. */
     suspend fun genreOf(artist: String): String?
 }
 

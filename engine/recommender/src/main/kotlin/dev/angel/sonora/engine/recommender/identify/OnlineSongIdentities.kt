@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.files.writeSafely
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongMatch
 import dev.angel.sonora.core.domain.model.SongNames
@@ -133,7 +134,7 @@ internal class OnlineSongIdentities @Inject constructor(
         entries = updated
         withContext(Dispatchers.IO) {
             try {
-                file.writeText(JSON.encodeToString(SERIALIZER, updated))
+                file.writeSafely(JSON.encodeToString(SERIALIZER, updated))
             } catch (e: IOException) {
                 // Sin espacio: se queda en memoria y se vuelve a buscar la próxima vez que se abra la app.
                 Faults.note(ErrorCode.LIBRARY_IDENTITY, e)

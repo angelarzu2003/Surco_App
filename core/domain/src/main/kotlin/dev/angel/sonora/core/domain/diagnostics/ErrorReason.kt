@@ -27,7 +27,7 @@ enum class ErrorReason(val code: String, val what: String, val advice: String) {
     TIMEOUT("R02", "La respuesta tardó demasiado", "Red lenta o servicio saturado: probar más tarde"),
     CONNECTION_CUT("R03", "La conexión se rechazó o se cortó a la mitad", "Probar otra vez o con otra red"),
     SECURE_CONNECTION("R04", "No se pudo hacer la conexión segura", "Revisar la fecha del teléfono y si la red filtra páginas"),
-    FORBIDDEN("R05", "El servicio no dejó entrar (401 o 403)", "Si se repite, cambió el servicio: avisar"),
+    FORBIDDEN("R05", "El servicio no dejó entrar (401 o 403)", "Esperar un rato; si sigue otro día, cambió el servicio: avisar"),
     NOT_FOUND("R06", "Ya no existe lo que se pidió (404 o 410)", "Suele ser contenido borrado"),
     TOO_MANY_REQUESTS("R07", "Demasiadas peticiones seguidas (429)", "Esperar unos minutos"),
     SERVICE_DOWN("R08", "El servicio está fallando (500 o más)", "Esperar: no es la app"),
@@ -55,6 +55,9 @@ enum class ErrorReason(val code: String, val what: String, val advice: String) {
         private const val TOO_MANY = 429
         private const val SERVER = 500
         private val NO_SPACE_TEXT = Regex("ENOSPC|no space left", RegexOption.IGNORE_CASE)
+
+        /** NewPipe, cuando YouTube contesta su página "Sorry…": bloqueó por un rato esta conexión. */
+        private const val WEB_PAGE_TEXT = "Got HTML document"
         private val DATABASE_CLASSES = setOf("android.database.SQLException", "android.database.CursorWindowAllocationException")
 
         fun of(code: String): ErrorReason? = entries.firstOrNull { it.code == code }
@@ -92,6 +95,7 @@ enum class ErrorReason(val code: String, val what: String, val advice: String) {
             else -> network(error) ?: when {
                 error.isNoSpace() -> NO_SPACE
                 error.isDatabase() -> DATABASE
+                error.message?.contains(WEB_PAGE_TEXT) == true -> FORBIDDEN
                 else -> null
             }
         }

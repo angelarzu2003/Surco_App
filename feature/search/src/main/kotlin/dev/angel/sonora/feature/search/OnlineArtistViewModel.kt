@@ -68,7 +68,7 @@ class OnlineArtistViewModel @Inject constructor(
                 coroutineScope {
                     // Cada parte con su límite: con la red lenta (o un pedido que no contesta) la pantalla se quedaba
                     // cargando para siempre, porque esperaba a todas antes de mostrar algo (Nirvana, 2.0.96).
-                    val albums = async { withTimeoutOrNull(ALBUMS_TIMEOUT_MS) { browser.albums(name) }.orEmpty() }
+                    val albums = async { withTimeoutOrNull(ALBUMS_TIMEOUT_MS) { artistAlbums() }.orEmpty() }
                     val extras = async { if (mix) withTimeoutOrNull(EXTRAS_TIMEOUT_MS) { similarSongs() }.orEmpty() else emptyList() }
                     val photo = async { if (artworkUrl == null) withTimeoutOrNull(PHOTO_TIMEOUT_MS) { artistPhoto() } else null }
                     val own = withTimeoutOrNull(SONGS_TIMEOUT_MS) { ownSongs() }.orEmpty()
@@ -162,6 +162,18 @@ class OnlineArtistViewModel @Inject constructor(
             if (songs.isNotEmpty()) return songs
         }
         return emptyList()
+    }
+
+    /** Sus álbumes; si YouTube Music no los da, ninguno: antes la página entera salía con error, con canciones y todo. */
+    private suspend fun artistAlbums(): List<OnlineAlbum> = try {
+        browser.albums(name)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        Faults.note(ErrorCode.SEARCH_ARTIST, e, "álbumes")
+        emptyList()
     }
 
     /** La foto de su canal en YouTube Music; null si no se encuentra (o sin red). */

@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -39,12 +40,13 @@ class OnlineArtistGenresTest {
     }
 
     @Test
-    fun `an unknown artist, a refusal, a strange page or no network give nothing`() = runTest {
+    fun `an unknown artist gives nothing, and no answer is not the same as unknown`() = runTest {
         answer("""{"results":[{"artistName":"Otro","primaryGenreName":"Pop"}]}""")
         answer("", code = 403)
         answer("<html></html>")
-        repeat(3) { assertNull(genres().genreOf("Junior H")) }
-        assertNull(genres(online = false).genreOf("Junior H"))
+        assertNull(genres().genreOf("Junior H"))
+        repeat(2) { assertTrue(runCatching { genres().genreOf("Junior H") }.isFailure) }
+        assertTrue(runCatching { genres(online = false).genreOf("Junior H") }.isFailure)
         assertEquals(3, server.requestCount)
     }
 }

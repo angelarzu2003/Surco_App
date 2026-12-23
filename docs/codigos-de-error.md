@@ -31,7 +31,7 @@ No preocupan **R01** y **R02** sueltos (sin internet o red lenta) ni **R19** (la
 | `R02` | La respuesta tardó demasiado | Red lenta o servicio saturado: probar más tarde |
 | `R03` | La conexión se rechazó o se cortó a la mitad | Probar otra vez o con otra red |
 | `R04` | No se pudo hacer la conexión segura | Revisar la fecha del teléfono y si la red filtra páginas |
-| `R05` | El servicio no dejó entrar (401 o 403) | Si se repite, cambió el servicio: avisar |
+| `R05` | El servicio no dejó entrar (401 o 403) | Esperar un rato; si sigue otro día, cambió el servicio: avisar |
 | `R06` | Ya no existe lo que se pidió (404 o 410) | Suele ser contenido borrado |
 | `R07` | Demasiadas peticiones seguidas (429) | Esperar unos minutos |
 | `R08` | El servicio está fallando (500 o más) | Esperar: no es la app |

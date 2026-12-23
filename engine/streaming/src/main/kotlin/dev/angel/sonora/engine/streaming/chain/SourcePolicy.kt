@@ -4,6 +4,7 @@ import com.google.crypto.tink.subtle.Ed25519Verify
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.files.writeSafely
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
@@ -137,7 +138,7 @@ class SourcePolicyStore(
     private suspend fun accept(body: String) {
         val policy = SourcePolicy.fromSigned(body, publicKey) ?: return
         if (policy.version <= current.version) return
-        withContext(Dispatchers.IO) { save(body) }
+        withContext(Dispatchers.IO) { file.writeSafely(body) }
         fetched = policy
     }
 
@@ -149,16 +150,6 @@ class SourcePolicyStore(
             if (source.request(MAX_POLICY_BYTES + 1)) return null
             source.buffer.readUtf8()
         }
-
-    private fun save(body: String) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(body)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
-    }
 
     private companion object {
         const val MAX_POLICY_BYTES = 64L * 1024

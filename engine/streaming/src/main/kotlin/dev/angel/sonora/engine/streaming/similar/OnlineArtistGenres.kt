@@ -1,21 +1,19 @@
 package dev.angel.sonora.engine.streaming.similar
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
-import dev.angel.sonora.core.domain.diagnostics.ErrorCode
-import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.engine.streaming.net.getJson
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
 /**
  * El género de un artista según iTunes (`entity=musicArtist`): el principal ("Latin", "Rock"). Solo viaja el nombre del
- * artista. null si no lo conoce o no hay red.
+ * artista. null si no lo conoce.
  */
 @Singleton
 class OnlineArtistGenres @Inject constructor(
@@ -25,18 +23,9 @@ class OnlineArtistGenres @Inject constructor(
 ) : ArtistGenreSource {
 
     override suspend fun genreOf(artist: String): String? {
-        if (artist.isBlank() || !network.canStream.value) return null
-        return try {
-            itunes(artist)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (
-            // Una fuente caída o una respuesta rara: se pregunta otro día.
-            @Suppress("TooGenericExceptionCaught") e: Exception,
-        ) {
-            Faults.note(ErrorCode.RECO_GENRES, e)
-            null
-        }
+        if (artist.isBlank()) return null
+        if (!network.canStream.value) throw IOException("Sin conexión")
+        return itunes(artist)
     }
 
     private suspend fun itunes(artist: String): String? {

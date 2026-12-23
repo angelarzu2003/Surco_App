@@ -302,9 +302,11 @@ class FakeArtistGenreStore(val genres: MutableMap<String, String?> = mutableMapO
 /** Lo que "sabe" iTunes de cada artista (por nombre tal cual); anota a quién se preguntó. */
 class FakeArtistGenreSource(val known: Map<String, String> = emptyMap()) : ArtistGenreSource {
     val asked = mutableListOf<String>()
+    var failure: Exception? = null
 
     override suspend fun genreOf(artist: String): String? {
         asked += artist
+        failure?.let { throw it }
         return known[artist]
     }
 }

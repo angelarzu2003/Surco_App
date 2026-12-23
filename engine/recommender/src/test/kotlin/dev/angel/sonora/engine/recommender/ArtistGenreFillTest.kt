@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.recommender
 import dev.angel.sonora.core.testing.FakeArtistGenreSource
 import dev.angel.sonora.core.testing.FakeArtistGenreStore
 import dev.angel.sonora.core.testing.testTrack
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -51,5 +52,21 @@ class ArtistGenreFillTest {
 
         fill.learn(listOf("Ruta", "Faros", "Desconocido", "Otro más"), limit = 2)
         assertEquals(listOf("Faros", "Desconocido", "Otro más"), source.asked)
+    }
+
+    /** Android corta la red al salir de la app: "no contestó" no es "nadie lo sabe". */
+    @Test
+    fun `an artist nobody answered about is asked again`() = runTest {
+        val store = FakeArtistGenreStore()
+        val source = FakeArtistGenreSource(mapOf("Faros" to "rock")).apply { failure = IOException("Sin conexión") }
+        val fill = ArtistGenreFill(store, source)
+
+        fill.learn(listOf("Faros", "Otro"), limit = 2)
+        assertEquals("tras el primer fallo no se insiste con los demás", listOf("Faros"), source.asked)
+        assertEquals(0, store.genres.size)
+
+        source.failure = null
+        fill.learn(listOf("Faros"), limit = 2)
+        assertEquals("rock", store.genres["faros"])
     }
 }

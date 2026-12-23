@@ -1501,6 +1501,13 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
     ni reemplaza la lista de artistas hechos con IA.
   - **Pantallas partidas** en archivos más chicos (`SonoraAppUi`, `FullPlayer`, `PlaylistDetailScreen`, `LibraryScreen`,
     `VideoScreen`), `openScreen`/`BackOnce` contra el doble toque y claves repetidas quitadas de las listas.
+  - **"No contestó" ya no es "no hay":** la búsqueda (artistas, álbumes y "Sin resultados") avisa y deja reintentar; la página
+    del artista muestra sus canciones aunque fallen sus álbumes; un género que no se pudo preguntar no queda como
+    desconocido 30 días (Android corta la red al salir de la app).
+  - **LRCLIB:** contestaba 400 a las canciones sin duración (las de Inicio que aún no suenan): ahora se buscan por nombre.
+  - **`writeSafely`:** lo aprendido (nombres reales y géneros) se guarda entero o nada, por si se apaga el teléfono.
+  - **Ojo al probar:** tras miles de toques automáticos, Google bloqueó por un rato la búsqueda de YouTube Music para la red de
+    la PC (403, página "Sorry…"; en las notas, `BUS-06·R05`). Se quita solo: no insistir.
   - **Emulador:** 6 450 toques al azar (sin conservar actividades, con poca memoria y sin red): ningún cierre. Hubo un "no
     responde" esperando a la tarjeta gráfica simulada, no a código de la app.
 - **Lo que sigue:** `docs/plan-3.0.1.md` (solo la lista; no se empieza hasta cerrar la 3.0.0).

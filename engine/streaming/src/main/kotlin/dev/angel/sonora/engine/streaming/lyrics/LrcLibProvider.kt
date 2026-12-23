@@ -22,13 +22,14 @@ class LrcLibProvider @Inject constructor(private val client: OkHttpClient) : Onl
     override suspend fun find(track: Track): FoundLyrics? =
         (exact(track) ?: searched(track))?.let { FoundLyrics(it.syncedLyrics, it.plainLyrics, it.instrumental) }
 
-    /** `/api/get` con título, artista, álbum y duración exactos. */
+    /** `/api/get` con título, artista, álbum y duración exactos; sin duración (o más de una hora) contesta 400. */
     private suspend fun exact(track: Track): LrcLibTrack? {
+        val seconds = (track.durationMs / MS_PER_SECOND).takeIf { it in 1..MAX_SECONDS } ?: return null
         val url = "$API/get".toHttpUrl().newBuilder()
             .addQueryParameter("track_name", track.title)
             .addQueryParameter("artist_name", track.artist)
             .apply { if (track.album.isNotBlank()) addQueryParameter("album_name", track.album) }
-            .addQueryParameter("duration", "${track.durationMs / MS_PER_SECOND}")
+            .addQueryParameter("duration", "$seconds")
             .build()
         return try {
             ApiJson.decodeFromString(LrcLibTrack.serializer(), client.get(url, HEADERS))
@@ -41,9 +42,14 @@ class LrcLibProvider @Inject constructor(private val client: OkHttpClient) : Onl
     private suspend fun searched(track: Track): LrcLibTrack? {
         val url = "$API/search".toHttpUrl().newBuilder().addQueryParameter("q", "${track.artist} ${track.title}".trim()).build()
         val results = ApiJson.decodeFromString(ListSerializer(LrcLibTrack.serializer()), client.get(url, HEADERS))
-        val reference = RemoteTrack(track.source, "", track.title, track.artist, durationMs = track.durationMs)
         return results
-            .filter { TrackMatcher.sameSong(reference, it.trackName, it.artistName, (it.duration * MS_PER_SECOND).toLong(), TOLERANCE_MS) }
+            .filter {
+                val durationMs = (it.duration * MS_PER_SECOND).toLong()
+                // Una canción en línea que aún no suena puede no traer su duración: se compara por nombre y artista.
+                val wantedMs = track.durationMs.takeIf { known -> known > 0 } ?: durationMs
+                val reference = RemoteTrack(track.source, "", track.title, track.artist, durationMs = wantedMs)
+                TrackMatcher.sameSong(reference, it.trackName, it.artistName, durationMs, TOLERANCE_MS)
+            }
             .sortedByDescending { !it.syncedLyrics.isNullOrBlank() }
             .firstOrNull()
     }
@@ -52,10 +58,11 @@ class LrcLibProvider @Inject constructor(private val client: OkHttpClient) : Onl
         const val API = "https://lrclib.net/api"
         const val HTTP_NOT_FOUND = 404
         const val MS_PER_SECOND = 1000L
+        const val MAX_SECONDS = 3600
         val TOLERANCE_MS = 3.seconds.inWholeMilliseconds
 
         /** LRCLIB pide identificar la app en el User-Agent. */
-        val HEADERS = mapOf("User-Agent" to "Surco/2.0 (app personal; letras sincronizadas)")
+        val HEADERS = mapOf("User-Agent" to "Surco/3.0 (app personal; letras sincronizadas)")
     }
 }
 

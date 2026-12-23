@@ -46,6 +46,8 @@ data class OnlineState(
     val hasSources: Boolean = true,
     val albums: List<OnlineAlbum> = emptyList(),
     val artists: List<OnlineArtist> = emptyList(),
+    /** Los álbumes o los artistas no se pudieron pedir: no es lo mismo que "no hay". */
+    val browserFailed: Boolean = false,
 )
 
 @HiltViewModel
@@ -81,8 +83,8 @@ class SearchViewModel @Inject constructor(
             }
             emit(OnlineState(query = text, loading = true))
             coroutineScope {
-                val albums = async { orEmpty { browser.albums(trimmed) } }
-                val artists = async { orEmpty { browser.artists(trimmed) } }
+                val albums = async { orNull { browser.albums(trimmed) } }
+                val artists = async { orNull { browser.artists(trimmed) } }
                 // Cada fuente aparece en cuanto responde; "cargando" sigue hasta que contesta la última.
                 var last = OnlineSearchResults(text, emptyMap())
                 val preloadedSources = HashSet<TrackSource>()
@@ -119,8 +121,9 @@ class SearchViewModel @Inject constructor(
                         query = text,
                         results = last,
                         hasSources = last.bySource.isNotEmpty() || last.failed.isNotEmpty(),
-                        albums = albums.await(),
-                        artists = artists.await(),
+                        albums = albums.await().orEmpty(),
+                        artists = artists.await().orEmpty(),
+                        browserFailed = albums.await() == null || artists.await() == null,
                     ),
                 )
             }
@@ -225,7 +228,7 @@ class SearchViewModel @Inject constructor(
         },
     )
 
-    private suspend fun <T> orEmpty(block: suspend () -> List<T>): List<T> = try {
+    private suspend fun <T> orNull(block: suspend () -> List<T>): List<T>? = try {
         block()
     } catch (e: CancellationException) {
         throw e
@@ -233,7 +236,7 @@ class SearchViewModel @Inject constructor(
         @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
         Faults.note(ErrorCode.SEARCH_RESULTS, e)
-        emptyList()
+        null
     }
 
     private companion object {

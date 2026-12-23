@@ -22,6 +22,7 @@ class ErrorReasonTest {
         val expected = mapOf(
             null to ErrorReason.NONE,
             UnknownHostException("servidor") to ErrorReason.NO_INTERNET,
+            Exception("Got HTML document, expected JSON response (latest url was: \"x\")") to ErrorReason.FORBIDDEN,
             SocketTimeoutException() to ErrorReason.TIMEOUT,
             InterruptedIOException("timeout") to ErrorReason.TIMEOUT,
             ConnectException("rechazada") to ErrorReason.CONNECTION_CUT,

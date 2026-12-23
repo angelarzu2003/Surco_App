@@ -162,6 +162,16 @@ class SearchViewModelTest {
         return titles
     }
 
+    /** "Sin resultados" solo si internet contestó: sin red o con YouTube caído es otra cosa. */
+    @Test
+    fun `nothing found is not the same as nobody answered`() {
+        val nothing = OnlineSearchResults("luz", mapOf(TrackSource.YOUTUBE to emptyList()))
+        assertEquals(true, OnlineState("luz", results = nothing).isEmpty)
+        assertEquals(false, OnlineState("luz", results = nothing, browserFailed = true).isEmpty)
+        assertEquals(false, OnlineState("luz", results = nothing.copy(offline = true)).isEmpty)
+        assertEquals(false, OnlineState("luz", results = nothing.copy(failed = setOf(TrackSource.YOUTUBE))).isEmpty)
+    }
+
     @Test
     fun `online albums and artists come with the songs, and their failure does not hide the songs`() = runTest(main.dispatcher) {
         val browser = FakeOnlineBrowser().apply {
@@ -175,12 +185,14 @@ class SearchViewModelTest {
             while (state.query != "luz" || state.loading) state = awaitItem()
             assertEquals(listOf("Nectar"), state.albums.map { it.title })
             assertEquals(listOf("Joji"), state.artists.map { it.name })
+            assertEquals(false, state.browserFailed)
 
             browser.fails = true
             viewModel.retryOnline()
             state = awaitItem()
             while (state.loading) state = awaitItem()
             assertEquals(emptyList<OnlineAlbum>(), state.albums)
+            assertEquals("no se dice que no hay", true, state.browserFailed)
             assertEquals(listOf("Luz en línea"), state.results.bySource[TrackSource.AUDIUS]?.map { it.title })
             cancelAndIgnoreRemainingEvents()
         }

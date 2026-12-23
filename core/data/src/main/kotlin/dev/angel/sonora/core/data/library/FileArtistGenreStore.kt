@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.files.writeSafely
 import dev.angel.sonora.core.domain.repository.ArtistGenreStore
 import dev.angel.sonora.core.domain.repository.artistGenreKey
 import java.io.File
@@ -46,7 +47,7 @@ class FileArtistGenreStore internal constructor(private val file: File, private 
         locked { map ->
             if (genre.isNullOrBlank() && map[key]?.genre != null) return@locked
             map[key] = Entry(genre?.trim()?.takeIf { it.isNotEmpty() }, now())
-            withContext(Dispatchers.IO) { file.writeText(JSON.encodeToString(Saved(map))) }
+            withContext(Dispatchers.IO) { file.writeSafely(JSON.encodeToString(Saved(map))) }
         }
     }
 
