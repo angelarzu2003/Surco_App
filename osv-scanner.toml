@@ -50,6 +50,10 @@ id = "GHSA-c3fc-8qff-9hwx"
 reason = "org.bouncycastle:bcprov-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
 
 [[IgnoredVulns]]
+id = "GHSA-cggx-vw4r-j93f"
+reason = "org.bouncycastle:bcprov-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app (release y experimental, revisado el 23/12/2026)."
+
+[[IgnoredVulns]]
 id = "GHSA-qp49-qgx5-5m26"
 reason = "org.bouncycastle:bcprov-jdk18on 1.80.2: solo en herramientas de compilacion o pruebas; no esta en el classpath de ejecucion de :app."
 
