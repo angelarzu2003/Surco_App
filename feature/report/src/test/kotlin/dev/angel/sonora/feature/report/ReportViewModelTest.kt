@@ -2,6 +2,7 @@ package dev.angel.sonora.feature.report
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.ProviderStatus
 import dev.angel.sonora.core.domain.playback.AudioInsights
 import dev.angel.sonora.core.domain.playback.CastDevice
@@ -10,6 +11,7 @@ import dev.angel.sonora.core.domain.playback.PlayedInsight
 import dev.angel.sonora.core.domain.repository.CrashLog
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
 import dev.angel.sonora.core.domain.streaming.StartupEntry
+import dev.angel.sonora.core.testing.FakeAppNotes
 import dev.angel.sonora.core.testing.FakeAudioRouteMonitor
 import dev.angel.sonora.core.testing.FakeCastController
 import dev.angel.sonora.core.testing.FakeDiagnostics
@@ -20,11 +22,13 @@ import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaybackController
 import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakeProblemLog
+import dev.angel.sonora.core.testing.FakeSelfCheck
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeStartupLog
 import dev.angel.sonora.core.testing.FakeStreamResolver
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import java.io.IOException
+import java.net.UnknownHostException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -73,25 +77,42 @@ class ReportViewModelTest {
         screen = { it.name },
     )
 
+    private val playback = FakePlaybackController()
+    private val library = FakeLibraryRepository()
+    private val log = FakeDiagnostics()
+
     private fun viewModel() = ReportViewModel(
         context = ApplicationProvider.getApplicationContext(),
-        playback = FakePlaybackController(),
-        library = FakeLibraryRepository(),
+        playback = playback,
+        library = library,
         resolver = FakeStreamResolver(),
-        providers = providers,
-        settings = FakeSettingsRepository(),
-        problems = problems,
-        startups = startups,
         crashes = crashes,
-        log = FakeDiagnostics(),
-        insights = insights,
-        routes = FakeAudioRouteMonitor(),
-        downloads = FakeDownloadStore(),
-        playlists = FakePlaylistRepository(),
-        scanner = FakeLibraryScanner(),
-        cast = cast,
-        ia = FakeIaModels(),
+        problems = problems,
+        notes = FakeAppNotes(mutableListOf("2026-12-23 10:00 · pantalla 12 min")),
+        selfCheck = FakeSelfCheck(listOf("Base de datos: bien")),
+        log = log,
+        collector = ReportCollector(
+            context = ApplicationProvider.getApplicationContext(),
+            playback = playback,
+            library = library,
+            providers = providers,
+            settings = FakeSettingsRepository(),
+            problems = problems,
+            startups = startups,
+            log = log,
+            insights = insights,
+            routes = FakeAudioRouteMonitor(),
+            downloads = FakeDownloadStore(),
+            playlists = FakePlaylistRepository(),
+            scanner = FakeLibraryScanner(),
+            cast = cast,
+            ia = FakeIaModels(),
+        ),
     )
+
+    private fun ReportMail.file(name: String): String? = files.firstOrNull { it.name == name }?.text
+
+    private suspend fun ReportViewModel.technical() = JSONObject(mail(names).file("datos-tecnicos.json")!!)
 
     @Test
     fun `after a crash the report starts on telling what happened, already marked as a crash`() = runTest {
@@ -105,20 +126,57 @@ class ReportViewModelTest {
     }
 
     @Test
-    fun `the crash goes in the email with the form and the recorded failures, and then it is not offered again`() = runTest {
+    fun `the crash goes in the email with the form and the recorded failures, and is only forgotten when it is done`() = runTest {
         crashes.saved = "IllegalStateException: se rompió"
-        problems.record("copia-automatica", IOException("sin permiso"))
+        repeat(2) { problems.record(ErrorCode.DATA_AUTO_BACKUP, IOException("sin permiso")) }
         val model = viewModel()
         model.setDescription("Se cerró al abrir la radio")
 
         val mail = model.mail(names)
 
-        assertEquals("IllegalStateException: se rompió", mail.crash)
+        assertEquals("IllegalStateException: se rompió", mail.file("cierre.txt"))
         assertTrue(mail.body.contains("Se cerró al abrir la radio"))
-        val technical = JSONObject(mail.diagnostics)
-        assertEquals("copia-automatica", technical.getJSONArray("problemas").getJSONObject(0).getString("donde"))
+        assertTrue("el correo ya dice qué falló", mail.body.contains("Fallos anotados: DAT-03·R13 (2)"))
+        val problem = JSONObject(mail.file("datos-tecnicos.json")!!).getJSONArray("problemas").getJSONObject(0)
+        assertEquals("DAT-03·R13", problem.getString("codigo"))
+        assertEquals(2, problem.getInt("veces"))
+
+        // Abrir el correo no es mandarlo: si se cierra ahí, el cierre se vuelve a ofrecer.
+        assertEquals(mail, model.state.value.sent)
+        assertEquals(0, crashes.discards)
+        assertEquals("IllegalStateException: se rompió", viewModel().state.value.crash)
+        model.finish()
         assertEquals(1, crashes.discards)
         assertNull(viewModel().state.value.crash)
+    }
+
+    @Test
+    fun `the summary to read first tells the report, the failures, the check and how it was used`() = runTest {
+        problems.record(ErrorCode.PLAY_SONG, UnknownHostException())
+        val model = viewModel()
+        model.setDescription("No suena")
+
+        val files = model.mail(names).files
+
+        assertEquals("LEEME.txt", files.first().name)
+        val summary = files.first().text
+        for (part in listOf("No suena", "GRAVE  REP-01·R01", ErrorCode.PLAY_SONG.what, "Base de datos: bien", "pantalla 12 min")) {
+            assertTrue("falta $part", summary.contains(part))
+        }
+    }
+
+    @Test
+    fun `without technical data only what the person wrote goes`() = runTest {
+        problems.record(ErrorCode.PLAY_SONG, UnknownHostException())
+        val model = viewModel()
+        model.setIncludeTechnical(false)
+        model.setDescription("Un detalle")
+
+        val mail = model.mail(names)
+
+        assertEquals(listOf("LEEME.txt"), mail.files.map { it.name })
+        assertFalse(mail.body.contains("REP-01"))
+        assertTrue(mail.file("LEEME.txt")!!.contains("Un detalle"))
     }
 
     @Test
@@ -126,7 +184,8 @@ class ReportViewModelTest {
         val model = viewModel()
 
         assertEquals(ReportStep.KIND, model.state.value.step)
-        assertNull(model.mail(names).crash)
+        assertNull(model.mail(names).file("cierre.txt"))
+        model.finish()
         assertEquals(0, crashes.discards)
     }
 
@@ -144,7 +203,7 @@ class ReportViewModelTest {
         val model = viewModel()
         model.setIncludeSong(false)
 
-        val technical = JSONObject(model.mail(names).diagnostics)
+        val technical = model.technical()
 
         val sound = technical.getJSONObject("audio")
         assertEquals("c2.mtk.opus.decoder", sound.getString("decodificador"))
@@ -163,7 +222,7 @@ class ReportViewModelTest {
     fun `the start-up times used for testing are not in the report of the stable version`() = runTest {
         startups.entries = listOf(StartupEntry("youtube", "newpipe", 12, fromCache = true, cold = false, soundMs = 140))
 
-        val technical = JSONObject(viewModel().mail(names).diagnostics)
+        val technical = viewModel().technical()
 
         assertFalse(technical.has("arranques"))
     }
@@ -172,7 +231,7 @@ class ReportViewModelTest {
     fun `the report also tells how the rest of the app is, without the name of the device it is casting to`() = runTest {
         cast.connect(CastDevice(id = "uuid:1", name = "Xbox de Ana", model = "Xbox One"))
 
-        val technical = JSONObject(viewModel().mail(names).diagnostics)
+        val technical = viewModel().technical()
 
         for (section in listOf("app", "pantallaYTema", "biblioteca", "descargas", "recomendaciones", "fuentes", "permisos")) {
             assertTrue("falta $section", technical.has(section))

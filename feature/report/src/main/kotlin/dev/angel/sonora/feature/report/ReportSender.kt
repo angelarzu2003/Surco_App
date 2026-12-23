@@ -13,25 +13,30 @@ import androidx.core.content.FileProvider
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Un archivo de texto dentro del paquete del reporte. */
+data class PackedFile(val name: String, val text: String)
 
 /** Lo que lleva el correo; [marks] son posiciones de 0 a 1 sobre la [screenshot]. */
-internal data class ReportMail(
+data class ReportMail(
     val code: String,
     val subject: String,
     val body: String,
-    val diagnostics: String,
-    val screenshot: Uri?,
-    val marks: List<Offset>,
-    /** El reporte del último cierre inesperado (va como archivo aparte). */
-    val crash: String? = null,
-    /** El registro de diagnóstico (va como archivo aparte); null si está apagado o vacío. */
-    val log: String? = null,
+    /** Lo que va dentro del paquete: el resumen (`LEEME.txt`) y, según el caso, el cierre, el registro y lo técnico. */
+    val files: List<PackedFile>,
+    val screenshot: Uri? = null,
+    val marks: List<Offset> = emptyList(),
 )
 
 /**
- * Arma el correo del reporte: el texto legible, la captura con las marcas dibujadas encima y el archivo técnico
- * (diagnostico-SR-….json). Los archivos van en la caché que comparte el FileProvider de la app ("shared/"), y solo la
- * app de correo que se elija los puede leer.
+ * Arma el correo del reporte: el texto legible, un solo paquete comprimido (`surco-SR-….zip`) y la captura con las marcas
+ * dibujadas encima, aparte para que se vea en el mismo correo. Antes iban hasta cuatro archivos sueltos y el registro
+ * solo ya pesaba 2 MB; comprimido queda en menos de la décima parte. Los archivos van en la caché que comparte el
+ * FileProvider de la app ("shared/"), y solo la app de correo que se elija los puede leer.
  */
 internal object ReportSender {
     /** A dónde llegan los reportes (lo eligió el dueño de la app). */
@@ -45,10 +50,8 @@ internal object ReportSender {
         val folder = File(context.cacheDir, "shared/report").apply { mkdirs() }
         folder.listFiles()?.forEach { it.delete() }
         val files = buildList {
-            add(File(folder, "diagnostico-${mail.code}.json").apply { writeText(mail.diagnostics) })
-            mail.crash?.let { add(File(folder, "cierre-${mail.code}.txt").apply { writeText(it) }) }
-            mail.log?.let { add(File(folder, "registro-${mail.code}.txt").apply { writeText(it) }) }
-            mail.screenshot?.let { markedScreenshot(context, it, mail.marks, File(folder, "captura-${mail.code}.png")) }?.let(::add)
+            add(File(folder, packageName(mail)).apply { outputStream().use { pack(mail.files, it) } })
+            mail.screenshot?.let { screenshotFile(context, it, mail.marks, File(folder, "captura-${mail.code}.png")) }?.let(::add)
         }
         val authority = "${context.packageName}.files"
         val uris = ArrayList(files.map { FileProvider.getUriForFile(context, authority, it) })
@@ -63,6 +66,28 @@ internal object ReportSender {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return send
+    }
+
+    fun packageName(mail: ReportMail): String = "surco-${mail.code}.zip"
+
+    /** Los textos en un .zip, en el orden en que conviene leerlos. */
+    fun pack(files: List<PackedFile>, out: OutputStream) {
+        ZipOutputStream(out).use { zip ->
+            files.forEach { file ->
+                zip.putNextEntry(ZipEntry(file.name))
+                zip.write(file.text.toByteArray())
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /** La captura es una ayuda: si ya no se puede leer (se borró, permiso vencido), el reporte sale sin ella. */
+    private fun screenshotFile(context: Context, source: Uri, marks: List<Offset>, out: File): File? = try {
+        markedScreenshot(context, source, marks, out)
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
 
     /**

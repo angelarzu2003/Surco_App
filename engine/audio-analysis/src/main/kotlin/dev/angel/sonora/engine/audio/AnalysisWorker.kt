@@ -16,6 +16,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.config.RecommenderConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.recommendation.AnalysisResult
 import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
@@ -110,9 +112,10 @@ class AnalysisWorker @AssistedInject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // El perfil se rehace en la próxima ejecución; el análisis ya quedó guardado.
+            Faults.note(ErrorCode.LIBRARY_ANALYSIS, e)
         }
     }
 

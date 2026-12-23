@@ -2,6 +2,8 @@ package dev.angel.sonora.engine.streaming.artwork
 
 import android.graphics.BitmapFactory
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.SongMatch
@@ -155,8 +157,9 @@ class OnlineArtworkSearch @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
         null
     }
 
@@ -290,8 +293,9 @@ class OnlineArtworkSearch @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
             return null
         }
         return found.firstOrNull { candidate ->

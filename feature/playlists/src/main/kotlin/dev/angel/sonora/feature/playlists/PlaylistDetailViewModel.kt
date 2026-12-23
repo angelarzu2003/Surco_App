@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
@@ -80,8 +82,9 @@ class PlaylistDetailViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.PLAYLIST_SUGGESTIONS, e)
                 null
             }
             _suggestions.value = if (mix == null || mix.items.isEmpty()) SuggestionsState.NotEnough else SuggestionsState.Ready(mix)
@@ -123,17 +126,20 @@ class PlaylistDetailViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.PLAYLIST_REFRESH, e)
         null
     }
 
     /** Escribe la lista en el archivo elegido; null si falló. */
     suspend fun export(format: PlaylistFormat, uri: String): Int? = try {
         transfer.export(id, format, uri)
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        Faults.note(ErrorCode.PLAYLIST_EXPORT, e)
         null
-    } catch (_: SecurityException) {
+    } catch (e: SecurityException) {
+        Faults.note(ErrorCode.PLAYLIST_EXPORT, e)
         null
     }
 

@@ -10,6 +10,9 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
@@ -21,10 +24,8 @@ import java.security.GeneralSecurityException
 import javax.crypto.AEADBadTagException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -101,7 +102,7 @@ internal class LiteRtIaScorer @Inject constructor(
     private val keys: IaModelKeys,
 ) : IaScorer {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = backgroundScope(Dispatchers.Default)
     private val lock = Mutex()
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private var loaded: Loaded? = null
@@ -403,7 +404,8 @@ internal class LiteRtIaScorer @Inject constructor(
             fail("no se pudo abrir: ${e.message}")
         } catch (e: SQLException) {
             fail("canciones.db: ${e.message}")
-        } catch (_: AEADBadTagException) {
+        } catch (e: AEADBadTagException) {
+            Faults.note(ErrorCode.IA_KEY, e)
             fail("modelo o llave no coinciden")
         } catch (e: GeneralSecurityException) {
             fail("no se pudo descifrar el modelo (${e.javaClass.simpleName})")

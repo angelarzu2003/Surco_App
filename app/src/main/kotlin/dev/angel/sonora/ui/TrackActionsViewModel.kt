@@ -3,6 +3,8 @@ package dev.angel.sonora.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.PlayOrigin
@@ -114,8 +116,9 @@ class TrackActionsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.PLAY_RADIO, e)
                 null
             }
             if (mix == null || mix.tracks.size < MIN_RADIO) {
@@ -139,8 +142,9 @@ class TrackActionsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.PLAY_RADIO, e)
                 null
             }
             val rest = mix?.tracks?.filterNot { it.id == track.id }.orEmpty()

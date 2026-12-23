@@ -11,6 +11,8 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.EqBands
 import dev.angel.sonora.core.domain.model.ReplayGain
@@ -83,7 +85,7 @@ internal class AudioEffectsController(
     private fun attach(sessionId: Int) {
         releaseEffect()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || sessionId == C.AUDIO_SESSION_ID_UNSET) return
-        effect = runCatching { createEffect(sessionId) }.getOrNull()
+        effect = runCatching { createEffect(sessionId) }.onFailure { Faults.note(ErrorCode.PLAY_EFFECTS, it) }.getOrNull()
         apply()
     }
 
@@ -106,7 +108,7 @@ internal class AudioEffectsController(
                 dp.setInputGainAllChannelsTo(inputGain)
             }
             dp.enabled = needed
-        }
+        }.onFailure { Faults.note(ErrorCode.PLAY_EFFECTS, it) }
     }
 
     @RequiresApi(Build.VERSION_CODES.P)

@@ -3,6 +3,8 @@ package dev.angel.sonora.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.SharedMusic
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
@@ -25,8 +27,9 @@ class SharedSongViewModel @Inject constructor(private val finder: SongFinder, pr
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.PLAYLIST_SHARED_SONG, e)
                 null
             }
             val track = found?.let { remoteTracks.upsert(listOf(it)).firstOrNull() }

@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.net
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorReason
+import dev.angel.sonora.core.domain.diagnostics.ExplainedError
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,11 @@ val ApiJson = Json {
 }
 
 /** Respuesta HTTP que no es 2xx. [code] permite distinguir 403/404/429 en el puntaje y el Diagnóstico. */
-class HttpStatusException(val code: Int, message: String) : IOException(message)
+class HttpStatusException(val code: Int, message: String) :
+    IOException(message),
+    ExplainedError {
+    override val reason: ErrorReason get() = ErrorReason.ofHttp(code)
+}
 
 /** GET que se cancela junto con la corrutina (la cadena corta cada intento a los 3 s). */
 suspend fun OkHttpClient.get(url: HttpUrl, headers: Map<String, String> = emptyMap()): String {

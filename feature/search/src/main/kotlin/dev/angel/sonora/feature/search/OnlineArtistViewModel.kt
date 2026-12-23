@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.TrackSource
@@ -100,8 +102,9 @@ class OnlineArtistViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_ARTIST, e)
                 OnlineArtistState(loading = false, failed = true)
             }
             val loaded = _state.value
@@ -133,8 +136,9 @@ class OnlineArtistViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_ARTIST, e)
         emptyList()
     }
 
@@ -150,8 +154,9 @@ class OnlineArtistViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_ARTIST, e)
                 emptyList()
             }
             if (songs.isNotEmpty()) return songs
@@ -161,7 +166,10 @@ class OnlineArtistViewModel @Inject constructor(
 
     /** La foto de su canal en YouTube Music; null si no se encuentra (o sin red). */
     private suspend fun artistPhoto(): String? = runCatching { browser.artists(name).firstOrNull { isBy(it.name) }?.artworkUrl }
-        .onFailure { if (it is CancellationException) throw it }
+        .onFailure {
+            if (it is CancellationException) throw it
+            Faults.note(ErrorCode.SEARCH_ARTIST, it, "foto")
+        }
         .getOrNull()
 
     /**
@@ -181,8 +189,9 @@ class OnlineArtistViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_ARTIST, e)
         emptyList()
     }
 

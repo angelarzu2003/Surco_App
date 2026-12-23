@@ -2,6 +2,8 @@ package dev.angel.sonora.core.data.library
 
 import dev.angel.sonora.core.data.mapper.toDomain
 import dev.angel.sonora.core.database.dao.TrackDao
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.InvalidTagKeyException
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.recommendation.AudioFingerprinter
@@ -38,8 +40,9 @@ class AcoustIdSoundRecognition @Inject constructor(
             throw e
         } catch (
             // Un archivo que no se puede decodificar no es una falla de red: simplemente no se reconoce.
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LIBRARY_RECOGNITION, e)
             return null
         }
         val heard = try {

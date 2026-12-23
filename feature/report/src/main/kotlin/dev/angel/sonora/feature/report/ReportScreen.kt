@@ -1,6 +1,7 @@
 package dev.angel.sonora.feature.report
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,12 +51,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -73,6 +70,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.glass.GlassCard
@@ -80,9 +78,12 @@ import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TopBarTitle
+import dev.angel.sonora.core.ui.share.SaveToDownloads
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.report.R as ReportR
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * "Reportar un problema" (Ajustes → al final): cuatro pasos con botones grandes. 1) Qué pasó. 2) En qué pantalla (ya
@@ -93,41 +94,63 @@ import kotlinx.coroutines.launch
 @Composable
 fun ReportRoute(onBack: () -> Unit, viewModel: ReportViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var sentCode by rememberSaveable { mutableStateOf<String?>(null) }
-    val goBack = { if (sentCode != null || !viewModel.back()) onBack() }
-    BackHandler(onBack = goBack)
     val names = reportNames()
     val context = LocalContext.current
     val sendWith = stringResource(ReportR.string.report_send_with)
+    val saved = stringResource(ReportR.string.report_copy_saved)
+    val failed = stringResource(ReportR.string.report_copy_failed)
+    val messenger = LocalMessenger.current
     val scope = rememberCoroutineScope()
-    val send: () -> Unit = {
-        scope.launch {
-            val mail = viewModel.mail(names)
-            val email = ReportSender.intent(context, mail)
-            val title = sendWith
-            // Sin app de correo (pasa en algunos teléfonos), se ofrece compartir con la dirección en el texto.
-            val target = ReportSender.mailChooser(ReportSender.mailApps(context, email), title)
-                ?: Intent.createChooser(ReportSender.shareFallback(email), title)
-            try {
-                context.startActivity(target)
-            } catch (_: ActivityNotFoundException) {
-                context.startActivity(Intent.createChooser(ReportSender.shareFallback(email), title))
-            }
-            sentCode = mail.code
+    val done = {
+        viewModel.finish()
+        onBack()
+    }
+    val goBack = {
+        when {
+            state.sent != null -> done()
+            !viewModel.back() -> onBack()
         }
     }
-    ReportScreen(state, sentCode, viewModel, onBack = goBack, onSend = send, onDone = onBack)
+    BackHandler(onBack = goBack)
+    val open: (ReportMail) -> Unit = { mail ->
+        scope.launch { openMail(context, withContext(Dispatchers.IO) { ReportSender.intent(context, mail) }, sendWith) }
+    }
+    val actions = SentActions(
+        openAgain = open,
+        saveCopy = { mail ->
+            scope.launch {
+                val copied = withContext(Dispatchers.IO) {
+                    SaveToDownloads.save(context, ReportSender.packageName(mail), "application/zip") { ReportSender.pack(mail.files, it) }
+                }
+                messenger.show(if (copied) saved else failed)
+            }
+        },
+        done = done,
+    )
+    ReportScreen(state, viewModel, actions, onBack = goBack, onSend = { scope.launch { open(viewModel.mail(names)) } })
+}
+
+/** Lo que se puede hacer cuando el correo ya se abrió. */
+private class SentActions(val openAgain: (ReportMail) -> Unit, val saveCopy: (ReportMail) -> Unit, val done: () -> Unit)
+
+/** Sin app de correo (pasa en algunos teléfonos), se ofrece compartir con la dirección en el texto. */
+private fun openMail(context: Context, email: Intent, title: String) {
+    val fallback = Intent.createChooser(ReportSender.shareFallback(email), title)
+    try {
+        context.startActivity(ReportSender.mailChooser(ReportSender.mailApps(context, email), title) ?: fallback)
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(fallback)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReportScreen(
     state: ReportUiState,
-    sentCode: String?,
     viewModel: ReportViewModel,
+    sentActions: SentActions,
     onBack: () -> Unit,
     onSend: () -> Unit,
-    onDone: () -> Unit,
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -151,8 +174,8 @@ private fun ReportScreen(
                 .padding(bottom = LocalFloatingBarsPadding.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (sentCode != null) {
-                Thanks(sentCode, onDone)
+            state.sent?.let { mail ->
+                Thanks(mail, sentActions)
                 return@Column
             }
             val step = state.step.ordinal + 1
@@ -310,12 +333,20 @@ private fun DetailsStep(state: ReportUiState, viewModel: ReportViewModel, onSend
     PrimaryButton(onClick = onSend, modifier = Modifier.fillMaxWidth()) { Text(stringResource(ReportR.string.report_send)) }
 }
 
+/** El correo se abrió en otra app: si se cerró sin mandarlo, desde aquí se abre otra vez o se guarda el paquete. */
 @Composable
-private fun Thanks(code: String, onDone: () -> Unit) {
+private fun Thanks(mail: ReportMail, actions: SentActions) {
     Spacer(Modifier.size(24.dp))
     Question(stringResource(ReportR.string.report_thanks_title))
-    Text(stringResource(ReportR.string.report_thanks_body, code), style = MaterialTheme.typography.bodyMedium)
-    PrimaryButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(ReportR.string.report_done)) }
+    Text(stringResource(ReportR.string.report_thanks_body, mail.code), style = MaterialTheme.typography.bodyMedium)
+    PrimaryButton(onClick = actions.done, modifier = Modifier.fillMaxWidth()) { Text(stringResource(ReportR.string.report_done)) }
+    Hint(stringResource(ReportR.string.report_not_sent))
+    OutlinedButton(onClick = { actions.openAgain(mail) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(ReportR.string.report_open_again))
+    }
+    OutlinedButton(onClick = { actions.saveCopy(mail) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(ReportR.string.report_save_copy))
+    }
 }
 
 @Composable
@@ -395,6 +426,7 @@ private fun reportNames(): ReportNames {
         song = stringResource(ReportR.string.report_mail_song),
         description = stringResource(ReportR.string.report_mail_description),
         code = stringResource(ReportR.string.report_mail_code),
+        codes = stringResource(ReportR.string.report_mail_codes),
     )
     val kinds = ReportKind.entries.associateWith { kindName(it) }
     val screens = Screen.entries.associateWith { screenName(it) }

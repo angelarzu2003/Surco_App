@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.recommender.ia
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
 import java.io.File
 import java.io.IOException
@@ -88,11 +90,14 @@ internal class IaKeyBroker(
     /** La constancia de la llave del teléfono; null si el Keystore no pudo crearla. */
     private fun phoneChain(): List<ByteArray>? = try {
         device.chain()
-    } catch (_: GeneralSecurityException) {
+    } catch (e: GeneralSecurityException) {
+        Faults.note(ErrorCode.IA_KEY, e)
         null
-    } catch (_: ProviderException) {
+    } catch (e: ProviderException) {
+        Faults.note(ErrorCode.IA_KEY, e)
         null
-    } catch (_: IllegalStateException) {
+    } catch (e: IllegalStateException) {
+        Faults.note(ErrorCode.IA_KEY, e)
         null
     }
 
@@ -129,15 +134,18 @@ internal class IaKeyBroker(
         val wrapped = read(version, KEY)?.let { decode(it) } ?: return null
         return try {
             device.unwrap(wrapped)
-        } catch (_: InvalidKeyException) {
+        } catch (e: InvalidKeyException) {
             // KeyPermanentlyInvalidatedException o similar: otra llave de teléfono y todas las torres de nuevo.
+            Faults.note(ErrorCode.IA_KEY, e)
             resetAll()
             null
-        } catch (_: UnrecoverableKeyException) {
+        } catch (e: UnrecoverableKeyException) {
+            Faults.note(ErrorCode.IA_KEY, e)
             resetAll()
             null
-        } catch (_: BadPaddingException) {
+        } catch (e: BadPaddingException) {
             // Se pidió con otra llave del teléfono: solo esta versión.
+            Faults.note(ErrorCode.IA_KEY, e)
             forget(version)
             null
         }

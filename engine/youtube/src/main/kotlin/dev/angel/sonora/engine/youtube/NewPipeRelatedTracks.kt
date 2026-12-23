@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
@@ -41,19 +43,23 @@ class NewPipeRelatedTracks @Inject constructor(
         // falla, la de siempre (NewPipe) y, al final, "A continuación".
         val official = try {
             musicRadio.radio(videoId).filter { it.durationMs in 1..MAX_SONG_SECONDS * MS_PER_SECOND }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.SOURCE_RELATED, e)
             emptyList()
-        } catch (_: IllegalArgumentException) {
+        } catch (e: IllegalArgumentException) {
             // Respuesta que no es JSON (YouTube cambió).
+            Faults.note(ErrorCode.SOURCE_RELATED, e)
             emptyList()
         }
         if (official.size >= MIN_OFFICIAL_RADIO) return official.take(limit)
         return newPipe.blocking {
             val radio = try {
                 musicRadio(videoId)
-            } catch (_: ExtractionException) {
+            } catch (e: ExtractionException) {
+                Faults.note(ErrorCode.SOURCE_RELATED, e)
                 emptyList()
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.SOURCE_RELATED, e)
                 emptyList()
             }
             val items = radio.ifEmpty { watchNext(videoId) }

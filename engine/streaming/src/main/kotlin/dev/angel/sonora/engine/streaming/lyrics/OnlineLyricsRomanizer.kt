@@ -5,6 +5,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.LyricsScript
 import dev.angel.sonora.core.domain.model.TranslationResult
 import dev.angel.sonora.core.domain.model.TranslationResult.Reason
@@ -51,8 +53,9 @@ class OnlineLyricsRomanizer @Inject constructor(private val client: OkHttpClient
             throw e
         } catch (
             // Sin red a mitad, el servicio caído o una respuesta con otra forma.
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LYRICS_ROMANIZE, e)
             TranslationResult.Failed(if (network.canStream.value) Reason.ERROR else Reason.OFFLINE)
         }
     }

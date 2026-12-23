@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.download
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.PlaylistId
@@ -14,6 +16,7 @@ import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.engine.streaming.di.StreamingScope
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -61,25 +64,25 @@ class OfflineKeeper @Inject constructor(
     fun start() {
         if (job != null) return
         job = scope.launch {
-            runCatching { downloader.repair() }
+            quietly { downloader.repair() }
             launch {
                 settings.settings.map { it.streaming.downloadOnWifiOnly to it.streaming.keepWhileCharging }
                     .distinctUntilChanged()
                     .drop(1)
-                    .collect { runCatching { downloader.applyRules() } }
+                    .collect { quietly { downloader.applyRules() } }
             }
             launch {
                 // El repaso diario sigue a los interruptores (Wi-Fi, cargador, nada que mantener).
                 settings.settings.map { OfflineRefreshPlan.of(it.streaming) }
                     .distinctUntilChanged()
-                    .collect { runCatching { refreshWork.schedule(it) } }
+                    .collect { quietly { refreshWork.schedule(it) } }
             }
             settings.settings.map { OfflineKeep.of(it.streaming) }
                 .distinctUntilChanged()
                 .flatMapLatest(::wanted)
                 // Agregar 20 canciones a una lista avisa 20 veces: se espera a que se calme.
                 .debounce(SETTLE_MS)
-                .collect { enqueueMissing(it, retryFailed = false) }
+                .collect { tracks -> quietly { enqueueMissing(tracks, retryFailed = false) } }
         }
     }
 
@@ -102,6 +105,19 @@ class OfflineKeeper @Inject constructor(
         }
         if (sources.isEmpty()) return flowOf(emptyList())
         return combine(sources) { lists -> lists.flatMap { it } }
+    }
+
+    /** Un error en un repaso no detiene los siguientes (antes, uno solo dejaba "Sin conexión" parado hasta cerrar la app). */
+    private suspend fun quietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            Faults.note(ErrorCode.DOWNLOAD_UPKEEP, e)
+        }
     }
 
     private suspend fun enqueueMissing(tracks: List<Track>, retryFailed: Boolean): Int {

@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.SongFilter
@@ -107,9 +109,10 @@ class SearchViewModel @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (
-                    @Suppress("TooGenericExceptionCaught") _: Exception,
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
                 ) {
                     // Se queda con lo que alcanzó a llegar.
+                    Faults.note(ErrorCode.SEARCH_RESULTS, e)
                 }
                 emit(
                     OnlineState(
@@ -145,8 +148,9 @@ class SearchViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_SUGGESTIONS, e)
                 emptyList()
             }
             emit(
@@ -176,9 +180,10 @@ class SearchViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Solo era una ayuda: al tocarla se resuelve como siempre.
+            Faults.note(ErrorCode.PLAY_PREPARE_NEXT, e)
         }
     }
 
@@ -225,8 +230,9 @@ class SearchViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_RESULTS, e)
         emptyList()
     }
 

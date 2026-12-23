@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.security
 
 import com.google.crypto.tink.Aead
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import java.io.File
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
@@ -36,7 +38,8 @@ class PassphraseVault(
         if (file.exists()) {
             try {
                 return Result.Existing(cipher.decrypt(file.readBytes(), ASSOCIATED_DATA))
-            } catch (_: GeneralSecurityException) {
+            } catch (e: GeneralSecurityException) {
+                Faults.note(ErrorCode.DATA_KEY_LOST, e)
                 file.renameToReplacing(File(file.parentFile, "${file.name}$LOST_SUFFIX"))
             }
         }

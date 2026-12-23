@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.DownloadStore
@@ -69,7 +70,6 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 
@@ -234,5 +234,5 @@ object StreamingProviders {
     @Provides
     @Singleton
     @StreamingScope
-    fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    fun scope(): CoroutineScope = backgroundScope(Dispatchers.IO)
 }

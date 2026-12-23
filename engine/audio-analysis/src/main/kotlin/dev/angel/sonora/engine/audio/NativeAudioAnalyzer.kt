@@ -3,6 +3,8 @@ package dev.angel.sonora.engine.audio
 import android.content.Context
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.recommendation.AnalysisResult
@@ -126,8 +128,9 @@ class NativeAudioAnalyzer @Inject constructor(
             fallback()
         } catch (
             // MediaCodec lanza IllegalStateException / IllegalArgumentException con archivos que no entiende.
-            @Suppress("TooGenericExceptionCaught") _: RuntimeException,
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
         ) {
+            Faults.note(ErrorCode.LIBRARY_ANALYSIS, e)
             null
         }
         pcm?.let { analyzePcm(it.bytes, it.sampleRate.toUInt(), it.durationMs.coerceAtLeast(0).toULong()) }

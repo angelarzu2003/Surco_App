@@ -21,14 +21,13 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.MainActivity
 import dev.angel.sonora.R
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -97,7 +96,7 @@ class PlayerWidgetUpdater @Inject constructor(
     /** La app ya usa el reproductor: un widget que se ponga después también lo sigue (antes quedaba en "Nada sonando"). */
     private var wanted = false
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = backgroundScope(Dispatchers.Main.immediate)
     private var job: Job? = null
     private var artwork: Pair<String, Bitmap?>? = null
 

@@ -20,6 +20,8 @@ import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.config.LibraryConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AppError
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.FolderSummary
@@ -112,8 +114,9 @@ class MediaStoreLibraryScanner @Inject constructor(
                 throw e
             } catch (
                 // Se traduce a un error tipado que la UI sabe mostrar; el detalle no le sirve al usuario.
-                @Suppress("SwallowedException") e: SecurityException,
+                e: SecurityException,
             ) {
+                Faults.note(ErrorCode.LIBRARY_SCAN, e)
                 ScanState.Failed(AppError.PermissionDenied)
             } catch (e: IllegalStateException) {
                 ScanState.Failed(AppError.Unexpected(e.message))

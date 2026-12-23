@@ -4,6 +4,8 @@ import android.database.sqlite.SQLiteConstraintException
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.PlayEndReason
@@ -41,8 +43,9 @@ class RoomPlaybackHistoryRepository @Inject constructor(
                     output = event.output.name,
                 ),
             )
-        } catch (_: SQLiteConstraintException) {
+        } catch (e: SQLiteConstraintException) {
             // La canción ya no existe: nada que anotar.
+            Faults.note(ErrorCode.DATA_HISTORY, e)
         }
     }
 

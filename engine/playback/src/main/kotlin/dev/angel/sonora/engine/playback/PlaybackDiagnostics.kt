@@ -4,8 +4,14 @@ import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.ErrorReason
+import dev.angel.sonora.core.domain.diagnostics.ExplainedError
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.repository.Diagnostics
+import java.io.IOException
 
 /**
  * Lo que pasa en la reproducción, para el registro de diagnóstico: errores (con su código), esperas a cargar de más de
@@ -30,6 +36,9 @@ internal class PlaybackDiagnostics(
 
             Player.STATE_READY -> {
                 val waited = if (bufferingSince > 0) now - bufferingSince else 0
+                if (waited >= VERY_SLOW_MS) {
+                    Faults.note(ErrorCode.PLAY_SLOW_START, detail = "${waited / MS_PER_S} s, ${kind(player.currentMediaItem)}")
+                }
                 if (waited >= SLOW_BUFFER_MS) diagnostics.event(AREA, "cargó tras $waited ms (${kind(player.currentMediaItem)})")
                 bufferingSince = 0
             }
@@ -50,9 +59,17 @@ internal class PlaybackDiagnostics(
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        val cause = error.cause?.let { " · ${it.javaClass.simpleName}: ${it.message.orEmpty().take(MAX_MESSAGE)}" }.orEmpty()
         val plan = player.currentMediaItem?.let(servedBy)?.let { " por $it" }.orEmpty()
-        diagnostics.event(AREA, "error ${error.errorCodeName} (${kind(player.currentMediaItem)}$plan)$cause")
+        val status = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<InvalidResponseCodeException>().firstOrNull()
+        val cause = if (status == null) error.cause ?: error else RejectedAddress(status)
+        Faults.note(ErrorCode.PLAY_SONG, cause, "${error.errorCodeName}, ${kind(player.currentMediaItem)}$plan")
+    }
+
+    /** El servicio contestó con un número en vez del audio: el porqué sale de ese número. */
+    private class RejectedAddress(error: InvalidResponseCodeException) :
+        IOException("respondió ${error.responseCode}", error),
+        ExplainedError {
+        override val reason: ErrorReason = ErrorReason.ofHttp(error.responseCode)
     }
 
     /**
@@ -94,7 +111,9 @@ internal class PlaybackDiagnostics(
     private companion object {
         const val AREA = "reproducción"
         const val SLOW_BUFFER_MS = 2_000L
-        const val MAX_MESSAGE = 160
+
+        /** Más que esto ya no es la red del momento: se cuenta como fallo aunque al final suene. */
+        const val VERY_SLOW_MS = 5_000L
         const val MS_PER_S = 1_000L
     }
 }

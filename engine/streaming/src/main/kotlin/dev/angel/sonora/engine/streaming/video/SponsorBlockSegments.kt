@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.video
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.SkipCategory
 import dev.angel.sonora.core.domain.model.SkipSegment
 import dev.angel.sonora.core.domain.repository.SkipSegments
@@ -32,8 +34,9 @@ class SponsorBlockSegments @Inject constructor(private val client: OkHttpClient)
         throw e
     } catch (
         // 404 = ningún video con ese prefijo tiene tramos; sin red o caído: se ve el video completo.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.VIDEO_SKIP_PARTS, e)
         emptyList()
     }
 

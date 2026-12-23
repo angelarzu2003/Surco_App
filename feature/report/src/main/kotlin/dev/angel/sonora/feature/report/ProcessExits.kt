@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 
 /**
  * Por qué Android cerró la app las últimas veces (Android 11 o más), en palabras: el motivo, qué tan a la vista estaba
@@ -69,6 +70,16 @@ object ProcessExits {
         .filter { exit -> exit.music?.let { it.startsWith("sonando") || it.startsWith("esperando") } == true }
         .maxByOrNull { it.atMs }
 
+    /** Con su código, los cierres se cuentan igual que los demás fallos; null si fue algo normal (salir, actualizar). */
+    fun errorCode(exit: Exit): ErrorCode? = when {
+        exit.code == CRASH || exit.code == FAILED_TO_START -> ErrorCode.APP_CRASH
+        exit.code == NATIVE_CRASH -> ErrorCode.APP_NATIVE_CRASH
+        exit.code == NOT_RESPONDING -> ErrorCode.APP_FROZEN
+        cutWhilePlaying(listOf(exit), sinceMs = 0) != null -> ErrorCode.APP_CUT_WHILE_PLAYING
+        exit.code == LOW_MEMORY -> ErrorCode.APP_KILLED_BY_MEMORY
+        else -> null
+    }
+
     /** "Motivo · detalle · importancia · música" en una línea, para el registro. */
     fun line(exit: Exit): String = listOfNotNull(
         exit.reason,
@@ -132,6 +143,11 @@ object ProcessExits {
         16 to "se actualizó la app",
     )
 
+    private const val LOW_MEMORY = 3
+    private const val CRASH = 4
+    private const val NATIVE_CRASH = 5
+    private const val NOT_RESPONDING = 6
+    private const val FAILED_TO_START = 7
     private const val MAX_EXITS = 10
     private const val MAX_DETAIL = 160
     private const val KB_PER_MB = 1_024L

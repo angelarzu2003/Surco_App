@@ -11,6 +11,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.BuildConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
@@ -21,10 +24,8 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,7 +50,7 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
     override val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = backgroundScope(Dispatchers.IO)
 
     @Volatile private var lastCheckMs = 0L
     private var installJob: Job? = null
@@ -79,8 +80,9 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
         throw e
     } catch (
         // Sin red o GitHub caído: no hay nada que avisar.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.UPDATE_CHECK, e)
         null
     }
 
@@ -102,8 +104,9 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
                 throw e
             } catch (
                 // Sin red o el archivo se cortó: se avisa y se puede volver a tocar Actualizar.
-                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.UPDATE_INSTALL, e)
                 _progress.value = UpdateProgress.Failed
             }
         }

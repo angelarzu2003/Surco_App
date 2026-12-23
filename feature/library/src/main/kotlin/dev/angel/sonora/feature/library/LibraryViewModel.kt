@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.FolderSummary
@@ -137,9 +139,11 @@ class LibraryViewModel @Inject constructor(
     /** Lista desde un M3U o CSV elegido en el selector del sistema; null si no se pudo leer. */
     suspend fun importPlaylist(uri: String, defaultName: String): PlaylistImportResult? = try {
         transfer.import(uri, defaultName)
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        Faults.note(ErrorCode.PLAYLIST_IMPORT, e)
         null
-    } catch (_: SecurityException) {
+    } catch (e: SecurityException) {
+        Faults.note(ErrorCode.PLAYLIST_IMPORT, e)
         null
     }
 

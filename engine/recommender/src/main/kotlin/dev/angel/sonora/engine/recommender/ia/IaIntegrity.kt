@@ -7,6 +7,8 @@ import android.system.Os
 import android.system.OsConstants
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -157,7 +159,8 @@ class IaIntegrity internal constructor(private val store: Store, private val sta
                 }
             }
             digest.digest().toHex()
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.IA_FILES, e)
             null
         }
 

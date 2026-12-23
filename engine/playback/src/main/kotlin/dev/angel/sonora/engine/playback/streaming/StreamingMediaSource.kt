@@ -18,6 +18,9 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -34,9 +37,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -57,7 +58,7 @@ class StreamingMediaSource @Inject constructor(
     private val downloads: DownloadStore,
     private val startup: StartupLog,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = backgroundScope(Dispatchers.IO)
 
     /** Se crea al abrir la primera canción en línea (en el hilo del reproductor, nunca en el principal). */
     private val cacheHolder = lazy {
@@ -155,8 +156,9 @@ class StreamingMediaSource @Inject constructor(
         val writer = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http).createDataSource()
         try {
             CacheWriter(writer, spec, null, null).cache()
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // Sin red, URL vencida o se canceló: al tocarla se pide como siempre.
+            Faults.note(ErrorCode.PLAY_PREPARE_NEXT, e)
         }
     }
 

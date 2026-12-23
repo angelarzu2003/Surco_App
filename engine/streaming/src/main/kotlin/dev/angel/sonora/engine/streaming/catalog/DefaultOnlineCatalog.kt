@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.catalog
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -147,8 +149,9 @@ class DefaultOnlineCatalog @Inject constructor(
                 throw e
             } catch (
                 // NewPipe lanza ExtractionException (no es IOException): cualquier fallo deja sin sugerencias.
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.SEARCH_SUGGESTIONS, e)
                 emptyList()
             }
             if (found.isNotEmpty()) return found.take(config.suggestionLimit)
@@ -192,8 +195,9 @@ class DefaultOnlineCatalog @Inject constructor(
             if (e !is kotlinx.coroutines.TimeoutCancellationException) throw e
             null
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.SEARCH_SOURCE, e)
             null
         }
 

@@ -7,6 +7,8 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import java.io.File
@@ -37,7 +39,8 @@ class FilePlaylistCoverStore @Inject constructor(
         try {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
             file.toUri().toString()
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.PLAYLIST_COVER, e)
             file.delete()
             null
         } finally {
@@ -63,9 +66,11 @@ class FilePlaylistCoverStore @Inject constructor(
             val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                 ?: return null
             scaleDown(decoded)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.PLAYLIST_COVER, e)
             null
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            Faults.note(ErrorCode.PLAYLIST_COVER, e)
             null
         }
     }

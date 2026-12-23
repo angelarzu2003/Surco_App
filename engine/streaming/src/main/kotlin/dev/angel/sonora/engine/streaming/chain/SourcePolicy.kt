@@ -2,6 +2,8 @@ package dev.angel.sonora.engine.streaming.chain
 
 import com.google.crypto.tink.subtle.Ed25519Verify
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
@@ -47,13 +49,17 @@ data class SourcePolicy(
             val signature = Base64.getDecoder().decode(outer.getValue("signature").jsonPrimitive.content)
             Ed25519Verify(publicKey).verify(signature, payload)
             parse(Json.parseToJsonElement(payload.decodeToString()).jsonObject)
-        } catch (_: GeneralSecurityException) {
+        } catch (e: GeneralSecurityException) {
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
             null
-        } catch (_: IllegalArgumentException) {
+        } catch (e: IllegalArgumentException) {
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
             null
-        } catch (_: NoSuchElementException) {
+        } catch (e: NoSuchElementException) {
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
             null
-        } catch (_: SerializationException) {
+        } catch (e: SerializationException) {
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
             null
         }
 
@@ -121,9 +127,10 @@ class SourcePolicyStore(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             // Sin red, sin archivo publicado o GitHub caído: sigue la política que hay.
+            Faults.note(ErrorCode.SOURCE_POLICY, e)
         }
     }
 

@@ -13,6 +13,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.ForwardingTimeline
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -292,6 +294,7 @@ internal class CastPlayer(
                 // El aparato rechazó la canción (formato) o el teléfono no pudo prepararla.
                 @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.CAST_SEND, e)
                 val why = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(MAX_ERROR)}"
                 log("no se pudo mandar la canción (${failuresInRow + 1}.ª seguida): $why")
                 failuresInRow++
@@ -308,8 +311,9 @@ internal class CastPlayer(
             if (!currentCoroutineContext().isActive) throw e
             null
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.CAST_FILES, e)
             null
         }
         return early ?: withContext(Dispatchers.IO) { publish(item, false) }
@@ -475,6 +479,7 @@ internal class CastPlayer(
     private fun onPollFailed() {
         pollFailures++
         if (pollFailures >= MAX_POLL_FAILURES) {
+            Faults.note(ErrorCode.CAST_LOST, detail = "$pollFailures preguntas sin respuesta")
             onLost()
             return
         }

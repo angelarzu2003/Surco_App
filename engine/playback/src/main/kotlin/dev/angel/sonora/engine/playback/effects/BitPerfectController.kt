@@ -13,6 +13,8 @@ import androidx.annotation.RequiresApi
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.engine.playback.route.AudioOutputs
 
@@ -75,7 +77,9 @@ internal class BitPerfectController(context: Context, private val player: Player
             clear()
             return
         }
-        val applied = runCatching { audioManager.setPreferredMixerAttributes(MEDIA, usb, choice) }.getOrDefault(false)
+        val applied = runCatching { audioManager.setPreferredMixerAttributes(MEDIA, usb, choice) }
+            .onFailure { Faults.note(ErrorCode.PLAY_BIT_PERFECT, it) }
+            .getOrDefault(false)
         if (applied) {
             appliedTo = usb
             onActiveChanged(true)

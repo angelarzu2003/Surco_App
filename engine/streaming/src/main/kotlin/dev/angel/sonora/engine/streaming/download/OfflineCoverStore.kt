@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.download
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ArtworkUrls
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -112,8 +114,9 @@ class OfflineCoverStore(
             partial.length() > 0 && partial.renameTo(File(directory, name))
         } catch (
             // Sin red o sin espacio: se intenta otra vez más adelante.
-            _: IOException,
+            e: IOException,
         ) {
+            Faults.note(ErrorCode.DOWNLOAD_COVER, e)
             partial.delete()
             false
         }

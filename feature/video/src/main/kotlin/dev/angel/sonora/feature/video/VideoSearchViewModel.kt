@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.video
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.VideoPage
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.WatchedVideo
@@ -99,8 +101,9 @@ class VideoSearchViewModel @Inject constructor(private val source: VideoSource, 
         throw e
     } catch (
         // Sin conexión o YouTube cambió: la pantalla ofrece reintentar.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_RESULTS, e)
         null
     }
 

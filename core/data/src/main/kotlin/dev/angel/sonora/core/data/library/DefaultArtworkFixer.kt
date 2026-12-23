@@ -9,6 +9,8 @@ import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
 import dev.angel.sonora.core.database.entity.ArtworkTarget
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.ArtistGenreStore
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
@@ -115,8 +117,9 @@ class DefaultArtworkFixer @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
             return@withContext ArtworkLookup.OFFLINE
         } ?: return@withContext ArtworkLookup.NOT_FOUND
         val renamed = trackDao.artworkOverrides().any { it.sourceId == sourceId && it.title != null }
@@ -133,8 +136,9 @@ class DefaultArtworkFixer @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught") _: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
             return@withContext ArtworkLookup.OFFLINE
         }
         // Elegida por el usuario: es esa canción, así que también lleva su nombre.
@@ -189,8 +193,9 @@ class DefaultArtworkFixer @Inject constructor(
                     throw e
                 } catch (
                     // Red, límite de consultas o una respuesta que no se entiende: esta canción queda para la próxima.
-                    @Suppress("TooGenericExceptionCaught") _: Exception,
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
                 ) {
+                    Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
                     failed++
                     failuresInARow++
                     if (failuresInARow >= MAX_FAILURES_IN_A_ROW) {

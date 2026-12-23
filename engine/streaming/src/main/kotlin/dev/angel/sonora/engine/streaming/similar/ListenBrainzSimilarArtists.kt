@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.similar
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.streaming.chain.Clock
@@ -47,7 +49,8 @@ class ListenBrainzSimilarArtists @Inject constructor(
     /** null si no respondieron: no se recuerda y se intenta en la próxima actualización. */
     private suspend fun fetch(artist: String): List<String>? = try {
         lookupMbid(artist)?.let { similar(it) } ?: emptyList()
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        Faults.note(ErrorCode.RECO_SIMILAR_ARTISTS, e)
         null
     }
 

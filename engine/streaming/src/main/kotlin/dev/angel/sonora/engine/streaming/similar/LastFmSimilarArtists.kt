@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.similar
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.streaming.net.getJson
@@ -35,7 +37,8 @@ class LastFmSimilarArtists @Inject constructor(
         synchronized(cache) { cache[key] }?.let { return it.take(limit) }
         val names = try {
             fetch(artist, apiKey)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.RECO_SIMILAR_ARTISTS, e)
             return emptyList()
         }
         synchronized(cache) { cache[key] = names }

@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.recommendation.GenreDiscovery
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.streaming.PopularTracksSource
@@ -18,7 +19,6 @@ import javax.inject.Singleton
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -45,6 +45,6 @@ abstract class RecommenderModule {
         @Provides
         @Singleton
         @RecommenderScope
-        fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        fun scope(): CoroutineScope = backgroundScope(Dispatchers.Default)
     }
 }

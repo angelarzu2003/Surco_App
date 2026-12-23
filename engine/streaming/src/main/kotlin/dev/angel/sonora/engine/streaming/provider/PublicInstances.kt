@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.provider
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.net.get
 import java.io.IOException
@@ -84,8 +86,9 @@ class PublicInstances @Inject constructor(
             throw e
         } catch (
             // Sin la lista oficial quedan los conocidos; se vuelve a pedir en la próxima búsqueda.
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            Faults.note(ErrorCode.SOURCE_PUBLIC_SERVERS, e)
             emptyList()
         }
         // Una lista aprobada y firmada manda sobre la que publica el proyecto de Invidious.

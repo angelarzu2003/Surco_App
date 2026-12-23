@@ -15,6 +15,9 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.recommendation.IaDownload
 import dev.angel.sonora.core.domain.recommendation.IaInstalled
 import dev.angel.sonora.core.domain.recommendation.IaModels
@@ -30,9 +33,7 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +60,7 @@ class IaModelManager @Inject constructor(
 ) : IaModels {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = backgroundScope(Dispatchers.IO)
     private val work by lazy { WorkManager.getInstance(context) }
 
     private val _state = MutableStateFlow(
@@ -108,7 +109,7 @@ class IaModelManager @Inject constructor(
                 if (response.isSuccessful) response.body.string() else null
             }
         } catch (e: IOException) {
-            diagnostics.event(AREA, "no se pudo bajar la lista de artistas IA: ${e.message}")
+            Faults.note(ErrorCode.IA_CATALOG, e, "lista de artistas")
             null
         } ?: return
         File(context.filesDir, AI_LIST_FILE).writeText(text)
@@ -132,10 +133,10 @@ class IaModelManager @Inject constructor(
         val found = try {
             ReleasePages.fetch(client)?.let(IaReleases::parse)
         } catch (e: IOException) {
-            diagnostics.event(AREA, "no se pudo preguntar por los modelos: ${e.message}")
+            Faults.note(ErrorCode.IA_CATALOG, e)
             null
         } catch (e: JSONException) {
-            diagnostics.event(AREA, "lista de modelos ilegible: ${e.message}")
+            Faults.note(ErrorCode.IA_CATALOG, e)
             null
         } ?: return published
         published = found

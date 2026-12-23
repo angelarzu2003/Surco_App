@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongFilter
@@ -86,8 +88,9 @@ class ExploreViewModel @Inject constructor(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (
-                        @Suppress("TooGenericExceptionCaught") _: Exception,
+                        @Suppress("TooGenericExceptionCaught") e: Exception,
                     ) {
+                        Faults.note(ErrorCode.RECO_EXPLORE, e)
                         SectionState.Failed
                     }
                     _state.update { current ->

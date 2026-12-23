@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.lyrics
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.CachedLyrics
 import dev.angel.sonora.core.domain.model.LrcParser
 import dev.angel.sonora.core.domain.model.Lyrics
@@ -108,7 +110,8 @@ class ChainedLyricsRepository @Inject constructor(
                 answer?.lyrics?.let { found ->
                     CachedLyrics(found.syncedLrc, found.plain, found.instrumental, found = true, clock.nowMs(), provider.source)
                 }
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.LYRICS_SEARCH, e)
                 someFailed = true
                 null
             }

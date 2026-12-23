@@ -32,6 +32,7 @@ import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.RecommenderConfig
 import dev.angel.sonora.core.domain.config.ResilienceConfig
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.recommendation.SignalStore
 import dev.angel.sonora.core.domain.recommendation.TasteStore
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
@@ -60,7 +61,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -138,7 +138,7 @@ object DataProvidersModule {
     @Provides
     @Singleton
     @ApplicationScope
-    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    fun provideApplicationScope(): CoroutineScope = backgroundScope(Dispatchers.Default)
 }
 
 /** Historial de búsquedas, archivos de listas, carpeta Sonora y Acceso rápido (Fase 7, ADR 0029 y 0031). */

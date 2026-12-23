@@ -1,5 +1,8 @@
 package dev.angel.sonora.ui
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.Track
@@ -11,10 +14,8 @@ import dev.angel.sonora.core.domain.streaming.Downloader
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -40,7 +41,7 @@ class InfiniteMix @Inject constructor(
     private val downloader: Downloader,
 ) {
     // Las llamadas al reproductor van en el hilo principal (lo exige Media3).
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = backgroundScope(Dispatchers.Main.immediate)
     private val lock = Mutex()
     private var watcher: Job? = null
 
@@ -128,8 +129,9 @@ class InfiniteMix @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.PLAY_RADIO, e)
         emptyList()
     }
 

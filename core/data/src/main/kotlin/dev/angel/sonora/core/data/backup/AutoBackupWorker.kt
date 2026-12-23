@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.repository.AutoBackupControl
 import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.ProblemLog
@@ -56,7 +57,7 @@ class AutoBackupWorker @AssistedInject constructor(
             // Carpeta borrada o permiso retirado: se reintenta la próxima semana (el usuario puede elegir otra).
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            problems.record(PROBLEM, e)
+            problems.record(ErrorCode.DATA_AUTO_BACKUP, e)
             Result.failure()
         }
     }
@@ -87,7 +88,6 @@ class AutoBackupWorker @AssistedInject constructor(
         const val PREFIX = "sonora-respaldo-"
         const val MIME = "application/json"
         const val KEEP = 4
-        const val PROBLEM = "copia-automatica"
     }
 }
 

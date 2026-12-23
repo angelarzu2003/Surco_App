@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.streaming.download
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.ProblemLog
@@ -57,7 +58,7 @@ class DownloadMover @Inject constructor(
                 // Sin espacio o la carpeta no deja escribir: la canción se queda donde está y sigue sonando.
                 e: IOException,
             ) {
-                problems.record("pasar-descargas", e)
+                problems.record(ErrorCode.DOWNLOAD_MOVE, e)
             }
         }
     }

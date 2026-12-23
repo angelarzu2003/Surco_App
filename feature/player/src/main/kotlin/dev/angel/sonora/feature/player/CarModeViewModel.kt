@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -56,8 +58,9 @@ class CarModeViewModel @Inject constructor(
                 throw e
             } catch (
                 // Sin análisis ni red la radio puede fallar: se sigue con lo que suena.
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.PLAY_RADIO, e)
                 return@launch
             }
             if (radio.tracks.isNotEmpty()) {

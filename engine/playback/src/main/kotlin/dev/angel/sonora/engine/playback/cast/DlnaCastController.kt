@@ -19,6 +19,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.playback.BROWSER_DEVICE
@@ -43,10 +46,8 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -79,7 +80,7 @@ class DlnaCastController @Inject constructor(
     private val state = MutableStateFlow(CastStatus())
     override val status: StateFlow<CastStatus> = state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = backgroundScope(Dispatchers.Main.immediate)
     private val renderers = ConcurrentHashMap<String, Pair<DlnaRenderer, String>>()
     private var searchJob: Job? = null
     private var connectJob: Job? = null
@@ -157,7 +158,8 @@ class DlnaCastController @Inject constructor(
         return try {
             val locations = try {
                 Ssdp.discover()
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.CAST_DISCOVER, e)
                 emptySet()
             }
             // La última Xbox se pregunta directo: aparece aunque la red no deje pasar la búsqueda.
@@ -210,7 +212,8 @@ class DlnaCastController @Inject constructor(
             } catch (e: CancellationException) {
                 castServer.stop()
                 throw e
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.CAST_CONNECT, e)
                 castServer.stop()
                 diagnostics.event(AREA, "el aparato no respondió")
                 state.update { it.copy(connecting = null, error = CastError.DEVICE_FAILED) }
@@ -295,7 +298,7 @@ class DlnaCastController @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                diagnostics.event(AREA, "no se pudo abrir la página para el navegador: ${e.message}")
+                Faults.note(ErrorCode.CAST_BROWSER, e)
                 stopBrowser()
                 state.update { it.copy(connecting = null, error = CastError.DEVICE_FAILED) }
                 return@launch
@@ -418,7 +421,8 @@ class DlnaCastController @Inject constructor(
                 pollVideo()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.CAST_VIDEO, e)
                 diagnostics.event(AREA, "el aparato no aceptó el video")
                 videoState.update { it?.copy(failed = true, playing = false) }
             }
@@ -460,8 +464,9 @@ class DlnaCastController @Inject constructor(
                 misses = 0
                 val playing = transport == "PLAYING" || transport == "TRANSITIONING"
                 videoState.update { it?.copy(playing = playing, positionMs = target.offsetMs + position.positionMs, failed = false) }
-            } catch (_: IOException) {
-                if (++misses >= VIDEO_MAX_MISSES) videoState.update { it?.copy(failed = true, playing = false) }
+            } catch (e: IOException) {
+                if (++misses == VIDEO_MAX_MISSES) Faults.note(ErrorCode.CAST_VIDEO, e)
+                if (misses >= VIDEO_MAX_MISSES) videoState.update { it?.copy(failed = true, playing = false) }
             }
         }
     }
@@ -473,7 +478,8 @@ class DlnaCastController @Inject constructor(
         scope.launch(Dispatchers.IO) {
             try {
                 if (playing) target.renderer.pause() else target.renderer.play()
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.CAST_VIDEO, e)
                 videoState.update { it?.copy(failed = true) }
             }
         }
@@ -486,7 +492,8 @@ class DlnaCastController @Inject constructor(
         scope.launch(Dispatchers.IO) {
             try {
                 sendVideo(to)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                Faults.note(ErrorCode.CAST_VIDEO, e)
                 videoState.update { it?.copy(failed = true) }
             }
         }
@@ -621,7 +628,8 @@ class DlnaCastController @Inject constructor(
         val dir = File(context.cacheDir, ART_DIR).apply { mkdirs() }
         return try {
             ArtworkSizes.make(readAll(uri), dir, uri.hashCode().toUInt().toString(RADIX))
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Faults.note(ErrorCode.CAST_FILES, e)
             null
         }
     }
@@ -706,8 +714,9 @@ class DlnaCastController @Inject constructor(
         } finally {
             try {
                 source.close()
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // Nada más que cerrar.
+                Faults.note(ErrorCode.CAST_FILES, e)
             }
         }
     }
@@ -727,13 +736,15 @@ class DlnaCastController @Inject constructor(
                 n = source.read(buffer, 0, buffer.size)
                 if (n > 0) read += n
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // Si falla ahora, se baja cuando el aparato la pida.
+            Faults.note(ErrorCode.CAST_FILES, e)
         } catch (
             // Va en segundo plano: un error aquí no debe cerrar la app.
-            @Suppress("TooGenericExceptionCaught") _: RuntimeException,
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
         ) {
             // Igual: se baja cuando el aparato la pida.
+            Faults.note(ErrorCode.CAST_FILES, e)
         } finally {
             try {
                 source.close()

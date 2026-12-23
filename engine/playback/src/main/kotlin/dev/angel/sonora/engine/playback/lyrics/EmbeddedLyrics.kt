@@ -10,12 +10,15 @@ import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import androidx.media3.inspector.MetadataRetriever
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
 import java.nio.charset.Charset
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -39,6 +42,9 @@ class Media3EmbeddedLyrics @Inject constructor(@ApplicationContext private val c
                         .mapNotNull { it.metadata }
                         .firstNotNullOfOrNull(::lyricsOf)
                 }
+            }.onFailure {
+                if (it is CancellationException) throw it
+                Faults.note(ErrorCode.LYRICS_EMBEDDED, it)
             }.getOrNull()
         }
     }

@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.streaming.download
 
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
@@ -24,8 +26,9 @@ class MissingCoverFinder(private val search: () -> ArtworkSearch, private val tr
                 search().identify(SongQuery(song.title, song.artist, song.album, song.durationMs))
             } catch (
                 // Ningún catálogo respondió: con la próxima red se intenta otra vez.
-                _: IOException,
+                e: IOException,
             ) {
+                Faults.note(ErrorCode.DOWNLOAD_COVER, e)
                 return
             }
             asked += song.id

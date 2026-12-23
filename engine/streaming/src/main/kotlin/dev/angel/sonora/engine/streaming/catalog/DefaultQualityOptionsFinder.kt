@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.catalog
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -310,8 +312,9 @@ class DefaultQualityOptionsFinder @Inject constructor(
         throw e
     } catch (
         // Una fuente que falla no impide mostrar las demás.
-        @Suppress("TooGenericExceptionCaught") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.SEARCH_QUALITY_OPTIONS, e)
         null
     }
 

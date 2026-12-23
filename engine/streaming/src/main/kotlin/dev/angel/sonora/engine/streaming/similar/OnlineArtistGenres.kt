@@ -1,6 +1,8 @@
 package dev.angel.sonora.engine.streaming.similar
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.ArtistGenreSource
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.engine.streaming.net.getJson
@@ -66,8 +68,9 @@ class OnlineArtistGenres @Inject constructor(
         throw e
     } catch (
         // Una fuente caída o una respuesta rara: se prueba la otra (o se pregunta otro día).
-        @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+        @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
+        Faults.note(ErrorCode.RECO_GENRES, e)
         null
     }
 
