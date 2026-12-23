@@ -1511,6 +1511,9 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
     canciones…" horas enteras mientras esperaba el cargador, y parecía trabado.
   - **Borrar una descarga que se mantiene** (`StreamingSettings.keepExcept`): volvía a bajar a los 3 s y "Borrar" parecía no
     servir. Ahora no regresa sola; vuelve si se descarga a mano o si se enciende algún interruptor de "Mantener descargado".
+  - **En el teléfono del dueño (vivo V2547A, 23/12):** 120 Hz reales medidos con SurfaceFlinger; arranque 1.1 s; menos de
+    1.5 % de cuadros lentos. Su registro mostró que el orden con IA se tiraba por tardar 51–62 ms (límite de 50): ahora se
+    usa. Los títulos de los archivos se guardan sin espacios a los lados.
   - **Ojo al probar:** tras miles de toques automáticos, Google bloqueó por un rato la búsqueda de YouTube Music para la red de
     la PC (403, página "Sorry…"; en las notas, `BUS-06·R05`). Se quita solo: no insistir.
   - **Emulador:** 6 450 toques al azar (sin conservar actividades, con poca memoria y sin red): ningún cierre. Hubo un "no

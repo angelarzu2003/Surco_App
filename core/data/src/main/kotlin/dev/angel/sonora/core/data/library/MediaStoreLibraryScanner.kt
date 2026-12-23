@@ -246,7 +246,8 @@ class MediaStoreLibraryScanner @Inject constructor(
             source = TrackSource.LOCAL.key,
             sourceId = id.toString(),
             uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
-            title = string(MediaStore.Audio.Media.TITLE).orEmpty(),
+            // Algunos archivos traen un espacio antes del nombre: esas canciones salían primeras en la lista A–Z.
+            title = string(MediaStore.Audio.Media.TITLE).orEmpty().trim(),
             artist = string(MediaStore.Audio.Media.ARTIST).cleanUnknown(),
             album = string(MediaStore.Audio.Media.ALBUM).cleanUnknown(),
             albumId = albumId,

@@ -36,6 +36,8 @@ Correcciones
 • Cierres al abrir videos, álbumes o listas en línea que traían algo repetido.
 • Tocar dos veces rápido abría dos pantallas iguales o dejaba la app en blanco al volver.
 • Un cierre al elegir archivos o fotos en teléfonos sin selector.
+• Las recomendaciones a veces no usaban la IA aunque estuviera lista.
+• Canciones cuyo archivo trae un espacio antes del nombre salían primeras en la lista.
 • Las recomendaciones no encontraban artistas parecidos a los tuyos.
 • Letras que no aparecían en canciones en línea o cuando una fuente fallaba.
 • La búsqueda decía que no había resultados cuando en realidad no había cargado; ahora puedes reintentar.

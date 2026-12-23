@@ -80,8 +80,9 @@ pesa ~1.29 GB y conoce 4 millones (más canciones de nicho).
 - Corre en el teléfono, sin red: el historial no sale de él. Se carga al primer uso en `Dispatchers.Default`, con 2
   hilos de CPU, y se cierra a los 3 minutos sin usarse.
 - **Vuelve al algoritmo actual** si falta un archivo, si el formato no es el 1, si un sha256 no coincide (se comprueba
-  una vez por versión, en segundo plano), si las formas no son las del manifiesto, si hay un error, o si tarda más de
-  50 ms por cada 500 candidatas. Cada motivo se anota en el registro de diagnóstico (área "ia").
+  una vez por versión, en segundo plano), si las formas no son las del manifiesto o si hay un error. Hasta el 23/12/2026
+  también si tardaba más de 50 ms por cada 500 candidatas: en un teléfono real tardaba entre 51 y 62 y se tiraba un orden ya
+  calculado; ahora se usa y solo se anota ("orden con IA lento"). Cada motivo se anota en el registro de diagnóstico (área "ia").
 
 ### Reconocer tus canciones y "Descubre con IA" (2.0.54–2.0.55)
 
