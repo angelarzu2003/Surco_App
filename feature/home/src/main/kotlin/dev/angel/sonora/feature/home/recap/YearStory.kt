@@ -251,7 +251,7 @@ private fun Minutes(recap: Recap) {
     Label(stringResource(R.string.year_story_minutes_label))
     Text(number.format(shown), style = TextStyle(color = INK, fontSize = 72.sp, fontWeight = FontWeight.Black), maxLines = 1)
     Text(pluralStringResource(R.plurals.recap_minutes, recap.minutes.toInt().coerceAtLeast(0)), style = title())
-    val hours = (recap.minutes / MINUTES_PER_HOUR).toInt()
+    val hours = if (recap.minutes >= MINUTES_PER_HOUR) roundedHours(recap.minutes) else 0
     val days = hours / HOURS_PER_DAY
     when {
         days >= 1 -> Text(pluralStringResource(R.plurals.year_story_days, days, days), style = body())
@@ -451,5 +451,4 @@ private const val TRACK_ALPHA = 0.3f
 private const val GLASS_FILL_ALPHA = 0.12f
 private const val GLASS_BORDER_ALPHA = 0.25f
 private const val BUTTON_TINT_ALPHA = 0.22f
-private const val MINUTES_PER_HOUR = 60L
 private const val HOURS_PER_DAY = 24

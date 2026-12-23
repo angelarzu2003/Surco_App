@@ -87,7 +87,7 @@ private fun Minutes(minutes: Long, number: NumberFormat) {
         )
         Label(pluralStringResource(R.plurals.recap_minutes, minutes.toInt().coerceAtLeast(0)))
         if (minutes >= MINUTES_PER_HOUR) {
-            val hours = (minutes / MINUTES_PER_HOUR).toInt()
+            val hours = roundedHours(minutes)
             Text(
                 pluralStringResource(R.plurals.recap_hours, hours, number.format(hours)),
                 style = TextStyle(color = INK_MUTED, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
@@ -180,7 +180,10 @@ private fun Label(text: String, shrink: Boolean = false) {
     )
 }
 
-private const val MINUTES_PER_HOUR = 60L
+internal const val MINUTES_PER_HOUR = 60L
+
+/** A la más cercana: 236 minutos son casi 4 horas, no 3. */
+internal fun roundedHours(minutes: Long): Int = ((minutes + MINUTES_PER_HOUR / 2) / MINUTES_PER_HOUR).toInt()
 private const val MAX_MINUTES_SP = 56
 private const val MIN_MINUTES_SP = 28
 private const val MAX_STAT_SP = 22

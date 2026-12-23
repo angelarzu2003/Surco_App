@@ -33,6 +33,13 @@ class YearStoryTest {
         )
     }
 
+    @Test
+    fun `hours go to the nearest one`() {
+        assertEquals(4, roundedHours(236))
+        assertEquals(1, roundedHours(60))
+        assertEquals(2, roundedHours(90))
+    }
+
     private fun recap() = Recap(
         period = RecapPeriod(2026),
         minutes = 120,
