@@ -162,6 +162,24 @@ class SearchViewModelTest {
         return titles
     }
 
+    /** Una fuente de canciones que no contesta tarda hasta 15 s en rendirse: los artistas no la esperan. */
+    @Test
+    fun `albums and artists do not wait for the slowest song source`() = runTest(main.dispatcher) {
+        val slow = object : OnlineCatalog by catalog {
+            override fun searchProgressive(query: String) = flow<OnlineSearchResults> { awaitCancellation() }
+        }
+        val browser = FakeOnlineBrowser().apply { artists = listOf(OnlineArtist("https://www.youtube.com/channel/UC1", "Joji")) }
+        val viewModel = SearchViewModel(SavedStateHandle(), library, slow, browser, history, FakeAudioPreloader())
+        viewModel.online.test {
+            viewModel.onQueryChange("joji")
+            var state = awaitItem()
+            while (state.query != "joji" || state.browserLoading) state = awaitItem()
+            assertEquals(listOf("Joji"), state.artists.map { it.name })
+            assertEquals("las canciones siguen cargando", true, state.loading)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     /** "Sin resultados" solo si internet contestó: sin red o con YouTube caído es otra cosa. */
     @Test
     fun `nothing found is not the same as nobody answered`() {

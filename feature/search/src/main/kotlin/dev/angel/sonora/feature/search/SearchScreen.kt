@@ -254,7 +254,9 @@ private fun Results(
         val shownOnline = if (withOnline(SearchFilter.SONGS)) {
             onlineResults(online, actions, onUsed, onRetryOnline, if (filter == SearchFilter.ALL) SONGS_PREVIEW else Int.MAX_VALUE)
         } else {
-            if (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS) onlineStatus(online, online.browserFailed, onRetryOnline)
+            if (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS) {
+                onlineStatus(online, online.browserLoading, online.browserFailed, onRetryOnline)
+            }
             emptySet()
         }
         if (local && show(SearchFilter.SONGS)) {
@@ -298,7 +300,8 @@ private fun Results(
  */
 private fun emptyTabText(filter: SearchFilter, results: SearchResults, online: OnlineState): Int? {
     // Listas es solo del teléfono: no espera a internet.
-    val settled = filter == SearchFilter.PLAYLISTS || (!online.loading && online.query == results.query)
+    val loading = if (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS) online.browserLoading else online.loading
+    val settled = filter == SearchFilter.PLAYLISTS || (!loading && online.query == results.query)
     return EMPTY_TAB_TEXT[filter]?.takeIf { settled && tabIsEmpty(filter, results, online) }
 }
 
@@ -463,16 +466,16 @@ private fun LazyListScope.onlineResults(
             )
         }
     }
-    onlineStatus(online, online.results.failed.isNotEmpty() || online.browserFailed, onRetry)
+    onlineStatus(online, online.loading, online.results.failed.isNotEmpty() || online.browserFailed, onRetry)
     return tracks.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
 }
 
-/** Cómo va lo de internet: sin red, cargando o con algo que no contestó ([failed]). */
-private fun LazyListScope.onlineStatus(online: OnlineState, failed: Boolean, onRetry: () -> Unit) {
+/** Cómo va lo de internet: sin red, cargando ([loading]) o con algo que no contestó ([failed]). */
+private fun LazyListScope.onlineStatus(online: OnlineState, loading: Boolean, failed: Boolean, onRetry: () -> Unit) {
     when {
         online.results.offline -> item(key = "online_offline") { OfflineNote(onRetry) }
 
-        online.loading -> item(key = "online_loading") {
+        loading -> item(key = "online_loading") {
             DelayedSkeleton { Column { repeat(ONLINE_SKELETON_ROWS) { SkeletonTrackRow() } } }
         }
 
