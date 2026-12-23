@@ -9,9 +9,12 @@ import dev.angel.sonora.core.domain.repository.VideoHistory
 import dev.angel.sonora.core.domain.repository.VideoSource
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class VideoSearchViewModelTest {
 
     @get:Rule
@@ -33,6 +37,9 @@ class VideoSearchViewModelTest {
         val searches = mutableListOf<String>()
         var moreCalls = 0
 
+        /** Mientras no se complete, "cargar más" espera (red lenta). */
+        var gate: CompletableDeferred<Unit>? = null
+
         private fun page(index: Int) = VideoPage(pages[index], next = (index + 1).takeIf { it < pages.size })
 
         override suspend fun search(query: String): VideoPage {
@@ -43,6 +50,7 @@ class VideoSearchViewModelTest {
 
         override suspend fun more(page: VideoPage): VideoPage {
             moreCalls++
+            gate?.await()
             if (failing) throw IOException("sin red")
             return page(page.next as Int)
         }
@@ -175,5 +183,39 @@ class VideoSearchViewModelTest {
 
         model.clearHistory()
         assertTrue(history.watched.value.isEmpty())
+    }
+
+    @Test
+    fun `a video YouTube lists twice shows once`() = runTest {
+        source.pages = listOf(listOf(video("a"), video("a"), video("b")), listOf(video("c"), video("c"), video("b")))
+        val model = viewModel()
+        model.setQuery("gatos")
+        model.search()
+        runCurrent()
+        model.loadMore()
+        runCurrent()
+
+        assertEquals(listOf("a", "b", "c"), model.state.value.results.map { it.id })
+    }
+
+    @Test
+    fun `searching while more results load does not block loading more later`() = runTest {
+        source.pages = listOf(listOf(video("a")), listOf(video("b")))
+        source.gate = CompletableDeferred()
+        val model = viewModel()
+        model.setQuery("gatos")
+        model.search()
+        runCurrent()
+        model.loadMore()
+        runCurrent()
+        model.setQuery("perros")
+        model.search()
+        runCurrent()
+
+        assertFalse(model.state.value.loadingMore)
+        source.gate = null
+        model.loadMore()
+        runCurrent()
+        assertEquals(listOf("a", "b"), model.state.value.results.map { it.id })
     }
 }

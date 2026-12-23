@@ -56,7 +56,8 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         while (Page.isValid(next) && items.size < MAX_TRACKS) {
             val page = PlaylistInfo.getMoreItems(ServiceList.YouTube, url, next)
             items += page.items
-            next = page.nextPage
+            // Una página vacía que promete otra daría vueltas sin fin.
+            next = page.nextPage.takeIf { page.items.isNotEmpty() }
         }
         val tracks = with(newPipe) { items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toRemote() } }.take(MAX_TRACKS)
         LinkedPlaylist(name = info.name.orEmpty(), found = tracks, total = tracks.size)

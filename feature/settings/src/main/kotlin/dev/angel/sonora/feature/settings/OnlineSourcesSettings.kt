@@ -52,24 +52,10 @@ internal fun DownloadSettings(settings: StreamingSettings, onUpdate: ((Streaming
                 },
             )
         },
-        colors = Transparent,
+        colors = TransparentItem,
         modifier = Modifier.clickable {
             val limits = StreamingSettings.DOWNLOAD_LIMITS_MB
             onUpdate { s -> s.copy(downloadLimitMb = limits[(limits.indexOf(limit) + 1) % limits.size]) }
         },
     )
 }
-
-@Composable
-private fun SwitchRow(title: String, description: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = description?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        colors = Transparent,
-        modifier = Modifier.clickable(role = Role.Switch) { onChange(!checked) },
-    )
-}
-
-private val Transparent: ListItemColors
-    @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)

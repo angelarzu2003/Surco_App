@@ -62,7 +62,7 @@ internal fun AudioQualitySettings(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onOpenHeadphones),
     )
-    SwitchItem(
+    SwitchRow(
         stringResource(SettingsR.string.settings_normalize),
         stringResource(SettingsR.string.settings_normalize_desc),
         audio.normalizeVolume,
@@ -70,7 +70,7 @@ internal fun AudioQualitySettings(
         onUpdateAudio { a -> a.copy(normalizeVolume = it) }
     }
     // Para todos (ya no hay modo técnico). La salida bit-perfect por USB se quitó de Ajustes y queda como esté.
-    SwitchItem(
+    SwitchRow(
         stringResource(SettingsR.string.settings_offload),
         stringResource(
             if (audio.batteryOffload && !audio.offloadActive) {
@@ -96,17 +96,6 @@ internal fun AudioQualitySettings(
             },
         )
     }
-}
-
-@Composable
-private fun SwitchItem(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(description) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(role = Role.Switch) { onChange(!checked) },
-    )
 }
 
 private val EqPreset.labelRes: Int

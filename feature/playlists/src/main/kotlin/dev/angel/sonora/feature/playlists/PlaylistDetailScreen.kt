@@ -58,11 +58,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -79,6 +81,7 @@ import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.MenuAction
+import dev.angel.sonora.core.ui.actions.launchOrTell
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.FastScrollbar
@@ -114,45 +117,9 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     val actions = LocalTrackActions.current
     val scope = rememberCoroutineScope()
     var editing by rememberSaveable { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     val removedText = stringResource(PlaylistsR.string.playlist_entry_removed)
-    val deletedText = stringResource(PlaylistsR.string.playlist_deleted)
     val undoLabel = stringResource(PlaylistsR.string.action_undo)
-    val coverFailedText = stringResource(PlaylistsR.string.playlist_cover_failed)
-
-    // Plurales: se eligen con el número, así que se piden en el momento ("1 canción", "3 canciones").
-    val resources = LocalContext.current.resources
-    val upToDateText = stringResource(PlaylistsR.string.playlist_up_to_date)
-    val refreshFailedText = stringResource(R.string.link_import_unreadable)
-    val noDuplicatesText = stringResource(PlaylistsR.string.playlist_no_duplicates)
-    val exportFailedText = stringResource(PlaylistsR.string.playlist_export_failed)
-    fun exportTo(format: PlaylistFormat, uri: Uri?) {
-        if (uri == null) return
-        scope.launch {
-            val count = viewModel.export(format, uri.toString())
-            val message = if (count == null) {
-                exportFailedText
-            } else {
-                resources.getQuantityString(PlaylistsR.plurals.playlist_exported, count, count)
-            }
-            messenger.show(message)
-        }
-    }
-    // Un selector por formato: el tipo del archivo se fija al crear el contrato.
-    val exportM3u = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFormat.M3U.mimeType)) {
-        exportTo(PlaylistFormat.M3U, it)
-    }
-    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFormat.CSV.mimeType)) {
-        exportTo(PlaylistFormat.CSV, it)
-    }
-
-    // Selector de fotos del sistema: no necesita permiso de almacenamiento.
-    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            scope.launch { if (!viewModel.changeCover(uri.toString())) messenger.show(coverFailedText) }
-        }
-    }
 
     // Si la lista se borra desde otro lado, se cierra la pantalla.
     LaunchedEffect(state.loading, state.playlist) {
@@ -184,106 +151,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
                         })
                     }
                     LiquidIconButton(Icons.Rounded.Edit, stringResource(PlaylistsR.string.action_edit), onClick = { editing = true })
-                    Box {
-                        LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menuOpen = true })
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            // Borrar va primero (en rojo y con "Deshacer"): no hay que buscarlo hasta abajo.
-                            DropdownMenuItem(
-                                text = {
-                                    Text(stringResource(PlaylistsR.string.action_delete_playlist), color = MaterialTheme.colorScheme.error)
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    scope.launch {
-                                        val snapshot = viewModel.delete() ?: return@launch
-                                        messenger.show(
-                                            deletedText.format(snapshot.playlist.name),
-                                            undoLabel,
-                                            viewModel.undoDelete(snapshot),
-                                        )
-                                        onBack()
-                                    }
-                                },
-                            )
-                            HorizontalDivider()
-                            // Importada de YouTube Music o Spotify: se puede traer lo que le agregaron allá.
-                            if (state.playlist?.sourceUrl != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(PlaylistsR.string.playlist_refresh)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Sync, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        scope.launch {
-                                            val added = viewModel.refreshFromLink()
-                                            messenger.show(
-                                                when (added) {
-                                                    null -> refreshFailedText
-                                                    0 -> upToDateText
-                                                    else -> resources.getQuantityString(PlaylistsR.plurals.playlist_refreshed, added, added)
-                                                },
-                                            )
-                                        }
-                                    },
-                                )
-                            }
-                            // Con la IA de recomendaciones (mejora 5.3): canciones que encajan con la lista.
-                            if (canSuggest && state.entries.isNotEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(PlaylistsR.string.playlist_suggest)) },
-                                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        viewModel.suggest()
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(PlaylistsR.string.playlist_remove_duplicates)) },
-                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    scope.launch {
-                                        val removed = viewModel.removeDuplicates()
-                                        val plural = PlaylistsR.plurals.playlist_duplicates_removed
-                                        messenger.show(
-                                            if (removed == 0) noDuplicatesText else resources.getQuantityString(plural, removed, removed),
-                                        )
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(PlaylistsR.string.playlist_change_cover)) },
-                                leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                },
-                            )
-                            if (state.playlist?.coverUri != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(PlaylistsR.string.playlist_remove_cover)) },
-                                    leadingIcon = { Icon(Icons.Rounded.HideImage, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        viewModel.removeCover()
-                                    },
-                                )
-                            }
-                            listOf(PlaylistFormat.M3U to exportM3u, PlaylistFormat.CSV to exportCsv).forEach { (format, launcher) ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(PlaylistsR.string.playlist_export, format.name)) },
-                                    leadingIcon = { Icon(Icons.Rounded.IosShare, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        launcher.launch("${state.playlist?.name ?: "lista"}.${format.extension}")
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    PlaylistMenu(state, canSuggest, viewModel, onBack)
                 },
             )
         },
@@ -322,6 +190,81 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
             onDismiss = { editing = false },
         )
     }
+}
+
+/** El menú ⋮ de la lista. Lo que tarda o puede fallar lo hace [PlaylistWork]. */
+@Composable
+private fun PlaylistMenu(state: PlaylistDetailUiState, canSuggest: Boolean, viewModel: PlaylistDetailViewModel, onBack: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    fun choose(action: () -> Unit) {
+        open = false
+        action()
+    }
+
+    val messenger = LocalMessenger.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val work = remember(viewModel, messenger, resources) { PlaylistWork(viewModel, messenger, resources, scope) }
+    // Un selector por formato: el tipo del archivo se fija al crear el contrato.
+    val exportM3u = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFormat.M3U.mimeType)) {
+        work.export(PlaylistFormat.M3U, it)
+    }
+    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFormat.CSV.mimeType)) {
+        work.export(PlaylistFormat.CSV, it)
+    }
+    // Selector de fotos del sistema: no necesita permiso de almacenamiento.
+    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), work::changeCover)
+
+    Box {
+        LiquidIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            // Borrar va primero (en rojo y con "Deshacer"): no hay que buscarlo hasta abajo.
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(PlaylistsR.string.action_delete_playlist), color = MaterialTheme.colorScheme.error)
+                },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = { choose { work.delete(onBack) } },
+            )
+            HorizontalDivider()
+            // Importada de YouTube Music o Spotify: se puede traer lo que le agregaron allá.
+            if (state.playlist?.sourceUrl != null) {
+                MenuEntry(stringResource(PlaylistsR.string.playlist_refresh), Icons.Rounded.Sync) { choose(work::refresh) }
+            }
+            // Con la IA de recomendaciones (mejora 5.3): canciones que encajan con la lista.
+            if (canSuggest && state.entries.isNotEmpty()) {
+                MenuEntry(stringResource(PlaylistsR.string.playlist_suggest), Icons.Rounded.AutoAwesome) { choose(viewModel::suggest) }
+            }
+            MenuEntry(stringResource(PlaylistsR.string.playlist_remove_duplicates), Icons.Rounded.ContentCopy) {
+                choose(work::removeDuplicates)
+            }
+            MenuEntry(stringResource(PlaylistsR.string.playlist_change_cover), Icons.Rounded.Image) {
+                choose { pickCover.launchOrTell(context, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            }
+            if (state.playlist?.coverUri != null) {
+                MenuEntry(stringResource(PlaylistsR.string.playlist_remove_cover), Icons.Rounded.HideImage) {
+                    choose(viewModel::removeCover)
+                }
+            }
+            listOf(PlaylistFormat.M3U to exportM3u, PlaylistFormat.CSV to exportCsv).forEach { (format, launcher) ->
+                MenuEntry(stringResource(PlaylistsR.string.playlist_export, format.name), Icons.Rounded.IosShare) {
+                    choose { launcher.launchOrTell(context, "${state.playlist?.name ?: "lista"}.${format.extension}") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuEntry(text: String, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        onClick = onClick,
+    )
 }
 
 @Composable

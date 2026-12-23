@@ -1,5 +1,6 @@
 package dev.angel.sonora.update
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -176,7 +177,13 @@ class GitHubUpdateNotice @Inject constructor(@ApplicationContext private val con
     }
 
     private fun openPage(url: String) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            // Teléfono sin navegador.
+            Faults.note(ErrorCode.UPDATE_INSTALL, e)
+            _progress.value = UpdateProgress.Failed
+        }
     }
 
     internal companion object {

@@ -350,4 +350,5 @@
     </plurals>
     <string name="home_supermix">My Supermix</string>
     <string name="home_replay">Replay</string>
+    <string name="no_system_picker">This phone has no file picker</string>
 </resources>

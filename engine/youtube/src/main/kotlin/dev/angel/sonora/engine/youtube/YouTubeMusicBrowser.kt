@@ -30,7 +30,7 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
                 artist = YouTubeCommon.cleanArtist(item.uploaderName.orEmpty()),
                 artworkUrl = item.thumbnails.best(),
             )
-        }
+        }.distinctBy { it.url }
     }
 
     override suspend fun artists(query: String): List<OnlineArtist> {
@@ -48,7 +48,7 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
         // Un resultado por artista y el oficial primero (no el canal automático ni los de fans).
         return OfficialArtists.rank(query, found).map {
             OnlineArtist(url = it.url, name = YouTubeCommon.cleanArtist(it.name), artworkUrl = it.artworkUrl)
-        }
+        }.distinctBy { it.url }
     }
 
     override suspend fun album(url: String): OnlineAlbumDetail = newPipe.blocking {
@@ -58,9 +58,12 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
         while (Page.isValid(next) && items.size < MAX_TRACKS) {
             val page = PlaylistInfo.getMoreItems(ServiceList.YouTube, url, next)
             items += page.items
-            next = page.nextPage
+            next = page.nextPage.takeIf { page.items.isNotEmpty() }
         }
-        val tracks = with(newPipe) { items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toRemote() } }.take(MAX_TRACKS)
+        // Sin repetidas: YouTube a veces lista dos veces la misma canción, y la pantalla del álbum usa el id de clave.
+        val tracks = with(newPipe) { items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toRemote() } }
+            .distinctBy { it.sourceId }
+            .take(MAX_TRACKS)
         val artist = YouTubeCommon.cleanArtist(info.uploaderName.orEmpty()).ifBlank { tracks.firstOrNull()?.artist.orEmpty() }
         // La portada del álbum es la de sus canciones (la de la lista a veces es la del primer video).
         val artwork = tracks.firstOrNull()?.artworkUrl ?: info.thumbnails.best()

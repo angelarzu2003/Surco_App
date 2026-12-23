@@ -365,4 +365,5 @@
     </plurals>
     <string name="home_supermix">Mi Supermix</string>
     <string name="home_replay">Replay</string>
+    <string name="no_system_picker">Este teléfono no tiene con qué elegir archivos</string>
 </resources>

@@ -438,7 +438,9 @@ private fun LazyListScope.onlineResults(
     limit: Int,
 ): Set<String> {
     // Una canción concreta ("artista + título" o el título exacto): solo esa y lo de su artista, no parecidas de otros.
-    val merged = SearchRelevance.merge(online.query, online.results.bySource).distinctBy { sameSongKey(it.title, it.artist) }
+    val merged = SearchRelevance.merge(online.query, online.results.bySource)
+        .distinctBy { sameSongKey(it.title, it.artist) }
+        .distinctBy { it.source to it.sourceId }
     val tracks = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
     if (tracks.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }

@@ -151,7 +151,6 @@ class DefaultArtworkFixer @Inject constructor(
         running.withLock { run(since, onProgress) }
     }
 
-    @Suppress("CyclomaticComplexMethod", "LongMethod")
     internal suspend fun run(since: Long = Long.MAX_VALUE, onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): Boolean {
         if (!network.canStream.value) {
             _state.value = ArtworkFixState.Offline
@@ -164,53 +163,79 @@ class DefaultArtworkFixer @Inject constructor(
         val downloaded = trackDao.downloadedOnlineCount()
         val total = targets.size + downloaded
         val byAlbum = HashMap<String, String>()
-        var found = 0
-        var own = 0
-        var defaulted = 0
-        var failed = 0
-        var failuresInARow = 0
+        val tally = Tally()
         for ((index, track) in targets.withIndex()) {
             _state.value = ArtworkFixState.Running(index, total, track.displayName())
-            val previous = overrides[track.sourceId]
-            when {
-                previous != null && isSettled(previous, since) -> when {
-                    previous.found -> found++
-                    previous.artworkUri != null -> own++
-                    else -> defaulted++
-                }
-
-                // Bien etiquetada y con su propia carátula: no hay nada que corregir.
-                previous == null && hasRealAlbum(track) && probe.embeddedArtwork(track.uri) != null -> own++
-
-                else -> try {
-                    when (check(track, byAlbum)) {
-                        Outcome.FOUND -> found++
-                        Outcome.OWN -> own++
-                        Outcome.DEFAULT -> defaulted++
-                    }
-                    failuresInARow = 0
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (
-                    // Red, límite de consultas o una respuesta que no se entiende: esta canción queda para la próxima.
-                    @Suppress("TooGenericExceptionCaught") e: Exception,
-                ) {
-                    Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
-                    failed++
-                    failuresInARow++
-                    if (failuresInARow >= MAX_FAILURES_IN_A_ROW) {
-                        _state.value = ArtworkFixState.Paused(index + 1, total)
-                        return false
-                    }
-                }
+            val known = alreadyDecided(track, overrides[track.sourceId], since)
+            if (known != null) tally.add(known) else tally.addChecked(tryCheck(track, byAlbum))
+            if (tally.failuresInARow >= MAX_FAILURES_IN_A_ROW) {
+                _state.value = ArtworkFixState.Paused(index + 1, total)
+                return false
             }
             onProgress(index + 1, total)
         }
         if (downloaded > 0) onProgress(total, total)
-        found += downloaded
         store.prune(trackDao.artworkOverrides().mapNotNullTo(HashSet()) { it.artworkUri })
-        _state.value = ArtworkFixState.Done(found = found, defaulted = defaulted, pending = failed, own = own)
+        _state.value = tally.done(downloaded)
         return true
+    }
+
+    /** Lo que ya se sabe de una canción sin preguntar en internet; null si hay que buscarla. */
+    private suspend fun alreadyDecided(track: ArtworkTarget, previous: ArtworkOverrideEntity?, since: Long): Outcome? = when {
+        previous != null && isSettled(previous, since) -> when {
+            previous.found -> Outcome.FOUND
+            previous.artworkUri != null -> Outcome.OWN
+            else -> Outcome.DEFAULT
+        }
+
+        // Bien etiquetada y con su propia carátula: no hay nada que corregir.
+        previous == null && hasRealAlbum(track) && probe.embeddedArtwork(track.uri) != null -> Outcome.OWN
+
+        else -> null
+    }
+
+    /** Null si falló: red, límite de consultas o una respuesta que no se entiende. Esa canción queda para la próxima. */
+    private suspend fun tryCheck(track: ArtworkTarget, byAlbum: MutableMap<String, String>): Outcome? = try {
+        check(track, byAlbum)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        Faults.note(ErrorCode.LIBRARY_ARTWORK, e)
+        null
+    }
+
+    /** Cuentas de un recorrido. */
+    private class Tally {
+        private val outcomes = IntArray(Outcome.entries.size)
+        private var failed = 0
+
+        /** Solo cuentan las que se preguntaron: una ya resuelta no quiere decir que la red volvió. */
+        var failuresInARow = 0
+            private set
+
+        fun add(outcome: Outcome) {
+            outcomes[outcome.ordinal]++
+        }
+
+        /** Resultado de buscarla; null si falló. */
+        fun addChecked(outcome: Outcome?) {
+            if (outcome == null) {
+                failed++
+                failuresInARow++
+            } else {
+                add(outcome)
+                failuresInARow = 0
+            }
+        }
+
+        fun done(downloaded: Int) = ArtworkFixState.Done(
+            found = outcomes[Outcome.FOUND.ordinal] + downloaded,
+            defaulted = outcomes[Outcome.DEFAULT.ordinal],
+            pending = failed,
+            own = outcomes[Outcome.OWN.ordinal],
+        )
     }
 
     private enum class Outcome { FOUND, OWN, DEFAULT }

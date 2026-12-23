@@ -212,3 +212,4 @@ No preocupan **R01** y **R02** sueltos (sin internet o red lenta) ni **R19** (la
 | --- | --- | --- |
 | `TEL-01` | Queda muy poco espacio | Fallan descargas y copias |
 | `TEL-02` | Android puede cortar Surco en segundo plano | La música se puede parar con la pantalla apagada |
+| `TEL-03` | El teléfono no tiene con qué elegir archivos | Aviso de que no hay selector de archivos |

@@ -58,7 +58,7 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         ServiceList.YouTube.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
 
     private fun page(query: String, items: ListExtractor.InfoItemsPage<InfoItem>) = VideoPage(
-        items = items.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
+        items = items.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() }.distinctBy { it.id },
         next = items.nextPage?.takeIf { Page.isValid(it) }?.let { SearchContinuation(query, it) },
     )
 
@@ -97,10 +97,12 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
             audio = audio,
             muxed = muxed,
             hlsUrl = hls,
-            related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() },
+            // Sin repetidos: las listas usan el id (y el inicio del capítulo) de clave, y una clave repetida cierra la app.
+            related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toResult() }.distinctBy { it.id },
             audioTracks = audioTracks,
             subtitles = subtitles(info.subtitles),
-            chapters = info.streamSegments.map { VideoChapter(it.title, it.startTimeSeconds * MS_PER_SECOND) },
+            chapters = info.streamSegments.map { VideoChapter(it.title, it.startTimeSeconds * MS_PER_SECOND) }
+                .distinctBy { it.startMs },
             allAudio = allAudio(directAudio, urls),
         )
     }

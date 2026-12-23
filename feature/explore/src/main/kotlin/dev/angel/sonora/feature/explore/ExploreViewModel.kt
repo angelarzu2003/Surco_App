@@ -84,7 +84,9 @@ class ExploreViewModel @Inject constructor(
             browsable.forEach { source ->
                 launch {
                     val result = try {
-                        SectionState.Ready(if (source == TrackSource.YOUTUBE) popular() else catalog.trending(source, genre))
+                        val tracks = if (source == TrackSource.YOUTUBE) popular() else catalog.trending(source, genre)
+                        // La lista usa el id de clave: uno repetido cerraría la app.
+                        SectionState.Ready(tracks.distinctBy { it.sourceId })
                     } catch (e: CancellationException) {
                         throw e
                     } catch (

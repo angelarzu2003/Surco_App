@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -76,6 +77,7 @@ import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.launchOrTell
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.CollectionRow
@@ -105,6 +107,7 @@ import dev.angel.sonora.core.ui.navigation.fadeWithoutLayer
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.library.R as LibraryR
 import kotlin.math.sign
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -140,29 +143,13 @@ fun LibraryRoute(
         }
     }
 
+    val context = LocalContext.current
     BackHandler(enabled = selection.isNotEmpty()) { viewModel.clearSelection() }
     val playlistSelection by viewModel.playlistPicker.selection.collectAsStateWithLifecycle()
     BackHandler(enabled = playlistSelection.isNotEmpty()) { viewModel.playlistPicker.clear() }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmDelete) {
-        val count = playlistSelection.size
-        val deletedText = pluralStringResource(LibraryR.plurals.playlists_deleted, count, count)
-        val undoText = stringResource(LibraryR.string.playlists_undo)
-        SonoraDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(pluralStringResource(LibraryR.plurals.playlists_delete_title, count, count)) },
-            text = { Text(stringResource(LibraryR.string.playlists_delete_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    scope.launch {
-                        val removed = viewModel.playlistPicker.deleteSelected()
-                        if (removed.isNotEmpty()) messenger.show(deletedText, undoText) { viewModel.playlistPicker.restore(removed) }
-                    }
-                }) { Text(stringResource(LibraryR.string.playlists_delete_confirm), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
+        DeletePlaylistsDialog(playlistSelection.size, viewModel.playlistPicker, scope, onDismiss = { confirmDelete = false })
     }
 
     Scaffold(
@@ -203,92 +190,17 @@ fun LibraryRoute(
                 label = "library-tab",
             ) { shown ->
                 Box(Modifier.fadeWithoutLayer(this, TAB_CONTENT_MS)) {
-                    when (shown) {
-                        LibraryTab.PLAYLISTS -> {
-                            val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                            PlaylistsTab(
-                                playlists = playlists,
-                                grid = grid,
-                                selection = playlistSelection,
-                                onToggle = viewModel.playlistPicker::toggle,
-                                onCreate = { creating = true },
-                                onImport = { importFile.launch(PLAYLIST_FILE_TYPES) },
-                                onImportLink = onImportLink,
-                                onOpenLiked = { onOpenCollection(CollectionType.LIKED, null) },
-                                onOpen = onOpenPlaylist,
-                            )
-                        }
-
-                        LibraryTab.SONGS -> {
-                            val songs = viewModel.songPages.collectAsLazyPagingItems()
-                            val sort by viewModel.sort.collectAsStateWithLifecycle()
-                            val hiResOnly by viewModel.hiResOnly.collectAsStateWithLifecycle()
-                            SongsTab(
-                                songs = songs,
-                                allSongs = viewModel::allSongs,
-                                sort = sort,
-                                hiResOnly = hiResOnly,
-                                onToggleHiRes = viewModel::toggleHiResOnly,
-                                selection = selection,
-                                onSort = viewModel::setSort,
-                                onToggleSelection = viewModel::toggleSelection,
-                            )
-                        }
-
-                        LibraryTab.ALBUMS -> {
-                            val albums by viewModel.albums.collectAsStateWithLifecycle()
-                            GroupList(
-                                items = albums?.map {
-                                    GroupItem(
-                                        it.id.toString(),
-                                        it.title,
-                                        joinSubtitle(artistOrUnknown(it.artist), it.year?.toString()),
-                                        it.artworkUri,
-                                        coverKey = CoverKey.album(it.id),
-                                    )
-                                },
-                                grid = grid,
-                                onClick = { onOpenCollection(CollectionType.ALBUM, it) },
-                            )
-                        }
-
-                        LibraryTab.ARTISTS -> {
-                            val artists by viewModel.artists.collectAsStateWithLifecycle()
-                            GroupList(
-                                items = artists?.map {
-                                    GroupItem(
-                                        it.name,
-                                        artistOrUnknown(it.name),
-                                        songCount(it.trackCount),
-                                        it.artworkUri,
-                                        circle = true,
-                                        coverKey = CoverKey.artist(it.name),
-                                    )
-                                },
-                                grid = grid,
-                                onClick = { onOpenCollection(CollectionType.ARTIST, it) },
-                            )
-                        }
-
-                        LibraryTab.GENRES -> {
-                            val genres by viewModel.genres.collectAsStateWithLifecycle()
-                            GroupList(
-                                items = genres?.map {
-                                    GroupItem(it.name, it.name, songCount(it.trackCount), it.artworkUri, coverKey = CoverKey.genre(it.name))
-                                },
-                                grid = grid,
-                                onClick = { onOpenCollection(CollectionType.GENRE, it) },
-                            )
-                        }
-
-                        LibraryTab.FOLDERS -> {
-                            FoldersTab(
-                                viewModel = viewModel,
-                                onOpenFolder = { onOpenCollection(CollectionType.FOLDER, it) },
-                                onChooseFolders = onChooseFolders,
-                            ) { items, onClick -> GroupList(items, grid, onClick = onClick) }
-                        }
-                    }
+                    LibraryTabContent(
+                        tab = shown,
+                        viewModel = viewModel,
+                        grid = grid,
+                        onCreate = { creating = true },
+                        onImport = { importFile.launchOrTell(context, PLAYLIST_FILE_TYPES) },
+                        onImportLink = onImportLink,
+                        onOpenPlaylist = onOpenPlaylist,
+                        onOpenCollection = onOpenCollection,
+                        onChooseFolders = onChooseFolders,
+                    )
                 }
             }
         }
@@ -305,6 +217,132 @@ fun LibraryRoute(
             onDismiss = { creating = false },
         )
     }
+}
+
+/** Lo que muestra cada pestaña de la biblioteca. */
+@Composable
+private fun LibraryTabContent(
+    tab: LibraryTab,
+    viewModel: LibraryViewModel,
+    grid: Boolean,
+    onCreate: () -> Unit,
+    onImport: () -> Unit,
+    onImportLink: () -> Unit,
+    onOpenPlaylist: (PlaylistId) -> Unit,
+    onOpenCollection: (CollectionType, String?) -> Unit,
+    onChooseFolders: () -> Unit,
+) {
+    when (tab) {
+        LibraryTab.PLAYLISTS -> {
+            val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+            val selection by viewModel.playlistPicker.selection.collectAsStateWithLifecycle()
+            PlaylistsTab(
+                playlists = playlists,
+                grid = grid,
+                selection = selection,
+                onToggle = viewModel.playlistPicker::toggle,
+                onCreate = onCreate,
+                onImport = onImport,
+                onImportLink = onImportLink,
+                onOpenLiked = { onOpenCollection(CollectionType.LIKED, null) },
+                onOpen = onOpenPlaylist,
+            )
+        }
+
+        LibraryTab.SONGS -> {
+            val songs = viewModel.songPages.collectAsLazyPagingItems()
+            val selection by viewModel.selection.collectAsStateWithLifecycle()
+            val sort by viewModel.sort.collectAsStateWithLifecycle()
+            val hiResOnly by viewModel.hiResOnly.collectAsStateWithLifecycle()
+            SongsTab(
+                songs = songs,
+                allSongs = viewModel::allSongs,
+                sort = sort,
+                hiResOnly = hiResOnly,
+                onToggleHiRes = viewModel::toggleHiResOnly,
+                selection = selection,
+                onSort = viewModel::setSort,
+                onToggleSelection = viewModel::toggleSelection,
+            )
+        }
+
+        LibraryTab.ALBUMS -> {
+            val albums by viewModel.albums.collectAsStateWithLifecycle()
+            GroupList(
+                items = albums?.map {
+                    GroupItem(
+                        it.id.toString(),
+                        it.title,
+                        joinSubtitle(artistOrUnknown(it.artist), it.year?.toString()),
+                        it.artworkUri,
+                        coverKey = CoverKey.album(it.id),
+                    )
+                },
+                grid = grid,
+                onClick = { onOpenCollection(CollectionType.ALBUM, it) },
+            )
+        }
+
+        LibraryTab.ARTISTS -> {
+            val artists by viewModel.artists.collectAsStateWithLifecycle()
+            GroupList(
+                items = artists?.map {
+                    GroupItem(
+                        it.name,
+                        artistOrUnknown(it.name),
+                        songCount(it.trackCount),
+                        it.artworkUri,
+                        circle = true,
+                        coverKey = CoverKey.artist(it.name),
+                    )
+                },
+                grid = grid,
+                onClick = { onOpenCollection(CollectionType.ARTIST, it) },
+            )
+        }
+
+        LibraryTab.GENRES -> {
+            val genres by viewModel.genres.collectAsStateWithLifecycle()
+            GroupList(
+                items = genres?.map {
+                    GroupItem(it.name, it.name, songCount(it.trackCount), it.artworkUri, coverKey = CoverKey.genre(it.name))
+                },
+                grid = grid,
+                onClick = { onOpenCollection(CollectionType.GENRE, it) },
+            )
+        }
+
+        LibraryTab.FOLDERS -> {
+            FoldersTab(
+                viewModel = viewModel,
+                onOpenFolder = { onOpenCollection(CollectionType.FOLDER, it) },
+                onChooseFolders = onChooseFolders,
+            ) { items, onClick -> GroupList(items, grid, onClick = onClick) }
+        }
+    }
+}
+
+/** Borrar las listas elegidas, con "Deshacer". [scope] es el de la pantalla: el borrado sigue al cerrarse este cuadro. */
+@Composable
+private fun DeletePlaylistsDialog(count: Int, picker: PlaylistPicker, scope: CoroutineScope, onDismiss: () -> Unit) {
+    val messenger = LocalMessenger.current
+    val deletedText = pluralStringResource(LibraryR.plurals.playlists_deleted, count, count)
+    val undoText = stringResource(LibraryR.string.playlists_undo)
+    SonoraDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(LibraryR.plurals.playlists_delete_title, count, count)) },
+        text = { Text(stringResource(LibraryR.string.playlists_delete_text)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                scope.launch {
+                    val removed = picker.deleteSelected()
+                    if (removed.isNotEmpty()) messenger.show(deletedText, undoText) { picker.restore(removed) }
+                }
+            }) { Text(stringResource(LibraryR.string.playlists_delete_confirm), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

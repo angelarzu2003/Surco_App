@@ -19,7 +19,7 @@ Mejoras
 • «Opciones de calidad» encuentra más formatos.
 • El temporizador «Al terminar la canción» termina justo al final y luego te devuelve tu volumen.
 • Más protección ante enlaces, listas y archivos dañados.
-• Si algo falla, el reporte que envías trae más datos técnicos para encontrar la causa.
+• Reportar un problema manda un solo archivo, con un código por cada fallo, y puedes volver a abrir el correo o guardar una copia.
 
 Correcciones
 • Canciones de YouTube que no sonaban o se quedaban cargando.
@@ -32,6 +32,9 @@ Correcciones
 • Textos cortados cuando usas la letra del teléfono muy grande.
 • Pausar mientras una canción carga, pasar a la siguiente después de un error y el orden aleatorio al volver a abrir.
 • El widget decía «Nada sonando» con música puesta.
+• Cierres al abrir videos, álbumes o listas en línea que traían algo repetido.
+• Tocar dos veces rápido abría dos pantallas iguales o dejaba la app en blanco al volver.
+• Un cierre al elegir archivos o fotos en teléfonos sin selector.
 
 ¿Encontraste un fallo?
-• Ve a Ajustes → Reportar un problema y envíalo: se abre tu correo con el registro adjunto.
+• Ve a Ajustes → Reportar un problema y envíalo: se abre tu correo con el archivo adjunto.

@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.actions.launchOrTell
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.glass.GlassCard
@@ -254,7 +255,8 @@ private fun WhereStep(state: ReportUiState, viewModel: ReportViewModel) {
 @Composable
 private fun ScreenshotStep(state: ReportUiState, viewModel: ReportViewModel) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(viewModel::setScreenshot) }
-    val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val context = LocalContext.current
+    val choose = { pick.launchOrTell(context, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Question(stringResource(ReportR.string.report_shot_question))
     val shot = state.screenshot
     if (shot == null) {

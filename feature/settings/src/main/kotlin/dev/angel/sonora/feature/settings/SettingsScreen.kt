@@ -119,77 +119,15 @@ fun SettingsRoute(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
         ) {
-            item(key = "update") {
-                val update by viewModel.update.collectAsStateWithLifecycle()
-                val progress by viewModel.updateProgress.collectAsStateWithLifecycle()
-                val ia by iaViewModel.state.collectAsStateWithLifecycle()
-                PendingUpdateCard(update, progress, ia.updates, onInstall = viewModel::installUpdate, onOpenIa = onOpenIa)
-            }
-            item { SectionHeader(stringResource(SettingsR.string.settings_appearance)) }
-            item(key = "appearance") {
-                GlassCard {
-                    Text(
-                        text = stringResource(SettingsR.string.settings_theme),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
-                    )
-                    THEME_ORDER.forEach { mode ->
-                        val selected = state.settings.themeMode == mode
-                        ListItem(
-                            headlineContent = { Text(stringResource(mode.label)) },
-                            supportingContent = mode.description?.let { { Text(stringResource(it)) } },
-                            leadingContent = { RadioButton(selected = selected, onClick = null) },
-                            trailingContent = { ThemeSwatches(mode) },
-                            colors = TransparentItem,
-                            modifier = Modifier.selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = { viewModel.setThemeMode(mode) },
-                            ),
-                        )
-                    }
-                    if (state.settings.themeMode == ThemeMode.PINK) {
-                        PalettePicker(
-                            selected = state.settings.pastelPalette,
-                            customColor = state.settings.customColor,
-                            onSelect = { viewModel.setPastelPalette(it) },
-                            onCustom = { viewModel.setPastelPalette(PastelPresets.CUSTOM, it) },
-                        )
-                    }
-                    // El tema Rosa tiene su propia paleta: los colores del fondo de pantalla no aplican.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.settings.themeMode != ThemeMode.PINK) {
-                        ListItem(
-                            headlineContent = { Text(stringResource(SettingsR.string.settings_dynamic_color)) },
-                            supportingContent = { Text(stringResource(SettingsR.string.settings_dynamic_color_desc)) },
-                            trailingContent = {
-                                Switch(checked = state.settings.dynamicColor, onCheckedChange = null)
-                            },
-                            colors = TransparentItem,
-                            modifier = Modifier.clickable(role = Role.Switch) {
-                                viewModel.setDynamicColor(!state.settings.dynamicColor)
-                            },
-                        )
-                    }
-                }
-            }
+            item(key = "update") { PendingUpdate(viewModel, iaViewModel, onOpenIa) }
 
+            item { SectionHeader(stringResource(SettingsR.string.settings_appearance)) }
+            item(key = "appearance") { AppearanceSettings(state.settings, viewModel) }
             item(key = "performance") { PerformanceSetting(state.settings.performanceMode, viewModel::setPerformanceMode) }
             item(key = "refresh_rate") { RefreshRateSetting(state.settings.refreshRateHz, viewModel::setRefreshRate) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_playback)) }
-            item(key = "crossfade") {
-                GlassCard {
-                    CrossfadeSetting(state.settings.crossfadeSeconds, viewModel::setCrossfadeSeconds)
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_automix)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_automix_desc)) },
-                        trailingContent = { Switch(checked = state.settings.automix, onCheckedChange = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setAutomix(!state.settings.automix) },
-                    )
-                }
-            }
+            item(key = "crossfade") { PlaybackSettings(state.settings, viewModel) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_audio_quality)) }
             item(key = "audio_quality") {
@@ -211,48 +149,10 @@ fun SettingsRoute(
             }
 
             item { SectionHeader(stringResource(SettingsR.string.ia_title)) }
-            item(key = "ia") {
-                val ia by iaViewModel.state.collectAsStateWithLifecycle()
-                GlassCard {
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.ia_title)) },
-                        supportingContent = {
-                            Text(
-                                stringResource(
-                                    when (ia.algorithm) {
-                                        RecommendationAlgorithm.CURRENT -> SettingsR.string.ia_current
-                                        RecommendationAlgorithm.IA_LIGHT -> SettingsR.string.ia_light
-                                        RecommendationAlgorithm.IA_FULL -> SettingsR.string.ia_full
-                                    },
-                                ),
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenIa),
-                    )
-                }
-            }
+            item(key = "ia") { IaSettings(iaViewModel, onOpenIa) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_data_section)) }
-            item(key = "your_data") {
-                GlassCard {
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_your_data)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_your_data_summary)) },
-                        leadingContent = { Icon(Icons.Rounded.Insights, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenYourData),
-                    )
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_backup)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_backup_summary)) },
-                        leadingContent = { Icon(Icons.Rounded.Backup, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenYourData),
-                    )
-                }
-            }
+            item(key = "your_data") { DataSettings(onOpenYourData) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_library)) }
             item(key = "library") {
@@ -265,81 +165,188 @@ fun SettingsRoute(
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
-            item(key = "videos") {
-                GlassCard {
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_hidden_videos)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_hidden_videos_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.OndemandVideo, contentDescription = null) },
-                        trailingContent = { Switch(checked = state.settings.hiddenVideos, onCheckedChange = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setHiddenVideos(!state.settings.hiddenVideos) },
-                    )
-                    if (state.settings.hiddenVideos) {
-                        ListItem(
-                            headlineContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors)) },
-                            supportingContent = { Text(stringResource(SettingsR.string.settings_skip_sponsors_desc)) },
-                            leadingContent = { Icon(Icons.Rounded.FastForward, contentDescription = null) },
-                            trailingContent = { Switch(checked = state.settings.skipSponsors, onCheckedChange = null) },
-                            colors = TransparentItem,
-                            modifier = Modifier.clickable(role = Role.Switch) { viewModel.setSkipSponsors(!state.settings.skipSponsors) },
-                        )
-                    }
-                }
-            }
+            item(key = "videos") { VideoSettings(state.settings, viewModel) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
             item(key = "about") {
-                GlassCard {
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
-                        colors = TransparentItem,
-                    )
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_whats_new)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_whats_new_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenWhatsNew),
-                    )
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_licenses)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_licenses_desc)) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenLicenses),
-                    )
-                    // Al final de Ajustes, como en las apps de siempre.
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.privacy_title)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.privacy_entry_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.PrivacyTip, contentDescription = null) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenPrivacy),
-                    )
-                    // Si una canción en línea no carga: ¿es el servicio? (solo "En línea" / "Con problemas").
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.service_status_title)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.service_status_entry_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.CloudQueue, contentDescription = null) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenServiceStatus),
-                    )
-                    // Discreto, al final: para cuando algo no funciona (ver feature:report).
-                    ListItem(
-                        headlineContent = { Text(stringResource(SettingsR.string.settings_report)) },
-                        supportingContent = { Text(stringResource(SettingsR.string.settings_report_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.Feedback, contentDescription = null) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
-                        colors = TransparentItem,
-                        modifier = Modifier.clickable(onClick = onOpenReport),
-                    )
-                }
+                AboutSettings(version, onOpenWhatsNew, onOpenLicenses, onOpenPrivacy, onOpenServiceStatus, onOpenReport)
             }
         }
+    }
+}
+
+@Composable
+private fun PendingUpdate(viewModel: SettingsViewModel, iaViewModel: IaAlgorithmViewModel, onOpenIa: () -> Unit) {
+    val update by viewModel.update.collectAsStateWithLifecycle()
+    val progress by viewModel.updateProgress.collectAsStateWithLifecycle()
+    val ia by iaViewModel.state.collectAsStateWithLifecycle()
+    PendingUpdateCard(update, progress, ia.updates, onInstall = viewModel::installUpdate, onOpenIa = onOpenIa)
+}
+
+@Composable
+private fun AppearanceSettings(settings: AppSettings, viewModel: SettingsViewModel) {
+    GlassCard {
+        Text(
+            text = stringResource(SettingsR.string.settings_theme),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+        )
+        THEME_ORDER.forEach { mode ->
+            val selected = settings.themeMode == mode
+            ListItem(
+                headlineContent = { Text(stringResource(mode.label)) },
+                supportingContent = mode.description?.let { { Text(stringResource(it)) } },
+                leadingContent = { RadioButton(selected = selected, onClick = null) },
+                trailingContent = { ThemeSwatches(mode) },
+                colors = TransparentItem,
+                modifier = Modifier.selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = { viewModel.setThemeMode(mode) },
+                ),
+            )
+        }
+        if (settings.themeMode == ThemeMode.PINK) {
+            PalettePicker(
+                selected = settings.pastelPalette,
+                customColor = settings.customColor,
+                onSelect = { viewModel.setPastelPalette(it) },
+                onCustom = { viewModel.setPastelPalette(PastelPresets.CUSTOM, it) },
+            )
+        }
+        // El tema Rosa tiene su propia paleta: los colores del fondo de pantalla no aplican.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && settings.themeMode != ThemeMode.PINK) {
+            SwitchRow(
+                title = stringResource(SettingsR.string.settings_dynamic_color),
+                description = stringResource(SettingsR.string.settings_dynamic_color_desc),
+                checked = settings.dynamicColor,
+                onChange = viewModel::setDynamicColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaybackSettings(settings: AppSettings, viewModel: SettingsViewModel) {
+    GlassCard {
+        CrossfadeSetting(settings.crossfadeSeconds, viewModel::setCrossfadeSeconds)
+        SwitchRow(
+            title = stringResource(SettingsR.string.settings_automix),
+            description = stringResource(SettingsR.string.settings_automix_desc),
+            checked = settings.automix,
+            onChange = viewModel::setAutomix,
+        )
+    }
+}
+
+@Composable
+private fun IaSettings(viewModel: IaAlgorithmViewModel, onOpen: () -> Unit) {
+    val ia by viewModel.state.collectAsStateWithLifecycle()
+    val algorithm = when (ia.algorithm) {
+        RecommendationAlgorithm.CURRENT -> SettingsR.string.ia_current
+        RecommendationAlgorithm.IA_LIGHT -> SettingsR.string.ia_light
+        RecommendationAlgorithm.IA_FULL -> SettingsR.string.ia_full
+    }
+    GlassCard {
+        LinkRow(
+            title = stringResource(SettingsR.string.ia_title),
+            description = stringResource(algorithm),
+            icon = Icons.Rounded.AutoAwesome,
+            arrow = false,
+            onClick = onOpen,
+        )
+    }
+}
+
+@Composable
+private fun DataSettings(onOpenYourData: () -> Unit) {
+    GlassCard {
+        LinkRow(
+            title = stringResource(SettingsR.string.settings_your_data),
+            description = stringResource(SettingsR.string.settings_your_data_summary),
+            icon = Icons.Rounded.Insights,
+            arrow = false,
+            onClick = onOpenYourData,
+        )
+        LinkRow(
+            title = stringResource(SettingsR.string.settings_backup),
+            description = stringResource(SettingsR.string.settings_backup_summary),
+            icon = Icons.Rounded.Backup,
+            arrow = false,
+            onClick = onOpenYourData,
+        )
+    }
+}
+
+@Composable
+private fun VideoSettings(settings: AppSettings, viewModel: SettingsViewModel) {
+    GlassCard {
+        SwitchRow(
+            title = stringResource(SettingsR.string.settings_hidden_videos),
+            description = stringResource(SettingsR.string.settings_hidden_videos_desc),
+            checked = settings.hiddenVideos,
+            icon = Icons.Rounded.OndemandVideo,
+            onChange = viewModel::setHiddenVideos,
+        )
+        if (settings.hiddenVideos) {
+            SwitchRow(
+                title = stringResource(SettingsR.string.settings_skip_sponsors),
+                description = stringResource(SettingsR.string.settings_skip_sponsors_desc),
+                checked = settings.skipSponsors,
+                icon = Icons.Rounded.FastForward,
+                onChange = viewModel::setSkipSponsors,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutSettings(
+    version: String,
+    onOpenWhatsNew: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenServiceStatus: () -> Unit,
+    onOpenReport: () -> Unit,
+) {
+    GlassCard {
+        ListItem(
+            headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
+            colors = TransparentItem,
+        )
+        LinkRow(
+            title = stringResource(SettingsR.string.settings_whats_new),
+            description = stringResource(SettingsR.string.settings_whats_new_desc),
+            icon = Icons.Rounded.AutoAwesome,
+            onClick = onOpenWhatsNew,
+        )
+        LinkRow(
+            title = stringResource(SettingsR.string.settings_licenses),
+            description = stringResource(SettingsR.string.settings_licenses_desc),
+            onClick = onOpenLicenses,
+        )
+        // Al final de Ajustes, como en las apps de siempre.
+        LinkRow(
+            title = stringResource(SettingsR.string.privacy_title),
+            description = stringResource(SettingsR.string.privacy_entry_desc),
+            icon = Icons.Rounded.PrivacyTip,
+            onClick = onOpenPrivacy,
+        )
+        // Si una canción en línea no carga: ¿es el servicio? (solo "En línea" / "Con problemas").
+        LinkRow(
+            title = stringResource(SettingsR.string.service_status_title),
+            description = stringResource(SettingsR.string.service_status_entry_desc),
+            icon = Icons.Rounded.CloudQueue,
+            onClick = onOpenServiceStatus,
+        )
+        // Discreto, al final: para cuando algo no funciona (ver feature:report).
+        LinkRow(
+            title = stringResource(SettingsR.string.settings_report),
+            description = stringResource(SettingsR.string.settings_report_desc),
+            icon = Icons.Rounded.Feedback,
+            onClick = onOpenReport,
+        )
     }
 }
 
@@ -378,29 +385,28 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
     )
     if (duplicates) DuplicatesSheet(onDismiss = { duplicates = false })
     var names by rememberSaveable { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text(stringResource(SettingsR.string.names_title)) },
-        supportingContent = { Text(stringResource(SettingsR.string.names_summary)) },
-        leadingContent = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null) },
-        colors = TransparentItem,
-        modifier = Modifier.clickable { names = true },
+    LinkRow(
+        title = stringResource(SettingsR.string.names_title),
+        description = stringResource(SettingsR.string.names_summary),
+        icon = Icons.Rounded.AutoFixHigh,
+        arrow = false,
+        onClick = { names = true },
     )
     if (names) NameCleanupSheet(onDismiss = { names = false })
     var restoreNames by rememberSaveable { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text(stringResource(SettingsR.string.restore_names_title)) },
-        supportingContent = { Text(stringResource(SettingsR.string.restore_names_summary)) },
-        leadingContent = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-        colors = TransparentItem,
-        modifier = Modifier.clickable { restoreNames = true },
+    LinkRow(
+        title = stringResource(SettingsR.string.restore_names_title),
+        description = stringResource(SettingsR.string.restore_names_summary),
+        icon = Icons.Rounded.Refresh,
+        arrow = false,
+        onClick = { restoreNames = true },
     )
     if (restoreNames) NameRestoreSheet(onDismiss = { restoreNames = false })
-    ListItem(
-        headlineContent = { Text(stringResource(SettingsR.string.settings_reorder_locked)) },
-        supportingContent = { Text(stringResource(SettingsR.string.settings_reorder_locked_desc)) },
-        trailingContent = { Switch(checked = state.settings.reorderLocked, onCheckedChange = null) },
-        colors = TransparentItem,
-        modifier = Modifier.clickable(role = Role.Switch) { viewModel.setReorderLocked(!state.settings.reorderLocked) },
+    SwitchRow(
+        title = stringResource(SettingsR.string.settings_reorder_locked),
+        description = stringResource(SettingsR.string.settings_reorder_locked_desc),
+        checked = state.settings.reorderLocked,
+        onChange = viewModel::setReorderLocked,
     )
     // Una sola entrada: antes había "Carpetas de música" (el selector de Android) y "Carpetas escaneadas" (el
     // explorador) y no se entendía cuál usar. El explorador ya trae el permiso, la tarjeta SD y el selector de Android.

@@ -125,7 +125,15 @@ class QueueViewModel @Inject constructor(
                 fresh = page.filter { it.isRemote && identity(it) !in shown }.distinctBy(::identity)
                 attempts++
             }
-            list.state.update { it.copy(tracks = it.tracks + fresh, loading = false, end = exhausted || fresh.isEmpty()) }
+            // Sin repetir ids: la lista los usa de clave y una repetida cierra la app.
+            list.state.update {
+                it.copy(
+                    tracks = (it.tracks + fresh).distinctBy(Track::id),
+                    loading = false,
+                    end =
+                        exhausted || fresh.isEmpty(),
+                )
+            }
         }
     }
 

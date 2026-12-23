@@ -162,6 +162,7 @@ enum class ErrorCode(val code: String, val what: String, val seen: String, val s
     // El teléfono
     PHONE_LOW_SPACE("TEL-01", "Queda muy poco espacio", "Fallan descargas y copias"),
     PHONE_BATTERY_LIMIT("TEL-02", "Android puede cortar Surco en segundo plano", "La música se puede parar con la pantalla apagada"),
+    PHONE_NO_PICKER("TEL-03", "El teléfono no tiene con qué elegir archivos", "Aviso de que no hay selector de archivos"),
     ;
 
     val area: ErrorArea get() = ErrorArea.valueOf(code.substringBefore('-'))

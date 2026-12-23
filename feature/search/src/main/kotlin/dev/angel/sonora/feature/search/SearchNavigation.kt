@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
 import dev.angel.sonora.core.domain.streaming.WatchedSong
+import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.navigation.screen
 
 const val SEARCH_ROUTE = "search"
@@ -67,7 +68,7 @@ fun NavController.navigateToQualityOptions(track: Track) =
     navigateToQualityOptions(WatchedSong(track.title, track.artist, track.durationMs))
 
 /** También desde el aviso de "ya está en FLAC". */
-fun NavController.navigateToQualityOptions(song: WatchedSong) = navigate(
+fun NavController.navigateToQualityOptions(song: WatchedSong) = openScreen(
     "$OPTIONS_BASE?${QualityOptionsViewModel.ARG_TITLE}=${Uri.encode(song.title)}&" +
         "${QualityOptionsViewModel.ARG_ARTIST}=${Uri.encode(song.artist)}&${QualityOptionsViewModel.ARG_DURATION}=${song.durationMs}",
 )
@@ -87,7 +88,7 @@ private fun stringArgs(names: List<String>) = names.map { name ->
     }
 }
 
-fun NavController.navigateToOnlineAlbum(album: OnlineAlbum) = navigate(
+fun NavController.navigateToOnlineAlbum(album: OnlineAlbum) = openScreen(
     "$ONLINE_ALBUM_BASE?${OnlineAlbumViewModel.ARG_URL}=${Uri.encode(album.url)}&" +
         "${OnlineAlbumViewModel.ARG_TITLE}=${Uri.encode(album.title)}&" +
         "${OnlineAlbumViewModel.ARG_ARTIST}=${Uri.encode(album.artist)}&" +
@@ -95,7 +96,7 @@ fun NavController.navigateToOnlineAlbum(album: OnlineAlbum) = navigate(
 )
 
 /** [mix]: desde Acceso rápido, sus canciones con alguna de otro grupo parecido intercalada. */
-fun NavController.navigateToOnlineArtist(artist: OnlineArtist, mix: Boolean = false) = navigate(
+fun NavController.navigateToOnlineArtist(artist: OnlineArtist, mix: Boolean = false) = openScreen(
     "$ONLINE_ARTIST_BASE?${OnlineArtistViewModel.ARG_NAME}=${Uri.encode(artist.name)}&" +
         "${OnlineArtistViewModel.ARG_ARTWORK}=${Uri.encode(artist.artworkUrl.orEmpty())}&" +
         "${OnlineArtistViewModel.ARG_MIX}=${if (mix) OnlineArtistViewModel.MIX_ON else ""}",
