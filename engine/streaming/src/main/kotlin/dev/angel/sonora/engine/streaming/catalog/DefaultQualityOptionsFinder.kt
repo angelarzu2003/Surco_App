@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.streaming.catalog
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.QualityClassifier
@@ -13,14 +14,17 @@ import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import dev.angel.sonora.core.domain.streaming.SourceProvider
+import dev.angel.sonora.engine.streaming.artwork.SongNameParser
 import dev.angel.sonora.engine.streaming.chain.ProviderHealth
 import dev.angel.sonora.engine.streaming.chain.SourcePolicySource
 import dev.angel.sonora.engine.streaming.chain.TrackMatcher
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
+import dev.angel.sonora.engine.streaming.net.playerRequest
 import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -29,6 +33,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -69,18 +74,19 @@ class DefaultQualityOptionsFinder @Inject constructor(
         send(sortOptions(local))
         if (!network.canStream.value) return@channelFlow
         val current = settings.get()
-        val sources = plansPerSource(current, includeOwnedFlac = false).values
+        val sources = plansPerSource(current).values
         var pending = sources.size
         sources.forEach { plans ->
             launch {
-                val found = sized(sourceOptions(plans, reference, query, current))
-                lock.withLock {
-                    online += found
-                    pending--
-                    // La copia de una cuenta sin verificar espera al final: si llega la versión oficial, no se muestra.
-                    val shown = if (pending == 0) withoutImpostors(online) else online.filter { it.remote?.official != false }
-                    if (found.isNotEmpty() || pending == 0) send(sortOptions(local + shown))
+                sourceOptions(plans, reference, current).collect { options ->
+                    val found = sized(options)
+                    lock.withLock {
+                        online += found
+                        // La copia de una cuenta sin verificar espera al final: si llega la versión oficial, no se muestra.
+                        send(sortOptions(local + online.filter { it.remote?.official != false }))
+                    }
                 }
+                lock.withLock { if (--pending == 0) send(sortOptions(local + withoutImpostors(online))) }
             }
         }
     }
@@ -91,12 +97,10 @@ class DefaultQualityOptionsFinder @Inject constructor(
     override suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption> {
         if (!network.canStream.value) return emptyList()
         val current = settings.get()
-        if (providers.none { it.id == ProviderId.OWNED_FLAC && it.isEnabled(current) }) {
-            throw IOException("El catálogo FLAC propio no está configurado")
-        }
+        val provider = providers.firstOrNull { it.id == ProviderId.OWNED_FLAC && it.isEnabled(current) }
+            ?: throw IOException("El catálogo FLAC propio no está configurado")
         val reference = RemoteTrack(TrackSource.LOCAL, "", title, artist, durationMs = durationMs)
-        val query = "$artist $title".trim()
-        val options = onlineOptions(reference, query, includeOwnedFlac = true, failOnError = true)
+        val options = flacOptions(provider, reference, current)
             .filter { it.candidate.codec.isLossless }
             .map { withSize(it) }
         return sortOptions(options)
@@ -139,33 +143,10 @@ class DefaultQualityOptionsFinder @Inject constructor(
             )
         }
 
-    /**
-     * Una búsqueda por fuente y hasta [MATCHES_PER_SOURCE] coincidencias. Para YouTube se prueban los planes que buscan,
-     * del mejor puntaje al peor, hasta que uno responda: InnerTube no busca (solo resuelve) y un plan puede fallar.
-     */
-    private suspend fun onlineOptions(
-        reference: RemoteTrack,
-        query: String,
-        includeOwnedFlac: Boolean,
-        failOnError: Boolean = false,
-    ): List<QualityOption> = coroutineScope {
-        val current = settings.get()
-        plansPerSource(current, includeOwnedFlac).values.map { plans ->
-            async {
-                if (failOnError) {
-                    flacOptions(plans.first { it.canSearch }, reference, query, current)
-                } else {
-                    sourceOptions(plans, reference, query, current)
-                }
-            }
-        }.awaitAll().flatten()
-    }
-
     /** Todos los planes de cada fuente, del mejor historial al peor: los que buscan y los que solo resuelven (InnerTube). */
-    private suspend fun plansPerSource(current: StreamingSettings, includeOwnedFlac: Boolean): Map<TrackSource, List<SourceProvider>> {
-        val active = providers.filter {
-            it.id.source != null && it.isEnabled(current) && (it.id == ProviderId.OWNED_FLAC) == includeOwnedFlac
-        }
+    private suspend fun plansPerSource(current: StreamingSettings): Map<TrackSource, List<SourceProvider>> {
+        // El catálogo FLAC va aparte, con su botón ([findFlac]).
+        val active = providers.filter { it.id.source != null && it.id != ProviderId.OWNED_FLAC && it.isEnabled(current) }
         return active.groupBy { it.id.source!! }.mapValues { (_, list) ->
             health.order(list.map { it.id }).map { id -> list.first { it.id == id } }
         }
@@ -173,58 +154,105 @@ class DefaultQualityOptionsFinder @Inject constructor(
 
     /**
      * Cada plan que busca, en orden, hasta que uno dé formatos: un plan puede fallar, no encontrar la canción o
-     * encontrarla y no poder sacar el audio. Lo encontrado se resuelve con cualquier plan de la fuente (un id de YouTube
-     * sirve a NewPipe, yt-dlp e InnerTube), como hace el reproductor; si no, la canción sonaba y no salían formatos.
+     * encontrarla y no poder sacar el audio. Entrega los formatos en cuanto los tiene.
+     *
+     * Se juntan los de todos los planes de la fuente (un id de YouTube sirve a cualquiera). Antes valían solo los del
+     * primero que contestara, y no todos dan lo mismo: YouTube directo solo tiene AAC y NewPipe también Opus. yt-dlp, que
+     * sin servidor propio tarda varios segundos, solo si a los demás les faltó algo.
      */
-    private suspend fun sourceOptions(
+    private fun sourceOptions(plans: List<SourceProvider>, reference: RemoteTrack, current: StreamingSettings): Flow<List<QualityOption>> =
+        flow {
+            for (searcher in plans.filter { it.canSearch }) {
+                // El que la encontró va primero: a igual formato, se queda el suyo.
+                val (backups, others) = (plans - searcher).partition { it.id == ProviderId.YTDLP }
+                val matches = attempt(searchLimit(searcher)) { findMatches(searcher, reference) }.orEmpty()
+                val found = formatsFrom(listOf(searcher) + others, matches, current)
+                if (found.isNotEmpty()) emit(found)
+                val complete = found.any { it.candidate.codec == AudioCodec.OPUS }
+                val extra = if (complete) emptyList() else formatsFrom(backups, matches, current)
+                if (extra.isNotEmpty()) emit(extra)
+                if (found.isNotEmpty() || extra.isNotEmpty()) break
+            }
+        }
+
+    /** Los formatos de cada coincidencia, sumando lo que da cada uno de [plans]; el que falla no quita los de los demás. */
+    private suspend fun formatsFrom(
         plans: List<SourceProvider>,
-        reference: RemoteTrack,
-        query: String,
+        matches: List<RemoteTrack>,
         current: StreamingSettings,
     ): List<QualityOption> = coroutineScope {
-        for (searcher in plans.filter { it.canSearch }) {
-            val found = attempt(searchLimit(searcher)) { searcher.search(query, SEARCH_LIMIT) }.orEmpty()
-            val matches = matchesIn(found, reference)
-            if (matches.isEmpty()) continue
-            val resolvers = listOf(searcher) + plans.filter { it != searcher }
-            val options = matches.map { match ->
-                async { firstResolve(resolvers, match, current) }
-            }.awaitAll().flatten()
-            if (options.isNotEmpty()) return@coroutineScope options
-        }
-        emptyList()
+        matches.map { match ->
+            async {
+                val resolved = plans.map { plan -> async { attempt { plan.resolve(match) }.orEmpty() } }.awaitAll().flatten()
+                optionsFor(match, resolved, current)
+            }
+        }.awaitAll().flatten()
     }
 
-    private suspend fun firstResolve(resolvers: List<SourceProvider>, match: RemoteTrack, current: StreamingSettings): List<QualityOption> {
-        for (resolver in resolvers) {
-            val resolved = attempt { resolver.resolve(match) }.orEmpty()
-            val options = optionsFor(match, resolved, current)
-            if (options.isNotEmpty()) return options
+    /**
+     * La canción en el catálogo de [searcher]. Primero con el nombre tal cual y, si no sale, sin adornos ("(Official
+     * Video)", "feat. …"): Audius, Jamendo o Internet Archive buscan todas las palabras y con ellos no encontraban nada.
+     */
+    private suspend fun findMatches(searcher: SourceProvider, reference: RemoteTrack): List<RemoteTrack> {
+        for (query in queriesFor(reference)) {
+            val matches = matchesIn(searcher.search(query, SEARCH_LIMIT), reference)
+            if (matches.isNotEmpty()) return matches
         }
         return emptyList()
     }
 
-    private suspend fun flacOptions(
-        provider: SourceProvider,
-        reference: RemoteTrack,
-        query: String,
-        current: StreamingSettings,
-    ): List<QualityOption> {
+    private fun queriesFor(reference: RemoteTrack): List<String> =
+        (listOf("${reference.artist} ${reference.title}".trim()) + SongNameParser.parse(reference.title, reference.artist).queries)
+            .distinctBy { it.lowercase() }
+            .take(MAX_QUERIES)
+
+    /** Que falle una coincidencia no descarta las demás; si no quedó ninguna, se dice que falló y no que no existe. */
+    private suspend fun flacOptions(provider: SourceProvider, reference: RemoteTrack, current: StreamingSettings): List<QualityOption> {
         val limit = searchLimit(provider)
-        val found = withTimeoutOrNull(limit) { provider.search(query, SEARCH_LIMIT) } ?: throw IOException("FLAC search timed out")
-        return matchesIn(found, reference).flatMap { match ->
-            val resolved = withTimeoutOrNull(limit) { provider.resolve(match) } ?: throw IOException("FLAC resolution timed out")
-            optionsFor(match, resolved, current)
-        }
+        val matches = withTimeoutOrNull(limit) { flacMatches(provider, reference) } ?: throw IOException("FLAC search timed out")
+        val resolved = matches.map { match -> match to attempt(limit) { provider.resolve(match) } }
+        val options = resolved.flatMap { (match, formats) -> optionsFor(match, formats.orEmpty(), current) }
+        if (options.isEmpty() && resolved.any { (_, formats) -> formats == null }) throw IOException("FLAC resolution failed")
+        return options
     }
 
-    /** Hasta [MATCHES_PER_SOURCE] de estudio y otros tantos conciertos descargables de la misma canción. */
+    /**
+     * Un video subido por otro canal ("Shakira - Hips Don't Lie", de "7clouds Rock") no salía nunca: el canal no es el
+     * artista. Si con él no hay nada, se busca con el artista que dice el título, y entonces el nombre tiene que ser igual.
+     */
+    private suspend fun flacMatches(provider: SourceProvider, reference: RemoteTrack): List<RemoteTrack> =
+        findMatches(provider, reference).ifEmpty {
+            val named = TrackMatcher.namedInTitle(reference) ?: return@ifEmpty emptyList()
+            findMatches(provider, named).filter { TrackMatcher.sameTitle(named, it) }
+        }
+
+    /**
+     * Hasta [MATCHES_PER_SOURCE] de estudio y otros tantos conciertos descargables de la misma canción. Primero las del
+     * título exacto y luego la duración más parecida: "Canción (Remix)" también coincide y le quitaba el lugar a la buena.
+     */
     private fun matchesIn(found: List<RemoteTrack>, reference: RemoteTrack): List<RemoteTrack> {
         val matches = found.filter { !it.live }
+            .map { fixSwappedName(it, reference) }
             .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
+            .sortedWith(compareBy({ !TrackMatcher.sameTitle(reference, it) }, { lengthGap(reference, it) }))
             .take(MATCHES_PER_SOURCE)
         val concerts = found.filter { it.downloadable && TrackMatcher.sameSongLive(reference, it) }.take(MATCHES_PER_SOURCE)
         return matches + concerts
+    }
+
+    /** En los FLAC el nombre sale del archivo, y algunos vienen "Título - Artista": si al revés es la canción, se voltea. */
+    private fun fixSwappedName(track: RemoteTrack, reference: RemoteTrack): RemoteTrack {
+        val swapped = track.copy(title = track.artist, artist = track.title)
+        val isSwapped = track.source == TrackSource.OWNED_FLAC && reference.artist.isNotBlank() &&
+            TrackMatcher.sameTitle(reference, swapped) &&
+            TrackMatcher.sameSong(reference, swapped.title, swapped.artist, swapped.durationMs, TOLERANCE_MS)
+        return if (isSwapped) swapped else track
+    }
+
+    /** Segundos de diferencia; si alguna no dice cuánto dura, detrás de las que sí. */
+    private fun lengthGap(reference: RemoteTrack, other: RemoteTrack): Long {
+        val known = reference.durationMs > 0 && other.durationMs > 0
+        return if (known) abs(reference.durationMs - other.durationMs) / MS_PER_SECOND else Long.MAX_VALUE
     }
 
     private fun optionsFor(match: RemoteTrack, resolved: List<StreamCandidate>, current: StreamingSettings): List<QualityOption> {
@@ -268,10 +296,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
      * `Content-Range: bytes 0-0/<total>`.
      */
     private suspend fun rangeLength(candidate: StreamCandidate): Long? = attempt {
-        val request = Request.Builder().url(candidate.url).header("Range", "bytes=0-0").apply {
-            candidate.headers.forEach { (k, v) -> header(k, v) }
-        }.build()
-        client.newCall(request).read { response ->
+        client.newCall(candidate.playerRequest("bytes=0-0")).read { response ->
             response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()?.takeIf { it > 0 }
         }
     }
@@ -291,6 +316,7 @@ class DefaultQualityOptionsFinder @Inject constructor(
         // Otra subida de la misma grabación puede traer un par de segundos de silencio de más.
         val TOLERANCE_MS = 5.seconds.inWholeMilliseconds
         const val SEARCH_LIMIT = 8
+        const val MAX_QUERIES = 3
         const val MATCHES_PER_SOURCE = 2
         const val BYTES_PER_KBIT = 125L
         const val MS_PER_SECOND = 1000L

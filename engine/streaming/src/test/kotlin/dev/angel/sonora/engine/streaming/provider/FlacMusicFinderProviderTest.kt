@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.provider
 
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.durationMs
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.findTracks
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.flacInfo
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.hostujeFileId
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.parseDispositionFilename
@@ -12,7 +13,9 @@ import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Compan
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.parseSize
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.parseTrackPage
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.rank
+import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider.Companion.splitFileTitle
 import java.io.IOException
+import java.net.URLEncoder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -75,11 +78,111 @@ class FlacMusicFinderProviderTest {
     }
 
     @Test
+    fun `a renewed address must be from the file host`() {
+        assertEquals(true, FlacMusicFinderProvider.isFileNode("https://b4.hostuje.info/f-1.html?id=a"))
+        assertEquals(false, FlacMusicFinderProvider.isFileNode("http://b4.hostuje.info/f-1.html"))
+        assertEquals(false, FlacMusicFinderProvider.isFileNode("https://hostuje.info.example.com/f-1.html"))
+    }
+
+    @Test
     fun `searching the artist name ranks their tracks first`() {
         // "death of a bachelor panic at the disco": Panic! matchea 4 palabras, la web lo lista primero
         val songs = rank("death of a bachelor panic at the disco", always)
         assertEquals("Panic! At The Disco", songs.first().artist)
         assertEquals(2, songs.size)
+    }
+
+    private fun hit(name: String) = FlacMusicFinderProvider.TrackHit(name, "https://flacmusicfinder.top/s/$name.html", 1)
+
+    private fun page(vararg names: String) = names.joinToString("") { name ->
+        """<div class="post-item"><h1 class="post-title">
+           <a href="https://flacmusicfinder.top/s/a/${URLEncoder.encode(name, "UTF-8")}.html">$name</a></h1></div>"""
+    }
+
+    @Test
+    fun `accents and signs do not lower a song`() {
+        val hits = listOf(hit("Bad Bunny - Un Verano.flac"), hit("Bad Bunny - Titi Me Pregunto.flac"))
+        assertEquals("Titi Me Pregunto", rank("Bad Bunny Tití Me Preguntó", hits).first().title)
+        val panic = listOf(hit("At The Disco Always.flac"), always.first())
+        assertEquals("Panic! At The Disco", rank("Panic! At The Disco Always", panic).first().artist)
+    }
+
+    @Test
+    fun `the plain song goes before versions nobody asked for`() {
+        val hits = listOf(hit("Artist - Song (Karaoke).flac"), hit("Artist - Song (Remix).flac"), hit("Artist - Song.flac"))
+        assertEquals("Song", rank("Artist Song", hits).first().title)
+        assertEquals("Song (Remix)", rank("Artist Song Remix", hits).first().title)
+    }
+
+    @Test
+    fun `file names lose the track number, the album and the quality`() {
+        val asked = setOf("artist", "song")
+        listOf(
+            "01 - Artist - Song.flac",
+            "01. Artist - Song.FLAC",
+            "[01] Artist - Song.flac",
+            "01 Artist - Song.flac",
+            "1-05 Artist - Song.flac",
+            "Artist - 05 - Song.flac",
+            "Artist - Album - 05 - Song.flac",
+            "Artist - Album - 05. Song.flac",
+            "Artist - Album - Song.flac",
+            "Artist – Song [24bit-96kHz].flac",
+            "Artist_-_Song_(FLAC).flac",
+            "01-Artist-Song.flac",
+        ).forEach { assertEquals(it, "Artist" to "Song", splitFileTitle(it, asked)) }
+    }
+
+    @Test
+    fun `numbers and dashes that belong to the name stay`() {
+        assertEquals("311" to "Down", splitFileTitle("311 - Down.flac"))
+        assertEquals("50 Cent" to "In Da Club", splitFileTitle("50 Cent - In Da Club.flac"))
+        assertEquals("Taylor Swift" to "22", splitFileTitle("Taylor Swift - 22.flac"))
+        assertEquals("Taylor Swift" to "22 - Live", splitFileTitle("Taylor Swift - 22 - Live.flac", setOf("taylor", "swift", "22")))
+        assertEquals("Artist" to "Song - Remastered 2011", splitFileTitle("Artist - Song - Remastered 2011.flac", setOf("artist", "song")))
+        assertEquals("AC DC" to "Can't Stop", splitFileTitle("AC_DC - Can_t Stop.flac"))
+        assertEquals("D'Angelo" to "L'amour", splitFileTitle("D_Angelo - L_amour.flac"))
+    }
+
+    @Test
+    fun `numeric html codes are read`() {
+        assertEquals("Queen - Don't Stop & Go.flac", parseSearch(page("Queen - Don&#039;t Stop &amp; Go.flac")).single().title)
+    }
+
+    @Test
+    fun `it looks further only when no result has every word`() {
+        val asked = mutableListOf<String>()
+        val others = Array(16) { "Bad Bunny - Otra $it.flac" }
+        val found = findTracks("Bad Bunny Tití") { url ->
+            asked += url
+            if ("/m/2/" in url) page("Bad Bunny - Titi.flac") else page(*others)
+        }
+        assertEquals("Titi", found.first().title)
+        assertEquals(
+            listOf("/index.html?s=Bad+Bunny+Tit%C3%AD", "/index.html?s=Bad+Bunny+Titi", "/m/2/Bad_Bunny_Tit%C3%AD.html"),
+            asked.map { it.removePrefix(FlacMusicFinderProvider.BASE) },
+        )
+
+        asked.clear()
+        findTracks("Bad Bunny Otra") { url ->
+            asked += url
+            page(*others)
+        }
+        assertEquals("con la canción en la primera página no se pide nada más", 1, asked.size)
+    }
+
+    @Test
+    fun `an extra page that fails keeps what was found`() {
+        val found = findTracks("Artist Missing") { url ->
+            if ("/m/2/" in url) throw IOException("HTTP 404")
+            page(*Array(16) { "Artist - Song $it.flac" })
+        }
+        assertEquals(16, found.size)
+    }
+
+    @Test
+    fun `files that are not FLAC are left out`() {
+        assertEquals(listOf("Song"), findTracks("Artist Song") { page("Artist - Song.mp3", "Artist - Song.flac") }.map { it.title })
     }
 
     @Test(expected = IOException::class)

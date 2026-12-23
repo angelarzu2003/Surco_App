@@ -237,6 +237,25 @@ class StreamChain @Inject constructor(
         skip: Set<ProviderId> = emptySet(),
     ): List<StreamCandidate> = candidatesFor(track, if (background) Wait.BACKGROUND else Wait.PLAYING, skip)
 
+    /**
+     * Las opciones de [track] en un formato concreto ([accept]), para descargar justo el que se eligió: se pregunta a cada
+     * plan de su fuente hasta que uno lo tenga. No basta con el primero que contesta ([resolveCandidates]): YouTube directo
+     * va antes y solo da AAC, así que lo elegido en Opus se bajaba en AAC. Vacía si ninguno lo dio; no se busca en otra
+     * subida ni en otro catálogo, porque se eligió esa versión.
+     */
+    suspend fun resolveFormat(
+        track: RemoteTrack,
+        skip: Set<ProviderId> = emptySet(),
+        accept: (StreamCandidate) -> Boolean,
+    ): List<StreamCandidate> {
+        if (!network.canStream.value) throw OfflineException()
+        val current = settings.get()
+        scope.launch { policy.refreshIfStale() }
+        return playbackOrder(providersFor(track.source, current).map { it.id }).filterNot { it in skip }.firstNotNullOfOrNull { id ->
+            attempt(id, Wait.BACKGROUND) { safeResolve(providers.getValue(id), track, current) }?.filter(accept)?.ifEmpty { null }
+        }.orEmpty()
+    }
+
     private suspend fun candidatesFor(track: RemoteTrack, wait: Wait, skip: Set<ProviderId>): List<StreamCandidate> {
         if (!network.canStream.value) throw OfflineException()
         val current = settings.get()
@@ -465,7 +484,12 @@ class StreamChain @Inject constructor(
      * agotado o el corte de red de una que solo se dejaba lista por adelantado: en un teléfono con red lenta, la precarga
      * de Inicio (varias canciones al abrir) abría el interruptor de NewPipe y la canción que tocabas ya no lo usaba.
      */
-    private suspend fun <T> attempt(provider: ProviderId, wait: Wait, timeout: Duration = limitFor(wait), block: suspend () -> T): T? {
+    private suspend fun <T> attempt(
+        provider: ProviderId,
+        wait: Wait,
+        timeout: Duration = limitFor(provider, wait),
+        block: suspend () -> T,
+    ): T? {
         if (!health.tryAcquire(provider)) return null
         val started = clock.nowMs()
         return try {
@@ -489,8 +513,10 @@ class StreamChain @Inject constructor(
         }
     }
 
-    private fun limitFor(wait: Wait): Duration = when (wait) {
-        Wait.BACKGROUND -> config.backgroundResolveTimeout
+    private fun limitFor(provider: ProviderId, wait: Wait): Duration = when (wait) {
+        // El catálogo FLAC da varias vueltas para abrir un archivo: al buscar se le esperan 30 s y al bajar se le cortaba a
+        // los 20, así que la canción aparecía y luego no se podía descargar.
+        Wait.BACKGROUND -> maxOf(config.backgroundResolveTimeout, providers[provider]?.searchTimeout ?: Duration.ZERO)
 
         Wait.AHEAD -> config.prefetchResolveTimeout
 
@@ -500,7 +526,7 @@ class StreamChain @Inject constructor(
 
     /** Plan D, uno tras otro: para la que suena, 3 s a cada catálogo que ya respondió (10 s la primera vez). */
     private fun fallbackLimit(provider: ProviderId, wait: Wait): Duration =
-        if (wait == Wait.PLAYING && provider in warm) config.resolveTimeout else limitFor(wait)
+        if (wait == Wait.PLAYING && provider in warm) config.resolveTimeout else limitFor(provider, wait)
 
     /**
      * Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. En los de YouTube

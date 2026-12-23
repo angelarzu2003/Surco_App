@@ -28,6 +28,7 @@ import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.toRemote
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.playerRequest
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import dev.angel.sonora.engine.streaming.provider.FlacMusicFinderProvider
 import java.io.File
@@ -35,14 +36,12 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 /** Descarga una canción en línea con la mejor calidad que ofrezca la cadena. */
 @HiltWorker
@@ -125,28 +124,27 @@ class DownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun choose(remote: RemoteTrack, refused: Set<ProviderId>, refusal: HttpStatusException?): StreamCandidate {
+        wanted()?.let { return chooseFormat(it, remote, refused, refusal) }
         val options = try {
             chain.resolveCandidates(remote, background = true, skip = refused).filter { it.url.startsWith("https://") }
         } catch (e: NoStreamException) {
             // Ya no queda quién la dé: el motivo útil es el rechazo, no "ningún plan".
             throw refusal ?: e
         }
-        inputData.getString(KEY_PREFERRED_MIME)?.let { wanted ->
-            val lacking = OtherPlan.lackingFormat(remote.source, options, wanted)
-            if (lacking.isNotEmpty()) preferred(inOtherPlans(remote, refused + lacking, wanted))?.let { return it }
-        }
         // Calidad de descarga independiente de la del streaming (Ajustes → Calidad de audio).
-        return preferred(options) ?: CandidateSelector.pick(options, settings.get().downloadQuality, network.isMetered.value)
+        return CandidateSelector.pick(options, settings.get().downloadQuality, network.isMetered.value)
             ?: throw IOException("Sin audio descargable")
     }
 
-    /** El formato elegido, en los demás planes de YouTube: "YouTube directo" va primero y solo da AAC, no Opus. */
-    private suspend fun inOtherPlans(remote: RemoteTrack, skip: Set<ProviderId>, wanted: String): List<StreamCandidate> = try {
-        chain.resolveCandidates(remote, background = true, skip = skip)
-            .filter { it.url.startsWith("https://") && it.provider.source == remote.source && it.mimeType == wanted }
-    } catch (_: NoStreamException) {
-        // Nadie más lo da: se baja el mejor de los que sí hay, como siempre.
-        emptyList()
+    /** Justo el formato elegido, o falla: nunca otro en su lugar. */
+    private suspend fun chooseFormat(
+        format: WantedFormat,
+        remote: RemoteTrack,
+        refused: Set<ProviderId>,
+        refusal: HttpStatusException?,
+    ): StreamCandidate {
+        val options = chain.resolveFormat(remote, skip = refused, accept = format::accepts).filter { it.url.startsWith("https://") }
+        return format.closest(options) ?: throw refusal ?: FormatUnavailableException(format)
     }
 
     private suspend fun markRunning(id: TrackId, provider: ProviderId, totalBytes: Long?) {
@@ -165,16 +163,9 @@ class DownloadWorker @AssistedInject constructor(
         return Result.failure()
     }
 
-    /**
-     * El formato que se eligió en "opciones de calidad": mismo tipo y, entre esos, los bits y el bitrate más cercanos
-     * (al volver a pedirlo, YouTube puede reportar 48 en vez de 50 kbps; no por eso se baja el de 160).
-     */
-    private fun preferred(options: List<StreamCandidate>): StreamCandidate? {
-        val mime = inputData.getString(KEY_PREFERRED_MIME) ?: return null
-        val kbps = inputData.getInt(KEY_PREFERRED_KBPS, 0)
-        val bits = inputData.getInt(KEY_PREFERRED_BITS, 0)
-        return options.filter { it.mimeType == mime }
-            .minWithOrNull(compareBy<StreamCandidate> { abs((it.bitDepth ?: 0) - bits) }.thenBy { abs((it.bitrateKbps ?: 0) - kbps) })
+    /** El formato que se eligió en "Opciones de calidad"; null si no se eligió ninguno. */
+    private fun wanted(): WantedFormat? = inputData.getString(KEY_PREFERRED_MIME)?.let { mime ->
+        WantedFormat(mime, inputData.getInt(KEY_PREFERRED_KBPS, 0), inputData.getInt(KEY_PREFERRED_BITS, 0))
     }
 
     /** Para descargar no hay límite total de tiempo (una canción Hi-Res pesa ~80 MB); solo por bloque leído. */
@@ -186,27 +177,24 @@ class DownloadWorker @AssistedInject constructor(
         val directory = files.current().also { writingTo = it }
         val partial = files.partial(remote.source, remote.sourceId, directory)
         val encrypt = settings.get().encryptDownloads && !files.isShared(directory)
+        var flac: FlacMusicFinderProvider.FlacInfo? = null
         val written = withContext(Dispatchers.IO) {
             val file = partial.outputStream()
             // Cifrado al escribir (los bloques llegan en orden): el audio nunca queda en claro en el disco.
             val sink = if (encrypt) cipher.encrypting(file, DownloadFiles.baseName(remote.source, remote.sourceId)) else file
             sink.use { output ->
                 if (candidate.provider == ProviderId.OWNED_FLAC && flacMusicFinder.isFinderTrack(remote.sourceId)) {
-                    var lastReported = 0L
-                    val result = flacMusicFinder.downloadUrl(candidate.url, output, config.maxDownloadBytes) { bytes ->
-                        if (bytes - lastReported >= PROGRESS_STEP_BYTES) {
-                            store.updateProgress(track.id, bytes)
-                            lastReported = bytes
-                        }
-                    }
-                    store.updateProgress(track.id, result.bytesWritten)
+                    val result = downloadFlac(track, remote, candidate, output, directory)
+                    flac = result.info
                     result.bytesWritten
                 } else {
                     downloadInChunks(candidate, output, track)
                 }
             }
         }
-        if (AudioContent.isTooSmall(written, track.durationMs)) throw RejectedFileException("El archivo no es la canción completa")
+        // Lo que dice el propio archivo, antes que lo que decía la página.
+        val durationMs = flac?.durationMs?.takeIf { it > 0 } ?: track.durationMs
+        if (AudioContent.isTooSmall(written, durationMs)) throw RejectedFileException("El archivo no es la canción completa")
         val mime = candidate.mimeType
         val target = files.target(remote.source, remote.sourceId, mime, encrypted = encrypt, directory = directory)
         if (!partial.renameTo(target)) throw IOException("No se pudo guardar la descarga")
@@ -214,10 +202,30 @@ class DownloadWorker @AssistedInject constructor(
             path = target.absolutePath,
             mimeType = mime,
             sizeBytes = written,
-            bitrateKbps = candidate.bitrateKbps ?: QualityClassifier.estimateBitrateKbps(written, track.durationMs),
-            sampleRateHz = candidate.sampleRateHz,
-            bitDepth = candidate.bitDepth,
+            bitrateKbps = candidate.bitrateKbps ?: QualityClassifier.estimateBitrateKbps(written, durationMs),
+            sampleRateHz = flac?.sampleRateHz ?: candidate.sampleRateHz,
+            bitDepth = flac?.bitsPerSample ?: candidate.bitDepth,
         )
+    }
+
+    /** Del buscador FLAC externo: cada dirección sirve una sola vez, así que no se puede bajar por bloques. */
+    private suspend fun downloadFlac(
+        track: Track,
+        remote: RemoteTrack,
+        candidate: StreamCandidate,
+        output: OutputStream,
+        directory: File,
+    ): FlacMusicFinderProvider.StreamedDownload {
+        var reported = 0L
+        val result = flacMusicFinder.downloadTo(remote, candidate.url, candidate.sizeBytes, output, config.maxDownloadBytes) { bytes ->
+            if (bytes - reported >= PROGRESS_STEP_BYTES) {
+                if (!files.reserve(directory, config.downloadReserveBytes)) throw NoSpaceException()
+                store.updateProgress(track.id, bytes)
+                reported = bytes
+            }
+        }
+        store.updateProgress(track.id, result.bytesWritten)
+        return result
     }
 
     /**
@@ -236,12 +244,7 @@ class DownloadWorker @AssistedInject constructor(
     )
 
     private suspend fun openChunk(candidate: StreamCandidate, start: Long, end: Long): RangedReply {
-        val request = Request.Builder()
-            .url(candidate.url)
-            .apply { candidate.headers.forEach { (k, v) -> header(k, v) } }
-            .header("Range", "bytes=$start-$end")
-            .build()
-        val response = downloadClient.newCall(request).await()
+        val response = downloadClient.newCall(candidate.playerRequest("bytes=$start-$end")).await()
         try {
             if (response.code !in ACCEPTED_CODES) throw HttpStatusException(response.code, "HTTP ${response.code}")
             checkResponse(response, candidate.sizeBytes)

@@ -8,8 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -23,53 +22,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.angel.sonora.core.domain.model.PlaybackProgress
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-
-/**
- * La posición de la canción entre dos avisos del reproductor (llegan cada medio segundo): avanza sola con el reloj y cada
- * aviso la corrige de a poco, para que el resaltado de la letra no dé tirones. Un salto (adelantar, otra canción) sí es
- * de golpe.
- */
-internal class SongClock {
-    private var anchorMs = 0f
-    private var anchorNs = 0L
-    private var rate = 0f
-    private var shown = 0f
-
-    fun run(playing: Boolean, speed: Float, nowNs: Long) {
-        anchorMs = at(nowNs).toFloat()
-        anchorNs = nowNs
-        rate = if (playing) speed else 0f
-    }
-
-    fun sync(positionMs: Long, nowNs: Long) {
-        val expected = anchorMs + elapsed(nowNs)
-        val off = positionMs - expected
-        if (abs(off) > JUMP_MS) {
-            anchorMs = positionMs.toFloat()
-            shown = anchorMs
-        } else {
-            anchorMs = expected + off / SMOOTHING
-        }
-        anchorNs = nowNs
-    }
-
-    /** Nunca retrocede por una corrección pequeña. */
-    fun at(nowNs: Long): Long {
-        shown = maxOf(shown, anchorMs + elapsed(nowNs))
-        return shown.toLong()
-    }
-
-    private fun elapsed(nowNs: Long): Float = (nowNs - anchorNs) / NS_PER_MS * rate
-
-    private companion object {
-        const val JUMP_MS = 300f
-        const val SMOOTHING = 3f
-        const val NS_PER_MS = 1_000_000f
-    }
-}
 
 /** [everyFrame]: para el resaltado que corre dentro de cada palabra; si no, diez veces por segundo bastan. */
 @Composable
@@ -113,20 +67,21 @@ private fun DrawScope.dimUnsung(layout: TextLayoutResult, sung: Float) {
     for (line in 0 until layout.lineCount) {
         val start = layout.getLineStart(line)
         val end = layout.getLineEnd(line, visibleEnd = true)
-        if (sung >= end) continue
-        val top = layout.getLineTop(line)
-        val area = Size(size.width, layout.getLineBottom(line) - top)
+        val area = Rect(0f, layout.getLineTop(line), size.width, layout.getLineBottom(line))
         if (sung <= start) {
-            drawRect(Unsung, Offset(0f, top), area, blendMode = BlendMode.DstIn)
-            continue
+            drawRect(Unsung, area.topLeft, area.size, blendMode = BlendMode.DstIn)
+        } else if (sung < end) {
+            drawRect(softEdge(layout, line, layout.edgeAt(sung, line, end)), area.topLeft, area.size, blendMode = BlendMode.DstIn)
         }
-        val x = layout.edgeAt(sung, line, end)
-        val half = SOFT_EDGE.toPx() / 2
-        val rtl = layout.getParagraphDirection(start) == ResolvedTextDirection.Rtl
-        val (left, right) = if (rtl) Unsung to Color.Black else Color.Black to Unsung
-        val brush = Brush.horizontalGradient(0f to left, 1f to right, startX = x - half, endX = x + half)
-        drawRect(brush, Offset(0f, top), area, blendMode = BlendMode.DstIn)
     }
+}
+
+/** De lo cantado a lo que falta, alrededor de [x]. */
+private fun DrawScope.softEdge(layout: TextLayoutResult, line: Int, x: Float): Brush {
+    val half = SOFT_EDGE.toPx() / 2
+    val rtl = layout.getParagraphDirection(layout.getLineStart(line)) == ResolvedTextDirection.Rtl
+    val (left, right) = if (rtl) Unsung to Color.Black else Color.Black to Unsung
+    return Brush.horizontalGradient(0f to left, 1f to right, startX = x - half, endX = x + half)
 }
 
 /** La x hasta donde se ha cantado, también a media letra. */

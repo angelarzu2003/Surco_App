@@ -1380,6 +1380,30 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Probado en el emulador:** wifi sin validar, wifi sin internet y su vuelta, los avisos de "Solo descargadas", Rosa y Eco.
 - **Reproducirlo en el emulador:** `captive_portal_mode 1` (viene en 0) y rechazar con iptables lo del uid 1073 (NetworkStack).
 
+### Sin versión todavía (rama `mejoras-1-8`): el formato elegido se respeta y mejor "Opciones de calidad" (23/12)
+
+- **Elegir Opus bajaba AAC:** la descarga usaba lo que diera el primer plan que contestara, y desde la 2.0.123 ese es
+  YouTube directo, que solo da AAC. Ahora `StreamChain.resolveFormat` pregunta a cada plan hasta que uno tenga el formato
+  elegido (`WantedFormat`, por códec). Si ninguno lo tiene, la descarga falla con "No se consiguió en Opus" y se queda
+  el archivo que ya había. Las descargas sin formato elegido siguen igual.
+- **Las descargas de NewPipe daban 403:** se pedían con GET, y sus direcciones van con POST, como en el reproductor
+  (`playerRequest`, que ahora comparten la descarga y `StreamProbe`).
+- **"Opciones de calidad" junta los formatos de todos los planes** de YouTube (antes, solo los del primero que contestara) y
+  los muestra según llegan. yt-dlp solo se pregunta si faltó Opus.
+- **Encuentra más canciones:** si con el nombre completo no sale, busca sin "(Official Video)" ni "feat."; reconoce a los
+  mismos artistas en otro orden, y el título exacto va antes que los remixes.
+- **"Buscar en FLAC":** un resultado que falla ya no descarta los demás.
+- **Buscador FLAC externo (`FlacMusicFinderProvider`):** el dueño permitió tocarlo **por única vez** (23/12), solo en cómo
+  busca; después vuelve a valer "no tocar el buscador FLAC externo". Ignora acentos, signos y apóstrofos; quita del nombre
+  del archivo el número de pista, el álbum y la calidad; entiende "Título - Artista"; pone la canción normal antes que
+  karaokes y remixes; y si ningún resultado tiene todas las palabras, busca sin acentos y en la segunda página.
+- **Abrir y bajar del buscador FLAC externo** (segundo permiso del dueño, también por única vez, 23/12): al bajar se espera
+  lo mismo que al buscar (30 s; se cortaba a los 20 y la canción que aparecía no se podía descargar) y, si falla una de las
+  peticiones para abrirla, se intenta otra vez. Si la red se corta, sigue donde iba con otra dirección, hasta 3 veces
+  (`FlacTransfer`). No se da por bueno un archivo a medias ni una página de error, se vigila el espacio libre mientras baja
+  y los bits y kHz guardados son los del propio archivo. El paso del reto del sitio no se tocó.
+- **Sin probar:** contra YouTube y el sitio FLAC reales, y en el teléfono.
+
 ### 2.0.122 y 2.0.123 (experimental): recorrido de lo nuevo y YouTube sin rechazos (22/12)
 
 La 2.0.122 se compiló y probó, pero no se envió; todo sale junto en la 2.0.123.
@@ -1408,6 +1432,27 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
 - **Formato elegido al descargar:** si "YouTube directo" no lo tiene (solo da AAC), se busca en los demás planes.
 - **Para ver qué plan falla:** Reportar un problema → "Enviar reporte" deja `cache/shared/report/diagnostico-*.json` con el
   último error de cada plan (en el emulador, con `adb root`).
+
+### 2.0.125 (experimental, en curso): FLAC probado contra el sitio real y letras que avanzan con la voz (22/12)
+
+- **Unión con la otra sesión** (`3e045ed`): vale su `chooseFormat` (se quitó `lackingFormat`) y todo lo de red usa `Call.read`.
+- **20 canciones en el emulador, 2.0.124 → 2.0.125:** la original en 9 → 13; otra versión (vivo, demo, remix) en 4 → 0; sin
+  encontrar 7 → 7. Tardan de 10 a 21 s.
+- **Las 7 que faltan no son del buscador:** Tití Me Preguntó, Hello, Despechá, La Incondicional, Halo y Ella Baila Sola no están
+  en las 6 primeras hojas del sitio; De Música Ligera, solo en vivo y como "Soda Estereo". Mirar más hojas no sirve.
+- **Video de otro canal** ("Shakira - Hips Don't Lie", de "7clouds Rock"): se busca con el artista del título
+  (`TrackMatcher.namedInTitle`) y el nombre exacto. Solo con prueba automática.
+- **Descarga:** *Ghosts I–IV* (Creative Commons), 24 bits/96 kHz, 28 MB en 15 s, archivo completo; con la red cortada a los 3 MB
+  terminó sola al volver.
+- **Redes con filtro:** el DNS de seguridad de algunos proveedores de internet desvía flacmusicfinder.top y "Buscar en FLAC" falla.
+  En el emulador se probó con `-dns-server 1.1.1.1`.
+- **Letras:** el resaltado avanza palabra por palabra (LyricsPlus). **Sin probar en pantalla**; el video quedó para después.
+- **Primer FLAC sin esperar a los demás** (`findFlacProgressive`) y, si no hay, bajar la mejor calidad o "Avisarme si sale en FLAC"
+  (`FlacWatch`, cada 3 días). En el emulador: el aviso se guarda, se quita y su enlace abre la canción. La notificación, sin ver.
+- **80 canciones al azar (23/12), sorteadas de 2,131 antes de medir:** la original en 21 (26 %) y una en vivo. No se cambió la búsqueda.
+- **Fuentes con licencia libre para esas 80:** Internet Archive 0. Wikimedia Commons y Bandcamp no contestaron a un programa, sin dato.
+  Jamendo sin medir. No se agregan más sitios con música comercial sin permiso.
+- **Permiso FLAC:** fue solo para esto; vuelve a valer "no tocar el buscador FLAC externo".
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 

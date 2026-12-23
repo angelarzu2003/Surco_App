@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.streaming.provider
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -13,6 +14,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.Charset
+import java.text.Normalizer
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,7 +40,7 @@ interface FlacMusicFinder {
  *     sesión, y los metadatos FLAC reales (artista, título, Hz, canales, bits, álbum, año...).
  *  6. `POST file.php?id=<fileId>` con esos campos -> 302 -> `https://<nodo>.hostuje.info/f-<ts>.html
  *     ?id=...&sid=...`, que SIRVE el .flac (Content-Disposition: attachment). La URL es de UN SOLO
- *     USO: pedirla dos veces devuelve 302, por eso [download] la consume exactamente una vez.
+ *     USO: pedirla dos veces devuelve 302, por eso cada intento de [downloadTo] pide una nueva.
  *
  * Sin el paso de preload el POST responde "Twoja sesja wygasła" (sesión expirada).
  */
@@ -56,13 +58,24 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
     data class StreamedDownload(val bytesWritten: Long, val info: FlacInfo?)
 
     /** Busca por palabras y las ordena con [rank]. La web pagina de 16 en 16. */
-    override fun search(query: String, page: Int, popular: Boolean): List<RemoteTrack> {
-        val hits = parseSearch(http.getFlacMusic(searchUrl(query, page, popular)))
-        return rank(query, hits)
+    override fun search(query: String, page: Int, popular: Boolean): List<RemoteTrack> = if (page > 1 || popular) {
+        rank(query, tracksIn(http.getFlacMusic(searchUrl(query, page, popular))))
+    } else {
+        findTracks(query, http::getFlacMusic)
     }
 
     /** Resuelve una canción hasta la URL directa (de un solo uso) del .flac en el nodo de hostuje. */
-    override fun resolve(song: RemoteTrack): Resolved {
+    override fun resolve(song: RemoteTrack): Resolved = try {
+        resolveOnce(song)
+    } catch (e: FileNotFoundException) {
+        // La página ya no existe: pedirla otra vez no la devuelve.
+        throw e
+    } catch (_: IOException) {
+        // Son varias peticiones seguidas y basta con que se caiga una: se intenta otra vez desde el principio.
+        resolveOnce(song)
+    }
+
+    private fun resolveOnce(song: RemoteTrack): Resolved {
         // 3) página de la canción -> token de descarga
         val page = parseTrackPage(http.getFlacMusic(song.sourceId), song.sourceId)
 
@@ -97,23 +110,33 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
         return Downloaded(target, info, info?.let { durationMs(it.totalSamples, it.sampleRateHz) } ?: 0L)
     }
 
-    suspend fun downloadUrl(
+    /**
+     * Baja [song] a [output] empezando por [directUrl]. Si se corta, pide otra dirección de la misma canción y sigue donde
+     * iba ([FlacTransfer]).
+     */
+    suspend fun downloadTo(
+        song: RemoteTrack,
         directUrl: String,
+        expectedBytes: Long?,
         output: OutputStream,
         maxBytes: Long,
         onProgress: suspend (Long) -> Unit,
-    ): StreamedDownload = http.streamToOutput(directUrl, output, maxBytes, onProgress)
+    ): StreamedDownload = FlacTransfer(maxBytes, expectedBytes, http::openFile, renew = { renewedUrl(song) })
+        .copyTo(directUrl, output, onProgress)
 
-    override fun isFinderTrack(sourceId: String): Boolean {
-        val uri = runCatching { URI(sourceId) }.getOrNull() ?: return false
-        return uri.scheme == "https" && uri.host == "flacmusicfinder.top" &&
-            uri.path.startsWith("/s/") && uri.path.endsWith(".flac.html", ignoreCase = true)
-    }
+    /** La primera dirección la revisa la cadena (UrlPolicy); las que se piden a media descarga, aquí. */
+    private fun renewedUrl(song: RemoteTrack): String =
+        resolve(song).directUrl.takeIf(::isFileNode) ?: throw IOException("El sitio FLAC dio una dirección no permitida")
+
+    override fun isFinderTrack(sourceId: String): Boolean = isTrackPage(sourceId)
 
     companion object {
         const val BASE = "https://flacmusicfinder.top"
         val CID: Regex = Regex("""var\s+cid\s*=\s*(\d+)""")
         private const val STREAMINFO_BYTES = 64
+        private const val PAGE_SIZE = 16
+        private const val HEX = 16
+        private val FILE_DOMAINS = listOf("hostuje.net", "hostuje.info", "hostuje.org")
 
         // ---------------------------------------------------------------- URLs
 
@@ -122,9 +145,50 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
             val path = if (page <= 1) {
                 "/index.html?s=" + URLEncoder.encode(query, "UTF-8")
             } else {
-                "/m/$page/" + query.trim().replace(Regex("\\s+"), "_") + ".html"
+                "/m/$page/" + URLEncoder.encode(query.trim().replace(Regex("\\s+"), "_"), "UTF-8") + ".html"
             }
             return BASE + path + if (popular) "?sortby=1" else ""
+        }
+
+        /**
+         * La primera página y, solo si ninguna fila tiene todas las palabras, la misma búsqueda sin acentos (los archivos
+         * suelen venir sin ellos) y la segunda página: con un artista de muchas canciones, la buena no cabía en la primera.
+         * [fetch] pide una dirección; si falla en una de las extra, vale lo que ya se encontró.
+         */
+        internal fun findTracks(query: String, fetch: (String) -> String): List<RemoteTrack> {
+            val asked = words(query)
+            val first = fetch(searchUrl(query))
+            val hits = tracksIn(first).toMutableList()
+            val plain = withoutAccents(query)
+            val extra = listOfNotNull(
+                searchUrl(plain).takeIf { plain != Normalizer.normalize(query, Normalizer.Form.NFC) },
+                searchUrl(query, page = 2).takeIf { parseSearch(first).size >= PAGE_SIZE },
+            )
+            for (url in extra) {
+                if (hits.any { words(it.title).containsAll(asked) }) break
+                hits += try {
+                    tracksIn(fetch(url))
+                } catch (_: IOException) {
+                    emptyList()
+                }
+            }
+            return rank(query, hits)
+        }
+
+        /** Solo las filas que de verdad son un FLAC: lo demás no se puede bajar y le quitaba el lugar a otra. */
+        private fun tracksIn(html: String): List<TrackHit> = parseSearch(html).filter { isTrackPage(it.pageUrl) }
+
+        /** Los servidores de donde se baja el archivo; siempre por HTTPS. */
+        internal fun isFileNode(url: String): Boolean {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return false
+            val host = uri.host.orEmpty()
+            return uri.scheme == "https" && FILE_DOMAINS.any { host == it || host.endsWith(".$it") }
+        }
+
+        private fun isTrackPage(url: String): Boolean {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return false
+            return uri.scheme == "https" && uri.host == "flacmusicfinder.top" &&
+                uri.path.startsWith("/s/") && uri.path.endsWith(".flac.html", ignoreCase = true)
         }
 
         // ------------------------------------------------------- parsers puros
@@ -138,7 +202,7 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
             .mapNotNull { block ->
                 val link = Regex("""<h1 class="post-title">\s*<a href="([^"]+)">(.*?)</a>""").find(block)
                     ?: return@mapNotNull null
-                val title = htmlDecode(link.groupValues[2])
+                val title = htmlDecode(link.groupValues[2].replace(Regex("<[^>]+>"), ""))
                 val size = Regex("""glyphicon-time"></span>\s*([\d.]+\s*(?:MB|KB))""").find(block)
                 TrackHit(title, htmlDecode(link.groupValues[1]), parseSize(size?.groupValues?.get(1)))
             }
@@ -246,38 +310,90 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
         // ------------------------------------------------------------- ranking
 
         /**
-         * Convierte los hits en canciones y las ordena por nº de palabras de la consulta que
-         * aparecen en el nombre del archivo. Empate -> conserva el orden de la web (relevancia).
+         * Convierte los hits en canciones. Primero las que tienen más palabras de la consulta (sin acentos ni signos) y, a
+         * igual número, las que no son una versión que nadie pidió ("Karaoke", "Remix"). Empate -> el orden de la web.
          */
         fun rank(query: String, hits: List<TrackHit>): List<RemoteTrack> {
-            val tokens = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
-            return hits.asSequence()
-                .map { it to score(tokens, it.title) }
-                .filter { it.second > 0 }
-                .sortedWith(compareByDescending<Pair<TrackHit, Int>> { it.second }.thenBy { hits.indexOf(it.first) })
-                .map { it.first.toRemote() }
-                .toList()
+            val asked = words(query)
+            return hits.distinctBy { it.pageUrl }
+                .map { it to words(it.title) }
+                .filter { (_, name) -> name.any { it in asked } }
+                .sortedWith(
+                    compareByDescending<Pair<TrackHit, Set<String>>> { (_, name) -> asked.count { it in name } }
+                        .thenBy { (_, name) -> name.count { it in VERSION_WORDS && it !in asked } },
+                )
+                .map { (hit, _) -> hit.toRemote(asked) }
         }
 
-        private fun score(tokens: List<String>, title: String): Int {
-            // palabras completas (evita que "a" matchee dentro de "panic")
-            val words = Regex("""[\p{L}\p{Nd}]+""").findAll(title.lowercase()).map { it.value }.toSet()
-            return tokens.count { it in words }
-        }
+        /** Palabras completas (que "a" no coincida dentro de "panic"), sin acentos: "Tití" y "Titi", "Don't" y "Dont". */
+        private fun words(text: String): Set<String> = Regex("""[\p{L}\p{N}]+""")
+            .findAll(withoutAccents(text.replace(APOSTROPHE_SPACE, "'")).replace(APOSTROPHES, "").lowercase())
+            .map { it.value }.toSet()
 
-        /** `Panic! At The Disco - House of Memories.flac` -> (artista, título). */
-        fun splitFileTitle(fileName: String): Pair<String, String?> {
-            val clean = fileName.trim().removeSuffix(".flac").removeSuffix(".FLAC")
-            val sep = clean.indexOf(" - ")
-            return if (sep <= 0) {
-                clean to null
-            } else {
-                clean.substring(0, sep).trim() to clean.substring(sep + 3).trim()
+        private fun withoutAccents(text: String): String =
+            Normalizer.normalize(Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), ""), Normalizer.Form.NFC)
+
+        /**
+         * Nombre del archivo -> (artista, título). Quien lo subió le pone lo que quiere:
+         * - `Panic! At The Disco - House of Memories.flac`
+         * - `01. Artista - Título [24bit-96kHz].flac` y `Artista - Álbum - 05 - Título.flac`: sin número, álbum ni calidad.
+         * - `Artista - Álbum - Título.flac`: se sabe que lo de en medio es el álbum si en la consulta ([asked]) no está.
+         * - `Don_t_Stop`, `AC_DC`: "_" es un espacio o el signo que Windows no deja poner.
+         */
+        fun splitFileTitle(fileName: String, asked: Set<String> = emptySet()): Pair<String, String?> {
+            val clean = cleanFileName(fileName)
+            val parts = clean.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.size < 2) return clean to null
+            // "Taylor Swift - 22 - Live": un número que se buscó es el título, no la pista.
+            val number = parts.indexOfLast { TRACK_NUMBER.matches(it) && it !in asked }
+            val last = words(parts.last().replace(TITLE_NUMBER, ""))
+            val title = when {
+                number in 1 until parts.lastIndex -> parts.drop(number + 1)
+                last.isNotEmpty() && asked.containsAll(last) && !asked.containsAll(words(parts[1])) -> parts.takeLast(1)
+                else -> parts.drop(1)
             }
+            return parts.first() to title.joinToString(" - ").replace(TITLE_NUMBER, "")
         }
 
-        private fun TrackHit.toRemote(): RemoteTrack {
-            val (artist, title) = splitFileTitle(title)
+        private fun cleanFileName(fileName: String): String {
+            val name = fileName.trim().replace(Regex("""\.flac$""", RegexOption.IGNORE_CASE), "")
+                .replace(APOSTROPHE_SPACE, "'")
+                .replace('_', ' ')
+                .replace(QUALITY_TAG, " ")
+                .replace(Regex("""\s+[–—]\s+"""), " - ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            // Solo es número de pista si después quedan artista y título: "311 - Down" es el artista 311.
+            val unnumbered = name.replace(LEADING_NUMBER, "")
+            if (" - " in unnumbered) return unnumbered
+            // "Artista-Título", todo pegado; con más guiones no se sabe cuál separa.
+            val glued = GLUED_NAME.find(name) ?: return name
+            return "${glued.groupValues[1].trim()} - ${glued.groupValues[2].trim()}"
+        }
+
+        /** Versiones que no son la canción de siempre; solo importan si no se pidieron. */
+        private val VERSION_WORDS = setOf(
+            "live", "vivo", "remix", "mix", "karaoke", "instrumental", "cover", "tribute", "acoustic", "acustico", "demo", "edit",
+            "extended", "slowed", "sped", "nightcore",
+        )
+        private val APOSTROPHES = Regex("(?<=\\p{L})['’´`](?=\\p{L})")
+
+        /** "Don_t", "It_s", "Don t", "L_amour": ahí iba un apóstrofo. */
+        private val APOSTROPHE_SPACE = Regex(
+            "(?<=\\p{L})_(?=(?:t|s|re|ve|ll)(?![\\p{L}\\p{N}]))|(?<=n) (?=t(?![\\p{L}\\p{N}]))|(?<=\\b[ld])_(?=\\p{L}{2})",
+            RegexOption.IGNORE_CASE,
+        )
+        private val QUALITY_TAG = Regex(
+            """[(\[{][^)\]}]*(?:\b(?:flac|lossless|hi-?res)\b|\d\s?-?bits?\b|\d\s?k?hz\b)[^)\]}]*[)\]}]""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val LEADING_NUMBER = Regex("""^(?:[\[(]?(?:\d-)?\d{1,3}(?:[\]).]+|\s-(?=\s))\s*(?:-\s)?|0\d\s+|\d-\d{2}\s+)""")
+        private val TRACK_NUMBER = Regex("""(?:\d-)?\d{1,2}""")
+        private val TITLE_NUMBER = Regex("""^(?:0\d|\d{1,2}[.)])\s+(?=\S)""")
+        private val GLUED_NAME = Regex("""^(?:\d{2}-)?([^-]+)-([^-]+)$""")
+
+        private fun TrackHit.toRemote(asked: Set<String>): RemoteTrack {
+            val (artist, title) = splitFileTitle(title, asked)
             return RemoteTrack(
                 source = TrackSource.OWNED_FLAC,
                 sourceId = pageUrl,
@@ -289,13 +405,15 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
             )
         }
 
+        /** También los códigos numéricos ("Don&#039;t", como los escribe PHP): sin eso el título no coincidía. */
         private fun htmlDecode(s: String): String = s
-            .replace("&amp;", "&")
+            .replace(Regex("&#(\\d{1,6});")) { String(Character.toChars(it.groupValues[1].toInt())) }
+            .replace(Regex("&#[xX]([0-9a-fA-F]{1,5});")) { String(Character.toChars(it.groupValues[1].toInt(HEX))) }
             .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("&#x27;", "'")
+            .replace("&apos;", "'")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
+            .replace("&amp;", "&")
     }
 
     // ------------------------------------------------------------ modelos
@@ -323,7 +441,9 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
     )
 
     /** STREAMINFO del propio archivo. */
-    data class FlacInfo(val sampleRateHz: Int, val channels: Int, val bitsPerSample: Int, val totalSamples: Long)
+    data class FlacInfo(val sampleRateHz: Int, val channels: Int, val bitsPerSample: Int, val totalSamples: Long) {
+        val durationMs: Long get() = durationMs(totalSamples, sampleRateHz)
+    }
 
     // ----------------------------------------------------------------- HTTP
 
@@ -354,7 +474,9 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
                 val conn = open(current, redirect = false)
                 storeCookies(current, conn)
                 val location = conn.getHeaderField("Location")
-                if (conn.responseCode in 300..399 && !location.isNullOrBlank()) {
+                val code = conn.responseCode
+                conn.disconnect()
+                if (code in 300..399 && !location.isNullOrBlank()) {
                     current = URI(current).resolve(location).toString()
                 } else {
                     return current
@@ -424,47 +546,19 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
             return info
         }
 
-        suspend fun streamToOutput(
-            url: String,
-            output: OutputStream,
-            maxBytes: Long,
-            onProgress: suspend (Long) -> Unit,
-        ): StreamedDownload {
+        /** Pide el archivo desde el byte [offset]. Sin comprimir: si no, Android no dice cuánto pesa. */
+        internal fun openFile(url: String, offset: Long): FlacTransfer.Reply {
             val conn = open(url, redirect = true)
-            try {
-                storeCookies(url, conn)
-                val code = conn.responseCode
-                if (code !in 200..299) throw IOException("El servidor FLAC respondió HTTP $code")
-                val announced = conn.getHeaderField("Content-Length")?.toLongOrNull()
-                if (announced != null && announced > maxBytes) throw IOException("El archivo FLAC supera el límite de descarga")
-                var info: FlacInfo? = null
-                var bytesWritten = 0L
-                var head = ByteArray(0)
-                conn.inputStream.use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        bytesWritten += count
-                        if (bytesWritten > maxBytes) throw IOException("El archivo FLAC supera el límite de descarga")
-                        if (head.size < STREAMINFO_BYTES) {
-                            head += buffer.copyOfRange(0, minOf(count, STREAMINFO_BYTES - head.size))
-                            if (head.size >= STREAMINFO_BYTES) {
-                                if (String(head, 0, 4, Charsets.US_ASCII) != "fLaC") throw IOException("lo descargado no es un FLAC válido")
-                                info = flacInfo(head)
-                            }
-                        }
-                        output.write(buffer, 0, count)
-                        onProgress(bytesWritten)
-                    }
-                }
-                if (head.size < 4 || String(head, 0, 4, Charsets.US_ASCII) != "fLaC") {
-                    throw IOException("lo descargado no es un FLAC válido")
-                }
-                return StreamedDownload(bytesWritten, info)
-            } finally {
-                conn.disconnect()
-            }
+            conn.setRequestProperty("Accept-Encoding", "identity")
+            if (offset > 0) conn.setRequestProperty("Range", "bytes=$offset-")
+            storeCookies(url, conn)
+            return FlacTransfer.Reply(
+                code = conn.responseCode,
+                contentRange = conn.getHeaderField("Content-Range"),
+                contentLength = conn.getHeaderField("Content-Length")?.toLongOrNull(),
+                body = { conn.inputStream },
+                onClose = conn::disconnect,
+            )
         }
 
         // ------------------------------------------------------------ interna

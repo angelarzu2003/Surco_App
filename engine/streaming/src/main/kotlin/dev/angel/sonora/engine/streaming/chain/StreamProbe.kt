@@ -3,11 +3,10 @@ package dev.angel.sonora.engine.streaming.chain
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
+import dev.angel.sonora.engine.streaming.net.playerRequest
 import dev.angel.sonora.engine.streaming.net.read
 import javax.inject.Inject
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Comprueba que la dirección de audio de un plan responde antes de entregarla al reproductor. YouTube a veces da
@@ -31,12 +30,7 @@ fun interface StreamProbe {
  */
 class HttpStreamProbe @Inject constructor(private val client: OkHttpClient) : StreamProbe {
     override suspend fun check(candidate: StreamCandidate) {
-        val request = Request.Builder().url(candidate.url).header("Range", "bytes=$PROBE_OFFSET-$PROBE_OFFSET").apply {
-            candidate.headers.forEach { (name, value) -> header(name, value) }
-            // Como la pide el reproductor: las del cliente visionOS van con POST y un GET recibe 403 aunque sirvan.
-            if (candidate.provider == ProviderId.NEWPIPE) post(YOUTUBE_POST_BODY.toRequestBody())
-        }.build()
-        client.newCall(request).read { response ->
+        client.newCall(candidate.playerRequest("bytes=$PROBE_OFFSET-$PROBE_OFFSET")).read { response ->
             if (!response.isSuccessful && response.code != HTTP_RANGE_NOT_SATISFIABLE) {
                 throw HttpStatusException(response.code, "El audio no respondió (HTTP ${response.code})")
             }
@@ -47,6 +41,5 @@ class HttpStreamProbe @Inject constructor(private val client: OkHttpClient) : St
         /** 1 MiB: pasado el primer pedazo que el reproductor pide de golpe. */
         const val PROBE_OFFSET = 1_048_576L
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
-        val YOUTUBE_POST_BODY = byteArrayOf(0x78, 0)
     }
 }
