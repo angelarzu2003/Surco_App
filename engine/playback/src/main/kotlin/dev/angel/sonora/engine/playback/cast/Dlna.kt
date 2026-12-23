@@ -6,6 +6,7 @@ import java.net.DatagramPacket
 import java.net.InetAddress
 import java.net.MulticastSocket
 import java.net.SocketTimeoutException
+import java.util.Locale
 
 /** Búsqueda SSDP de reproductores DLNA/UPnP (la Xbox con "Play To", Smart TVs, bocinas de red). */
 internal object Ssdp {
@@ -342,7 +343,8 @@ internal class DlnaRenderer(
             val hours = total / (SECONDS_PER_MINUTE * MINUTES_PER_HOUR)
             val minutes = total / SECONDS_PER_MINUTE % MINUTES_PER_HOUR
             val seconds = total % SECONDS_PER_MINUTE
-            return "%d:%02d:%02d".format(hours, minutes, seconds)
+            // Siempre con números 0-9: en árabe o persa el teléfono usaría los suyos y el aparato no los entiende.
+            return "%d:%02d:%02d".format(Locale.ROOT, hours, minutes, seconds)
         }
 
         /** Datos de la canción para la pantalla del aparato (DIDL-Lite). */

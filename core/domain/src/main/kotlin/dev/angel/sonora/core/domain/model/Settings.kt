@@ -115,8 +115,6 @@ data class StreamingSettings(
     val ownedFlacCatalogUrl: String = "",
     /** Se obtiene gratis en devportal.jamendo.com. Sin él, Jamendo queda apagado. */
     val jamendoClientId: String = "",
-    /** Clave de API de Last.fm (opcional): artistas similares cuando ListenBrainz no conoce al artista. */
-    val lastFmApiKey: String = "",
     /** Clave de aplicación de AcoustID (opcional): "Corregir etiquetas" con la huella acústica. */
     val acoustIdKey: String = "",
     val youtubeEnabled: Boolean = true,
@@ -160,7 +158,7 @@ data class StreamingSettings(
         "StreamingSettings(youtube=$youtubeEnabled, newPipe=$newPipeEnabled, audius=$audiusEnabled, jamendo=$jamendoEnabled, " +
             "archive=$archiveEnabled, " +
             "catalogoFlac=${ownedFlacCatalogUrl.isNotBlank()}, " +
-            "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, lastFm=${lastFmApiKey.isNotBlank()}, " +
+            "ytDlp=${ytDlpUrl.isNotBlank()}, innerTube=$innerTubeEnabled, " +
             "acoustId=${acoustIdKey.isNotBlank()}, " +
             "offline=$offlineMode, stream=$streamQuality, download=$downloadQuality, credenciales=ocultas)"
 

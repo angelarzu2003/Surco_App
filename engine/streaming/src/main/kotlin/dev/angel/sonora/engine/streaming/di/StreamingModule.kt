@@ -154,7 +154,7 @@ abstract class StreamingBindings {
     @Binds
     abstract fun similarArtists(impl: CombinedSimilarArtists): SimilarArtistsSource
 
-    /** El género de un artista (Last.fm o iTunes) para la música sin etiqueta. */
+    /** El género de un artista (iTunes) para la música sin etiqueta. */
     @Binds
     abstract fun artistGenres(impl: OnlineArtistGenres): ArtistGenreSource
 

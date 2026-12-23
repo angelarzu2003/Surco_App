@@ -130,6 +130,7 @@ No preocupan **R01** y **R02** sueltos (sin internet o red lenta) ni **R19** (la
 | `BIB-07` | No se pudo borrar un archivo del teléfono | La canción sigue ahí |
 | `BIB-08` | No se pudo guardar el nombre real de tus archivos | Las recomendaciones conocen menos tu música |
 | `BIB-09` | No se pudo analizar el sonido de una canción | Esa canción cuenta menos en las mezclas |
+| `BIB-10` | No se pudo anotar una canción en línea | Aviso de que no se pudo abrir la canción |
 
 ### LIS · Listas
 

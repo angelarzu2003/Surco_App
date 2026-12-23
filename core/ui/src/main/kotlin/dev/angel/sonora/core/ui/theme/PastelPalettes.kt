@@ -87,6 +87,7 @@ data class PastelColors(val scheme: ColorScheme, val glass: Color, val blobs: Li
                 surfaceContainerHighest = highest,
                 inverseSurface = ink,
                 inverseOnSurface = raised,
+                inversePrimary = high,
                 outline = Hsl(hue, saturation, OUTLINE_LIGHTNESS).color,
                 outlineVariant = high,
                 error = Color(0xFFC62844),

@@ -219,7 +219,7 @@ Pendiente antes de publicarla:
 | Síntoma | Causa | Qué hacer |
 | --- | --- | --- |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | El APK está firmado con otra clave (debug o la vieja). | Firmar con CLAVE-SONORA. Desinstalar borra los datos: solo con respaldo. |
-| La app dice que Last.fm/AcoustID no vienen incluidos | No se leyó `secrets.properties`. | Revisar que esté en la raíz con `lastFmApiKey=` y `acoustIdClientKey=`. |
+| La app dice que AcoustID no viene incluido | No se leyó `secrets.properties`. | Revisar que esté en la raíz con `acoustIdClientKey=`. |
 | "Dependency verification failed" | Una dependencia cambió de suma. | Si no es un `-sources.jar`/`-javadoc.jar`, detenerse: puede ser un archivo alterado. |
 | Falla `EncryptedSettingsTest` en Windows | Renombrar archivos abiertos en Windows. | Ignorar en Windows; en CI pasa. |
 | Benchmark con `StaleObjectException` | La pantalla se recompone mientras UiAutomator la recorre. | Ya resuelto en `SonoraJourney.kt` (busca de nuevo y reintenta). |

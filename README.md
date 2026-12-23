@@ -205,8 +205,7 @@ Ambas marcas funcionan desde la 1.8.7. Las versiones anteriores las ignoran y ve
 ### Claves incluidas
 
 `secrets.properties` (no se sube a git; ver `secrets.properties.example`) lleva las claves que se compilan dentro de la
-app: `acoustIdClientKey` (la clave de **aplicación** de AcoustID para "Corregir etiquetas", no la de usuario) y
-`lastFmApiKey` (artistas similares; el shared secret no hace falta).
+app: `acoustIdClientKey` (la clave de **aplicación** de AcoustID para "Corregir etiquetas", no la de usuario).
 Sin ese archivo la app compila igual y pide la clave en Ajustes → Fuentes en línea.
 
 Las dependencias se verifican con SHA-256 (`gradle/verification-metadata.xml`). Al cambiar una versión en
@@ -396,7 +395,7 @@ Decisión: [ADR 0014](docs/adr/0014-busqueda-navegacion-caratulas-modo-tecnico.m
 ## Calidad
 
 Más de 700 pruebas automáticas (Kotlin: dominio, base de datos real y sus migraciones, ajustes cifrados, cadena de
-respaldo, contratos de cada API (incluido Last.fm), pinning, descargas cifradas, resumen, listas M3U/CSV, espacio de
+respaldo, contratos de cada API (incluido Deezer), pinning, descargas cifradas, resumen, listas M3U/CSV, espacio de
 descargas, historial de búsqueda, relevancia de la búsqueda, carátulas (Deezer/iTunes y su guardado), AcoustID, árbol de Android Auto, espectro del visualizador, recomendador, ViewModels, pantallas y el motor nativo llamado desde la JVM; Rust: sonoridad BS.1770, tempo, tonalidad, corte espectral, estructura para Automix, huella acústica, etiquetas, k-means, MMR y decodificación), ktlint,
 Detekt, Clippy y Android Lint sin hallazgos, y CI en GitHub Actions (`.github/workflows/ci.yml`) con gitleaks y
 osv-scanner, `cargo audit` y `cargo deny`; escaneo MobSF documentado en [docs/security](docs/security/mobsf-1.0.0.md). Arranque en frío medido con Macrobenchmark: la mitad del

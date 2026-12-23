@@ -299,7 +299,7 @@ class FakeArtistGenreStore(val genres: MutableMap<String, String?> = mutableMapO
     }
 }
 
-/** Lo que "sabe" Last.fm/iTunes de cada artista (por nombre tal cual); anota a quién se preguntó. */
+/** Lo que "sabe" iTunes de cada artista (por nombre tal cual); anota a quién se preguntó. */
 class FakeArtistGenreSource(val known: Map<String, String> = emptyMap()) : ArtistGenreSource {
     val asked = mutableListOf<String>()
 

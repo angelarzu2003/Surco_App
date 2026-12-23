@@ -170,7 +170,6 @@ internal object ReportApp {
             .put("audius", streaming.audiusEnabled)
             .put("jamendo", streaming.jamendoEnabled && streaming.jamendoClientId.isNotBlank())
             .put("archive", streaming.archiveEnabled)
-            .put("claveLastFm", streaming.lastFmApiKey.isNotBlank())
             .put("claveAcoustId", streaming.acoustIdKey.isNotBlank())
             .put("letras", JSONArray(settings.lyricsSources.map { it.key }))
             .put("videos", settings.hiddenVideos)

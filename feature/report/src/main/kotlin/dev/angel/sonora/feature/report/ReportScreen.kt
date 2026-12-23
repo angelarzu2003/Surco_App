@@ -213,7 +213,10 @@ private fun KindStep(onChoose: (ReportKind) -> Unit) {
 
 @Composable
 private fun KindTile(kind: ReportKind, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier.heightIn(min = 112.dp).clip(RoundedCornerShape(TILE_CORNER)).clickable(role = Role.Button, onClick = onClick)) {
+    GlassCard(
+        modifier.heightIn(min = 112.dp).clip(RoundedCornerShape(TILE_CORNER)).clickable(role = Role.Button, onClick = onClick),
+        inset = 0.dp,
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(kind.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(kindName(kind), style = MaterialTheme.typography.titleSmall)
@@ -238,7 +241,7 @@ private fun WhereStep(state: ReportUiState, viewModel: ReportViewModel) {
         }
     }
     state.song?.let { song ->
-        GlassCard {
+        GlassCard(inset = 0.dp) {
             ListItem(
                 headlineContent = { Text(stringResource(ReportR.string.report_with_song)) },
                 supportingContent = { Text("${song.title} — ${song.artist}") },
@@ -322,7 +325,7 @@ private fun DetailsStep(state: ReportUiState, viewModel: ReportViewModel, onSend
         placeholder = { Text(stringResource(ReportR.string.report_details_hint)) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
     )
-    GlassCard {
+    GlassCard(inset = 0.dp) {
         ListItem(
             headlineContent = { Text(stringResource(ReportR.string.report_technical)) },
             supportingContent = { Text(stringResource(ReportR.string.report_technical_desc)) },

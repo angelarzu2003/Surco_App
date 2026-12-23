@@ -21,7 +21,9 @@ private class SnackbarMessenger(private val scope: CoroutineScope, private val h
     override fun show(message: String, actionLabel: String?, onAction: (suspend () -> Unit)?) {
         scope.launch {
             host.currentSnackbarData?.dismiss()
-            val result = host.showSnackbar(message, actionLabel, duration = SnackbarDuration.Short)
+            // Con botón se queda más tiempo: 4 s no alcanzan para leer y decidir si se deshace.
+            val duration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Long
+            val result = host.showSnackbar(message, actionLabel, duration = duration)
             if (result == SnackbarResult.ActionPerformed) onAction?.invoke()
         }
     }

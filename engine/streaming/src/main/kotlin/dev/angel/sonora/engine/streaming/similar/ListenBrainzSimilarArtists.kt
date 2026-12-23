@@ -6,6 +6,7 @@ import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
 import dev.angel.sonora.engine.streaming.chain.Clock
+import dev.angel.sonora.engine.streaming.net.HttpStatusException
 import dev.angel.sonora.engine.streaming.net.getJson
 import java.io.IOException
 import javax.inject.Inject
@@ -15,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -32,17 +34,14 @@ class ListenBrainzSimilarArtists @Inject constructor(
     private val clock: Clock,
 ) : SimilarArtistsSource {
 
-    /** LRU pequeño en memoria (orden de acceso). */
-    private val cache = object : LinkedHashMap<String, List<String>>(CACHE_ENTRIES, LOAD_FACTOR, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?) = size > CACHE_ENTRIES
-    }
+    private val cache = ArtistCache()
     private val musicBrainzLock = Mutex()
     private var lastMusicBrainzMs = 0L
 
     override suspend fun similarTo(artist: String, limit: Int): List<String> {
         val key = artist.trim().lowercase()
         if (key.isEmpty() || !network.canStream.value) return emptyList()
-        val names = synchronized(cache) { cache[key] } ?: fetch(artist)?.also { remember(key, it) }
+        val names = cache[key] ?: fetch(artist)?.also { cache[key] = it }
         return names.orEmpty().take(limit)
     }
 
@@ -52,14 +51,22 @@ class ListenBrainzSimilarArtists @Inject constructor(
     } catch (e: IOException) {
         Faults.note(ErrorCode.RECO_SIMILAR_ARTISTS, e)
         null
+    } catch (e: SerializationException) {
+        // Una página en vez de datos (el portal de un Wi-Fi público).
+        Faults.note(ErrorCode.RECO_SIMILAR_ARTISTS, e)
+        null
     }
 
-    private fun remember(key: String, names: List<String>) {
-        synchronized(cache) { cache[key] = names }
+    /** MusicBrainz contesta 503 a ratos (muchas veces, 7 de cada 10): un segundo intento y, si no, lo da Deezer. */
+    private suspend fun lookupMbid(artist: String): String? = try {
+        askMusicBrainz(artist)
+    } catch (e: HttpStatusException) {
+        if (e.code != HTTP_UNAVAILABLE) throw e
+        askMusicBrainz(artist)
     }
 
     /** MusicBrainz exige ≤ 1 consulta por segundo y un User-Agent que identifique la app. */
-    private suspend fun lookupMbid(artist: String): String? = musicBrainzLock.withLock {
+    private suspend fun askMusicBrainz(artist: String): String? = musicBrainzLock.withLock {
         val wait = lastMusicBrainzMs + config.musicBrainzMinInterval.inWholeMilliseconds - clock.nowMs()
         if (wait > 0) delay(wait)
         lastMusicBrainzMs = clock.nowMs()
@@ -85,9 +92,8 @@ class ListenBrainzSimilarArtists @Inject constructor(
     }
 
     private companion object {
-        const val CACHE_ENTRIES = 64
-        const val LOAD_FACTOR = 0.75f
-        val HEADERS = mapOf("User-Agent" to "Surco/2.0 (app personal; recomendaciones)")
+        const val HTTP_UNAVAILABLE = 503
+        val HEADERS = mapOf("User-Agent" to "Surco/3.0 (app personal; recomendaciones)")
     }
 }
 

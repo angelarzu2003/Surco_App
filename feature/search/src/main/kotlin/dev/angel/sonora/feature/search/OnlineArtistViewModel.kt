@@ -173,7 +173,7 @@ class OnlineArtistViewModel @Inject constructor(
         .getOrNull()
 
     /**
-     * Dos canciones de cada uno de los artistas más parecidos (Last.fm/ListenBrainz). Si falla o no hay red, ninguna:
+     * Dos canciones de cada uno de los artistas más parecidos (ListenBrainz o Deezer). Si falla o no hay red, ninguna:
      * la pantalla sigue con las del artista.
      */
     private suspend fun similarSongs(): List<RemoteTrack> = try {

@@ -106,13 +106,13 @@ class IaModelManager @Inject constructor(
         if (now - prefs.getLong(KEY_LIST_CHECKED, 0) < LIST_EVERY_MS) return
         val text = try {
             client.newCall(Request.Builder().url(IaReleases.AI_LIST_URL).build()).await().use { response ->
-                if (response.isSuccessful) response.body.string() else null
-            }
+                // Una página ("<html>…", el portal de un Wi-Fi público) no es la lista: borraría la buena.
+                if (response.isSuccessful) response.body.string().takeUnless { it.trimStart().startsWith("<") } else null
+            }?.also { File(context.filesDir, AI_LIST_FILE).writeText(it) }
         } catch (e: IOException) {
             Faults.note(ErrorCode.IA_CATALOG, e, "lista de artistas")
             null
         } ?: return
-        File(context.filesDir, AI_LIST_FILE).writeText(text)
         prefs.edit { putLong(KEY_LIST_CHECKED, now) }
         listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + IaReleases.parseAiList(text)
         diagnostics.event(AREA, "lista de artistas IA: ${listedAiArtists.size}")

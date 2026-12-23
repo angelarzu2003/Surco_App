@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.AudioRoute
 import dev.angel.sonora.core.domain.model.Authenticity
 import dev.angel.sonora.core.domain.model.Feedback
@@ -129,8 +131,9 @@ class PlayerViewModel @Inject constructor(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (
-                        @Suppress("TooGenericExceptionCaught") _: Exception,
+                        @Suppress("TooGenericExceptionCaught") e: Exception,
                     ) {
+                        Faults.note(ErrorCode.LYRICS_SEARCH, e)
                         null
                     }
                     emit(found?.let { LyricsUiState.Ready(it) } ?: LyricsUiState.NotFound)

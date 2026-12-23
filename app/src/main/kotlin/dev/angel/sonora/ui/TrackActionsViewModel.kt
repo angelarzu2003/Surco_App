@@ -237,8 +237,9 @@ class TrackActionsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
+                @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
+                Faults.note(ErrorCode.LIBRARY_SAVE_ONLINE, e)
                 emptyList()
             }
             if (saved.isEmpty()) _events.send(ActionEvent.OpenFailed) else action(saved)

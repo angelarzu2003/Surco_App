@@ -35,6 +35,8 @@ Correcciones
 • Cierres al abrir videos, álbumes o listas en línea que traían algo repetido.
 • Tocar dos veces rápido abría dos pantallas iguales o dejaba la app en blanco al volver.
 • Un cierre al elegir archivos o fotos en teléfonos sin selector.
+• Las recomendaciones no encontraban artistas parecidos a los tuyos.
+• La letra no se buscaba en otra fuente cuando la primera fallaba.
 
 ¿Encontraste un fallo?
 • Ve a Ajustes → Reportar un problema y envíalo: se abre tu correo con el archivo adjunto.

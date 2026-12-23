@@ -13,11 +13,11 @@ import dev.angel.sonora.core.domain.repository.LyricsRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.engine.streaming.chain.Clock
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -103,22 +103,28 @@ class ChainedLyricsRepository @Inject constructor(
             // Si solo faltan los tiempos por palabra, primero quien los suele traer: el tiempo de espera es corto.
             .let { found -> if (atLeast == LINES) found.sortedByDescending { it.source == LyricsSource.LYRICS_PLUS } else found }
         for (provider in order) {
-            val entry = try {
-                val ready = maxOf(atLeast, best?.quality() ?: NOTHING) >= LINES
-                val answer = if (ready) withTimeoutOrNull(WORDS_WAIT) { Answer(provider.find(track)) } else Answer(provider.find(track))
-                if (answer == null) someFailed = true
-                answer?.lyrics?.let { found ->
-                    CachedLyrics(found.syncedLrc, found.plain, found.instrumental, found = true, clock.nowMs(), provider.source)
-                }
-            } catch (e: IOException) {
-                Faults.note(ErrorCode.LYRICS_SEARCH, e)
-                someFailed = true
-                null
+            val answer = ask(provider, track, canWait = maxOf(atLeast, best?.quality() ?: NOTHING) < LINES)
+            if (answer == null) someFailed = true
+            val entry = answer?.lyrics?.let { found ->
+                CachedLyrics(found.syncedLrc, found.plain, found.instrumental, found = true, clock.nowMs(), provider.source)
             }
             if (entry != null && entry.quality() > (best?.quality() ?: NOTHING)) best = entry
             if (best?.isFinal() == true) break
         }
         return Search(best, someFailed, nobodyAsked = order.isEmpty())
+    }
+
+    /** null si [provider] no respondió (o no a tiempo: sin [canWait] ya hay una letra que sirve). */
+    private suspend fun ask(provider: OnlineLyricsProvider, track: Track, canWait: Boolean): Answer? = try {
+        if (canWait) Answer(provider.find(track)) else withTimeoutOrNull(WORDS_WAIT) { Answer(provider.find(track)) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        // Sin red, caída o con una página en vez de la letra (portal de un Wi-Fi público): se prueba la siguiente.
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        Faults.note(ErrorCode.LYRICS_SEARCH, e)
+        null
     }
 
     /** Distingue "no la tiene" (null adentro) de "no respondió a tiempo". */

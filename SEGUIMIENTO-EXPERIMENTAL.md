@@ -1489,6 +1489,20 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   - Revisado sin hallazgos: suplantar a los controles del sistema contra `PlaybackService` (6 identidades, rechazadas),
     servidor de transmisión, letras incrustadas, respaldos, listas M3U, secretos en git e historial.
   - Los temporales de las pruebas van a `D:\sonora-temp\tmp`: llenaban C: y hacían fallar 85 pruebas sin motivo.
+- **Búsqueda de fallos que no se ven (23/12, sigue siendo la 3.0.0):**
+  - **Fallos con código:** todo lo que se atrapa en silencio pasa por `Faults.note(ErrorCode…)` y queda en
+    `files/diagnostico/` (`conteo`, `problemas`, `sesiones`, `revision`). Glosario: `docs/codigos-de-error.md` (una prueba
+    comprueba que coincida con `ErrorCode`). Nunca lleva canciones, búsquedas, rutas ni direcciones IP.
+  - **Soporte:** un solo ZIP (`LEEME.txt`, `registro.txt`, `datos-tecnicos.json`), con volver a abrir el correo y copia en Descargas.
+  - **Last.fm fuera:** desde el 1/12/2026 contesta 403 "Pro Required" a las claves de quien no paga. Lo sustituye Deezer
+    (`DeezerSimilarArtists`, sin clave); el género queda con iTunes. `lastFmApiKey` ya no se lee de `secrets.properties`.
+  - **MusicBrainz** contesta 503 a ratos: un segundo intento y luego Deezer.
+  - **Wi-Fi con página de acceso:** una página en vez de datos ya no corta la búsqueda de letras ni la de artistas parecidos,
+    ni reemplaza la lista de artistas hechos con IA.
+  - **Pantallas partidas** en archivos más chicos (`SonoraAppUi`, `FullPlayer`, `PlaylistDetailScreen`, `LibraryScreen`,
+    `VideoScreen`), `openScreen`/`BackOnce` contra el doble toque y claves repetidas quitadas de las listas.
+  - **Emulador:** 6 450 toques al azar (sin conservar actividades, con poca memoria y sin red): ningún cierre. Hubo un "no
+    responde" esperando a la tarjeta gráfica simulada, no a código de la app.
 - **Lo que sigue:** `docs/plan-3.0.1.md` (solo la lista; no se empieza hasta cerrar la 3.0.0).
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf

@@ -188,7 +188,7 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
  * no lleva vidrio, solo un velo translúcido y un borde de un pelo.
  */
 @Composable
-fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun GlassCard(modifier: Modifier = Modifier, inset: Dp = Dimens.ScreenPadding, content: @Composable ColumnScope.() -> Unit) {
     val onBackground = MaterialTheme.colorScheme.onBackground
     val shape = RoundedCornerShape(Dimens.GlassCorner)
     // Rosa: velo blanco lechoso con borde rosado (sobre pastel, el velo oscuro se ve gris).
@@ -198,7 +198,7 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimens.ScreenPadding)
+            .padding(horizontal = inset)
             .background(fill, shape)
             .border(HAIRLINE, border, shape)
             .padding(vertical = 4.dp),

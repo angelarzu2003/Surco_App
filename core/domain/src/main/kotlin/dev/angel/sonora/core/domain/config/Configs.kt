@@ -104,10 +104,6 @@ data class StreamingConfig(
     /** MusicBrainz (nombre → MBID) y ListenBrainz (artistas similares): abiertos y sin clave. */
     val musicBrainzApiUrl: String = "https://musicbrainz.org/ws/2",
     val listenBrainzLabsUrl: String = "https://labs.api.listenbrainz.org",
-    /** Last.fm (artistas similares cuando ListenBrainz no conoce al artista). */
-    val lastFmApiUrl: String = "https://ws.audioscrobbler.com/2.0/",
-    /** API key incluida al compilar (`secrets.properties`); la escrita en Ajustes tiene prioridad. */
-    val lastFmBuiltInKey: String = "",
     /** AcoustID (huellas acústicas, metadatos de MusicBrainz). */
     val acoustIdApiUrl: String = "https://api.acoustid.org/v2/lookup",
     /** Clave de aplicación incluida al compilar (`secrets.properties`); la escrita en Ajustes tiene prioridad. */

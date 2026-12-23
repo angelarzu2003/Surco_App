@@ -77,7 +77,6 @@ data class StoredStreaming(
     val ownedFlacCatalogUrl: String = "",
     val jamendoEnabled: Boolean = true,
     val jamendoClientId: String = "",
-    val lastFmApiKey: String = "",
     val acoustIdKey: String = "",
     val youtubeEnabled: Boolean = true,
     val newPipeEnabled: Boolean = true,

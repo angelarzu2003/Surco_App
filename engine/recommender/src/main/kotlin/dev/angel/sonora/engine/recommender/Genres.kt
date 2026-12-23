@@ -9,7 +9,7 @@ internal object Genres {
         ExploreGenre.LOFI to listOf("lo-fi", "lofi", "lo fi"),
         ExploreGenre.HIP_HOP to listOf("hip", "rap", "trap"),
         ExploreGenre.RNB to listOf("r&b", "rnb", "soul", "funk"),
-        // También los nombres que dan iTunes y Last.fm para la música en español ("Música Mexicana", "Urbano latino").
+        // También los nombres que da iTunes para la música en español ("Música Mexicana", "Urbano latino").
         ExploreGenre.LATIN to listOf(
             "latin", "reggaeton", "salsa", "cumbia", "bachata", "bolero", "regional", "urbano", "mexican", "corrido",
             "norteñ", "norten", "ranchera", "grupero", "mariachi", "tropical", "merengue", "sierreñ", "vallenato",

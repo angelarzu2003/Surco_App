@@ -27,6 +27,20 @@ class RedactionTest {
         )
     }
 
+    /** Vista en el emulador (23/12/2026): el fallo traía la dirección del teléfono en su red. */
+    @Test
+    fun `the phone's address never leaves, and times and versions stay`() {
+        val expected = mapOf(
+            "failed to connect to api.audius.co/104.18.2.7 (port 443) from /10.0.2.16 (port 41230) after 15000ms" to
+                "failed to connect to api.audius.co/<ip> (port 443) from <ip> (port 41230) after 15000ms",
+            "from /2806:2f0:9000::1f3a (port 5)" to "from <ip> (port 5)",
+            "from /fe80::1%wlan0 (port 5)" to "from <ip> (port 5)",
+            "to host/2606:4700:0:1:2:3:4:5 (port 443)" to "to host/<ip> (port 443)",
+            "2026-12-23 12:34:56 Surco 3.0.0 (330)" to "2026-12-23 12:34:56 Surco 3.0.0 (330)",
+        )
+        expected.forEach { (text, clean) -> assertEquals(clean, Redaction.clean(text)) }
+    }
+
     @Test
     fun `stack lines are left alone`() {
         val frame = "\tat dev.angel.sonora.Clase.metodo(/storage/algo.kt:12)"

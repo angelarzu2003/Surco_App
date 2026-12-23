@@ -31,7 +31,7 @@ APK="app/release/Sonora-$VERSION.apk"
 NOTES_ARG="${1:-}"
 [ -n "$NOTES_ARG" ] || { echo "Faltan las notas: tools/publicar.sh notas.md"; exit 1; }
 [ -f keystore.properties ] || { echo "Falta keystore.properties (ver CLAVE-SONORA)."; exit 1; }
-[ -f secrets.properties ] || echo "Aviso: sin secrets.properties, la versión sale sin las claves de Last.fm y AcoustID."
+[ -f secrets.properties ] || echo "Aviso: sin secrets.properties, la versión sale sin la clave de AcoustID."
 : "${JAVA_HOME:=/c/Program Files/Android/Android Studio/jbr}"
 export JAVA_HOME
 
