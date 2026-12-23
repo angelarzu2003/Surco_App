@@ -93,6 +93,7 @@ fun SettingsRoute(
     onOpenPrivacy: () -> Unit,
     onOpenReport: () -> Unit,
     onOpenIa: () -> Unit,
+    onOpenWhatsNew: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     iaViewModel: IaAlgorithmViewModel = hiltViewModel(),
 ) {
@@ -293,6 +294,14 @@ fun SettingsRoute(
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
                         colors = TransparentItem,
+                    )
+                    ListItem(
+                        headlineContent = { Text(stringResource(SettingsR.string.settings_whats_new)) },
+                        supportingContent = { Text(stringResource(SettingsR.string.settings_whats_new_desc)) },
+                        leadingContent = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                        colors = TransparentItem,
+                        modifier = Modifier.clickable(onClick = onOpenWhatsNew),
                     )
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.settings_licenses)) },

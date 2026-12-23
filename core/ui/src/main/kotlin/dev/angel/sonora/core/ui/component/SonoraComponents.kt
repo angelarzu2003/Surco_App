@@ -16,8 +16,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.theme.Dimens
 
@@ -32,15 +34,27 @@ import dev.angel.sonora.core.ui.theme.Dimens
 /** La acción principal de la pantalla: vidrio con el color de acento. */
 @Composable
 fun PrimaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shown = GlassDefaults.tinted(accent)
+    // El velo del vidrio oscurece el acento: con tema oscuro, la letra oscura de "onPrimary" no se leía (V2547A, 22/12).
+    val ink = listOf(MaterialTheme.colorScheme.onPrimary, Color.White).maxBy { contrast(it, shown) }
     LiquidButton(
         onClick = onClick,
         modifier = modifier,
-        tint = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
+        tint = accent,
+        contentColor = ink,
         enabled = enabled,
         content = content,
     )
 }
+
+/** Contraste WCAG entre dos colores opacos (1 a 21). */
+internal fun contrast(a: Color, b: Color): Float {
+    val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (light + CONTRAST_OFFSET) / (dark + CONTRAST_OFFSET)
+}
+
+private const val CONTRAST_OFFSET = 0.05f
 
 /** Una acción que acompaña a la principal (p. ej. "Aleatorio" junto a "Reproducir"): vidrio sin color. */
 @Composable

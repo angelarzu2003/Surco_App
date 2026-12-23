@@ -61,7 +61,8 @@ class SongUnavailableException(message: String, cause: Throwable? = null) : IOEx
 
 /**
  * Cadena de respaldo (ADR 0007): Plan 0 (descarga) → caché de URLs → proveedores de la fuente en orden fijo
- * (para YouTube: A NewPipe, C cliente de iPhone, B servidores públicos) → Plan D (la misma canción en otra fuente).
+ * (para YouTube: directo, NewPipe y servidores públicos; ver [PLAYBACK_PREFERENCE]) → Plan D (la misma canción en otra subida
+ * de YouTube o en otra fuente).
  */
 @Singleton
 class StreamChain @Inject constructor(
@@ -379,7 +380,34 @@ class StreamChain @Inject constructor(
         return ResolvedStream(candidate, isOffline = true)
     }
 
-    /** Plan D: la misma canción en tu biblioteca o en otro catálogo, con título, artista y duración parecidos. */
+    /**
+     * La misma canción en otra subida de su fuente (el video oficial, el audio del disco…): la de un id borrado, bloqueado
+     * en el país o rechazado suele estar bien en otro. La búsqueda no cuenta para el puntaje del plan: si le salía bien
+     * cerraba el interruptor de uno que no entrega audio.
+     */
+    private suspend fun otherUpload(track: RemoteTrack, query: String, current: StreamingSettings, wait: Wait): List<StreamCandidate>? {
+        val plans = playbackOrder(providersFor(track.source, current).map { it.id })
+        val searcher = plans.map(providers::getValue).firstOrNull { it.canSearch } ?: return null
+        val found = try {
+            withTimeoutOrNull(fallbackLimit(searcher.id, wait)) { searcher.search(query, FALLBACK_SEARCH_LIMIT) }.orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            // Cualquier error al buscar solo descarta este camino: siguen los otros catálogos.
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            return null
+        }
+        val other = found.firstOrNull {
+            it.sourceId != track.sourceId && TrackMatcher.sameSong(track, it.title, it.artist, it.durationMs, tolerance())
+        } ?: return null
+        return firstToAnswer(plans, other, current)
+    }
+
+    /**
+     * Plan D: la misma canción en tu biblioteca, en otra subida de su fuente o en otro catálogo, con título, artista y
+     * duración parecidos.
+     */
     private suspend fun fallback(track: RemoteTrack, current: StreamingSettings, wait: Wait): List<StreamCandidate>? {
         if (track.title.isBlank()) return null
         val query = "${track.artist} ${track.title}".trim()
@@ -400,6 +428,11 @@ class StreamChain @Inject constructor(
             return listOf(
                 StreamCandidate(ProviderId.FALLBACK, local.uri, local.mimeType, local.bitrateKbps, local.sampleRateHz, local.bitDepth),
             )
+        }
+
+        otherUpload(track, query, current, wait)?.let { candidates ->
+            health.recordSuccess(ProviderId.FALLBACK, clock.nowMs() - started, candidates.first().quality)
+            return candidates
         }
 
         // Internet Archive no: son sellos independientes y conciertos (casi nunca tiene la canción) y su búsqueda baja
@@ -467,8 +500,8 @@ class StreamChain @Inject constructor(
         if (wait == Wait.PLAYING && provider in warm) config.resolveTimeout else limitFor(wait)
 
     /**
-     * Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. En los planes B y
-     * C se comprueba además que la mejor responda ([StreamProbe]): si YouTube la rechaza, el plan falla aquí.
+     * Solo las URLs que la política permite para ese proveedor; si no queda ninguna, cuenta como fallo. En los de YouTube
+     * se comprueba además que la mejor responda ([StreamProbe]): si la rechaza, el plan falla aquí.
      */
     private suspend fun safeResolve(provider: SourceProvider, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate> =
         provider.resolve(track)
@@ -477,10 +510,9 @@ class StreamChain @Inject constructor(
             .also { if (provider.id in StreamProbe.PROBED) probe.check(it.first()) }
 
     /**
-     * Orden fijo, el mismo en todos los teléfonos: A (NewPipe), C (cliente de iPhone: medido 0,2–0,6 s y comprobado antes
-     * de entregarse) y B (servidores públicos: 1–6 s). Antes salía del puntaje de las últimas 24 h, y en un teléfono lento
-     * los planes que nunca se habían probado quedaban por delante de un NewPipe que funcionaba pero tardaba. Un plan roto
-     * lo salta su interruptor (3 fallos seguidos).
+     * Orden fijo, el mismo en todos los teléfonos ([PLAYBACK_PREFERENCE]). Antes salía del puntaje de las últimas 24 h, y en
+     * un teléfono lento los planes que nunca se habían probado quedaban por delante de uno que funcionaba pero tardaba. Un
+     * plan roto lo salta su interruptor (3 fallos seguidos).
      */
     private fun playbackOrder(ids: List<ProviderId>): List<ProviderId> {
         val demoted = demoted()
@@ -536,12 +568,11 @@ class StreamChain @Inject constructor(
         const val DEMOTE_KEEP = 8
 
         /**
-         * NewPipe, luego yt-dlp y al final InnerTube. Medido el 20/12/2026: el cliente de iPhone de InnerTube da la lista de
-         * audios pero YouTube responde 403 al bajarlos (y con la versión nueva, 21.26.4, ya no da audios sin "poToken");
-         * en el teléfono de prueba del 17/12 también fallaba en cada canción. Si quedaba segundo, cada canción perdía
-         * tiempo con él antes de llegar a yt-dlp, que sí suena.
+         * YouTube directo, luego NewPipe y al final yt-dlp. Desde el 22/12/2026 el directo usa el cliente IOS_PRODUCER, que no
+         * pide "poToken"; al de NewPipe (visionOS) YouTube se lo exige por ratos y cortaba canciones con 403 a los segundos.
+         * yt-dlp sin servidor propio son servidores públicos: 1–6 s.
          */
-        val PLAYBACK_PREFERENCE = listOf(ProviderId.NEWPIPE, ProviderId.YTDLP, ProviderId.INNERTUBE)
+        val PLAYBACK_PREFERENCE = listOf(ProviderId.INNERTUBE, ProviderId.NEWPIPE, ProviderId.YTDLP)
 
         /** Preparar corre en segundo plano y nadie espera, pero un plan colgado no debe quedarse ahí para siempre. */
         val PREPARE_TIMEOUT = 30.seconds

@@ -53,6 +53,7 @@ import dev.angel.sonora.engine.playback.effects.AudioEffectsController
 import dev.angel.sonora.engine.playback.effects.AudioSessionHolder
 import dev.angel.sonora.engine.playback.effects.BitPerfectController
 import dev.angel.sonora.engine.playback.route.AndroidAudioRouteMonitor
+import dev.angel.sonora.engine.playback.streaming.RejectedAddressWatcher
 import dev.angel.sonora.engine.playback.streaming.StartupMeter
 import dev.angel.sonora.engine.playback.streaming.StreamRecovery
 import dev.angel.sonora.engine.playback.streaming.StreamingMediaSource
@@ -129,8 +130,11 @@ class PlaybackService : MediaLibraryService() {
     private var lastSession: LastSession? = null
 
     /** Lo de las canciones en línea: reintentos y precarga (StreamRecovery) y cuánto tardan en sonar (StartupMeter). */
-    private fun addStreamingListeners(player: Player) {
-        player.addListener(StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader))
+    @OptIn(UnstableApi::class)
+    private fun addStreamingListeners(player: ExoPlayer) {
+        val recovery = StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader)
+        player.addListener(recovery)
+        player.addAnalyticsListener(RejectedAddressWatcher(recovery::onAddressRejected))
         player.addListener(StartupMeter(player, startupLog))
         player.addListener(
             PlaybackDiagnostics(

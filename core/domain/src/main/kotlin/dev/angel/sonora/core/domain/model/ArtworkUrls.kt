@@ -40,7 +40,7 @@ object ArtworkUrls {
      */
     private const val AUDIUS_MAIN_NODE = "creatornode.audius.co"
 
-    /** La mejor primero y, al final, la original (por si las demás no existen). */
+    /** La mejor primero (en Audius, la del nodo principal) y, al final, la original (por si las demás no existen). */
     fun candidates(url: String?): List<String> {
         if (url.isNullOrBlank()) return emptyList()
         YT_THUMB.find(url)?.let { match ->
@@ -56,7 +56,8 @@ object ArtworkUrls {
 
             else -> url
         }
-        return (listOf(better) + audiusMainNode(url) + url).distinct()
+        // El nodo principal de Audius primero: esperar a uno caído dejaba el hueco gris en las listas (22/12).
+        return (audiusMainNode(url) + better + url).distinct()
     }
 
     /** Lo que identifica una portada en línea sin contar su tamaño (ni el nodo, en Audius); null si no es de internet. */

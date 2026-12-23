@@ -1,6 +1,7 @@
 package dev.angel.sonora.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,6 +9,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -379,6 +382,8 @@ fun SonoraAppUi(
     LaunchedEffect(playerExpanded) {
         ReportTrail.visit(if (playerExpanded) Screen.PLAYER.prefix else navController.currentDestination?.route)
     }
+    val whatsNew: WhatsNewViewModel = hiltViewModel()
+    val tour by whatsNew.show.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalDownloadedOnly provides downloadedOnly,
@@ -389,7 +394,7 @@ fun SonoraAppUi(
         LocalArtworkFlight provides flight,
         LocalCoverTravel provides covers.takeUnless { eco },
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(if (tour) Modifier.clearAndSetSemantics {} else Modifier)) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
             Box(
                 Modifier
@@ -409,6 +414,7 @@ fun SonoraAppUi(
                             Modifier.fillMaxSize(),
                             onImportLink = { linkImport = "" },
                             onOpenPlayer = { playerExpanded = true },
+                            onOpenWhatsNew = whatsNew::open,
                         )
                         if (!eco) TravellingCover(covers)
                     }
@@ -544,29 +550,31 @@ fun SonoraAppUi(
             }
         }
 
-        FirstRun()
-        CrashReportDialog(onReport = navController::navigateToReport)
+        // Los cuadros esperan a que termine el recorrido: son ventanas y saldrían encima de él.
+        if (!tour) {
+            FirstRun()
+            CrashReportDialog(onReport = navController::navigateToReport)
 
-        // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en el botón
-        // de Inicio y en Ajustes hasta que se vuelva a abrir la app (ver PostponedUpdate). Una obligatoria no se pospone.
-        val iaOffer: IaOfferViewModel = hiltViewModel()
-        update?.let { available ->
-            UpdateDialog(
-                update = available,
-                progress = updateProgress,
-                onUpdate = onInstallUpdate,
-                onDismiss = { if (!available.required) onPostponeUpdate(available.version) },
-                offerIa = iaOffer.offerWithUpdate,
-                onUpdateWithIa = {
-                    iaOffer.updateWithLight()
-                    onInstallUpdate()
-                },
-            )
+            // Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en el botón
+            // de Inicio y en Ajustes hasta que se vuelva a abrir la app (ver PostponedUpdate). Una obligatoria no se pospone.
+            val iaOffer: IaOfferViewModel = hiltViewModel()
+            update?.let { available ->
+                UpdateDialog(
+                    update = available,
+                    progress = updateProgress,
+                    onUpdate = onInstallUpdate,
+                    onDismiss = { if (!available.required) onPostponeUpdate(available.version) },
+                    offerIa = iaOffer.offerWithUpdate,
+                    onUpdateWithIa = {
+                        iaOffer.updateWithLight()
+                        onInstallUpdate()
+                    },
+                )
+            }
+            IaOfferDialog(iaOffer)
+            BackgroundPlayDialog()
+            CopiedShareOffer(onShared)
         }
-        IaOfferDialog(iaOffer)
-        BackgroundPlayDialog()
-        WhatsNewSheet()
-        CopiedShareOffer(onShared)
 
         // Importar una lista por enlace: desde Biblioteca ("" = pegar el enlace) o compartida desde otra app.
         val context = LocalContext.current
@@ -603,11 +611,24 @@ fun SonoraAppUi(
                 },
             )
         }
+
+        // Al final: va encima de todo, también del reproductor.
+        AnimatedVisibility(
+            visible = tour,
+            enter = if (eco) EnterTransition.None else fadeIn(tween(SCREEN_ANIMATION_MS)),
+            exit = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS)),
+        ) { WhatsNewTour(onDone = whatsNew::done) }
     }
 }
 
 @Composable
-private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, onImportLink: () -> Unit, onOpenPlayer: () -> Unit) {
+private fun SonoraNavHost(
+    navController: NavHostController,
+    modifier: Modifier,
+    onImportLink: () -> Unit,
+    onOpenPlayer: () -> Unit,
+    onOpenWhatsNew: () -> Unit,
+) {
     val back: () -> Unit = { navController.popBackStack() }
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
     val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
@@ -677,6 +698,7 @@ private fun SonoraNavHost(navController: NavHostController, modifier: Modifier, 
             onOpenPrivacy = navController::navigateToPrivacy,
             onOpenReport = navController::navigateToReport,
             onOpenIa = navController::navigateToIaAlgorithm,
+            onOpenWhatsNew = onOpenWhatsNew,
         )
         reportScreen(onBack = back)
     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
@@ -107,6 +108,14 @@ object GlassDefaults {
             else -> LightSurface
         }
         return base.copy(alpha = if (blurSupported) weight.surfaceAlpha else FALLBACK_ALPHA)
+    }
+
+    /** El color que se ve en un vidrio teñido con [tint] (sin contar lo que haya detrás): para elegir una letra que se lea. */
+    @Composable
+    fun tinted(tint: Color, weight: GlassWeight = GlassWeight.Control): Color {
+        if (LocalBackdrop.current == null) return tint
+        val base = tint.copy(alpha = TINT_ALPHA).compositeOver(MaterialTheme.colorScheme.background)
+        return surface(weight).compositeOver(base)
     }
 
     @Composable

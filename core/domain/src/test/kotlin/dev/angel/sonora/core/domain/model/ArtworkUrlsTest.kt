@@ -48,12 +48,12 @@ class ArtworkUrlsTest {
     }
 
     @Test
-    fun `audius covers on a third party node fall back to the main node`() {
+    fun `audius covers on a third party node ask the main node first`() {
         val url = "https://audius-creator-16.theblueprint.xyz/content/baeaaaiqsedkd/480x480.jpg"
         assertEquals(
             listOf(
-                "https://audius-creator-16.theblueprint.xyz/content/baeaaaiqsedkd/1000x1000.jpg",
                 "https://creatornode.audius.co/content/baeaaaiqsedkd/1000x1000.jpg",
+                "https://audius-creator-16.theblueprint.xyz/content/baeaaaiqsedkd/1000x1000.jpg",
                 url,
             ),
             ArtworkUrls.candidates(url),

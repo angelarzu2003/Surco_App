@@ -23,10 +23,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Plan C: "YouTube directo". Pide el audio a la API interna de YouTube (InnerTube, `/youtubei/v1/player`) como lo hace
- * la app de iPhone: ese cliente recibe direcciones de audio directas, sin firma que descifrar. Es independiente del
- * código de NewPipe (Plan A), así que si un cambio de YouTube rompe a NewPipe este sigue; no depende de servidores de
- * terceros como el B. Solo reproduce (no busca): las canciones llegan de los catálogos con su id de YouTube.
+ * "YouTube directo", el primero que se pide. Usa la API interna de YouTube (InnerTube, `/youtubei/v1/player`) como la app
+ * de YouTube para creadores (IOS_PRODUCER): recibe direcciones de audio directas (AAC), sin firma que descifrar y sin el
+ * "poToken" que YouTube ya exige a los clientes de iPhone, Android y, por ratos, visionOS (el de NewPipe): sin él corta
+ * la canción con un 403 a los segundos. Medido el 22/12/2026 con 24 canciones: 23 enteras, sin un solo rechazo, en
+ * ~0,3 s (la otra ya no existe); el cliente de iPhone de antes, ninguna.
+ * Es independiente del código de NewPipe y no depende de servidores de terceros. Solo reproduce (no busca).
  * Si YouTube deja de aceptar esta versión del cliente, se actualiza en [StreamingConfig].
  */
 @Singleton
@@ -42,7 +44,7 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
         val body = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
-                    put("clientName", "IOS")
+                    put("clientName", "IOS_PRODUCER")
                     put("clientVersion", config.innerTubeIosVersion)
                     put("deviceMake", "Apple")
                     put("deviceModel", config.innerTubeIosDevice)
@@ -79,7 +81,7 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
                     sampleRateHz = format.audioSampleRate?.toIntOrNull(),
                     sizeBytes = format.contentLength?.toLongOrNull(),
                     expiresAtMs = youtubeExpiryMs(url),
-                    // Las direcciones del cliente de iPhone se descargan con su mismo agente.
+                    // Las direcciones se descargan con el mismo agente que las pidió.
                     headers = mapOf("User-Agent" to userAgent()),
                 )
             }
@@ -97,10 +99,11 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
     }
 
     private fun userAgent(): String =
-        "com.google.ios.youtube/${config.innerTubeIosVersion} (${config.innerTubeIosDevice}; U; CPU iOS ${config.innerTubeIosAgentOs} like Mac OS X;)"
+        "$APP/${config.innerTubeIosVersion} (${config.innerTubeIosDevice}; U; CPU iOS ${config.innerTubeIosAgentOs} like Mac OS X;)"
 
     private companion object {
-        const val IOS_CLIENT_ID = "5"
+        const val APP = "com.google.ios.youtubeproducer"
+        const val IOS_CLIENT_ID = "92"
         const val PLAYABLE = "OK"
         val SONG_PROBLEMS = setOf("ERROR", "UNPLAYABLE")
         const val BITS_PER_KBIT = 1000L

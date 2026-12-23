@@ -22,6 +22,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Autorreparación durante la reproducción (ADR 0007):
  * - Si una canción en línea falla a mitad (403/410, corte de red), se descarta su URL, el proveedor suma
  *   un fallo y se vuelve a preparar en el mismo segundo: la cadena elige el siguiente plan.
+ * - Si el servidor rechaza la dirección mientras todavía suena lo ya cargado, el siguiente plan se prepara desde ese
+ *   momento ([onAddressRejected]).
  * - Si se fue la red, espera en la misma canción y el mismo segundo y sigue sola al volver (3.0, bloque 1). Antes
  *   saltaba canciones que tampoco podían cargar y se quedaba parada aunque la red volviera.
  * - Si un archivo local no se puede leer o ya no hay más planes, pasa a la siguiente canción.
@@ -46,6 +48,21 @@ internal class StreamRecovery(
     /** La espera a que vuelva la red, si se fue a mitad de una canción en línea. */
     private var waitingForNetwork: Job? = null
 
+    /** Canciones cuya dirección rechazada ya se cambió por otra antes de que el reproductor se detuviera. */
+    private val replacedEarly = mutableSetOf<String>()
+
+    /**
+     * El servidor rechazó la dirección de [item] (la que suena o la siguiente, que se carga por adelantado). El reproductor
+     * no avisa hasta gastar lo que ya tenía: recién ahí se pedía otro plan y la música callaba unos 5 s (V2547A, 22/12).
+     * Pedirlo ahora aprovecha esos segundos, y al detenerse la dirección nueva ya está lista.
+     */
+    fun onAddressRejected(item: MediaItem) {
+        val remote = item.remoteKey() ?: return
+        if (!network.canStream.value || !replacedEarly.add(item.mediaId)) return
+        resolver.reportPlaybackFailure(remote.first, remote.second, REJECTED)
+        scope.launch(Dispatchers.IO) { preloader.preload(listOf(remote)) }
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
         // Una que sí arrancó: lo de antes fue mala suerte con esas canciones, no un problema general.
         if (playbackState == Player.STATE_READY) skippedInARow = 0
@@ -64,7 +81,8 @@ internal class StreamRecovery(
             recoveriesFor(item) < playbackConfig.maxStreamRecoveries
         if (canRetry) {
             recoveries++
-            resolver.reportPlaybackFailure(remote.first, remote.second, error.errorCodeName)
+            // Si ya se cambió al rechazarla, la dirección guardada es la nueva: descartarla tiraría la buena.
+            if (!replacedEarly.remove(item.mediaId)) resolver.reportPlaybackFailure(remote.first, remote.second, error.errorCodeName)
             val position = player.currentPosition
             player.prepare()
             player.seekTo(position)
@@ -83,7 +101,10 @@ internal class StreamRecovery(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         // Una cola nueva (el usuario eligió otra lista o canción) vuelve a tener sus intentos.
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) skippedInARow = 0
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+            skippedInARow = 0
+            replacedEarly.clear()
+        }
         // "Siguiente" o "Anterior" (también desde los audífonos o la notificación) con el reproductor detenido por un
         // error: cambiaba la canción y se quedaba en silencio. Con [Player.getPlayerError] solo tras un fallo: al
         // transmitir, el del teléfono también está detenido y no debe ponerse a sonar.
@@ -143,6 +164,9 @@ internal class StreamRecovery(
 
     private companion object {
         const val MAX_SKIPS_IN_A_ROW = 3
+
+        /** El mismo nombre que da Media3 a un 4xx: así la cadena lo cuenta como rechazo del plan. */
+        val REJECTED: String = PlaybackException.getErrorCodeName(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
 
         /** Cuánto se espera a la red con la canción en pausa: después ya no se reanuda sola (que no suene de sorpresa). */
         const val NETWORK_WAIT_MS = 30 * 60_000L

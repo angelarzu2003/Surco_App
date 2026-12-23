@@ -169,14 +169,14 @@ private fun Fact(label: String, value: String) {
 /** Etiqueta en mayúsculas; con [shrink], se achica para caber en su columna en vez de partirse. */
 @Composable
 private fun Label(text: String, shrink: Boolean = false) {
-    val style = TextStyle(color = INK_MUTED, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    val style = TextStyle(color = INK_MUTED, fontWeight = FontWeight.SemiBold, letterSpacing = if (shrink) 0.5.sp else 1.sp)
     Text(
         text.uppercase(),
         style = if (shrink) style else style.copy(fontSize = 12.sp),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
-        autoSize = if (shrink) TextAutoSize.StepBased(minFontSize = MIN_LABEL_SP.sp, maxFontSize = 12.sp, stepSize = 0.5.sp) else null,
+        autoSize = if (shrink) TextAutoSize.StepBased(MIN_LABEL_SP.sp, MAX_LABEL_SP.sp, stepSize = 0.5.sp) else null,
     )
 }
 
@@ -186,6 +186,9 @@ private const val MIN_MINUTES_SP = 28
 private const val MAX_STAT_SP = 22
 private const val MIN_STAT_SP = 14
 private const val MIN_LABEL_SP = 8
+
+/** Chica para que las tres columnas queden iguales: a 12, "CANCIONES" no cabía y salía menor que sus vecinas (V2547A). */
+private const val MAX_LABEL_SP = 10
 
 /** Del acento de la app hacia el violeta y la noche, como el resto de Sonora. */
 private val GRADIENT_TOP = Color(0xFFFF4F7B)

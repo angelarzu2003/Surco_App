@@ -81,8 +81,9 @@ internal fun MacrobenchmarkScope.playAndResume() {
     flingList(Direction.UP)
 }
 
-/** La primera vez la app ofrece recuperar un respaldo: se empieza de cero para medir la app vacía de diálogos. */
+/** La primera vez sale el recorrido y luego la oferta de recuperar un respaldo: se quitan para medir la app sin cuadros. */
 internal fun MacrobenchmarkScope.dismissFirstRun() {
+    device.wait(Until.findObject(By.text(Pattern.compile("Skip|Saltar"))), FIRST_RUN_WAIT_MS)?.click()
     device.wait(Until.findObject(By.text(Pattern.compile("Start fresh|Empezar de cero"))), FIRST_RUN_WAIT_MS)?.click()
     device.waitForIdle()
 }

@@ -123,11 +123,12 @@ data class StreamingConfig(
     val deezerApiUrl: String = "https://api.deezer.com",
     val itunesSearchUrl: String = "https://itunes.apple.com/search",
     /**
-     * Plan C ("YouTube directo"): la API interna de YouTube con el cliente de iPhone. Si YouTube deja de aceptar esta
-     * versión, se actualiza aquí (la que usa yt-dlp en su cliente "ios" es una buena referencia).
+     * "YouTube directo": la API interna de YouTube con el cliente de su app para creadores (IOS_PRODUCER), que entrega el
+     * audio sin "poToken". Si YouTube deja de aceptar esta versión, se actualiza aquí (la que usa yt-dlp en su cliente
+     * "ios_producer" es una buena referencia).
      */
     val innerTubePlayerUrl: String = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-    val innerTubeIosVersion: String = "20.10.4",
+    val innerTubeIosVersion: String = "0.147.945",
     val innerTubeIosDevice: String = "iPhone16,2",
     val innerTubeIosOs: String = "18.3.2.22D82",
     val innerTubeIosAgentOs: String = "18_3_2",

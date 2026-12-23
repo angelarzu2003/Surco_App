@@ -1380,6 +1380,22 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
 - **Probado en el emulador:** wifi sin validar, wifi sin internet y su vuelta, los avisos de "Solo descargadas", Rosa y Eco.
 - **Reproducirlo en el emulador:** `captive_portal_mode 1` (viene en 0) y rechazar con iptables lo del uid 1073 (NetworkStack).
 
+### 2.0.122 y 2.0.123 (experimental): recorrido de lo nuevo y YouTube sin rechazos (22/12)
+
+La 2.0.122 se compiló y probó, pero no se envió; todo sale junto en la 2.0.123.
+
+- **Recorrido de lo nuevo** (para la 3.0.0): 5 páginas animadas que salen una sola vez al abrir la versión nueva
+  (`WhatsNewTour`, `WhatsNewScenes`, `TourPage`; `EDITION` en `WhatsNewViewModel`). Se repite desde Ajustes → "Lo nuevo en Surco".
+- **YouTube rechazaba canciones (403):** ahora exige un permiso ("poToken") al cliente que usa NewPipe y las cortaba a los
+  pocos segundos; el cliente IOS ya no da audio. `InnerTubeProvider` usa IOS_PRODUCER (ID 92), que no lo necesita: AAC de ~129 kbps.
+  Desde la PC, 23 de 24 canciones completas (la otra ya no existe). Orden: INNERTUBE, NEWPIPE, YTDLP.
+- **Si aun así rechaza una:** `RejectedAddressWatcher` avisa con el primer 4xx, sin esperar a que se vacíe lo cargado, y
+  `StreamChain.otherUpload` busca otra subida de la misma canción antes de ir a los demás catálogos.
+- **"Reintentar"** en Sin conexión para las descargas que fallaron.
+- **"Compartir imagen" (Tu año) no se leía** en oscuro: `PrimaryButton` elige la letra con más contraste sobre el vidrio teñido.
+- **También:** portadas de Audius desde su nodo principal, la tarjeta de Inicio en una línea y las etiquetas de Tu año más chicas.
+- **Revisión:** ktlint, Detekt y 1059 pruebas (solo fallan las 2 de `EncryptedSettingsTest` de esta PC).
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

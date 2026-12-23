@@ -7,23 +7,20 @@ import dev.angel.sonora.engine.streaming.net.await
 import javax.inject.Inject
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Comprueba que la dirección de audio de un plan responde antes de entregarla al reproductor. YouTube a veces da a los
- * planes B (Invidious / yt-dlp) y C (cliente de iPhone) direcciones que luego rechaza al pedirlas desde el teléfono
- * (403): sin comprobarlo, la canción se quedaba cargando y saltaba. Rechazada aquí, cuenta como fallo del plan y la
- * cadena pasa al siguiente.
+ * Comprueba que la dirección de audio de un plan responde antes de entregarla al reproductor. YouTube a veces da
+ * direcciones que luego rechaza (403): sin comprobarlo, la canción se cortaba a los segundos o saltaba. Rechazada aquí,
+ * cuenta como fallo del plan y la cadena pasa al siguiente antes de que suene nada.
  */
 fun interface StreamProbe {
     /** Lanza [HttpStatusException] si el servidor no entrega el audio. */
     suspend fun check(candidate: StreamCandidate)
 
     companion object {
-        /**
-         * Solo esos dos planes. El A (NewPipe) no: sus direcciones del cliente de visionOS se piden con POST y un GET
-         * normal recibe 403 aunque se reproduzcan bien.
-         */
-        val PROBED = setOf(ProviderId.YTDLP, ProviderId.INNERTUBE)
+        /** Los de YouTube; los demás catálogos no rechazan sus propias direcciones. */
+        val PROBED = setOf(ProviderId.INNERTUBE, ProviderId.NEWPIPE, ProviderId.YTDLP)
     }
 }
 
@@ -36,6 +33,8 @@ class HttpStreamProbe @Inject constructor(private val client: OkHttpClient) : St
     override suspend fun check(candidate: StreamCandidate) {
         val request = Request.Builder().url(candidate.url).header("Range", "bytes=$PROBE_OFFSET-$PROBE_OFFSET").apply {
             candidate.headers.forEach { (name, value) -> header(name, value) }
+            // Como la pide el reproductor: las del cliente visionOS van con POST y un GET recibe 403 aunque sirvan.
+            if (candidate.provider == ProviderId.NEWPIPE) post(YOUTUBE_POST_BODY.toRequestBody())
         }.build()
         client.newCall(request).await().use { response ->
             if (!response.isSuccessful && response.code != HTTP_RANGE_NOT_SATISFIABLE) {
@@ -48,5 +47,6 @@ class HttpStreamProbe @Inject constructor(private val client: OkHttpClient) : St
         /** 1 MiB: pasado el primer pedazo que el reproductor pide de golpe. */
         const val PROBE_OFFSET = 1_048_576L
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
+        val YOUTUBE_POST_BODY = byteArrayOf(0x78, 0)
     }
 }

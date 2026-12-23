@@ -14,11 +14,13 @@ import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
+import dev.angel.sonora.core.domain.streaming.Downloader
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -44,7 +46,8 @@ data class OfflineUiState(
 @HiltViewModel
 class OfflineViewModel @Inject constructor(
     private val settings: SettingsRepository,
-    downloads: DownloadStore,
+    private val downloads: DownloadStore,
+    private val downloader: Downloader,
     space: DownloadSpace,
     library: LibraryRepository,
     playlists: PlaylistRepository,
@@ -82,6 +85,17 @@ class OfflineViewModel @Inject constructor(
             playlists = lists,
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineUiState())
+
+    /**
+     * Vuelve a pedir todas las que fallaron. YouTube rechaza canciones por ratos (HTTP 403) y las que descargaste a mano
+     * no se reintentaban solas: había que buscarlas una por una en "Descargadas".
+     */
+    fun retryFailed() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val failed = downloads.observeAll().first().filter { it.state == DownloadState.FAILED }.map { it.track }
+            if (failed.isNotEmpty()) downloader.enqueue(failed)
+        }
+    }
 
     fun keepTopPlayed(keep: Boolean) = update { it.copy(keepTopPlayed = keep) }
 

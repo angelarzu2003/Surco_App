@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -121,6 +123,10 @@ private fun ResumeTexts(song: ResumeSong, played: PlaybackProgress, modifier: Mo
             stringResource(R.string.home_resume),
             style = MaterialTheme.typography.labelLarge,
             color = Color.White.copy(alpha = SOFT_TEXT),
+            // En un teléfono angosto se partía en dos renglones y la tarjeta crecía: se achica un poco.
+            autoSize = TextAutoSize.StepBased(MIN_LABEL_SP.sp, MaterialTheme.typography.labelLarge.fontSize, LABEL_STEP_SP.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             song.title,
@@ -177,3 +183,5 @@ private val BUTTON = 48.dp
 private val BUTTON_ICON = 28.dp
 private const val BUTTON_FILL = 0.2f
 private const val SOFT_TEXT = 0.88f
+private const val MIN_LABEL_SP = 10
+private const val LABEL_STEP_SP = 0.5f

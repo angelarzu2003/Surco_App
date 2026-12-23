@@ -4,10 +4,12 @@ import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.testing.FakeDeviceIntegrity
 import dev.angel.sonora.core.testing.FakeSettingsRepository
+import dev.angel.sonora.engine.streaming.chain.HttpStreamProbe
 import dev.angel.sonora.engine.streaming.chain.OpenSourcePolicy
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
 import java.io.IOException
@@ -132,7 +134,7 @@ class ProvidersTest {
     }
 
     @Test
-    fun `plan C asks youtube directly like the iphone app and keeps only direct audio`() = runTest {
+    fun `youtube direct asks like the app for creators and keeps only direct audio`() = runTest {
         json(
             """
             {"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[
@@ -151,11 +153,26 @@ class ProvidersTest {
         assertEquals(129, audio.bitrateKbps)
         assertEquals(44_100, audio.sampleRateHz)
         assertEquals(1_792_900_000_000L, audio.expiresAtMs)
-        assertTrue(audio.headers.getValue("User-Agent").startsWith("com.google.ios.youtube/"))
+        assertTrue(audio.headers.getValue("User-Agent").startsWith("com.google.ios.youtubeproducer/"))
         val request = server.takeRequest()
-        assertEquals("5", request.headers["X-YouTube-Client-Name"])
+        assertEquals("92", request.headers["X-YouTube-Client-Name"])
         assertTrue(request.body?.utf8().orEmpty().contains("\"videoId\":\"dQw4w9WgXcQ\""))
         assertTrue(UrlPolicy.allows(ProviderId.INNERTUBE, audio.url, StreamingSettings()))
+    }
+
+    @Test
+    fun `an address is checked the same way the player asks for it`() = runTest {
+        json("x")
+        json("x")
+        val probe = HttpStreamProbe(client)
+        val url = server.url("/videoplayback").toString()
+        probe.check(StreamCandidate(ProviderId.NEWPIPE, url, "audio/webm"))
+        probe.check(StreamCandidate(ProviderId.INNERTUBE, url, "audio/mp4"))
+
+        val newPipe = server.takeRequest()
+        assertEquals("POST", newPipe.method)
+        assertEquals("bytes=1048576-1048576", newPipe.headers["Range"])
+        assertEquals("GET", server.takeRequest().method)
     }
 
     @Test(expected = IOException::class)

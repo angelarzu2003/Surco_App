@@ -46,6 +46,7 @@ import dev.angel.sonora.core.ui.format.formatStorage
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.GlassCard
+import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -81,6 +82,7 @@ fun OfflineRoute(
             keepLiked = viewModel::keepLiked,
             keepPlaylist = viewModel::keepPlaylist,
             keepWhileCharging = viewModel::keepWhileCharging,
+            retryFailed = viewModel::retryFailed,
         ),
     )
 }
@@ -95,6 +97,7 @@ class OfflineActions(
     val keepLiked: (Boolean) -> Unit,
     val keepPlaylist: (Long, Boolean) -> Unit,
     val keepWhileCharging: (Boolean) -> Unit = {},
+    val retryFailed: () -> Unit = {},
 )
 
 /** [videos]: cuántos videos hay descargados; null = no se usan los videos y la fila no sale. */
@@ -122,7 +125,7 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? =
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
         ) {
-            item(key = "ready") { ReadyCard(state) }
+            item(key = "ready") { ReadyCard(state, actions.retryFailed) }
             item(key = "downloads") {
                 ListItem(
                     headlineContent = { Text(stringResource(DownloadsR.string.offline_downloaded)) },
@@ -204,7 +207,7 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? =
 
 /** Cuánto hay listo para escuchar sin internet, lo que falta bajar y el espacio. */
 @Composable
-private fun ReadyCard(state: OfflineUiState) {
+private fun ReadyCard(state: OfflineUiState, onRetry: () -> Unit) {
     GlassCard(Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -232,6 +235,9 @@ private fun ReadyCard(state: OfflineUiState) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (storage.lowSpace) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (state.failed > 0) {
+                LiquidButton(onRetry, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.action_retry)) }
             }
         }
     }
