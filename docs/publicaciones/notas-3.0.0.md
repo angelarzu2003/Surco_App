@@ -18,6 +18,7 @@ Mejoras
 • Las portadas de tus descargas se guardan para verlas sin internet.
 • «Opciones de calidad» encuentra más formatos.
 • El temporizador «Al terminar la canción» termina justo al final y luego te devuelve tu volumen.
+• Más protección ante enlaces, listas y archivos dañados.
 • Si algo falla, el reporte que envías trae más datos técnicos para encontrar la causa.
 
 Correcciones
@@ -26,6 +27,9 @@ Correcciones
 • Al elegir Opus, a veces se bajaba en AAC.
 • Un cierre al descargar una mezcla.
 • Un cierre al abrir Surco justo después de encender el teléfono, y el riesgo de perder de vista tu música en ese momento.
+• Un cierre al abrir algunos enlaces mal escritos.
+• Con tarjeta SD, se podían perder los Me gusta de sus canciones si abrías Surco antes de que el teléfono la leyera.
+• Textos cortados cuando usas la letra del teléfono muy grande.
 • Pausar mientras una canción carga, pasar a la siguiente después de un error y el orden aleatorio al volver a abrir.
 • El widget decía «Nada sonando» con música puesta.
 

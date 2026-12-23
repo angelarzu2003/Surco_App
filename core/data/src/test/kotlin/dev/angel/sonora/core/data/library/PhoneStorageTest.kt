@@ -1,8 +1,11 @@
 package dev.angel.sonora.core.data.library
 
+import android.os.Environment
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneStorageTest {
@@ -27,6 +30,17 @@ class PhoneStorageTest {
             listOf("canción")
         }
         assertEquals(listOf("canción"), songs)
+    }
+
+    @Test
+    fun `a memory card that is still mounting does not count as empty`() {
+        val known = setOf("external_primary")
+        assertTrue(PhoneStorage.Card("1a2b-3c4d", Environment.MEDIA_CHECKING).isPending(known))
+        assertTrue(PhoneStorage.Card("1a2b-3c4d", Environment.MEDIA_UNMOUNTED).isPending(known))
+        assertTrue("montada, pero MediaStore aún no la lee", PhoneStorage.Card("1a2b-3c4d", Environment.MEDIA_MOUNTED).isPending(known))
+        assertFalse(PhoneStorage.Card("1a2b-3c4d", Environment.MEDIA_MOUNTED).isPending(known + "1a2b-3c4d"))
+        assertFalse("se sacó", PhoneStorage.Card("1a2b-3c4d", Environment.MEDIA_REMOVED).isPending(known))
+        assertFalse("Android 9 o menos", PhoneStorage.Card("1a2b-3c4d", Environment.MEDIA_MOUNTED).isPending(null))
     }
 
     @Test

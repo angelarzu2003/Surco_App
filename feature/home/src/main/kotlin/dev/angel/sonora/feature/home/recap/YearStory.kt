@@ -197,7 +197,7 @@ private fun Segments(count: Int, current: Int, progress: Float, modifier: Modifi
 
 @Composable
 private fun PageContent(page: StoryPage, recap: Recap) {
-    val scroll = page == StoryPage.FINAL || page == StoryPage.SONGS
+    val scroll = page == StoryPage.SONGS
     Column(
         Modifier
             .fillMaxSize()
@@ -358,13 +358,13 @@ private fun ColumnScope.Discovery(recap: Recap) {
     }
 }
 
-/** La tarjeta de siempre para compartir y, debajo, escuchar el top del año. */
+/** La tarjeta de siempre (si no cabe, se desliza) y, siempre a la vista, compartirla y escuchar el top del año. */
 @Composable
-private fun Final(recap: Recap) {
+private fun ColumnScope.Final(recap: Recap) {
     val actions = LocalTrackActions.current
     val title = stringResource(R.string.year_story_title, recap.period.year)
     Label(stringResource(R.string.year_story_final_label))
-    ShareableRecap(recap)
+    ShareableRecap(recap, Modifier.weight(1f, fill = false), buttonInView = true)
     if (recap.topTracks.isNotEmpty()) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             StoryButton(stringResource(R.string.year_story_play_top), icon = true) {

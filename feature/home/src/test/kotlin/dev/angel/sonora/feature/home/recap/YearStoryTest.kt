@@ -26,6 +26,8 @@ class YearStoryTest {
         val bare = recap()
         assertEquals(listOf(StoryPage.INTRO, StoryPage.MINUTES, StoryPage.FINAL), StoryPage.of(bare))
 
+        assertEquals("solo historial importado", listOf(StoryPage.INTRO, StoryPage.FINAL), StoryPage.of(bare.copy(minutes = 0)))
+
         val full = recap().copy(topArtists = listOf(RecapCount("Faros", 10, 30)), favoriteHour = 22, longestStreakDays = 4)
         assertEquals(
             listOf(StoryPage.INTRO, StoryPage.MINUTES, StoryPage.ARTIST, StoryPage.MOMENTS, StoryPage.FINAL),

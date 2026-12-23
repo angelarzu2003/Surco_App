@@ -93,7 +93,11 @@ class MediaStoreLibraryScanner @Inject constructor(
             _state.value = ScanState.Scanning
             _state.value = try {
                 val kept = downloads.keptLocalIds().toSet()
+                // Antes y después de leer: si la tarjeta se monta a la mitad, lo leído no la incluye. Cuando termina, MediaStore
+                // avisa y se vuelve a revisar todo.
+                val cardsReady = PhoneStorage.cardsReady(context)
                 val fromPhone = if (phone) PhoneStorage.whenReady({ PhoneStorage.isReady(context) }) { queryMediaStore(kept) } else null
+                val phoneKnown = fromPhone != null && cardsReady && PhoneStorage.cardsReady(context)
                 val scan = folderReader.read(current.musicFolders, sync.known()) { done, total ->
                     _scanProgress.value = ScanProgress(done, total)
                 }
@@ -101,9 +105,9 @@ class MediaStoreLibraryScanner @Inject constructor(
                 _musicFolders.value = scan.folders
                 _availableFolders.value = LocalTrackSync.foldersOf(all)
                 val visible = all.filterNot { LocalTrackSync.isExcluded(it.folder, current.excludedFolders) }
-                // Sin permiso, sin almacenamiento montado o sin acceso a una carpeta no se sabe qué hay ahí: no es lo mismo
-                // que si se hubiera borrado.
-                sync.replace(visible) { uri -> (fromPhone == null && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
+                // Sin permiso, sin almacenamiento o tarjeta montados, o sin acceso a una carpeta no se sabe qué hay ahí: no es
+                // lo mismo que si se hubiera borrado.
+                sync.replace(visible) { uri -> (!phoneKnown && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
             } catch (e: CancellationException) {
                 throw e
             } catch (

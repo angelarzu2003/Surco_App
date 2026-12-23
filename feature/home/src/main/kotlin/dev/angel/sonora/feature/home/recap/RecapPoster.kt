@@ -30,6 +30,9 @@ import dev.angel.sonora.feature.home.R
 import java.text.NumberFormat
 import java.util.Locale
 
+/** También la usa quien la desliza: así no se ve cortada en seco. */
+internal val PosterShape = RoundedCornerShape(28.dp)
+
 /**
  * La tarjeta para compartir: colores fijos (se ve igual en tema claro u oscuro y en la imagen) y solo texto, sin
  * portadas, para que la captura no dependa de imágenes que aún se están cargando.
@@ -41,7 +44,7 @@ internal fun RecapPoster(recap: Recap, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(PosterShape)
             .background(Brush.linearGradient(listOf(GRADIENT_TOP, GRADIENT_MIDDLE, GRADIENT_BOTTOM)))
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -50,7 +53,7 @@ internal fun RecapPoster(recap: Recap, modifier: Modifier = Modifier) {
             Label(stringResource(R.string.recap_brand))
             Text(periodLabel(recap.period, locale), style = TextStyle(color = INK, fontSize = 28.sp, fontWeight = FontWeight.Bold))
         }
-        Minutes(recap.minutes, number)
+        if (recap.minutes > 0) Minutes(recap.minutes, number)
         // Los tres del mismo ancho: antes, con números grandes, "Artistas" se quedaba sin lugar y se escribía hacia abajo.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Stat(number.format(recap.plays), stringResource(R.string.recap_plays), Modifier.weight(1f))

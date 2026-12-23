@@ -217,9 +217,11 @@
     <string name="service_import_empty">The file has no songs that could be found</string>
     <string name="service_import_choosing">Choose which playlists to import</string>
     <string name="import_choice_title">Playlists in your %1$s file</string>
+    <string name="import_choice_title_plain">Your %1$s file</string>
     <string name="import_choice_youtube">YouTube Music</string>
     <string name="import_choice_spotify">Spotify</string>
     <string name="import_choice_desc">Check the ones you want in Surco. Tap the arrow to see their songs.</string>
+    <string name="import_choice_desc_plain">Check what you want to bring to Surco.</string>
     <string name="import_choice_all">All</string>
     <string name="import_choice_none">None</string>
     <string name="import_choice_show">See songs in %1$s</string>
@@ -227,6 +229,7 @@
     <string name="import_choice_history">Listening history (for your recommendations)</string>
     <string name="import_choice_cancel">Cancel</string>
     <string name="import_choice_confirm">Import (%1$d)</string>
+    <string name="import_choice_confirm_plain">Import</string>
     <string name="import_choice_loading">Finding the songs…</string>
     <string name="import_choice_missing">No longer on YouTube</string>
     <plurals name="import_choice_songs">

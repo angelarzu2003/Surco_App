@@ -96,7 +96,7 @@ internal object ReportSender {
 
     /** La captura achicada, con un círculo rojo en cada lugar que se tocó. */
     private fun markedScreenshot(context: Context, source: Uri, marks: List<Offset>, out: File): File? {
-        val original = context.contentResolver.openInputStream(source)?.use(BitmapFactory::decodeStream) ?: return null
+        val original = decode(context, source) ?: return null
         val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(original.width, original.height))
         val bitmap = original.scale((original.width * scale).toInt(), (original.height * scale).toInt(), true)
             .copy(Bitmap.Config.ARGB_8888, true)
@@ -110,6 +110,23 @@ internal object ReportSender {
         marks.forEach { canvas.drawCircle(it.x * bitmap.width, it.y * bitmap.height, side * MARK_RADIUS_SHARE, paint) }
         out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
         return out
+    }
+
+    /** Ya achicada al leerla: una foto de 100 megapíxeles entera ocupa 400 MB y cerraba la app. */
+    private fun decode(context: Context, source: Uri): Bitmap? {
+        val resolver = context.contentResolver
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
+        options.inSampleSize = sampleSize(options.outWidth, options.outHeight)
+        options.inJustDecodeBounds = false
+        return resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+    /** La mayor potencia de 2 que todavía deja el lado largo en [MAX_SIDE] o más. */
+    internal fun sampleSize(width: Int, height: Int): Int {
+        var sample = 1
+        while (maxOf(width, height) / (sample * 2) >= MAX_SIDE) sample *= 2
+        return sample
     }
 
     private const val PNG_QUALITY = 100

@@ -69,7 +69,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -783,9 +785,10 @@ private fun GlassNavBar(navController: NavHostController) {
                 .clip(CircleShape)
                 .background(GlassDefaults.selectedFill()),
         )
-        // La barra mide lo mismo con cualquier tamaño de letra: sus etiquetas crecen hasta 1.3× y no se cortan.
+        // La barra mide lo mismo con cualquier tamaño de letra: sus etiquetas crecen solo mientras quepan.
         val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NAV_MAX_FONT_SCALE))) {
+        val maxScale = navFontScale(tabWidth)
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(maxScale))) {
             Row(Modifier.fillMaxSize()) {
                 TopLevel.entries.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
@@ -819,6 +822,21 @@ private fun GlassNavBar(navController: NavHostController) {
     }
 }
 
+/** Cuánto pueden crecer las etiquetas sin que se corte la más larga ("Sin conexión") en una pestaña de [tabWidth]. */
+@Composable
+private fun navFontScale(tabWidth: Dp): Float {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall
+    val labels = TopLevel.entries.map { stringResource(it.label) }
+    val density = LocalDensity.current.density
+    return remember(measurer, style, labels, density, tabWidth) {
+        val widest = labels.maxOf { measurer.measure(it, style, maxLines = 1, density = Density(density, 1f)).size.width }
+        ((tabWidth - NAV_LABEL_MARGIN * 2).value * density / widest).coerceIn(1f, NAV_MAX_FONT_SCALE)
+    }
+}
+
+/** A los lados de la etiqueta: las esquinas redondas de la pestaña la recortarían. */
+private val NAV_LABEL_MARGIN = 6.dp
 private val NAV_INNER_PADDING = 4.dp
 
 /** Los enlaces de YouTube Music son canciones (se escuchan), no videos. */

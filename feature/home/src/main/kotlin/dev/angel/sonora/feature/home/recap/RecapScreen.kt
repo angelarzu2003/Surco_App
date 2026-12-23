@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -144,24 +147,29 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, o
     }
 }
 
-/** La tarjeta se dibuja en una capa gráfica que también sirve para convertirla en imagen al compartir. */
+/**
+ * La tarjeta se dibuja en una capa gráfica que también sirve para convertirla en imagen al compartir. Con [buttonInView]
+ * solo se desliza la tarjeta y "Compartir" queda siempre a la vista (la pantalla debe darle un alto fijo).
+ */
 @Composable
-internal fun ShareableRecap(recap: Recap) {
+internal fun ShareableRecap(recap: Recap, modifier: Modifier = Modifier, buttonInView: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
     val chooserTitle = stringResource(HomeR.string.recap_share)
     Column(
-        Modifier.padding(horizontal = Dimens.ScreenPadding),
+        modifier.padding(horizontal = Dimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        RecapPoster(
-            recap,
-            Modifier.drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            },
-        )
+        Box(if (buttonInView) Modifier.weight(1f, fill = false).clip(PosterShape).verticalScroll(rememberScrollState()) else Modifier) {
+            RecapPoster(
+                recap,
+                Modifier.drawWithContent {
+                    layer.record { this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                },
+            )
+        }
         PrimaryButton(
             onClick = { scope.launch { shareRecapImage(context, layer.toImageBitmap(), chooserTitle) } },
             modifier = Modifier.align(Alignment.CenterHorizontally),

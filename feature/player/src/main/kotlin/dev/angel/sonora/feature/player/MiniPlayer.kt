@@ -22,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,22 +100,7 @@ fun MiniPlayer(
             ) {
                 Artwork(current.artworkUri, null, spot.graphicsLayer { alpha = flight?.miniAlpha ?: 1f }, shape = CircleShape)
                 Spacer(Modifier.width(Dimens.ItemSpacing))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        current.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
-                    )
-                    Text(
-                        text = artistOrUnknown(current.artist),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                SongText(current.title, artistOrUnknown(current.artist), Modifier.weight(1f))
                 Box(contentAlignment = Alignment.Center) {
                     IconButton(onClick = playPause) {
                         if (state.showsPause) {
@@ -143,6 +130,34 @@ fun MiniPlayer(
     }
 }
 
+/**
+ * Título y artista. La barra mide siempre lo mismo (las pantallas le dejan ese lugar abajo), así que con la letra del
+ * teléfono muy grande el artista salía cortado: aquí crece solo hasta [MAX_FONT_SCALE].
+ */
+@Composable
+private fun SongText(title: String, artist: String, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
+        Column(modifier) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.titleMarquee(rememberMarqueeEnabled()),
+            )
+            Text(
+                artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private const val MAX_FONT_SCALE = 1.3f
 private val MINI_ARTWORK = 46.dp
 private val ARTWORK_INSET = 8.dp
 private val MINI_RING = 38.dp

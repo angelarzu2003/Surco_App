@@ -1474,6 +1474,22 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   bien; 6,000 toques al azar sin cierres; instalación desde cero bien.
 - **"La música se cortó" tras `pm clear`** no es un error: Android conserva el registro de cierres al borrar los datos.
 - **Sin probar en el teléfono:** la 3.0.0 estable, vibración, Xbox, widget y reproducir un video.
+- **Pulido y seguridad antes de publicar (23/12, mismo número 3.0.0; reemplaza al primer APK):**
+  - `surco://cancion/?q=%zz` (o `music.youtube.com/search?q=%zz` compartido) cerraba la app y cualquier página web podía
+    provocarlo. `SharedMusic.decodeQuery` lo deja tal cual. También pasaba en la 2.0.110.
+  - Un código `surco://lista/…` se podía inflar sin límite: tope de 512 KB y 500 canciones (también para texto con enlaces).
+  - Importar de otros servicios guardaba hasta 200 MB de texto en memoria: ahora 60 MB.
+  - La foto del reporte se lee ya achicada (`ReportSender.sampleSize`).
+  - Tarjeta SD que se monta tarde: se perdían los "Me gusta" de sus canciones (visto en el emulador con
+    `sm set-virtual-disk` + `sm unmount`). `PhoneStorage.cardsReady` se mira antes y después de leer MediaStore.
+  - Letra muy grande: el artista se cortaba en la barra del reproductor y "Sin conexión" en la de abajo.
+  - "Tu año": compartir y escuchar siempre a la vista; con solo historial importado ya no sale "0 minutos" ni una hora
+    favorita al azar.
+  - Importar solo un historial decía "Importar (0)". En Modo Eco se leía el texto de detrás de las barras.
+  - Revisado sin hallazgos: suplantar a los controles del sistema contra `PlaybackService` (6 identidades, rechazadas),
+    servidor de transmisión, letras incrustadas, respaldos, listas M3U, secretos en git e historial.
+  - Los temporales de las pruebas van a `D:\sonora-temp\tmp`: llenaban C: y hacían fallar 85 pruebas sin motivo.
+- **Lo que sigue:** `docs/plan-3.0.1.md` (solo la lista; no se empieza hasta cerrar la 3.0.0).
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 

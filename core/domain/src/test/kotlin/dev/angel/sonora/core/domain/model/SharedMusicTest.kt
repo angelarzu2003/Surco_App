@@ -124,4 +124,35 @@ class SharedMusicTest {
     fun `a broken surco code is ignored`() {
         assertNull(SharedMusic.parse("surco://lista/no-es-un-codigo"))
     }
+
+    @Test
+    fun `a link with a wrong percent does not close the app`() {
+        assertEquals(listOf(SharedMusic.Song("%zz", "", null)), SharedMusic.parse("surco://cancion/?q=%zz")?.songs)
+        assertEquals(listOf(SharedMusic.Song("100%", "", null)), SharedMusic.parse("https://music.youtube.com/search?q=100%")?.songs)
+    }
+
+    @Test
+    fun `a list code that inflates without end is ignored`() {
+        val bomb = code { out -> repeat(64) { out.write(ByteArray(1024 * 1024) { 'a'.code.toByte() }) } }
+
+        assertNull(SharedMusic.parse("surco://lista/$bomb"))
+    }
+
+    @Test
+    fun `a list code or a text with thousands of songs is cut`() {
+        val many = code { out ->
+            out.write("Lista".toByteArray())
+            repeat(5_000) { out.write("\n\tCanción $it\tBanda".toByteArray()) }
+        }
+        val links = (1..5_000).joinToString("\n") { "https://youtu.be/id_${it.toString().padStart(8, '0')}" }
+
+        assertEquals(500, SharedMusic.parse("surco://lista/$many")?.songs?.size)
+        assertEquals(500, SharedMusic.parse(links)?.songs?.size)
+    }
+
+    private fun code(write: (java.io.OutputStream) -> Unit): String {
+        val packed = java.io.ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(packed).use(write)
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(packed.toByteArray())
+    }
 }

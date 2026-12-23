@@ -39,6 +39,14 @@ class ReportSenderTest {
     private fun takesAttachments(pkg: String) = packages.addResolveInfoForIntent(Intent(email).setPackage(pkg), app(pkg))
 
     @Test
+    fun `a huge photo is read already reduced`() {
+        assertEquals("captura del teléfono, tal cual", 1, ReportSender.sampleSize(1080, 2400))
+        assertEquals(2, ReportSender.sampleSize(4000, 3000))
+        assertEquals("108 megapíxeles", 4, ReportSender.sampleSize(12_000, 9_000))
+        assertEquals("no es una imagen", 1, ReportSender.sampleSize(-1, -1))
+    }
+
+    @Test
     fun `only mail apps that take attachments are offered, each with the whole mail`() {
         opensMailto("com.google.android.gm", "com.mercadopago.wallet")
         takesAttachments("com.google.android.gm")
