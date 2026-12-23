@@ -211,7 +211,9 @@ Sin ese archivo la app compila igual y pide la clave en Ajustes → Fuentes en l
 
 Las dependencias se verifican con SHA-256 (`gradle/verification-metadata.xml`). Al cambiar una versión en
 `gradle/libs.versions.toml`, regenera los checksums con `.\gradlew.bat --write-verification-metadata sha256 help`
-seguido de las tareas que la usan (o las del CI).
+seguido de las tareas que la usan (o las del CI). Si cambia **AGP** en Windows, agrega también a mano la suma de
+`aapt2-<versión>-linux.jar`: Gradle solo anota el archivo del sistema donde corre, y el CI es Linux. Google la publica en
+`https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/<versión>/aapt2-<versión>-linux.jar.sha256`.
 
 ## Módulos
 

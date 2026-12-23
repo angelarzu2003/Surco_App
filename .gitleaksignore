@@ -4,3 +4,12 @@
 # DownloadCipher.kt:59 es `KEY_TEMPLATE = "AES256_GCM_HKDF_1MB"`: el nombre público de una plantilla de Tink, no una
 # clave. La clave real se genera en el teléfono y vive en el Keystore (ADR 0004). Revisado el 16/11/2026.
 77191d8e0d68e3e46684113d30a6a7cdcf13794f:core/security/src/main/kotlin/dev/angel/sonora/core/security/DownloadCipher.kt:generic-api-key:59
+#
+# Las cuatro siguientes, revisadas el 22/12/2026 (gitleaks 8.24.3 sobre todo el historial). La primera es el "arranque
+# verificado" de un certificado de prueba que publica Google (equipo Pixel, archivo tegu_sdk36_TEE_EC_2026_ROOT).
+82fcaa5b58c714c2147787f138a3943cfa60f49b:tools/cloudflare/portero/prueba/google/tegu_sdk36_TEE_EC_2026_ROOT.json:generic-api-key:28
+# Texto inventado de una prueba: dice que es una clave larga y no abre nada.
+48e488b2475b7202736839b33856ed597bc27458:app/src/test/kotlin/dev/angel/sonora/di/HiddenSecretsTest.kt:generic-api-key:16
+# El nombre de la plantilla de Tink de arriba, citado en el seguimiento y en este mismo archivo.
+132a10887c2fd9c982f64efae24e18fb59790941:SEGUIMIENTO-EXPERIMENTAL.md:generic-api-key:533
+132a10887c2fd9c982f64efae24e18fb59790941:.gitleaksignore:generic-api-key:4

@@ -1734,6 +1734,20 @@ reciente, se rompe seguido y va contra los términos de YouTube).
 - "Sin conexión": que se bajen solas las 50 más escuchadas con Wi-Fi.
 - Con la Sonora vieja desinstalada, que no aparezca una segunda tarjeta de música.
 
+## CI en verde (22/12/2026)
+
+El CI fallaba en todas las corridas desde que se revisa `experimental/ui`. Al detenerse en el primer error, los pasos
+siguientes no corrían y había más de un problema:
+
+- **Compilación:** faltaba la suma de `aapt2-9.5.3-16666295-linux.jar` (solo estaba la de Windows). Agregada; es la que
+  publica Google. Pasará otra vez al subir AGP desde Windows: ver el README, "Las dependencias se verifican".
+- **gitleaks:** 4 falsas alarmas del historial, revisadas y anotadas una por una en `.gitleaksignore`.
+- **osv-scanner, cargo audit y cargo deny:** `serde_json` (RUSTSEC-2026-0649, 0650 y 0659) y `rustix`
+  (RUSTSEC-2026-0486), más `serde` 1.0.229 retirado. Corregido en `Cargo.lock`, sin excepciones nuevas.
+
+Corridos en Linux con los mismos comandos del CI: 960 pruebas de Kotlin (7 saltadas) y 23 de Rust, sin fallos.
+A veces Maven Central contesta 429 ("Too Many Requests") y la corrida falla sin culpa del código: se repite.
+
 ## Notas del entorno
 
 En la PC donde se hizo esto (Windows, sin Rust ni NDK) fallan 7 de 451 pruebas, y no es por el código:
