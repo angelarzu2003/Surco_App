@@ -11,7 +11,7 @@
         <item quantity="many">¿Borrar %d descargas?</item>
         <item quantity="other">¿Borrar %d descargas?</item>
     </plurals>
-    <string name="downloads_delete_message">Se borran los archivos del teléfono. Las canciones siguen en tu biblioteca y se pueden escuchar en línea.</string>
+    <string name="downloads_delete_message">Se borran los archivos del teléfono. Las canciones siguen en tu biblioteca y se pueden escuchar en línea. No vuelven a bajarse solas.</string>
     <string name="downloads_select_all">Seleccionar todo</string>
     <string name="offline_downloaded">Descargadas</string>
     <string name="offline_keep_title">Mantener descargado</string>

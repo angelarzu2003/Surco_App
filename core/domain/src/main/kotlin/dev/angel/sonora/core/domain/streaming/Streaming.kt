@@ -203,8 +203,11 @@ interface Downloader {
     /** Lo que quedó "Bajando" o "En espera" sin nadie que lo baje pasa a fallido, para poder reintentarlo. */
     suspend fun repair() = Unit
 
-    /** Cancela si está en curso y borra el archivo. */
+    /** Cancela si está en curso y borra el archivo. "Sin conexión" no la vuelve a bajar sola. */
     suspend fun remove(track: Track)
+
+    /** [remove] de varias a la vez. */
+    suspend fun remove(tracks: List<Track>) = tracks.forEach { remove(it) }
 }
 
 /**

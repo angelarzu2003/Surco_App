@@ -1509,6 +1509,8 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   - **Búsqueda:** los álbumes y artistas de YouTube Music salen en cuanto llegan, sin esperar a la fuente más lenta.
   - **"Sin conexión" dice qué espera** (`DownloadActivity`, de las condiciones reales de WorkManager): decía "Bajando N
     canciones…" horas enteras mientras esperaba el cargador, y parecía trabado.
+  - **Borrar una descarga que se mantiene** (`StreamingSettings.keepExcept`): volvía a bajar a los 3 s y "Borrar" parecía no
+    servir. Ahora no regresa sola; vuelve si se descarga a mano o si se enciende algún interruptor de "Mantener descargado".
   - **Ojo al probar:** tras miles de toques automáticos, Google bloqueó por un rato la búsqueda de YouTube Music para la red de
     la PC (403, página "Sorry…"; en las notas, `BUS-06·R05`). Se quita solo: no insistir.
   - **Emulador:** 6 450 toques al azar (sin conservar actividades, con poca memoria y sin red): ningún cierre. Hubo un "no

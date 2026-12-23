@@ -10,7 +10,7 @@
         <item quantity="one">Delete %d download?</item>
         <item quantity="other">Delete %d downloads?</item>
     </plurals>
-    <string name="downloads_delete_message">The files are deleted from the phone. The songs stay in your library and can still be played online.</string>
+    <string name="downloads_delete_message">The files are deleted from the phone. The songs stay in your library and can still be played online. They will not download again on their own.</string>
     <string name="downloads_select_all">Select all</string>
     <string name="offline_downloaded">Downloaded</string>
     <string name="offline_keep_title">Keep downloaded</string>

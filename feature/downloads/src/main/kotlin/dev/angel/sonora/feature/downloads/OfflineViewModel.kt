@@ -106,15 +106,18 @@ class OfflineViewModel @Inject constructor(
         }
     }
 
-    fun keepTopPlayed(keep: Boolean) = update { it.copy(keepTopPlayed = keep) }
+    fun keepTopPlayed(keep: Boolean) = update { it.copy(keepTopPlayed = keep).forgetDeleted(keep) }
 
-    fun keepLiked(keep: Boolean) = update { it.copy(keepLiked = keep) }
+    fun keepLiked(keep: Boolean) = update { it.copy(keepLiked = keep).forgetDeleted(keep) }
 
     fun keepWhileCharging(only: Boolean) = update { it.copy(keepWhileCharging = only) }
 
     fun keepPlaylist(id: Long, keep: Boolean) = update { current ->
-        current.copy(keepPlaylists = if (keep) current.keepPlaylists + id else current.keepPlaylists - id)
+        current.copy(keepPlaylists = if (keep) current.keepPlaylists + id else current.keepPlaylists - id).forgetDeleted(keep)
     }
+
+    /** Encender algo es pedirlo completo: también lo que se había borrado. */
+    private fun StreamingSettings.forgetDeleted(on: Boolean) = if (on) copy(keepExcept = emptySet()) else this
 
     private fun update(transform: (StreamingSettings) -> StreamingSettings) {
         viewModelScope.launch { settings.updateStreaming(transform) }

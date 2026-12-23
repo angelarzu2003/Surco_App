@@ -31,7 +31,7 @@ class DownloadsViewModel @Inject constructor(store: DownloadStore, space: Downlo
 
     /** Borra varias de una vez (las que están bajando se cancelan); la canción sigue en la biblioteca, en línea. */
     fun remove(tracks: List<Track>) {
-        viewModelScope.launch { tracks.forEach { downloader.remove(it) } }
+        viewModelScope.launch { downloader.remove(tracks) }
     }
 
     private companion object {

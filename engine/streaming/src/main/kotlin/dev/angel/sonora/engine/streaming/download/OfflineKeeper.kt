@@ -41,12 +41,19 @@ data class OfflineKeep(val topPlayed: Boolean, val liked: Boolean, val playlists
     }
 }
 
+/** Lo que el usuario borra no se vuelve a bajar solo: antes regresaba a los pocos segundos y "Borrar" parecía no servir. */
+internal fun StreamingSettings.notKeeping(tracks: Set<Long>): StreamingSettings =
+    if (OfflineKeep.of(this).isEmpty) this else copy(keepExcept = keepExcept + tracks)
+
+/** Lo pidió él mismo: vuelve a mantenerse como las demás. */
+internal fun StreamingSettings.keepingAgain(tracks: Set<Long>): StreamingSettings = copy(keepExcept = keepExcept - tracks)
+
 /**
  * "Sin conexión": mantiene descargado lo elegido (tus más escuchadas, tus Me gusta, ciertas listas). Cuando algo de eso
  * cambia (un Me gusta nuevo, una canción agregada a la lista) se pone en cola lo que falte; [Downloader] respeta
  * "Descargar solo con Wi-Fi". Lo que ya tiene descarga (en curso, lista o fallida) no se vuelve a pedir: una que falló
- * no entra en un ciclo de reintentos (el repaso diario, [refresh], la vuelve a intentar). No borra nada: apagar un
- * interruptor deja lo ya bajado.
+ * no entra en un ciclo de reintentos (el repaso diario, [refresh], la vuelve a intentar). Tampoco lo que el usuario borró
+ * ([StreamingSettings.keepExcept]). No borra nada: apagar un interruptor deja lo ya bajado.
  */
 @Singleton
 class OfflineKeeper @Inject constructor(
@@ -121,7 +128,8 @@ class OfflineKeeper @Inject constructor(
     }
 
     private suspend fun enqueueMissing(tracks: List<Track>, retryFailed: Boolean): Int {
-        val missing = missingFrom(tracks, downloads.observeAll().first(), retryFailed)
+        val except = settings.settings.first().streaming.keepExcept
+        val missing = missingFrom(tracks.filter { it.id.value !in except }, downloads.observeAll().first(), retryFailed)
         if (missing.isNotEmpty()) downloader.enqueueAutomatic(missing)
         return missing.size
     }

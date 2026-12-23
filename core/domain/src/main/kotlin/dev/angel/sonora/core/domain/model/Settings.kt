@@ -149,6 +149,8 @@ data class StreamingSettings(
     val keepPlaylists: Set<Long> = emptySet(),
     /** Lo que "Sin conexión" baja solo espera a que el teléfono esté cargando (lo que se descarga a mano no espera). */
     val keepWhileCharging: Boolean = false,
+    /** Descargas que el usuario borró: "Sin conexión" no las vuelve a bajar hasta que las pida o encienda algo de nuevo. */
+    val keepExcept: Set<Long> = emptySet(),
 ) {
     val jamendoReady: Boolean get() = jamendoEnabled && jamendoClientId.isNotBlank()
     val ownedFlacCatalogReady: Boolean get() = ownedFlacCatalogUrl.startsWith("https://")
