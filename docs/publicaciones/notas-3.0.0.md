@@ -16,6 +16,7 @@ Mejoras
 • Las canciones en línea empiezan más rápido y, si una fuente falla, Surco prueba con otra.
 • La app abre más rápido y se mueve con más fluidez.
 • Las portadas de tus descargas se guardan para verlas sin internet.
+• Al buscar, los álbumes y los artistas aparecen sin esperar a la fuente más lenta.
 • «Opciones de calidad» encuentra más formatos.
 • El temporizador «Al terminar la canción» termina justo al final y luego te devuelve tu volumen.
 • Más protección ante enlaces, listas y archivos dañados.
@@ -38,6 +39,7 @@ Correcciones
 • Las recomendaciones no encontraban artistas parecidos a los tuyos.
 • Letras que no aparecían en canciones en línea o cuando una fuente fallaba.
 • La búsqueda decía que no había resultados cuando en realidad no había cargado; ahora puedes reintentar.
+• «Sin conexión» decía «Bajando» cuando en realidad esperaba el Wi‑Fi o el cargador; ahora te dice qué espera.
 • La página de un artista salía con error si solo fallaban sus álbumes.
 
 ¿Encontraste un fallo?

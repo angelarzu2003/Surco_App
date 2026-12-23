@@ -15,12 +15,15 @@ import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.streaming.DownloadActivity
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 class WorkManagerDownloader @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -33,6 +36,9 @@ class WorkManagerDownloader @Inject constructor(
     override val formatFailures: Flow<String> = formatChanges.failures
 
     private val workManager get() = WorkManager.getInstance(context)
+
+    override val activity: Flow<DownloadActivity>
+        get() = workManager.getWorkInfosByTagFlow(TAG).map(::downloadActivity).distinctUntilChanged()
 
     override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) = enqueue(tracks, preferred, automatic = false)
 
@@ -115,4 +121,14 @@ class WorkManagerDownloader @Inject constructor(
         const val BACKOFF_SECONDS = 30L
         const val INTERRUPTED = "Se interrumpió"
     }
+}
+
+/** Una condición solo cuenta si la piden todas las que esperan: si alguna puede empezar sin cargador, no es eso lo que falta. */
+internal fun downloadActivity(works: List<WorkInfo>): DownloadActivity {
+    val waiting = works.filter { !it.state.isFinished }.map { it.constraints }
+    return DownloadActivity(
+        running = works.any { it.state == WorkInfo.State.RUNNING },
+        needsWifi = waiting.isNotEmpty() && waiting.all { it.requiredNetworkType == NetworkType.UNMETERED },
+        needsCharger = waiting.isNotEmpty() && waiting.all { it.requiresCharging() },
+    )
 }

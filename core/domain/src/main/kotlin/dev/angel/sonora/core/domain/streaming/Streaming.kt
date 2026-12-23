@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Una fuente de música en línea. Agregar una nueva es crear una clase que implemente esta interfaz y
@@ -179,8 +180,14 @@ interface DownloadSpace {
     fun observe(): Flow<DownloadStorage>
 }
 
+/** Qué hace ahora la cola de descargas: si algo baja en este momento y, si no, qué condición espera todo lo que falta. */
+data class DownloadActivity(val running: Boolean, val needsWifi: Boolean = false, val needsCharger: Boolean = false)
+
 /** Descarga en segundo plano (respeta "solo con Wi-Fi"). */
 interface Downloader {
+    /** Lo que de verdad pasa con la cola: "en espera" en la base no dice si falta el Wi-Fi, el cargador o solo el turno. */
+    val activity: Flow<DownloadActivity> get() = flowOf(DownloadActivity(running = true))
+
     /** Canciones (su título) cuyo cambio de formato no se logró: siguen con el archivo que ya tenían. */
     val formatFailures: Flow<String> get() = emptyFlow()
 

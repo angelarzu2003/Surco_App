@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.streaming.DownloadActivity
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.format.formatStorage
@@ -208,19 +209,13 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? =
 /** Cuánto hay listo para escuchar sin internet, lo que falta bajar y el espacio. */
 @Composable
 private fun ReadyCard(state: OfflineUiState, onRetry: () -> Unit) {
-    GlassCard(Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)) {
+    GlassCard(Modifier.padding(vertical = 8.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 pluralStringResource(DownloadsR.plurals.offline_ready, state.ready, state.ready),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (state.pending > 0) {
-                Text(
-                    pluralStringResource(DownloadsR.plurals.offline_pending, state.pending, state.pending),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            if (state.pending > 0) PendingLines(state.pending, state.waiting)
             if (state.failed > 0) {
                 Text(
                     pluralStringResource(DownloadsR.plurals.offline_failed, state.failed, state.failed),
@@ -241,6 +236,29 @@ private fun ReadyCard(state: OfflineUiState, onRetry: () -> Unit) {
             }
         }
     }
+}
+
+/** "Bajando…" solo si algo baja; si no, qué se espera (antes decía "Bajando" durante horas sin cargador y parecía trabado). */
+@Composable
+private fun PendingLines(pending: Int, waiting: DownloadActivity?) {
+    val title = if (waiting == null) DownloadsR.plurals.offline_pending else DownloadsR.plurals.offline_waiting
+    Text(
+        pluralStringResource(title, pending, pending),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    if (waiting == null) return
+    val reason = when {
+        waiting.needsWifi && waiting.needsCharger -> DownloadsR.string.offline_waiting_wifi_charger
+        waiting.needsCharger -> DownloadsR.string.offline_waiting_charger
+        waiting.needsWifi -> DownloadsR.string.offline_waiting_wifi
+        else -> DownloadsR.string.offline_waiting_network
+    }
+    Text(
+        stringResource(reason),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

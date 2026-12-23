@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.DownloadedVideos
+import dev.angel.sonora.core.domain.streaming.DownloadActivity
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.testing.FakeDownloadStore
@@ -18,7 +19,11 @@ import dev.angel.sonora.core.testing.testTrack
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -31,7 +36,10 @@ class OfflineViewModelTest {
 
     private val store = FakeDownloadStore()
     private val asked = LinkedBlockingQueue<List<Track>>()
+    private val activity = MutableStateFlow(DownloadActivity(running = true))
     private val downloader = object : Downloader {
+        override val activity: Flow<DownloadActivity> = this@OfflineViewModelTest.activity
+
         override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) {
             asked += tracks
         }
@@ -78,6 +86,20 @@ class OfflineViewModelTest {
         viewModel().retryFailed()
 
         assertNull(asked.poll(SHORT_WAIT_MS, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun `it only says downloading when something is`() = runBlocking {
+        store.all.value = listOf(download(1, DownloadState.QUEUED), download(2, DownloadState.QUEUED))
+        val model = viewModel()
+
+        assertNull(withTimeout(WAIT_S * 1_000) { model.state.first { !it.loading } }.waiting)
+
+        activity.value = DownloadActivity(running = false, needsCharger = true)
+
+        val waiting = withTimeout(WAIT_S * 1_000) { model.state.first { it.waiting != null } }
+        assertEquals(2, waiting.pending)
+        assertEquals(true, waiting.waiting?.needsCharger)
     }
 
     private companion object {

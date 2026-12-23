@@ -424,7 +424,7 @@ private fun Breadcrumbs(trail: List<FolderNode>, onOpen: (String?) -> Unit, onUp
 /** Sin permiso de música: qué es, por qué y un solo botón. El selector del sistema, como alternativa discreta. */
 @Composable
 private fun AccessCard(onAllow: () -> Unit, onUseSystemPicker: () -> Unit) {
-    GlassCard(Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp)) {
+    GlassCard(Modifier.padding(vertical = 8.dp)) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 Icons.Rounded.FolderOpen,

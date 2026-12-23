@@ -1506,6 +1506,9 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
     desconocido 30 días (Android corta la red al salir de la app).
   - **LRCLIB:** contestaba 400 a las canciones sin duración (las de Inicio que aún no suenan): ahora se buscan por nombre.
   - **`writeSafely`:** lo aprendido (nombres reales y géneros) se guarda entero o nada, por si se apaga el teléfono.
+  - **Búsqueda:** los álbumes y artistas de YouTube Music salen en cuanto llegan, sin esperar a la fuente más lenta.
+  - **"Sin conexión" dice qué espera** (`DownloadActivity`, de las condiciones reales de WorkManager): decía "Bajando N
+    canciones…" horas enteras mientras esperaba el cargador, y parecía trabado.
   - **Ojo al probar:** tras miles de toques automáticos, Google bloqueó por un rato la búsqueda de YouTube Music para la red de
     la PC (403, página "Sorry…"; en las notas, `BUS-06·R05`). Se quita solo: no insistir.
   - **Emulador:** 6 450 toques al azar (sin conservar actividades, con poca memoria y sin red): ningún cierre. Hubo un "no
