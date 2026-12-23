@@ -1,9 +1,36 @@
 package dev.angel.sonora.core.domain.model
 
-/** Palabra con su momento (LRC "mejorado": `<01:02.30>palabra`), para el karaoke palabra por palabra. */
-data class LyricWord(val timeMs: Long, val text: String)
+/**
+ * Palabra con su momento (LRC "mejorado": `<01:02.30>palabra`), para el karaoke palabra por palabra. [endMs]: cuándo se
+ * termina de cantar (la marca que sigue); null si la letra no lo dice.
+ */
+data class LyricWord(val timeMs: Long, val text: String, val endMs: Long? = null)
 
-data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList())
+/** Las [words] juntas forman [text], letra por letra. */
+data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList()) {
+
+    /**
+     * Cuántas letras de [text] se llevan cantadas en [positionMs]; con decimales, para que el resaltado corra suave dentro
+     * de cada palabra (lento en la que se alarga). [wholeWords]: de palabra en palabra.
+     */
+    fun sungChars(positionMs: Long, wholeWords: Boolean = false): Float {
+        var sung = 0
+        for (word in words) {
+            if (positionMs < word.timeMs) return sung.toFloat()
+            val end = word.endMs ?: (word.timeMs + UNKNOWN_WORD_MS)
+            if (!wholeWords && positionMs < end) {
+                return sung + word.text.trimEnd().length * (positionMs - word.timeMs).toFloat() / (end - word.timeMs)
+            }
+            sung += word.text.length
+        }
+        return sung.toFloat()
+    }
+
+    private companion object {
+        /** Lo que dura la última palabra de una línea sin marca de final. */
+        const val UNKNOWN_WORD_MS = 400L
+    }
+}
 
 /** De dónde salió la letra; [key] es lo que se guarda en la base de datos. */
 enum class LyricsSource(val key: String) {
@@ -29,6 +56,9 @@ data class Lyrics(
     val source: LyricsSource = LyricsSource.LRCLIB,
 ) {
     val isSynced: Boolean get() = synced.isNotEmpty()
+
+    /** Trae el momento de cada palabra (al menos en una línea). */
+    val hasWords: Boolean get() = synced.any { it.words.isNotEmpty() }
 
     /** Índice de la línea que suena en [positionMs] (la última que ya empezó); -1 antes de la primera. */
     fun lineAt(positionMs: Long): Int {
@@ -78,21 +108,34 @@ object LrcParser {
             val tags = TIME_TAG.findAll(raw).toList()
             if (tags.isEmpty() || tags.first().range.first != 0) return@forEach
             val body = raw.substring(tags.last().range.last + 1)
-            val words = parseWords(body, offset)
             val text = body.replace(WORD_TAG, "").trim()
+            // Un coro con varias marcas repite el texto, pero las palabras solo valen para una.
+            val words = if (tags.size == 1) parseWords(body, offset, text) else emptyList()
             tags.forEach { tag -> lines += LyricLine((toMs(tag) - offset).coerceAtLeast(0), text, words) }
         }
         return lines.sortedBy { it.timeMs }
     }
 
-    private fun parseWords(body: String, offset: Long): List<LyricWord> {
+    /** ¿El LRC trae marcas por palabra? Sin leerlo entero. */
+    fun hasWordTimes(lrc: String): Boolean = WORD_TAG.containsMatchIn(lrc)
+
+    /** Una marca sin texto dice cuándo termina la palabra anterior; si trae un espacio, es de ella. */
+    private fun parseWords(body: String, offset: Long, text: String): List<LyricWord> {
         val tags = WORD_TAG.findAll(body).toList()
-        if (tags.isEmpty()) return emptyList()
-        return tags.mapIndexedNotNull { index, tag ->
-            val end = tags.getOrNull(index + 1)?.range?.first ?: body.length
-            val word = body.substring(tag.range.last + 1, end)
-            if (word.isBlank()) null else LyricWord((toMs(tag) - offset).coerceAtLeast(0), word)
+        val words = mutableListOf<LyricWord>()
+        tags.forEachIndexed { index, tag ->
+            val next = tags.getOrNull(index + 1)
+            val word = body.substring(tag.range.last + 1, next?.range?.first ?: body.length)
+            val start = (toMs(tag) - offset).coerceAtLeast(0)
+            val end = next?.let { (toMs(it) - offset).coerceAtLeast(0) }?.takeIf { it > start }
+            when {
+                word.isNotBlank() -> words += LyricWord(start, if (words.isEmpty()) word.trimStart() else word, end)
+                words.isNotEmpty() -> words += words.removeAt(words.lastIndex).let { it.copy(text = it.text + word) }
+            }
         }
+        if (words.isNotEmpty()) words += words.removeAt(words.lastIndex).let { it.copy(text = it.text.trimEnd()) }
+        // Si las palabras no forman la línea (texto antes de la primera marca), se resalta la línea entera.
+        return if (words.joinToString("") { it.text } == text) words else emptyList()
     }
 
     private fun toMs(match: MatchResult): Long {

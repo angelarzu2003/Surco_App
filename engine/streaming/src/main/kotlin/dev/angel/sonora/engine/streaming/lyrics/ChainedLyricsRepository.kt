@@ -15,13 +15,15 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * La letra del archivo y, si no trae, la de las fuentes en línea en el orden de Ajustes. Gana la primera sincronizada;
- * una de solo texto se usa si ninguna otra la trae con tiempos. Se guarda en Room para verla sin red; si no hay letra se
- * recuerda un día para no preguntar cada vez que suena (antes, una semana: una letra recién subida tardaba en aparecer).
- * "Buscar de nuevo" ([refresh]) pregunta en ese momento.
+ * La letra del archivo y, si no trae, la de las fuentes en línea en el orden de Ajustes. Gana la que trae el tiempo de
+ * cada palabra (el resaltado avanza con la voz); si no hay, la primera con tiempos por línea y, al final, la de solo
+ * texto. Se guarda en Room para verla sin red; si no hay letra se recuerda un día para no preguntar cada vez que suena
+ * (antes, una semana: una letra recién subida tardaba en aparecer). "Buscar de nuevo" ([refresh]) pregunta en ese momento.
  */
 @Singleton
 class ChainedLyricsRepository @Inject constructor(
@@ -51,15 +53,22 @@ class ChainedLyricsRepository @Inject constructor(
     }
 
     /**
-     * Una letra sin tiempos guardada hace [RETRY_PLAIN] se busca otra vez: la sincronizada pudo fallar ese día o subirse
-     * después. La que trae el archivo no se toca (la eligió quien lo etiquetó). null si no hay nada mejor.
+     * Una letra sin tiempos (o sin los de cada palabra) guardada hace [RETRY_PLAIN] se busca otra vez: la mejor pudo
+     * fallar ese día o subirse después. Las guardadas por línea antes de [WORDS_SINCE_MS], enseguida: entonces no se
+     * buscaban por palabra. La que trae el archivo no se toca (la eligió quien lo etiquetó). null si no hay nada mejor.
      */
     private suspend fun betterThan(cached: CachedLyrics, track: Track, force: Boolean): CachedLyrics? {
-        val due = force || clock.nowMs() - cached.fetchedAtMs > RETRY_PLAIN.inWholeMilliseconds
+        val due = force || clock.nowMs() - cached.fetchedAtMs > RETRY_PLAIN.inWholeMilliseconds ||
+            (cached.quality() == LINES && cached.fetchedAtMs < WORDS_SINCE_MS)
         val improvable = !cached.isFinal() && cached.source != LyricsSource.EMBEDDED
         if (!improvable || !due || !network.canStream.value) return null
-        val search = searchOnline(track)
-        val better = search.best?.takeIf { it.isFinal() }
+        val search = if (cached.quality() == LINES) {
+            // Ya hay una que sirve: la pantalla no la espera más que esto.
+            withTimeoutOrNull(WORDS_WAIT) { searchOnline(track, LINES) } ?: return null
+        } else {
+            searchOnline(track)
+        }
+        val better = search.best?.takeIf { it.quality() > cached.quality() }
         // Sin nada mejor se queda la de antes, y no se vuelve a preguntar en unos días (salvo que una fuente fallara).
         val keep = better ?: cached.copy(fetchedAtMs = clock.nowMs()).takeUnless { search.someFailed }
         keep?.let { cache.put(track.id, it) }
@@ -84,27 +93,46 @@ class ChainedLyricsRepository @Inject constructor(
 
     private class Search(val best: CachedLyrics?, val someFailed: Boolean, val nobodyAsked: Boolean)
 
-    private suspend fun searchOnline(track: Track): Search {
+    /** [atLeast]: la calidad de la que ya se tiene. Con una por línea a la mano, no se espera mucho por la de palabras. */
+    private suspend fun searchOnline(track: Track, atLeast: Int = NOTHING): Search {
         var best: CachedLyrics? = null
         var someFailed = false
         val order = settings.settings.first().lyricsSources.mapNotNull(providers::get)
+            // Si solo faltan los tiempos por palabra, primero quien los suele traer: el tiempo de espera es corto.
+            .let { found -> if (atLeast == LINES) found.sortedByDescending { it.source == LyricsSource.LYRICS_PLUS } else found }
         for (provider in order) {
             val entry = try {
-                provider.find(track)?.let { found ->
+                val ready = maxOf(atLeast, best?.quality() ?: NOTHING) >= LINES
+                val answer = if (ready) withTimeoutOrNull(WORDS_WAIT) { Answer(provider.find(track)) } else Answer(provider.find(track))
+                if (answer == null) someFailed = true
+                answer?.lyrics?.let { found ->
                     CachedLyrics(found.syncedLrc, found.plain, found.instrumental, found = true, clock.nowMs(), provider.source)
                 }
             } catch (_: IOException) {
                 someFailed = true
                 null
             }
-            if (entry != null && (best == null || entry.isFinal())) best = entry
+            if (entry != null && entry.quality() > (best?.quality() ?: NOTHING)) best = entry
             if (best?.isFinal() == true) break
         }
         return Search(best, someFailed, nobodyAsked = order.isEmpty())
     }
 
+    /** Distingue "no la tiene" (null adentro) de "no respondió a tiempo". */
+    private class Answer(val lyrics: FoundLyrics?)
+
     /** Ya no hay nada mejor que buscar en las demás fuentes. */
-    private fun CachedLyrics.isFinal(): Boolean = instrumental || !syncedLrc.isNullOrBlank()
+    private fun CachedLyrics.isFinal(): Boolean = quality() == WORDS
+
+    private fun CachedLyrics.quality(): Int {
+        val lrc = syncedLrc
+        return when {
+            instrumental -> WORDS
+            lrc.isNullOrBlank() -> TEXT
+            LrcParser.hasWordTimes(lrc) -> WORDS
+            else -> LINES
+        }
+    }
 
     private fun CachedLyrics.toLyrics(): Lyrics? {
         if (!found) return null
@@ -114,5 +142,14 @@ class ChainedLyricsRepository @Inject constructor(
     private companion object {
         val RETRY_MISSING = 1.days
         val RETRY_PLAIN = 3.days
+        val WORDS_WAIT = 2500.milliseconds
+
+        /** 24/12/2026: desde aquí se busca también el tiempo de cada palabra. */
+        const val WORDS_SINCE_MS = 1_798_070_400_000L
+
+        const val NOTHING = 0
+        const val TEXT = 1
+        const val LINES = 2
+        const val WORDS = 3
     }
 }

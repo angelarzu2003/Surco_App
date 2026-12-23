@@ -250,7 +250,13 @@ fun FullPlayer(
                         if (lyricsOpen) {
                             // La letra ocupa el lugar de la portada; título y controles siguen abajo. El avance se lee
                             // solo aquí y en la barra: el resto del reproductor no se recompone a cada instante.
-                            val progress by viewModel.progress.collectAsStateWithLifecycle(PlaybackProgress())
+                            val words = (lyrics as? LyricsUiState.Ready)?.lyrics?.hasWords == true
+                            val position = rememberSongPosition(
+                                viewModel.progress,
+                                playing = state.isPlaying,
+                                speed = state.speed,
+                                everyFrame = words && !eco,
+                            )
                             // Solo con la letra abierta: las pruebas del reproductor no la abren.
                             val translator: LyricsTranslationViewModel = hiltViewModel()
                             val translation by translator.state.collectAsStateWithLifecycle()
@@ -275,14 +281,14 @@ fun FullPlayer(
                             }
                             LyricsView(
                                 state = lyrics,
-                                positionMs = progress.positionMs,
+                                position = position,
                                 onSeek = viewModel::seekTo,
                                 onClose = { lyricsOpen = false },
                                 translation = translation,
                                 onTranslate = translator::toggle,
                                 romanization = romanization,
                                 onRomanize = if (canRomanize) romanizer::toggle else null,
-                                onShare = { shown -> card = shown to shown.lineAt(progress.positionMs) },
+                                onShare = { shown -> card = shown to shown.lineAt(position.longValue) },
                                 onRetry = viewModel::retryLyrics,
                             )
                         } else {

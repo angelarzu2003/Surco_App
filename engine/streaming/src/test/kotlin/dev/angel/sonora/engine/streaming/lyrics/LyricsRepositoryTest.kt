@@ -59,6 +59,26 @@ class LyricsRepositoryTest {
         assertEquals(LyricsSource.LYRICS_PLUS, repository(plainLrcLib, syncedPlus).get(track)?.source)
     }
 
+    private val linesLrcLib = provider(LyricsSource.LRCLIB) { FoundLyrics("[00:01.00]Por línea", null) }
+    private val wordsPlus = provider(LyricsSource.LYRICS_PLUS) { FoundLyrics("[00:01.00]<00:01.00>Por <00:01.50>palabra", null) }
+
+    @Test
+    fun `lyrics with the time of each word win over the ones by line`() = runTest {
+        assertEquals("Por palabra", repository(linesLrcLib, wordsPlus).get(track)?.synced?.single()?.text)
+    }
+
+    @Test
+    fun `without word times the first one by line stays`() = runTest {
+        assertEquals(LyricsSource.LRCLIB, repository(linesLrcLib, syncedPlus).get(track)?.source)
+    }
+
+    @Test
+    fun `lyrics saved by line move to word times on their own`() = runTest {
+        cache.entries[track.id] = CachedLyrics("[00:01.00]Por línea", null, instrumental = false, found = true, fetchedAtMs = NOW)
+
+        assertEquals("Por palabra", repository(linesLrcLib, wordsPlus).get(track)?.synced?.single()?.text)
+    }
+
     @Test
     fun `plain text is used when no other source has it, even if one fails`() = runTest {
         val down = provider(LyricsSource.LYRICS_PLUS) { throw IOException("caída") }
