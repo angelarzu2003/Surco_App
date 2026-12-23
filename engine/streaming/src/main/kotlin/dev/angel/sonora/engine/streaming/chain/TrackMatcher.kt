@@ -15,6 +15,7 @@ object TrackMatcher {
     )
     private val FEATURING = Regex("\\s+(feat\\.?|ft\\.?|featuring|con)\\s+.*$", RegexOption.IGNORE_CASE)
     private val CHANNEL = Regex("\\s+-\\s+Topic$|VEVO$", RegexOption.IGNORE_CASE)
+    private val APOSTROPHES = Regex("(?<=\\p{L})['’´`](?=\\p{L})")
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
     private val DIACRITICS = Regex("\\p{Mn}+")
     private val TITLE_DASH = Regex("\\s[-–—]\\s")
@@ -73,6 +74,8 @@ object TrackMatcher {
     fun normalize(text: String): String {
         val plain = Normalizer.normalize(text.replace(DECORATIONS, "").replace(FEATURING, ""), Normalizer.Form.NFD)
             .replace(DIACRITICS, "")
+            // "Don't" y "Dont" son la misma palabra.
+            .replace(APOSTROPHES, "")
             .lowercase()
         return plain.replace(NON_ALPHANUMERIC, " ").trim()
     }

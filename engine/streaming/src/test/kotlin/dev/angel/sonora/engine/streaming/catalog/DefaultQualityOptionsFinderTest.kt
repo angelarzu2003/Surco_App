@@ -129,6 +129,14 @@ class DefaultQualityOptionsFinderTest {
         assertTrue(runCatching { finder(listOf(flac)).findFlac("Song", "Artist", DURATION_MS) }.exceptionOrNull() is IOException)
     }
 
+    @Test
+    fun `a FLAC file named title - artist is recognized`() = runTest {
+        val file = RemoteTrack(TrackSource.OWNED_FLAC, "file", "Artist", "Song", durationMs = 0)
+        val flac = TestSourceProvider(ProviderId.OWNED_FLAC, find = { listOf(file) })
+        val option = finder(listOf(flac)).findFlac("Song", "Artist", DURATION_MS).single()
+        assertEquals("Song" to "Artist", option.title to option.artist)
+    }
+
     private fun finder(sources: List<TestSourceProvider>): DefaultQualityOptionsFinder {
         val config = StreamingConfig(ownedFlacCatalogUrl = "https://catalog.example")
         return DefaultQualityOptionsFinder(

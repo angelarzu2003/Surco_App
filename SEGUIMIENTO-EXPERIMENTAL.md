@@ -1392,8 +1392,13 @@ Detalle en `docs/adr/0037-letras-videos-descargados-y-tidal.md` y `docs/ingenier
   los muestra según llegan. yt-dlp solo se pregunta si faltó Opus.
 - **Encuentra más canciones:** si con el nombre completo no sale, busca sin "(Official Video)" ni "feat."; reconoce a los
   mismos artistas en otro orden, y el título exacto va antes que los remixes.
-- **"Buscar en FLAC":** un resultado que falla ya no descarta los demás. `FlacMusicFinderProvider` no se tocó.
-- **Sin probar:** contra YouTube real y en el teléfono.
+- **"Buscar en FLAC":** un resultado que falla ya no descarta los demás.
+- **Buscador FLAC externo (`FlacMusicFinderProvider`):** el dueño permitió tocarlo **por única vez** (23/12), solo en cómo
+  busca; después vuelve a valer "no tocar el buscador FLAC externo". Ignora acentos, signos y apóstrofos; quita del nombre
+  del archivo el número de pista, el álbum y la calidad; entiende "Título - Artista"; pone la canción normal antes que
+  karaokes y remixes; y si ningún resultado tiene todas las palabras, busca sin acentos y en la segunda página. Resolver y
+  descargar siguen igual.
+- **Sin probar:** contra YouTube y el sitio FLAC reales, y en el teléfono.
 
 ### 2.0.122 y 2.0.123 (experimental): recorrido de lo nuevo y YouTube sin rechazos (22/12)
 

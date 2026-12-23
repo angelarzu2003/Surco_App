@@ -27,6 +27,11 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun `a missing apostrophe is the same title`() {
+        assertTrue(TrackMatcher.sameTitle(reference.copy(title = "Don't Stop"), reference.copy(title = "Dont Stop")))
+    }
+
+    @Test
     fun `a remix does not have the same title`() {
         assertTrue(TrackMatcher.sameTitle(reference, reference.copy(title = "Faros - Luz de neon (Official Video)")))
         assertFalse(TrackMatcher.sameTitle(reference, reference.copy(title = "Luz de Neón (Remix)")))

@@ -222,11 +222,21 @@ class DefaultQualityOptionsFinder @Inject constructor(
      */
     private fun matchesIn(found: List<RemoteTrack>, reference: RemoteTrack): List<RemoteTrack> {
         val matches = found.filter { !it.live }
+            .map { fixSwappedName(it, reference) }
             .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
             .sortedWith(compareBy({ !TrackMatcher.sameTitle(reference, it) }, { lengthGap(reference, it) }))
             .take(MATCHES_PER_SOURCE)
         val concerts = found.filter { it.downloadable && TrackMatcher.sameSongLive(reference, it) }.take(MATCHES_PER_SOURCE)
         return matches + concerts
+    }
+
+    /** En los FLAC el nombre sale del archivo, y algunos vienen "Título - Artista": si al revés es la canción, se voltea. */
+    private fun fixSwappedName(track: RemoteTrack, reference: RemoteTrack): RemoteTrack {
+        val swapped = track.copy(title = track.artist, artist = track.title)
+        val isSwapped = track.source == TrackSource.OWNED_FLAC && reference.artist.isNotBlank() &&
+            TrackMatcher.sameTitle(reference, swapped) &&
+            TrackMatcher.sameSong(reference, swapped.title, swapped.artist, swapped.durationMs, TOLERANCE_MS)
+        return if (isSwapped) swapped else track
     }
 
     /** Segundos de diferencia; si alguna no dice cuánto dura, detrás de las que sí. */
