@@ -110,9 +110,6 @@ data class PastelColors(val scheme: ColorScheme, val glass: Color, val blobs: Li
             return from(base, companion)
         }
 
-        /** El color del fondo cuando se elige [color] en la rueda (para la vista previa). */
-        fun pastelBase(color: Color): Color = fromCustom(color).scheme.background
-
         private fun darkenUntil(start: Hsl, ok: (Color) -> Boolean): Color {
             var lightness = start.lightness
             while (lightness > MIN_LIGHTNESS && !ok(start.copy(lightness = lightness).color)) lightness -= LIGHTNESS_STEP

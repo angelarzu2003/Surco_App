@@ -42,9 +42,6 @@ fun formatKhz(hz: Int): String = DecimalFormat("0.#").format(hz / HZ_PER_KHZ)
 fun artistOrUnknown(artist: String): String = artist.ifEmpty { stringResource(R.string.unknown_artist) }
 
 @Composable
-fun albumOrUnknown(album: String): String = album.ifEmpty { stringResource(R.string.unknown_album) }
-
-@Composable
 fun songCount(count: Int): String = pluralStringResource(R.plurals.count_songs, count, count)
 
 /** "12 canciones", o "☁ En línea · 12 canciones" si se guardó desde internet (álbum o lista enlazada). */

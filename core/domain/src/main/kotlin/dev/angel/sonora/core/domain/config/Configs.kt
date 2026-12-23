@@ -53,7 +53,6 @@ data class ResilienceConfig(
      * tres seguidas bloqueaban YouTube 30 s y la 2.ª y la 3.ª canción de la radio fallaban.
      */
     val prefetchResolveTimeout: Duration = 10.seconds,
-    val firstByteTimeout: Duration = 2.seconds,
     val failuresToOpenCircuit: Int = 3,
     val circuitCooldown: Duration = 15.minutes,
     /**
@@ -166,7 +165,6 @@ data class RecommenderConfig(
     val recentPenalty: Float = 0.3f,
     /** Mismo artista más de estas veces seguidas se penaliza. */
     val maxSameArtistInARow: Int = 2,
-    val sameArtistPenalty: Float = 0.25f,
     /** MMR: 1 = solo relevancia, 0 = solo diversidad. */
     val mmrLambda: Float = 0.7f,
     /** Radio y mixes: transiciones con tempo dentro de ±8 % y tonalidad compatible en la rueda Camelot. */

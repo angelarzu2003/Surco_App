@@ -67,9 +67,7 @@ data class OnboardingUiState(
     val artists: List<String> = emptyList(),
     val selectedArtists: Set<String> = emptySet(),
     val selectedGenres: Set<ExploreGenre> = emptySet(),
-) {
-    val selectionCount: Int get() = selectedArtists.size + selectedGenres.size
-}
+)
 
 /** Arranque en frío (plan): elegir 3–5 artistas y géneros favoritos. */
 @HiltViewModel

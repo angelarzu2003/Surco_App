@@ -70,7 +70,7 @@ enum class PhoneBrand(@StringRes val steps: Int) {
 sealed interface BackgroundPrompt {
     data object FirstTime : BackgroundPrompt
 
-    data class Cut(val brand: PhoneBrand, val restricted: Boolean, val minutesAgo: Long) : BackgroundPrompt
+    data class Cut(val brand: PhoneBrand, val restricted: Boolean) : BackgroundPrompt
 }
 
 /**
@@ -96,8 +96,7 @@ class BackgroundPlayViewModel @Inject constructor(
             }
             if (cut != null) {
                 prefs.edit { putLong(KEY_LAST_CUT, cut.atMs) }
-                val minutes = (System.currentTimeMillis() - cut.atMs).coerceAtLeast(0L) / MINUTE_MS
-                _prompt.value = BackgroundPrompt.Cut(PhoneBrand.of(Build.MANUFACTURER), !unrestricted(), minutes)
+                _prompt.value = BackgroundPrompt.Cut(PhoneBrand.of(Build.MANUFACTURER), !unrestricted())
                 return@launch
             }
             if (prefs.getBoolean(KEY_ASKED, false) || unrestricted()) return@launch
@@ -143,7 +142,6 @@ class BackgroundPlayViewModel @Inject constructor(
         const val PREFS = "segundo_plano"
         const val KEY_ASKED = "preguntado"
         const val KEY_LAST_CUT = "ultimo_corte"
-        const val MINUTE_MS = 60_000L
     }
 }
 

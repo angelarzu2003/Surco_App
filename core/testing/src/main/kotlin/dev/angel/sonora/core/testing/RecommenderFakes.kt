@@ -19,7 +19,6 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.recommendation.AnalysisResult
-import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
 import dev.angel.sonora.core.domain.recommendation.AudioAnalyzer
 import dev.angel.sonora.core.domain.recommendation.Clusters
 import dev.angel.sonora.core.domain.recommendation.IaModels
@@ -247,19 +246,6 @@ class FakeAudioAnalyzer(override val version: Int = 1) : AudioAnalyzer {
     override suspend fun analyze(track: Track): AnalysisResult {
         analyzed += track.id
         return results[track.id] ?: AnalysisResult.Failed("sin datos", permanent = true)
-    }
-}
-
-class FakeAnalysisScheduler : AnalysisScheduler {
-    var periodic = 0
-    var now = 0
-    override fun schedulePeriodic() {
-        periodic++
-    }
-    var retried = 0
-    override fun runNow(retryFailed: Boolean) {
-        now++
-        if (retryFailed) retried++
     }
 }
 
