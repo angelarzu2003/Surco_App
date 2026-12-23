@@ -14,6 +14,7 @@ internal val OPEN_SOURCE = listOf(
     OpenSourceItem("OkHttp", "Apache-2.0", "square.github.io/okhttp"),
     OpenSourceItem("Coil", "Apache-2.0", "coil-kt.github.io/coil"),
     OpenSourceItem("Tink", "Apache-2.0", "developers.google.com/tink"),
+    OpenSourceItem("Bouncy Castle", "MIT", "bouncycastle.org"),
     OpenSourceItem("SQLCipher for Android", "BSD-3-Clause", "zetetic.net/sqlcipher"),
     OpenSourceItem("Reorderable", "Apache-2.0", "github.com/Calvin-LL/Reorderable"),
     OpenSourceItem("Backdrop (vidrio líquido)", "Apache-2.0", "github.com/Kyant0/AndroidLiquidGlass"),

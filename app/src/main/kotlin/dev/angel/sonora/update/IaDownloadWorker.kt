@@ -18,13 +18,13 @@ import dev.angel.sonora.R
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.repository.Diagnostics
+import dev.angel.sonora.core.security.SignedEnvelope
 import dev.angel.sonora.engine.recommender.ia.IaIntegrity
 import dev.angel.sonora.engine.recommender.ia.IaModelKeys
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.util.Base64
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -267,7 +267,7 @@ class IaDownloadWorker @AssistedInject constructor(
                 response.body.bytes().takeIf { it.size.toLong() == asset.bytes }
             }
         } ?: return null
-        return IaSignature.manifest(envelope, Base64.getDecoder().decode(config.sourcePolicyPublicKey))
+        return SignedEnvelope(config.sourcePolicyPublicKey, config.sourcePolicyMlDsaKeySha256).open(envelope.decodeToString())
     }
 
     /** Marca junto a [file]: su copia del espejo no coincidió con el manifiesto; se baja de GitHub. */

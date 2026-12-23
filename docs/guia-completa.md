@@ -45,6 +45,7 @@ Ninguno de estos se sube a GitHub (ni público ni privado), ni se pega en chats 
 | `keystore.properties` | Ruta del `.jks`, alias `sonora` y contraseñas. Gradle firma el release con esto y mete la huella en `BuildConfig.RELEASE_CERT_SHA256` y en el motor nativo. | Raíz del proyecto. `storeFile` con `/` y la ruta real del `.jks` en esa PC. |
 | `secrets.properties` | Claves que se compilan dentro de la app: `lastFmApiKey` (artistas parecidos) y `acoustIdClientKey` (Corregir etiquetas). | Raíz del proyecto. |
 | `politica-fuentes.pk8` | Llave privada para firmar la política de fuentes (retirar un servidor o proveedor sin sacar APK, ADR 0024). | `%USERPROFILE%\.sonora\politica-fuentes.pk8`. |
+| `firma-ml-dsa.pk8` y `firma-ml-dsa.pub` | Segunda firma, resistente a computadoras cuánticas (ADR 0044). Aún por crear. | `%USERPROFILE%\.sonora\`. |
 | `huella.txt` | Huella SHA-256 de la clave de producción, para comparar. | Junto al `.jks`. |
 | `local.properties` | Ruta del SDK de Android. La crea Android Studio. | Raíz del proyecto (propio de cada PC). |
 

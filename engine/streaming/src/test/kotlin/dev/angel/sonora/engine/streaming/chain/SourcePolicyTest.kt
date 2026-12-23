@@ -4,6 +4,7 @@ import com.google.crypto.tink.subtle.Ed25519Sign
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.security.SignedEnvelope
 import java.util.Base64
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -26,7 +27,8 @@ class SourcePolicyTest {
 
     private val server = MockWebServer()
     private val keys = Ed25519Sign.KeyPair.newKeyPair()
-    private val publicKey = keys.publicKey
+    private val publicKey = Base64.getEncoder().encodeToString(keys.publicKey)
+    private val signatures = SignedEnvelope(publicKey, mlDsaKeySha256 = "")
 
     @Before
     fun start() = server.start()
@@ -45,7 +47,8 @@ class SourcePolicyTest {
         OkHttpClient(),
         StreamingConfig(
             sourcePolicyUrl = server.url("/policy.json").toString(),
-            sourcePolicyPublicKey = Base64.getEncoder().encodeToString(publicKey),
+            sourcePolicyPublicKey = publicKey,
+            sourcePolicyMlDsaKeySha256 = "",
         ),
         Clock { now() },
     )
@@ -58,7 +61,7 @@ class SourcePolicyTest {
             signed(
                 """{"version":3,"blockedHosts":["Malo.example"],"blockedProviders":["YTDLP","DESCONOCIDO"],"approvedServers":["https://a.example/","http://b.example"]}""",
             ),
-            publicKey,
+            signatures,
         )!!
         assertEquals(3, policy.version)
         assertFalse(policy.allowsHost("malo.example"))
@@ -72,11 +75,11 @@ class SourcePolicyTest {
     @Test
     fun `a policy signed by anyone else or altered is ignored`() {
         val other = Ed25519Sign.KeyPair.newKeyPair().privateKey
-        assertNull(SourcePolicy.fromSigned(signed("""{"version":9,"blockedProviders":["NEWPIPE"]}""", other), publicKey))
+        assertNull(SourcePolicy.fromSigned(signed("""{"version":9,"blockedProviders":["NEWPIPE"]}""", other), signatures))
         val tampered = signed("""{"version":1}""").replace("payload\":\"", "payload\":\"AA")
-        assertNull(SourcePolicy.fromSigned(tampered, publicKey))
-        assertNull(SourcePolicy.fromSigned("no es json", publicKey))
-        assertNull(SourcePolicy.fromSigned(signed("""{"sin":"version"}"""), publicKey))
+        assertNull(SourcePolicy.fromSigned(tampered, signatures))
+        assertNull(SourcePolicy.fromSigned("no es json", signatures))
+        assertNull(SourcePolicy.fromSigned(signed("""{"sin":"version"}"""), signatures))
     }
 
     @Test
@@ -85,8 +88,13 @@ class SourcePolicyTest {
         val fromTool =
             """{"payload":"eyJ2ZXJzaW9uIjowLCJibG9ja2VkSG9zdHMiOltdLCJibG9ja2VkUHJvdmlkZXJzIjpbXSwiYXBwcm92ZWRTZXJ2ZXJzIjpbXX0K",""" +
                 """"signature":"FjBZ1KTLHlAgHpVWq5IccXhvgwl2Nl8nmTMKOKHZN6gg/9Wf6nxpDvfrJoXPLaf0gt34FcX1DueytZFMvwVfBQ=="}"""
-        val key = Base64.getDecoder().decode(StreamingConfig().sourcePolicyPublicKey)
-        assertEquals(0L, SourcePolicy.fromSigned(fromTool, key)?.version)
+        // El sobre es de antes de la doble firma: aquí solo se comprueba la llave Ed25519.
+        assertEquals(0L, SourcePolicy.fromSigned(fromTool, SignedEnvelope(StreamingConfig().sourcePolicyPublicKey, ""))?.version)
+    }
+
+    @Test
+    fun `the ML-DSA key in the app is either pending or a whole SHA-256`() {
+        assertTrue(Base64.getDecoder().decode(StreamingConfig().sourcePolicyMlDsaKeySha256).size in setOf(0, 32))
     }
 
     @Test

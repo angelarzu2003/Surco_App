@@ -138,6 +138,12 @@ data class StreamingConfig(
     /** Política de fuentes firmada (tools/politica-fuentes): sin archivo publicado, todo sigue igual. */
     val sourcePolicyUrl: String = "https://raw.githubusercontent.com/angelarzu2003/sonora-releases/main/source-policy.json",
     val sourcePolicyPublicKey: String = "584dw4EhA45H9kCExAJf6SSwDpq3l+U0gtv9T4bdmHI=",
+    /**
+     * SHA-256 (base64) de la llave pública ML-DSA-87, la segunda firma. La imprime `PoliticaFuentes.java
+     * generar-llave-cuantica`. Vacía = solo se comprueba la Ed25519; con ella se exigen las dos (ADR 0044): antes de publicar
+     * esa versión hay que volver a firmar la política y los modelos ya publicados.
+     */
+    val sourcePolicyMlDsaKeySha256: String = "",
     val sourcePolicyRefresh: Duration = 12.hours,
     /** Título y canal de un video por su id (archivos de y2mate): público y sin clave. */
     val youtubeOembedUrl: String = "https://www.youtube.com/oembed",

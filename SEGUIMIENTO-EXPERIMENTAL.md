@@ -1772,6 +1772,13 @@ siguientes no corrían y había más de un problema:
 Corridos en Linux con los mismos comandos del CI: 960 pruebas de Kotlin (7 saltadas) y 23 de Rust, sin fallos.
 A veces Maven Central contesta 429 ("Too Many Requests") y la corrida falla sin culpa del código: se repite.
 
+## Doble firma preparada, sin activar (23/12/2026)
+
+GitHub avisa (CWE-327) que Ed25519 no resistiría una computadora cuántica. La app ya sabe exigir una segunda firma ML-DSA
+en la política de fuentes y en los modelos de IA (ADR 0044). Mientras `sourcePolicyMlDsaKeySha256` esté vacío, todo
+funciona como antes. Falta que el dueño cree la llave y vuelva a firmar los modelos, en el orden de
+`tools/politica-fuentes/README.md`, y probar en un teléfono la descarga de un modelo.
+
 ## Notas del entorno
 
 En la PC donde se hizo esto (Windows, sin Rust ni NDK) fallan 7 de 451 pruebas, y no es por el código:

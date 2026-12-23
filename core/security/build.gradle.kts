@@ -10,4 +10,7 @@ android {
 dependencies {
     api(libs.tink.android)
     implementation(project(":core:domain"))
+    // Solo para comprobar la firma ML-DSA (SignedEnvelope): es Java puro y sirve en cualquier Android; Tink la pide al sistema.
+    implementation(libs.bouncycastle)
+    implementation(libs.kotlinx.serialization.json)
 }

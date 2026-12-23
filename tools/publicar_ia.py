@@ -8,8 +8,9 @@ El token viene por la variable GH_TOKEN_PUBLISH y nunca se imprime.
   Así el aviso de versiones de la app no lo confunde con una versión de Surco, y nunca se ve a medias.
 - Si se corta, volver a correrlo sigue: lo que ya subió completo no se vuelve a subir.
 - Las notas son lo que la app muestra en "Más información" → "Qué trae la última versión": en palabras simples.
-- Firma el manifiesto (manifiesto.firma) con la llave de la política de fuentes: la app no baja un modelo sin firma.
-  La llave se busca en SONORA_LLAVE_FIRMA o en ~/.sonora/politica-fuentes.pk8 (en Windows, la carpeta del usuario).
+- Firma el manifiesto (manifiesto.firma) con las llaves de la política de fuentes: la app no baja un modelo sin firma.
+  La llave se busca en SONORA_LLAVE_FIRMA o en ~/.sonora/politica-fuentes.pk8 (en Windows, la carpeta del usuario); la
+  ML-DSA, si ya existe, en la misma carpeta (ADR 0044).
 """
 import hashlib
 import json

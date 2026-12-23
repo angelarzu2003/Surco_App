@@ -11,6 +11,9 @@ build/
 .cxx
 *.jks
 *.keystore
+# Llaves de tools/politica-fuentes (viven fuera del repo; por si alguien las copia aquí)
+*.pk8
+firma-ml-dsa.pub
 
 # Entorno del servicio yt-dlp (Plan B)
 tools/ytdlp-service/.venv/

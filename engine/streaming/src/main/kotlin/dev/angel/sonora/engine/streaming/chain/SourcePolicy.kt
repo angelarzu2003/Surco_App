@@ -1,16 +1,13 @@
 package dev.angel.sonora.engine.streaming.chain
 
-import com.google.crypto.tink.subtle.Ed25519Verify
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.security.SignedEnvelope
 import dev.angel.sonora.engine.streaming.net.await
 import java.io.File
-import java.security.GeneralSecurityException
-import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -40,20 +37,10 @@ data class SourcePolicy(
     fun allowsProvider(provider: ProviderId): Boolean = provider !in blockedProviders
 
     companion object {
-        /** La política de un sobre `{"payload": base64, "signature": base64}`; null si no es auténtica o no se entiende. */
-        fun fromSigned(envelope: String, publicKey: ByteArray): SourcePolicy? = try {
-            val outer = Json.parseToJsonElement(envelope).jsonObject
-            val payload = Base64.getDecoder().decode(outer.getValue("payload").jsonPrimitive.content)
-            val signature = Base64.getDecoder().decode(outer.getValue("signature").jsonPrimitive.content)
-            Ed25519Verify(publicKey).verify(signature, payload)
-            parse(Json.parseToJsonElement(payload.decodeToString()).jsonObject)
-        } catch (_: GeneralSecurityException) {
-            null
+        /** La política de un sobre firmado; null si no es auténtica o no se entiende. */
+        fun fromSigned(envelope: String, signatures: SignedEnvelope): SourcePolicy? = try {
+            signatures.open(envelope)?.let { parse(Json.parseToJsonElement(it.decodeToString()).jsonObject) }
         } catch (_: IllegalArgumentException) {
-            null
-        } catch (_: NoSuchElementException) {
-            null
-        } catch (_: SerializationException) {
             null
         }
 
@@ -96,7 +83,7 @@ class SourcePolicyStore(
     private val clock: Clock,
 ) : SourcePolicySource {
 
-    private val publicKey by lazy { Base64.getDecoder().decode(config.sourcePolicyPublicKey) }
+    private val signatures by lazy { SignedEnvelope(config.sourcePolicyPublicKey, config.sourcePolicyMlDsaKeySha256) }
 
     @Volatile
     private var fetched: SourcePolicy? = null
@@ -105,7 +92,7 @@ class SourcePolicyStore(
     private var lastCheckMs: Long? = null
 
     private val stored: SourcePolicy by lazy {
-        (if (file.isFile) SourcePolicy.fromSigned(file.readText(), publicKey) else null) ?: SourcePolicy()
+        (if (file.isFile) SourcePolicy.fromSigned(file.readText(), signatures) else null) ?: SourcePolicy()
     }
 
     override val current: SourcePolicy
@@ -128,7 +115,7 @@ class SourcePolicyStore(
     }
 
     private suspend fun accept(body: String) {
-        val policy = SourcePolicy.fromSigned(body, publicKey) ?: return
+        val policy = SourcePolicy.fromSigned(body, signatures) ?: return
         if (policy.version <= current.version) return
         withContext(Dispatchers.IO) { save(body) }
         fetched = policy
