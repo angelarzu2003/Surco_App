@@ -1,15 +1,17 @@
 Surco 3.0.0
 
 Implementaciones nuevas
-• Inicio renovado: «Sigue donde te quedaste» y un Acceso rápido con tus listas y mezclas.
+• Inicio renovado: «Sigue donde te quedaste» continúa tu canción justo donde ibas.
 • Recorrido de lo nuevo la primera vez que abres esta versión. Lo puedes repetir en Ajustes → Lo nuevo en Surco.
 • Letras que avanzan palabra por palabra con la voz, en las canciones que lo permiten.
 • «Tu año en Surco»: tus artistas, tus canciones y tus momentos del año, con una imagen para compartir.
-• Mantener descargado: elige tus listas y se bajan solas con Wi‑Fi.
+• Si tu teléfono cierra Surco y corta la música, te dice cómo evitarlo.
 • «Reintentar» para las descargas que fallaron.
 • Widget más grande, con portada y controles.
 
 Mejoras
+• «Mantener descargado» revisa tus listas cada día aunque la app esté cerrada, y puede esperar a que cargues el teléfono.
+• Acceso rápido con un diseño nuevo.
 • La portada se mueve contigo entre la barra de abajo y el reproductor, y los botones responden al tocarlos.
 • Las canciones en línea empiezan más rápido y, si una fuente falla, Surco prueba con otra.
 • La app abre más rápido y se mueve con más fluidez.

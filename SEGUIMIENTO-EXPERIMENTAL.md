@@ -1467,7 +1467,13 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   cierra siempre; con el arreglo sigue abierta y conserva canciones y "Me gusta" (montaje rápido y a los 42 s).
   Lanzarla con `am start` justo después de `adb reboot` no sirve: solo arranca el widget.
 - **"Tu año":** 236 minutos decía "3 horas"; ahora redondea a la más cercana.
-- **Sin probar en el teléfono:** vibración, Xbox, widget y reproducir un video.
+- **Pruebas automáticas de los 21 módulos:** 1117; solo fallan las 2 conocidas de `EncryptedSettingsTest` en esta PC (en GitHub
+  pasan). ktlint, Detekt y Lint, bien.
+- **APK estable en el emulador, encima de la 2.0.110:** siguen canciones, "Me gusta", lista, descarga (suena sin internet),
+  búsquedas, tema y la canción donde iba; el recorrido sale una sola vez. Canción en línea, letras, Explorar y video a 1080p
+  bien; 6,000 toques al azar sin cierres; instalación desde cero bien.
+- **"La música se cortó" tras `pm clear`** no es un error: Android conserva el registro de cierres al borrar los datos.
+- **Sin probar en el teléfono:** la 3.0.0 estable, vibración, Xbox, widget y reproducir un video.
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
