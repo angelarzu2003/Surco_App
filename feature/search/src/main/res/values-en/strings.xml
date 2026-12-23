@@ -22,6 +22,10 @@
     <string name="options_search_flac">Search FLAC</string>
     <string name="options_flac_searching">Searching FLAC…</string>
     <string name="options_flac_not_found">Song not found in FLAC</string>
+    <string name="options_flac_not_found_best">Not available in FLAC. The best there is: %1$s.</string>
+    <string name="options_flac_download_best">Download in %1$s</string>
+    <string name="options_flac_watch">Tell me if it comes out in FLAC</string>
+    <string name="options_flac_watching">I’ll tell you if it comes out in FLAC</string>
     <string name="options_flac_failed">Couldn’t search FLAC. Check your connection and try again.</string>
     <string name="options_size">%s MB</string>
     <string name="options_size_estimated">≈ %s MB</string>

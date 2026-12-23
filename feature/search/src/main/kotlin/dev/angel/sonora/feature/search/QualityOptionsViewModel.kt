@@ -4,15 +4,18 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.streaming.FlacWatch
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
+import dev.angel.sonora.core.domain.streaming.WatchedSong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** [options] es null mientras busca. */
@@ -25,7 +28,12 @@ data class QualityOptionsUiState(
     /** Ya hay opciones, pero otras fuentes todavía no responden. */
     val searching: Boolean = false,
     val flacSearchStatus: FlacSearchStatus = FlacSearchStatus.NOT_SEARCHED,
-)
+    /** Se pidió un aviso si la canción sale en FLAC. */
+    val watchingFlac: Boolean = false,
+) {
+    /** Lo mejor que se puede bajar cuando no hay FLAC; un concierto no, que es otra grabación. */
+    val bestOnline: QualityOption? get() = options?.firstOrNull { it.remote != null && it.remote?.live == false }
+}
 
 enum class FlacSearchStatus {
     NOT_SEARCHED,
@@ -40,6 +48,7 @@ class QualityOptionsViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val finder: QualityOptionsFinder,
     private val network: NetworkStatus,
+    private val watch: FlacWatch,
 ) : ViewModel() {
 
     private val title: String = savedState[ARG_TITLE] ?: ""
@@ -49,8 +58,14 @@ class QualityOptionsViewModel @Inject constructor(
     private val _state = MutableStateFlow(QualityOptionsUiState(title, artist))
     val state: StateFlow<QualityOptionsUiState> = _state.asStateFlow()
 
+    private val song = WatchedSong(title, artist, durationMs)
+
     init {
         search()
+        viewModelScope.launch {
+            val watching = watch.isWatching(song)
+            _state.update { it.copy(watchingFlac = watching) }
+        }
     }
 
     private var searchJob: Job? = null
@@ -58,11 +73,13 @@ class QualityOptionsViewModel @Inject constructor(
     /** Cada fuente aparece en cuanto responde; la lista vacía ("no hay opciones") solo cuando ya respondieron todas. */
     fun search() {
         searchJob?.cancel()
-        _state.value = QualityOptionsUiState(title, artist, offline = !network.canStream.value, searching = true)
+        _state.update {
+            QualityOptionsUiState(title, artist, offline = !network.canStream.value, searching = true, watchingFlac = it.watchingFlac)
+        }
         searchJob = viewModelScope.launch {
             try {
                 finder.findProgressive(title, artist, durationMs).collect { found ->
-                    if (found.isNotEmpty()) _state.value = _state.value.copy(options = found)
+                    if (found.isNotEmpty()) _state.update { it.copy(options = found) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -71,7 +88,7 @@ class QualityOptionsViewModel @Inject constructor(
             ) {
                 // Lo que ya se mostró se queda; si no había nada, "no hay opciones".
             }
-            _state.value = _state.value.copy(options = _state.value.options.orEmpty(), searching = false)
+            _state.update { it.copy(options = it.options.orEmpty(), searching = false) }
         }
     }
 
@@ -81,22 +98,39 @@ class QualityOptionsViewModel @Inject constructor(
         if (current.flacSearchStatus == FlacSearchStatus.SEARCHING || current.flacSearchStatus == FlacSearchStatus.FOUND) return
         _state.value = current.copy(flacSearchStatus = FlacSearchStatus.SEARCHING)
         viewModelScope.launch {
-            val found = try {
-                finder.findFlac(title, artist, durationMs)
+            var failed = false
+            try {
+                // El primero se muestra sin esperar a los demás.
+                finder.findFlacProgressive(title, artist, durationMs).collect { found -> _state.update { it.copy(flacOptions = found) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (
                 @Suppress("TooGenericExceptionCaught") _: Exception,
             ) {
-                _state.value = _state.value.copy(flacSearchStatus = FlacSearchStatus.FAILED)
-                return@launch
+                failed = true
             }
-            val latest = _state.value
-            _state.value = latest.copy(
-                flacOptions = found,
-                flacSearchStatus = if (found.isEmpty()) FlacSearchStatus.NOT_FOUND else FlacSearchStatus.FOUND,
-            )
+            _state.update {
+                val status = when {
+                    it.flacOptions.isNotEmpty() -> FlacSearchStatus.FOUND
+
+                    failed -> FlacSearchStatus.FAILED
+
+                    // Otra fuente ya lo dio en FLAC (Jamendo, Internet Archive): no se dice que no existe.
+                    it.bestOnline?.candidate?.codec?.isLossless == true -> FlacSearchStatus.FOUND
+
+                    else -> FlacSearchStatus.NOT_FOUND
+                }
+                it.copy(flacSearchStatus = status)
+            }
+            // Ya salió: no hace falta el aviso.
+            if (_state.value.flacSearchStatus == FlacSearchStatus.FOUND && _state.value.watchingFlac) watchFlac(false)
         }
+    }
+
+    /** "Avisarme si sale en FLAC". */
+    fun watchFlac(watching: Boolean) {
+        _state.update { it.copy(watchingFlac = watching) }
+        viewModelScope.launch { watch.setWatching(song, watching) }
     }
 
     internal companion object {

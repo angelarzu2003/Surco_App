@@ -166,6 +166,10 @@ interface QualityOptionsFinder {
 
     /** Busca la versión FLAC sin retrasar la carga inicial de las demás calidades. */
     suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption>
+
+    /** Lo mismo que [findFlac], pero cada archivo se entrega en cuanto está listo: abrir cada uno tarda unos 9 s. */
+    fun findFlacProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> =
+        flow { emit(findFlac(title, artist, durationMs)) }
 }
 
 /** Espacio de las descargas: lo que ocupan, el límite elegido y lo que queda libre en el teléfono. */

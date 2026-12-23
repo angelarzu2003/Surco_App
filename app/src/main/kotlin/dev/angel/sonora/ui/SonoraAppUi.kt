@@ -95,6 +95,7 @@ import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
+import dev.angel.sonora.core.domain.streaming.WatchedSong
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalCanStream
 import dev.angel.sonora.core.ui.actions.LocalDownloadedOnly
@@ -589,7 +590,14 @@ fun SonoraAppUi(
                 // reproductor de videos.
                 val videoId = VideoLinks.videoId(sharedText)
                     ?.takeIf { videosEnabled && "list=" !in sharedText && MUSIC_HOST !in sharedText }
+                val inFlac = WatchedSong.parse(sharedText)
                 when {
+                    // El aviso de "ya está en FLAC".
+                    inFlac != null -> {
+                        playerExpanded = false
+                        navController.navigateToQualityOptions(inFlac)
+                    }
+
                     videoId != null -> VideoActivity.open(context, videoId)
 
                     song != null -> sharedSong.open(song, onReady = {

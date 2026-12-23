@@ -19,6 +19,7 @@ import dev.angel.sonora.engine.streaming.chain.OpenSourcePolicy
 import dev.angel.sonora.engine.streaming.chain.ProviderHealth
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -146,6 +147,14 @@ class DefaultQualityOptionsFinderTest {
         val flac = TestSourceProvider(ProviderId.OWNED_FLAC, find = { files })
         val options = finder(listOf(flac)).findFlac("Shakira - Hips Don't Lie ft. Wyclef Jean", "7clouds Rock", DURATION_MS)
         assertEquals("buena", options.single().remote?.sourceId)
+    }
+
+    @Test
+    fun `the first FLAC is shown without waiting for the rest`() = runTest {
+        val files = listOf("uno", "dos").map { RemoteTrack(TrackSource.OWNED_FLAC, it, "Song", "Artist", durationMs = DURATION_MS) }
+        val flac = TestSourceProvider(ProviderId.OWNED_FLAC, find = { files })
+        val first = finder(listOf(flac)).findFlacProgressive("Song", "Artist", DURATION_MS).first()
+        assertEquals("uno", first.single().remote?.sourceId)
     }
 
     private fun finder(sources: List<TestSourceProvider>): DefaultQualityOptionsFinder {

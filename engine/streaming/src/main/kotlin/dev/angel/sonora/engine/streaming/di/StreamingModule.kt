@@ -19,6 +19,7 @@ import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.streaming.DownloadSpace
 import dev.angel.sonora.core.domain.streaming.Downloader
+import dev.angel.sonora.core.domain.streaming.FlacWatch
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OfflineCovers
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
@@ -41,6 +42,7 @@ import dev.angel.sonora.engine.streaming.chain.SourcePolicyStore
 import dev.angel.sonora.engine.streaming.chain.StreamChain
 import dev.angel.sonora.engine.streaming.chain.StreamProbe
 import dev.angel.sonora.engine.streaming.download.DeviceDownloadSpace
+import dev.angel.sonora.engine.streaming.download.FlacWatchStore
 import dev.angel.sonora.engine.streaming.download.MissingCoverFinder
 import dev.angel.sonora.engine.streaming.download.OfflineCoverStore
 import dev.angel.sonora.engine.streaming.download.WorkManagerDownloader
@@ -145,6 +147,9 @@ abstract class StreamingBindings {
 
     @Binds
     abstract fun qualityOptions(impl: DefaultQualityOptionsFinder): QualityOptionsFinder
+
+    @Binds
+    abstract fun flacWatch(impl: FlacWatchStore): FlacWatch
 
     @Binds
     abstract fun similarArtists(impl: CombinedSimilarArtists): SimilarArtistsSource

@@ -9,6 +9,7 @@ import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
+import dev.angel.sonora.core.domain.streaming.WatchedSong
 import dev.angel.sonora.core.ui.navigation.screen
 
 const val SEARCH_ROUTE = "search"
@@ -62,9 +63,13 @@ fun NavGraphBuilder.searchScreen(
 }
 
 /** "Buscar mejor versión" / "Opciones de calidad" de una canción. */
-fun NavController.navigateToQualityOptions(track: Track) = navigate(
-    "$OPTIONS_BASE?${QualityOptionsViewModel.ARG_TITLE}=${Uri.encode(track.title)}&" +
-        "${QualityOptionsViewModel.ARG_ARTIST}=${Uri.encode(track.artist)}&${QualityOptionsViewModel.ARG_DURATION}=${track.durationMs}",
+fun NavController.navigateToQualityOptions(track: Track) =
+    navigateToQualityOptions(WatchedSong(track.title, track.artist, track.durationMs))
+
+/** También desde el aviso de "ya está en FLAC". */
+fun NavController.navigateToQualityOptions(song: WatchedSong) = navigate(
+    "$OPTIONS_BASE?${QualityOptionsViewModel.ARG_TITLE}=${Uri.encode(song.title)}&" +
+        "${QualityOptionsViewModel.ARG_ARTIST}=${Uri.encode(song.artist)}&${QualityOptionsViewModel.ARG_DURATION}=${song.durationMs}",
 )
 
 private val ONLINE_ALBUM_ARGS = listOf(
