@@ -1456,6 +1456,19 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   Jamendo sin medir. No se agregan más sitios con música comercial sin permiso.
 - **Permiso FLAC:** fue solo para esto; vuelve a valer "no tocar el buscador FLAC externo".
 
+### 3.0.0 (estable, compilada; sin publicar hasta que el dueño lo pida): pruebas completas y cierre al encender (23/12)
+
+- **2.0.125 en el Vivo del dueño:** arranque en frío 1.1 s, canciones en 0.45–0.85 s, letras sin tirones, las 15 descargas
+  fallidas terminaron con "Reintentar", y todas las pantallas y Ajustes abren sin cierres.
+- **Cierre al abrir la app recién encendido el teléfono** (`Volume external_primary not found`), también en la estable: Android
+  aún no monta el almacenamiento. Además, una lectura vacía en ese momento podía borrar las canciones del teléfono con sus
+  "Me gusta". `PhoneStorage.whenReady` espera hasta 30 s y, si no hay almacenamiento, no se borra nada.
+- **Cómo repetirlo:** `adb shell sm unmount "emulated;0"`, abrir la app y luego `sm mount "emulated;0"`. Con la 2.0.125 se
+  cierra siempre; con el arreglo sigue abierta y conserva canciones y "Me gusta" (montaje rápido y a los 42 s).
+  Lanzarla con `am start` justo después de `adb reboot` no sirve: solo arranca el widget.
+- **"Tu año":** 236 minutos decía "3 horas"; ahora redondea a la más cercana.
+- **Sin probar en el teléfono:** vibración, Xbox, widget y reproducir un video.
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:
