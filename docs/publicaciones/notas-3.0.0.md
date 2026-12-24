@@ -37,6 +37,7 @@ Correcciones
 • Textos cortados cuando usas la letra del teléfono muy grande.
 • Pausar mientras una canción carga, pasar a la siguiente después de un error y el orden aleatorio al volver a abrir.
 • El widget decía «Nada sonando» con música puesta.
+• Al reiniciar el teléfono, a veces se perdía la canción donde te quedaste.
 • Cierres al abrir videos, álbumes o listas en línea que traían algo repetido.
 • Tocar dos veces rápido abría dos pantallas iguales o dejaba la app en blanco al volver.
 • Un cierre al elegir archivos o fotos en teléfonos sin selector.

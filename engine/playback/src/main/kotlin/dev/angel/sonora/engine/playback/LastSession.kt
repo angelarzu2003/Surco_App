@@ -32,10 +32,16 @@ internal class LastSession(context: Context, private val library: LibraryReposit
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * La cola guardada ya volvió (ver [watch]). Antes de eso, el reproductor vacío no dice nada: al encender el teléfono
+     * Android prende el servicio y a veces lo apaga enseguida, y guardar esa cola vacía borraba dónde te quedaste.
+     */
+    private var restored = false
+
     /** Lo que suena ahora; se escribe en segundo plano (apply) para no frenar el hilo principal. */
     fun save(player: Player) {
         if (player.mediaItemCount == 0) {
-            prefs.edit { clear() }
+            if (restored) prefs.edit { clear() }
             return
         }
         val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
@@ -63,8 +69,9 @@ internal class LastSession(context: Context, private val library: LibraryReposit
         )
     }
 
-    /** Guarda en cada cambio de cola, canción, pausa, salto, aleatorio o repetir, y cada rato mientras suena. */
+    /** Ya restaurada, guarda en cada cambio de cola, canción, pausa, salto, aleatorio o repetir, y cada rato mientras suena. */
     fun watch(player: Player, scope: CoroutineScope) {
+        restored = true
         player.addListener(
             object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {

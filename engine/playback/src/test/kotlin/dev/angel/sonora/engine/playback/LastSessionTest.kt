@@ -1,11 +1,65 @@
 package dev.angel.sonora.engine.playback
 
+import android.content.Context
+import android.os.Looper
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.testing.FakeLibraryRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
+@RunWith(AndroidJUnit4::class)
 class LastSessionTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val player = ExoPlayer.Builder(context).build()
+    private val scope = CoroutineScope(Job())
+
+    @After
+    fun release() {
+        scope.cancel()
+        player.release()
+    }
+
+    private fun session() = LastSession(context, FakeLibraryRepository())
+
+    private fun listenTo(id: String) {
+        player.setMediaItem(MediaItem.Builder().setMediaId(id).setUri("file:///nada.mp3").build())
+        session().save(player)
+        player.clearMediaItems()
+    }
+
+    @Test
+    fun `turning the service off before the queue is back does not lose where you were`() {
+        listenTo("track:1#x")
+
+        session().save(player)
+
+        assertEquals(listOf("track:1#x"), session().read()?.ids)
+    }
+
+    @Test
+    fun `emptying the queue forgets it`() {
+        listenTo("track:1#x")
+
+        session().apply {
+            watch(player, scope)
+            save(player)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull(session().read())
+    }
 
     @Test
     fun `a small queue is saved whole`() {
