@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,7 +105,6 @@ internal fun ChangesMosaic(
     more: @Composable () -> Unit = {},
     footer: (@Composable () -> Unit)? = null,
 ) {
-    LightBarIcons()
     val focus = LocalFocusManager.current
     // Si se estaba escribiendo algo, el teclado taparía los botones.
     LaunchedEffect(Unit) { focus.clearFocus() }
@@ -114,19 +112,20 @@ internal fun ChangesMosaic(
     val backdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
     val density = LocalDensity.current
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBars = WindowInsets.statusBars
     var bottom by remember { mutableStateOf(0.dp) }
     val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures() }) {
         // Los botones de vidrio refractan el mosaico, así que se graba aparte.
         Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backdrop) else Modifier).colorBlobs()) {
-            val fade = Modifier.fadeEdges(top, if (footer != null) bottom else 0.dp)
+            val fade = Modifier.fadeEdges(statusBars) { bottom }
             Box(Modifier.fillMaxSize().then(fade).verticalScroll(rememberScrollState()).then(sides)) {
                 BoxWithConstraints(
                     Modifier
                         .align(Alignment.TopCenter)
                         .widthIn(max = MAX_WIDTH)
-                        .padding(start = MARGIN, top = top + TITLE_TOP, end = MARGIN, bottom = bottom + MARGIN),
+                        .windowInsetsPadding(statusBars)
+                        .padding(start = MARGIN, top = TITLE_TOP, end = MARGIN, bottom = bottom + MARGIN),
                 ) {
                     val grid = Grid(maxWidth, density.fontScale)
                     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
@@ -143,7 +142,7 @@ internal fun ChangesMosaic(
             if (onClose != null) {
                 GlassPill(
                     onClose,
-                    sides.align(Alignment.TopEnd).padding(top = top + TITLE_TOP, end = MARGIN),
+                    sides.align(Alignment.TopEnd).windowInsetsPadding(statusBars).padding(top = TITLE_TOP, end = MARGIN),
                     inner = Modifier.size(CLOSE),
                 ) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.changes_close), tint = INK)
@@ -166,13 +165,17 @@ internal fun ChangesMosaic(
     }
 }
 
-/** La lista se desvanece antes de la hora, que mide [top], y de los botones, que miden [bottom]: detrás de ellos no se ve. */
-private fun Modifier.fadeEdges(top: Dp, bottom: Dp): Modifier = this
+/**
+ * La lista se desvanece antes de la hora ([statusBars]) y de los botones, los suyos y los del teléfono, que miden [covered].
+ * Las medidas se leen al dibujar: al abrir la app llegan después de armar la pantalla y el primer cuadro saldría sin ellas.
+ */
+private fun Modifier.fadeEdges(statusBars: WindowInsets, covered: () -> Dp): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         val clear = Color.Transparent
-        val start = top.toPx() / size.height
+        val bottom = covered()
+        val start = statusBars.getTop(this) / size.height
         val end = 1f - bottom.toPx() / size.height
         val fade = EDGE_FADE.toPx() / size.height
         val stops = if (bottom > 0.dp) {

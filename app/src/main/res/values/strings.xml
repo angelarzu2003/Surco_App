@@ -58,6 +58,7 @@
     <string name="changes_from">Esto cambia desde tu versión %1$s</string>
     <string name="changes_installed">Lo que trae la versión que tienes</string>
     <string name="changes_close">Cerrar</string>
+    <string name="changes_continue">Continuar</string>
     <string name="changes_show">Ver todas</string>
     <string name="changes_hide">Ocultar</string>
     <plurals name="changes_more">

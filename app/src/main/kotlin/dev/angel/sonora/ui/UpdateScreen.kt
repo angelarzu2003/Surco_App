@@ -24,6 +24,7 @@ import dev.angel.sonora.R
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R as UiR
+import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.update.ExtraChanges
 import dev.angel.sonora.update.InstalledNotes
 import dev.angel.sonora.update.VersionChanges
@@ -72,13 +73,16 @@ internal fun UpdateScreen(
     }
 }
 
-/** Los cambios de la versión que ya se tiene, desde Ajustes. */
+/** Los cambios de la versión que ya se tiene: desde Ajustes o la primera vez que se abre ([opensTour]: al cerrarlos sigue el recorrido). */
 @Composable
-internal fun InstalledChangesScreen(onClose: () -> Unit) {
+internal fun InstalledChangesScreen(onClose: () -> Unit, opensTour: Boolean = false) {
     val context = LocalContext.current
     val changes = remember { InstalledNotes.read(context) }
     BackHandler(onBack = onClose)
-    ChangesMosaic(InstalledNotes.version, stringResource(R.string.changes_installed), changes, onClose)
+    val next: @Composable () -> Unit = {
+        WhitePill(stringResource(R.string.changes_continue), withTouch(action = onClose), Modifier.fillMaxWidth())
+    }
+    ChangesMosaic(InstalledNotes.version, stringResource(R.string.changes_installed), changes, onClose, footer = next.takeIf { opensTour })
 }
 
 /** Uno al lado del otro, o apilados ([stacked]) si no caben: tres botones, o la letra muy grande. */

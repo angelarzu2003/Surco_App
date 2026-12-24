@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,13 +21,18 @@ class WhatsNewViewModelTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val prefs = context.getSharedPreferences("novedades", Context.MODE_PRIVATE)
 
+    /** Sin las notas de la versión no hay mosaico: se empieza por las páginas. */
+    private val firstPhase = if (BuildConfig.HAS_NOTES) TourPhase.CHANGES else TourPhase.PAGES
+
     @Before
     fun clean() = prefs.edit(commit = true) { clear() }
 
     @Test
-    fun `a fresh install sees the tour once`() {
+    fun `a fresh install sees the changes and then the tour, once`() {
         val first = WhatsNewViewModel(context)
-        assertEquals(TourPhase.PAGES, first.phase.value)
+        assertEquals(firstPhase, first.phase.value)
+        first.open()
+        assertEquals("al cerrar los cambios sigue el recorrido", TourPhase.PAGES, first.phase.value)
         first.done()
         assertEquals(TourPhase.OFF, first.phase.value)
 
@@ -35,14 +41,14 @@ class WhatsNewViewModelTest {
 
     @Test
     fun `who already saw an older edition sees the new one`() {
-        prefs.edit(commit = true) { putString("vista", "3.0-recorrido") }
+        prefs.edit(commit = true) { putString("vista", "3.0-ajustes") }
 
-        assertEquals(TourPhase.PAGES, WhatsNewViewModel(context).phase.value)
+        assertEquals(firstPhase, WhatsNewViewModel(context).phase.value)
     }
 
     @Test
     fun `closing the app halfway does not repeat it`() {
-        WhatsNewViewModel(context).startGuide()
+        WhatsNewViewModel(context)
 
         assertEquals(TourPhase.OFF, WhatsNewViewModel(context).phase.value)
     }

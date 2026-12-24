@@ -1,5 +1,7 @@
 package dev.angel.sonora.ui
 
+import android.os.Build
+import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -82,21 +84,32 @@ internal fun GlassPill(
 @ReadOnlyComposable
 private fun clearFill(): Color = if (GlassDefaults.isDark()) INK.copy(alpha = CLEAR_ALPHA) else WHITE_INK.copy(alpha = SHADE_ALPHA)
 
-/** Hora y batería en blanco mientras está a la vista: con el tema claro eran oscuras sobre el color y sobre el velo. */
+/**
+ * Hora, batería y botones del teléfono en blanco y sin franja detrás mientras una de estas pantallas tapa la app: con el
+ * tema claro eran oscuros sobre el color. Se repite si cambia el tema, que los vuelve a poner como los de la app.
+ */
 @Composable
 internal fun LightBarIcons() {
     val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
+    val dark = GlassDefaults.isDark()
+    DisposableEffect(window, dark) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         val status = bars.isAppearanceLightStatusBars
         val navigation = bars.isAppearanceLightNavigationBars
         bars.isAppearanceLightStatusBars = false
         bars.isAppearanceLightNavigationBars = false
+        window.shadeNavigationBar(false)
         onDispose {
+            window.shadeNavigationBar(true)
             bars.isAppearanceLightStatusBars = status
             bars.isAppearanceLightNavigationBars = navigation
         }
     }
+}
+
+/** La franja que Android pone detrás de los tres botones; con gestos no existe. */
+private fun Window.shadeNavigationBar(shade: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isNavigationBarContrastEnforced = shade
 }
 
 internal val INK = Color(0xFFF7F7FA)

@@ -1530,14 +1530,16 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   Solo responden los botones del cuadro.
 - **Cómo se señala algo:** `Modifier.tourSpot(...)` en el elemento y, si está en una lista, `ScrollToTourSpot` con la clave de
   su fila (`core/ui/tour/TourGuide.kt`).
-- `EDITION` cambió a `3.0-ajustes`: a quien ya vio una versión anterior del recorrido le sale una vez más.
+- `EDITION` cambió a `3.0-mosaico`: a quien ya vio una versión anterior del recorrido le sale una vez más.
 
 **Mosaico de cambios (pedido del dueño, 23/12; eligió la propuesta 3 de 5).** Cambia el cuadro de texto de "Versión nueva":
 
-- **Dónde sale:** en el aviso de versión nueva (`UpdateScreen`, con "Actualizar", "Más tarde", la descarga y la oferta de IA) y
+- **Al abrir la versión nueva por primera vez** (pedido del dueño, 23/12): primero el mosaico (`TourPhase.CHANGES`) y, con
+  "Continuar", la ✕ o Atrás, las 5 páginas y el paseo. Una sola vez por `EDITION`.
+- **También sale:** en el aviso de versión nueva (`UpdateScreen`, con "Actualizar", "Más tarde", la descarga y la oferta de IA) y
   en Ajustes → Acerca de → Versión (`InstalledChangesScreen`). La tarjeta "Actualización pendiente" también lo abre.
 - **El aviso lo dibuja la versión instalada:** al pasar de la 2.0.110 a la 3.0.0 todavía sale el cuadro de antes. El mosaico se
-  ve en el aviso desde la siguiente.
+  ve en el aviso desde la siguiente (y en la 3.0.0, al abrirla).
 - **De dónde salen los textos:** `VersionChanges` separa las notas en lo nuevo, mejoras, correcciones y lo demás. Las de la
   versión instalada van dentro del APK: la tarea `BundledNotes` copia `docs/publicaciones/notas-X.md` al compilar. Sin ese archivo,
   Ajustes no ofrece verlas.

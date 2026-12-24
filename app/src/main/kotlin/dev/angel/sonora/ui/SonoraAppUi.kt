@@ -139,6 +139,7 @@ fun SonoraAppUi(
     var showChanges by rememberSaveable { mutableStateOf(false) }
     val covered = tour || showChanges || offered != null
     val guide = remember { TourGuide() }
+    if (covered) LightBarIcons()
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalDownloadedOnly provides downloadedOnly,
@@ -264,13 +265,17 @@ private fun <T : Any> OnTop(target: T?, content: @Composable (T) -> Unit) {
     ) { shown -> if (shown != null) content(shown) }
 }
 
-/** Lo nuevo: primero sus páginas y después el paseo por la app de verdad. */
+/** Lo nuevo: primero el mosaico de cambios, luego sus páginas y después el paseo por la app de verdad. */
 @Composable
 private fun WhatsNew(phase: TourPhase, viewModel: WhatsNewViewModel, guide: TourGuide, goTo: (String) -> Unit) {
     val eco = LocalEcoMode.current
     val enter = if (eco) EnterTransition.None else fadeIn(tween(SCREEN_ANIMATION_MS))
     val exit = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS))
-    if (phase != TourPhase.OFF) LightBarIcons()
+    // El mosaico se queda debajo hasta que las páginas lo tapan: si no, a medio cambio se vería la app.
+    val exitBelow = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS, delayMillis = SCREEN_ANIMATION_MS))
+    AnimatedVisibility(phase == TourPhase.CHANGES, enter = enter, exit = exitBelow) {
+        InstalledChangesScreen(onClose = viewModel::open, opensTour = true)
+    }
     AnimatedVisibility(phase == TourPhase.GUIDE, enter = enter, exit = exit) {
         GuidedTour(
             guide,
