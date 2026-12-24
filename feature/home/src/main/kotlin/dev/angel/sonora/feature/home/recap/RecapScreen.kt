@@ -56,6 +56,8 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.tour.TourSpot
+import dev.angel.sonora.core.ui.tour.tourSpot
 import dev.angel.sonora.feature.home.R as HomeR
 import java.time.LocalDate
 import java.time.LocalTime
@@ -202,7 +204,7 @@ fun RecapCard(onOpen: () -> Unit) {
     } else {
         stringResource(HomeR.string.recap_card_message, month)
     }
-    GlassCard(Modifier.padding(top = 24.dp).clickable(onClick = onOpen)) {
+    GlassCard(Modifier.padding(top = 24.dp).tourSpot(TourSpot.YEAR).clickable(onClick = onOpen)) {
         Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (season) Icons.Rounded.AutoAwesome else Icons.Rounded.Insights,

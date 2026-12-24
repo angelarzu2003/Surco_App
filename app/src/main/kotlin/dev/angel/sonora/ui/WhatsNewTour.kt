@@ -36,10 +36,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -85,18 +84,18 @@ import kotlinx.coroutines.launch
 
 /**
  * Lo nuevo, en cinco páginas que se deslizan: cada una enseña la función con un dibujo animado (sin red ni canciones, así
- * que también sirve recién instalada). Atrás vuelve una página y en la primera lo cierra.
+ * que también sirve recién instalada). De la última sale el paseo por la app ([onGuide], ver [GuidedTour]). Atrás vuelve
+ * una página y en la primera lo cierra. [startAtEnd]: se volvió del paseo.
  */
 @Composable
-internal fun WhatsNewTour(onDone: () -> Unit) {
-    val pager = rememberPagerState { TourPage.entries.size }
+internal fun WhatsNewTour(startAtEnd: Boolean, onGuide: () -> Unit, onSkip: () -> Unit) {
+    val pager = rememberPagerState(if (startAtEnd) TourPage.entries.lastIndex else 0) { TourPage.entries.size }
     val scope = rememberCoroutineScope()
     val moving = !LocalEcoMode.current && rememberMarqueeEnabled()
     val goTo: (Int) -> Unit = { page ->
         scope.launch { if (moving) pager.animateScrollToPage(page) else pager.scrollToPage(page) }
     }
-    BackHandler { if (pager.currentPage > 0) goTo(pager.currentPage - 1) else onDone() }
-    LightBarIcons()
+    BackHandler { if (pager.currentPage > 0) goTo(pager.currentPage - 1) else onSkip() }
     val backdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
     Box(Modifier.fillMaxSize()) {
@@ -118,12 +117,12 @@ internal fun WhatsNewTour(onDone: () -> Unit) {
         }
         CompositionLocalProvider(LocalBackdrop provides backdrop.takeIf { liveGlass }) {
             val last = pager.currentPage == TourPage.entries.lastIndex
-            TourHeader(showSkip = !last, onSkip = onDone, Modifier.align(Alignment.TopCenter))
+            TourHeader(onSkip, Modifier.align(Alignment.TopCenter))
             TourFooter(
                 pager,
                 moving,
                 last,
-                onNext = { if (last) onDone() else goTo(pager.currentPage + 1) },
+                onNext = { if (last) onGuide() else goTo(pager.currentPage + 1) },
                 Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -131,9 +130,9 @@ internal fun WhatsNewTour(onDone: () -> Unit) {
 }
 
 @Composable
-private fun TourHeader(showSkip: Boolean, onSkip: () -> Unit, modifier: Modifier) {
+private fun TourHeader(onSkip: () -> Unit, modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().heightIn(min = HEADER).padding(start = 24.dp, end = 12.dp),
+        modifier.fillMaxWidth().statusBarsPadding().heightIn(min = HEADER).padding(start = 24.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -144,10 +143,8 @@ private fun TourHeader(showSkip: Boolean, onSkip: () -> Unit, modifier: Modifier
             color = INK,
             modifier = Modifier.weight(1f),
         )
-        if (showSkip) {
-            TextButton(onClick = onSkip, colors = ButtonDefaults.textButtonColors(contentColor = INK)) {
-                Text(stringResource(R.string.tour_skip))
-            }
+        GlassPill(onSkip, INK.copy(alpha = SKIP_ALPHA), Modifier.heightIn(min = SKIP_HEIGHT).padding(horizontal = 18.dp, vertical = 6.dp)) {
+            Text(stringResource(R.string.tour_skip), style = MaterialTheme.typography.labelLarge, color = INK)
         }
     }
 }
@@ -160,26 +157,33 @@ private fun TourFooter(pager: PagerState, moving: Boolean, last: Boolean, onNext
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Dots(pager.currentPage, moving)
-        NextButton(stringResource(if (last) R.string.tour_start else R.string.tour_next), withTouch(action = onNext))
+        NextButton(stringResource(if (last) R.string.tour_see else R.string.tour_next), withTouch(action = onNext))
     }
 }
 
 /** Vidrio blanco con letra oscura en todos los temas: el fondo del recorrido no cambia con el tema. */
 @Composable
 private fun NextButton(text: String, onClick: () -> Unit) {
+    val inner = Modifier.heightIn(min = BUTTON_HEIGHT).padding(horizontal = 28.dp, vertical = 8.dp)
+    GlassPill(onClick, Color.White.copy(alpha = BUTTON_ALPHA), inner) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = BUTTON_INK)
+    }
+}
+
+/** Botón de vidrio líquido con su propio velo ([fill]); [inner] mide lo de adentro. */
+@Composable
+private fun GlassPill(onClick: () -> Unit, fill: Color, inner: Modifier, content: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val press = rememberPressProgress(interaction)
     Box(
         Modifier
+            .minimumInteractiveComponentSize()
             .interactionStates(interaction, CircleShape)
-            .liquidGlass(CircleShape, GlassWeight.Control, Color.Transparent, Color.White.copy(alpha = BUTTON_ALPHA), press)
+            .liquidGlass(CircleShape, GlassWeight.Control, Color.Transparent, fill, press)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .heightIn(min = BUTTON_HEIGHT)
-            .padding(horizontal = 28.dp, vertical = 8.dp),
+            .then(inner),
         contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = BUTTON_INK)
-    }
+    ) { content() }
 }
 
 /** Un punto por página; el de la actual se alarga. */
@@ -256,7 +260,7 @@ private fun Stage(page: TourPage, time: SceneTime, modifier: Modifier) {
                 when (page) {
                     TourPage.HOME -> HomeScene(time)
                     TourPage.PLAYER -> PlayerScene(time)
-                    TourPage.OFFLINE -> OfflineScene(time)
+                    TourPage.LYRICS -> LyricsScene(time)
                     TourPage.YEAR -> YearScene(time)
                     TourPage.WIDGET -> WidgetScene(time)
                 }
@@ -293,9 +297,9 @@ private fun Modifier.pageMotion(pager: PagerState, index: Int): Modifier = graph
     alpha = 1f - AWAY_FADE * away
 }
 
-/** Hora y batería en blanco mientras dura: con el tema claro eran oscuras sobre el degradado. */
+/** Hora y batería en blanco mientras dura lo nuevo: con el tema claro eran oscuras sobre el degradado y sobre el velo. */
 @Composable
-private fun LightBarIcons() {
+internal fun LightBarIcons() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
@@ -316,6 +320,8 @@ private val HEADER = 56.dp
 private val FOOTER = 80.dp
 private val BUTTON_HEIGHT = 52.dp
 private const val BUTTON_ALPHA = 0.88f
+private val SKIP_HEIGHT = 40.dp
+private const val SKIP_ALPHA = 0.16f
 private val DOT = 8.dp
 private val DOT_CURRENT = 24.dp
 private val MAX_TEXT = 480.dp

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -43,6 +44,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,8 +90,13 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.fadeUnderTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.tour.LocalTourGuide
+import dev.angel.sonora.core.ui.tour.ScrollToTourSpot
+import dev.angel.sonora.core.ui.tour.TourSpot
 import dev.angel.sonora.feature.home.R as HomeR
 import dev.angel.sonora.feature.home.recap.RecapCard
+import dev.angel.sonora.feature.home.recap.YearStory
+import java.time.LocalDate
 
 @Composable
 fun HomeRoute(
@@ -152,6 +159,7 @@ fun HomeScreen(
 ) {
     val videos = LocalVideosEnabled.current
     val pendingUpdate = LocalPendingUpdate.current
+    if (!state.loading) TellTourGuide(state)
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -236,6 +244,8 @@ private fun HomeContent(
     val actions = LocalTrackActions.current
     val list = rememberLazyListState()
     ReportResumeCard(list, resume.visible)
+    ScrollToTourSpot(list, HOME_TOUR_KEYS)
+    RewindAfterTour(list)
     val recs = state.recommendations
     // La próxima actualización (al deslizar) ya con sus portadas descargadas.
     PreloadArtwork(recs.upcoming.firstOrNull()?.tracks.orEmpty().mapNotNull { it.artworkUri }.take(PRELOAD_NEXT_ARTWORK), Dimens.RowArtwork)
@@ -264,7 +274,7 @@ private fun HomeContent(
         }
         // "Selecciones rápidas": las canciones que más escuchas (tuyas, descargadas o en línea), para ponerlas sin buscarlas.
         if (state.quickPicks.isNotEmpty()) {
-            item(key = "quick_picks") {
+            item(key = QUICK_PICKS_KEY) {
                 val picks = state.quickPicks.take(MAX_QUICK_PICKS)
                 SectionHeader(stringResource(HomeR.string.home_quick_picks), action = { QuickPicksActions(picks) })
                 QuickPicks(picks) { index -> actions.play(picks, index) }
@@ -291,7 +301,7 @@ private fun HomeContent(
             }
         }
         // "Acceso rápido": listas para conocer música nueva según tus gustos.
-        item(key = "quick_access") { QuickAccessSection(recs) }
+        item(key = QUICK_ACCESS_KEY) { QuickAccessSection(recs) }
         recs.similarTo?.let { mix ->
             item(key = "similar") {
                 SectionHeader(mixTitle(mix), action = { MixActions(mix.tracks) })
@@ -300,7 +310,7 @@ private fun HomeContent(
         }
         if (state.listenAgain.isNotEmpty()) {
             // Ya hay escuchas: el resumen tiene algo que contar.
-            item(key = "recap") { RecapCard(onOpenRecap) }
+            item(key = RECAP_KEY) { RecapCard(onOpenRecap) }
             item(key = "listen_again") {
                 SectionHeader(stringResource(HomeR.string.home_listen_again))
                 TrackCarousel(state.listenAgain) { index -> actions.play(state.listenAgain, index) }
@@ -331,6 +341,30 @@ private fun HomeContent(
                 TrackCarousel(state.recentlyAdded) { index -> actions.play(state.recentlyAdded, index) }
             }
         }
+    }
+}
+
+/** Lo nuevo de Inicio que hay para señalar en el paseo: recién instalada no hay canciones ni "Tu año". */
+@Composable
+private fun TellTourGuide(state: HomeUiState) {
+    val guide = LocalTourGuide.current ?: return
+    LaunchedEffect(guide, state) {
+        guide.atHome = buildSet {
+            if (state.quickPicks.take(MAX_QUICK_PICKS).any { !it.playableOffline }) add(TourSpot.QUICK_DOWNLOAD)
+            if (discoveryLists(state.recommendations).isNotEmpty()) add(TourSpot.QUICK_ACCESS)
+            if (state.listenAgain.isNotEmpty() && YearStory.inSeason(LocalDate.now())) add(TourSpot.YEAR)
+        }
+    }
+}
+
+/** El paseo bajó por Inicio para señalar cosas: al terminar se vuelve a ver desde arriba. */
+@Composable
+private fun RewindAfterTour(list: LazyListState) {
+    val guide = LocalTourGuide.current ?: return
+    if (!guide.rewindHome) return
+    LaunchedEffect(guide, list) {
+        list.scrollToItem(0)
+        guide.rewindHome = false
     }
 }
 
@@ -405,6 +439,15 @@ private fun PlaylistCarousel(playlists: List<Playlist>, onOpen: (PlaylistId) -> 
         }
     }
 }
+
+private const val QUICK_PICKS_KEY = "quick_picks"
+private const val QUICK_ACCESS_KEY = "quick_access"
+private const val RECAP_KEY = "recap"
+private val HOME_TOUR_KEYS = mapOf(
+    TourSpot.QUICK_DOWNLOAD to QUICK_PICKS_KEY,
+    TourSpot.QUICK_ACCESS to QUICK_ACCESS_KEY,
+    TourSpot.YEAR to RECAP_KEY,
+)
 
 private const val QUICK_PICK_ROWS = 4
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -77,6 +78,9 @@ import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.theme.PastelPresets
+import dev.angel.sonora.core.ui.tour.ScrollToTourSpot
+import dev.angel.sonora.core.ui.tour.TourSpot
+import dev.angel.sonora.core.ui.tour.tourSpot
 import dev.angel.sonora.feature.settings.R as SettingsR
 import kotlin.math.roundToInt
 
@@ -115,8 +119,11 @@ fun SettingsRoute(
             )
         },
     ) { padding ->
+        val list = rememberLazyListState()
+        ScrollToTourSpot(list, SETTINGS_TOUR_KEYS)
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
+            state = list,
             contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
         ) {
             item(key = "update") { PendingUpdate(viewModel, iaViewModel, onOpenIa) }
@@ -168,7 +175,7 @@ fun SettingsRoute(
             item(key = "videos") { VideoSettings(state.settings, viewModel) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
-            item(key = "about") {
+            item(key = ABOUT_KEY) {
                 AboutSettings(version, onOpenWhatsNew, onOpenLicenses, onOpenPrivacy, onOpenServiceStatus, onOpenReport)
             }
         }
@@ -320,6 +327,7 @@ private fun AboutSettings(
             description = stringResource(SettingsR.string.settings_whats_new_desc),
             icon = Icons.Rounded.AutoAwesome,
             onClick = onOpenWhatsNew,
+            modifier = Modifier.tourSpot(TourSpot.WHATS_NEW),
         )
         LinkRow(
             title = stringResource(SettingsR.string.settings_licenses),
@@ -599,3 +607,7 @@ private val ThemeMode.label: Int
         ThemeMode.PINK -> SettingsR.string.theme_pink
         ThemeMode.SYSTEM -> SettingsR.string.theme_system
     }
+
+/** Donde está "Lo nuevo en Surco", para el paseo guiado. */
+private const val ABOUT_KEY = "about"
+private val SETTINGS_TOUR_KEYS = mapOf(TourSpot.WHATS_NEW to ABOUT_KEY)

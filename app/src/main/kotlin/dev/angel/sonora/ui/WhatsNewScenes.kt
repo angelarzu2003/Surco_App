@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -30,8 +29,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -208,25 +205,40 @@ internal fun PlayerScene(time: SceneTime) {
     )
 }
 
-/** Sin conexión: las canciones se bajan solas; se va el Wi-Fi y la música sigue. */
+/** Letra: las palabras se van encendiendo con la voz y el renglón que se canta crece un poco. */
 @Composable
-internal fun OfflineScene(time: SceneTime) {
-    val cut: () -> Float = { time.held(0.66f, 0.71f) }
+internal fun LyricsScene(time: SceneTime) {
+    val lyrics = stringResource(R.string.tour_lyrics_lines)
+    val lines = remember(lyrics) { lyrics.split('\n').map { it.split(' ') } }
+    val words = lines.sumOf { it.size }
+    // Cada palabra ocupa el mismo rato; el final del bucle las apaga todas.
+    val startOf = { word: Int -> 0.05f + 0.80f * word / words }
     Panel(Modifier.fillMaxSize(), RoundedCornerShape(36.dp)) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.tour_offline_card), style = sceneText(16, FontWeight.SemiBold), modifier = Modifier.weight(1f))
-                Panel(Modifier.size(32.dp), CircleShape) {
-                    Swap(Icons.Rounded.Wifi, Icons.Rounded.WifiOff, 18.dp, Modifier.align(Alignment.Center), cut)
-                }
-            }
-            repeat(4) { row ->
-                SongRow(row) {
-                    val start = 0.06f + 0.13f * row
-                    Box(contentAlignment = Alignment.Center) {
-                        Downloaded(time, start, Modifier.graphicsLayer { if (row == 0) alpha = 1f - cut() })
-                        // Al cortarse la red, la primera sigue sonando.
-                        if (row == 0) Bars(time, cut)
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+            SongRow(4) { Bars(time) { 1f } }
+            var first = 0
+            lines.forEach { line ->
+                val from = first
+                first += line.size
+                Row(
+                    Modifier.graphicsLayer {
+                        val sung = time.between(startOf(from) - 0.03f, startOf(from)) -
+                            time.between(startOf(from + line.size) - 0.03f, startOf(from + line.size))
+                        val scale = 0.92f + 0.08f * sung
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    line.forEachIndexed { index, word ->
+                        val start = startOf(from + index)
+                        Text(
+                            word,
+                            style = sceneText(24, FontWeight.Bold),
+                            maxLines = 1,
+                            modifier = Modifier.graphicsLayer { alpha = 0.34f + 0.66f * time.held(start, start + 0.05f, back = 0.94f) },
+                        )
                     }
                 }
             }
@@ -281,23 +293,22 @@ internal fun YearScene(time: SceneTime) {
     }
 }
 
-/** Widget: cae en su hueco de la pantalla del teléfono y suena desde ahí. */
+/** Widget: cae en su hueco de dos filas en la pantalla del teléfono y suena desde ahí. */
 @Composable
 internal fun WidgetScene(time: SceneTime) {
     val placed: () -> Float = { time.held(0.08f, 0.26f, back = 0.94f) }
     val playing: () -> Float = { time.held(0.52f, 0.57f, back = 0.94f) }
-    val slot = RoundedCornerShape(26.dp)
+    val slot = RoundedCornerShape(28.dp)
+    val area = Modifier.offset(18.dp, 80.dp).size(264.dp, 144.dp)
     Panel(Modifier.fillMaxSize(), RoundedCornerShape(36.dp)) {
-        listOf(22.dp, 180.dp, 238.dp).forEach { y ->
+        listOf(22.dp, 238.dp).forEach { y ->
             Row(Modifier.offset(24.dp, y), horizontalArrangement = Arrangement.spacedBy(25.dp)) {
                 repeat(4) { Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(INK.copy(alpha = 0.20f))) }
             }
         }
-        Box(Modifier.offset(18.dp, 78.dp).size(264.dp, 90.dp).border(1.5.dp, INK.copy(alpha = 0.35f), slot))
-        Row(
-            Modifier
-                .offset(18.dp, 78.dp)
-                .size(264.dp, 90.dp)
+        Box(area.border(1.5.dp, INK.copy(alpha = 0.35f), slot))
+        Column(
+            area
                 .graphicsLayer {
                     alpha = placed()
                     translationY = (1f - placed()) * -46.dp.toPx()
@@ -309,28 +320,27 @@ internal fun WidgetScene(time: SceneTime) {
                 .clip(slot)
                 .background(Color(0xFF17171F))
                 .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Cover(2, 64.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Line(74.dp)
-                Line(48.dp, alpha = 0.55f, height = 6.dp)
-                Canvas(Modifier.size(78.dp, 4.dp)) {
-                    val played = 0.2f + 0.6f * ((time() - 0.55f) / 0.4f).coerceIn(0f, 1f)
-                    drawLine(INK.copy(alpha = 0.25f), Offset(0f, center.y), Offset(size.width, center.y), size.height, StrokeCap.Round)
-                    drawLine(Color(0xFFFF4F7B), Offset(0f, center.y), Offset(size.width * played, center.y), size.height, StrokeCap.Round)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Cover(2, 64.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Line(126.dp)
+                    Line(78.dp, alpha = 0.55f, height = 6.dp)
                 }
             }
-            Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFFF4F7B)), contentAlignment = Alignment.Center) {
-                PlayPause(24.dp, playing)
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(30.dp), tint = INK)
+                Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFFFF4F7B)), contentAlignment = Alignment.Center) {
+                    PlayPause(28.dp, playing)
+                }
+                Icon(Icons.Rounded.SkipNext, null, Modifier.size(30.dp), tint = INK)
             }
-            Icon(Icons.Rounded.SkipNext, null, Modifier.size(24.dp), tint = INK)
         }
     }
     Finger(
-        x = { lerp(250f, 214f, time.between(0.32f, 0.44f)) },
-        y = { lerp(210f, 123f, time.between(0.32f, 0.44f)) },
+        x = { lerp(230f, 150f, time.between(0.32f, 0.44f)) },
+        y = { lerp(262f, 189f, time.between(0.32f, 0.44f)) },
         press = { time.between(0.46f, 0.51f) - time.between(0.53f, 0.58f) },
         visible = { time.between(0.32f, 0.38f) - time.between(0.60f, 0.68f) },
     )
@@ -419,36 +429,6 @@ private fun DrawScope.drawMotif(index: Int) {
             )
         }
     }
-}
-
-/** Una canción que se baja a partir de [start] y termina con su ✓. */
-@Composable
-private fun Downloaded(time: SceneTime, start: Float, modifier: Modifier) {
-    Box(modifier.size(26.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) { drawDownload(time.held(start, start + 0.16f)) }
-        Icon(
-            Icons.Rounded.Check,
-            null,
-            Modifier.size(16.dp).graphicsLayer {
-                val done = time.held(start + 0.14f, start + 0.20f)
-                alpha = done.coerceIn(0f, 1f)
-                scaleX = done
-                scaleY = done
-            },
-            tint = Color(0xFF14705F),
-        )
-    }
-}
-
-/** El aro de descarga que se llena y termina en un disco claro con su ✓. */
-private fun DrawScope.drawDownload(progress: Float) {
-    val stroke = 2.5.dp.toPx()
-    val inset = Offset(stroke / 2, stroke / 2)
-    val ring = Size(size.width - stroke, size.height - stroke)
-    drawArc(INK.copy(alpha = 0.3f), 0f, 360f, false, inset, ring, style = Stroke(stroke))
-    drawArc(INK, -90f, 360f * progress, false, inset, ring, style = Stroke(stroke, cap = StrokeCap.Round))
-    val filled = ((progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-    if (filled > 0f) drawCircle(INK.copy(alpha = filled), size.minDimension / 2 * filled)
 }
 
 /** Las barritas de "está sonando". */

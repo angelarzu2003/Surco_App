@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -25,25 +26,25 @@ class WhatsNewViewModelTest {
     @Test
     fun `a fresh install sees the tour once`() {
         val first = WhatsNewViewModel(context)
-        assertTrue(first.show.value)
+        assertEquals(TourPhase.PAGES, first.phase.value)
         first.done()
-        assertFalse(first.show.value)
+        assertEquals(TourPhase.OFF, first.phase.value)
 
-        assertFalse("la siguiente vez que se abre ya no sale", WhatsNewViewModel(context).show.value)
+        assertEquals("la siguiente vez que se abre ya no sale", TourPhase.OFF, WhatsNewViewModel(context).phase.value)
     }
 
     @Test
     fun `who already saw an older edition sees the new one`() {
-        prefs.edit(commit = true) { putString("vista", "3.0") }
+        prefs.edit(commit = true) { putString("vista", "3.0-recorrido") }
 
-        assertTrue(WhatsNewViewModel(context).show.value)
+        assertEquals(TourPhase.PAGES, WhatsNewViewModel(context).phase.value)
     }
 
     @Test
     fun `closing the app halfway does not repeat it`() {
-        WhatsNewViewModel(context)
+        WhatsNewViewModel(context).startGuide()
 
-        assertFalse(WhatsNewViewModel(context).show.value)
+        assertEquals(TourPhase.OFF, WhatsNewViewModel(context).phase.value)
     }
 
     @Test
@@ -53,6 +54,19 @@ class WhatsNewViewModelTest {
 
         later.open()
 
-        assertTrue(later.show.value)
+        assertEquals(TourPhase.PAGES, later.phase.value)
+        assertFalse("se abre desde la primera página", later.backFromGuide)
+    }
+
+    @Test
+    fun `going back from the guide reopens the last page`() {
+        val tour = WhatsNewViewModel(context)
+        tour.startGuide()
+        assertEquals(TourPhase.GUIDE, tour.phase.value)
+
+        tour.backToPages()
+
+        assertEquals(TourPhase.PAGES, tour.phase.value)
+        assertTrue(tour.backFromGuide)
     }
 }

@@ -10,28 +10,40 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Por dónde va lo nuevo: sus páginas ([WhatsNewTour]) o el paseo por la app ([GuidedTour]). */
+enum class TourPhase { OFF, PAGES, GUIDE }
+
 /**
- * Cuándo sale el recorrido de lo nuevo ([WhatsNewTour]): una sola vez por edición, al abrir la app recién instalada o
- * actualizada (pedido del dueño, 22/12), y cuando se pide desde Ajustes.
+ * Cuándo sale el recorrido de lo nuevo: una sola vez por edición, al abrir la app recién instalada o actualizada (pedido
+ * del dueño, 22/12), y cuando se pide desde Ajustes.
  */
 @HiltViewModel
 class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context) : ViewModel() {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val _show = MutableStateFlow(prefs.getString(KEY_SEEN, null) != EDITION)
-    val show: StateFlow<Boolean> = _show.asStateFlow()
+    private val _phase = MutableStateFlow(if (prefs.getString(KEY_SEEN, null) != EDITION) TourPhase.PAGES else TourPhase.OFF)
+    val phase: StateFlow<TourPhase> = _phase.asStateFlow()
+
+    /** Se volvió del paseo con Atrás: las páginas se abren en la última. */
+    var backFromGuide = false
+        private set
 
     init {
         // Se anota al salir, no al terminar: si algo fallara aquí, no volvería a salir en cada apertura.
-        if (_show.value) prefs.edit { putString(KEY_SEEN, EDITION) }
+        if (_phase.value != TourPhase.OFF) prefs.edit { putString(KEY_SEEN, EDITION) }
     }
 
-    fun open() {
-        _show.value = true
-    }
+    fun open() = show(TourPhase.PAGES)
 
-    fun done() {
-        _show.value = false
+    fun startGuide() = show(TourPhase.GUIDE)
+
+    fun backToPages() = show(TourPhase.PAGES, fromGuide = true)
+
+    fun done() = show(TourPhase.OFF)
+
+    private fun show(phase: TourPhase, fromGuide: Boolean = false) {
+        backFromGuide = fromGuide
+        _phase.value = phase
     }
 
     private companion object {
@@ -39,6 +51,6 @@ class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context
         const val KEY_SEEN = "vista"
 
         /** Cambiarlo hace que se vuelva a mostrar (con las páginas nuevas) a quien actualice. */
-        const val EDITION = "3.0-recorrido"
+        const val EDITION = "3.0-paseo"
     }
 }

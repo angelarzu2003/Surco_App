@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -54,8 +55,12 @@ import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.tour.LocalTourGuide
+import dev.angel.sonora.core.ui.tour.TourGuide
 import dev.angel.sonora.crash.AppDiagnostics
 import dev.angel.sonora.crash.CrashReportDialog
+import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
+import dev.angel.sonora.feature.home.HOME_ROUTE
 import dev.angel.sonora.feature.home.YEAR_STORY_ROUTE
 import dev.angel.sonora.feature.player.ExpandablePlayer
 import dev.angel.sonora.feature.player.FullPlayer
@@ -68,6 +73,7 @@ import dev.angel.sonora.feature.player.rememberPlayerSheetState
 import dev.angel.sonora.feature.report.ReportTrail
 import dev.angel.sonora.feature.report.Screen
 import dev.angel.sonora.feature.report.navigateToReport
+import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -125,7 +131,9 @@ fun SonoraAppUi(
     LaunchedEffect(playerSheet.expanded) { playerExpanded = playerSheet.expanded }
     TrailRecorder(navController, playerExpanded)
     val whatsNew: WhatsNewViewModel = hiltViewModel()
-    val tour by whatsNew.show.collectAsStateWithLifecycle()
+    val tourPhase by whatsNew.phase.collectAsStateWithLifecycle()
+    val tour = tourPhase != TourPhase.OFF
+    val guide = remember { TourGuide() }
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalDownloadedOnly provides downloadedOnly,
@@ -135,6 +143,7 @@ fun SonoraAppUi(
         LocalFloatingBarsPadding provides floatingBarsHeight,
         LocalArtworkFlight provides flight,
         LocalCoverTravel provides covers.takeUnless { eco },
+        LocalTourGuide provides guide,
     ) {
         Box(Modifier.fillMaxSize().then(if (tour) Modifier.clearAndSetSemantics {} else Modifier)) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
@@ -226,12 +235,44 @@ fun SonoraAppUi(
         SharedTextHandler(sharedText, sheets, links, onSharedHandled)
 
         // Al final: va encima de todo, también del reproductor.
-        AnimatedVisibility(
-            visible = tour,
-            enter = if (eco) EnterTransition.None else fadeIn(tween(SCREEN_ANIMATION_MS)),
-            exit = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS)),
-        ) { WhatsNewTour(onDone = whatsNew::done) }
+        WhatsNew(tourPhase, whatsNew, guide, hasSong = { playerViewModel.state.value.current != null }) { place ->
+            playerExpanded = place == TourPlace.PLAYER
+            navController.openTourPlace(place)
+        }
     }
+}
+
+/** Lo nuevo: primero sus páginas y después el paseo por las pantallas de verdad. */
+@Composable
+private fun WhatsNew(phase: TourPhase, viewModel: WhatsNewViewModel, guide: TourGuide, hasSong: () -> Boolean, goTo: (TourPlace) -> Unit) {
+    val eco = LocalEcoMode.current
+    val enter = if (eco) EnterTransition.None else fadeIn(tween(SCREEN_ANIMATION_MS))
+    val exit = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS))
+    if (phase != TourPhase.OFF) LightBarIcons()
+    AnimatedVisibility(phase == TourPhase.GUIDE, enter = enter, exit = exit) {
+        GuidedTour(
+            guide,
+            hasSong,
+            goTo,
+            onBack = viewModel::backToPages,
+            onDone = {
+                goTo(TourPlace.HOME)
+                viewModel.done()
+            },
+        )
+    }
+    AnimatedVisibility(phase == TourPhase.PAGES, enter = enter, exit = exit) {
+        WhatsNewTour(startAtEnd = viewModel.backFromGuide, onGuide = viewModel::startGuide, onSkip = viewModel::done)
+    }
+}
+
+private fun NavHostController.openTourPlace(place: TourPlace) {
+    val route = when (place) {
+        TourPlace.HOME, TourPlace.PLAYER -> HOME_ROUTE
+        TourPlace.OFFLINE -> DOWNLOADS_ROUTE
+        TourPlace.SETTINGS -> SETTINGS_ROUTE
+    }
+    if (currentDestination?.route != route) openTab(route)
 }
 
 /**

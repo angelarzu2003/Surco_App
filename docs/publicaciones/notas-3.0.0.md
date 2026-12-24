@@ -2,10 +2,11 @@ Surco 3.0.0
 
 Implementaciones nuevas
 • Inicio renovado: «Sigue donde te quedaste» continúa tu canción justo donde ibas.
-• Recorrido de lo nuevo la primera vez que abres esta versión. Lo puedes repetir en Ajustes → Lo nuevo en Surco.
+• Recorrido de lo nuevo la primera vez que abres esta versión, con un paseo guiado que te enseña dónde está cada cosa. Lo puedes saltar o repetir en Ajustes → Lo nuevo en Surco.
 • Letras que avanzan palabra por palabra con la voz, en las canciones que lo permiten.
 • «Tu año en Surco»: tus artistas, tus canciones y tus momentos del año, con una imagen para compartir.
 • Si tu teléfono cierra Surco y corta la música, te dice cómo evitarlo.
+• Un botón en Inicio para descargar todas tus Selecciones rápidas de un toque.
 • «Reintentar» para las descargas que fallaron.
 • Widget más grande, con portada y controles.
 

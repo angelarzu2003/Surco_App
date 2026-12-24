@@ -1520,6 +1520,17 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
     responde" esperando a la tarjeta gráfica simulada, no a código de la app.
 - **Lo que sigue:** `docs/plan-3.0.1.md` (solo la lista; no se empieza hasta cerrar la 3.0.0).
 
+**Recorrido con paseo guiado (pedido del dueño, 23/12).** Solo cuenta lo que estrena la 3.0.0 respecto a la 2.0.110:
+
+- **5 páginas** (`TourPage`, `WhatsNewTour`): seguir donde ibas, la portada, letras palabra por palabra (antes "Tu música,
+  aun sin internet", que ya existía), Tu año y el widget de dos filas. "Saltar" es un botón de vidrio en todas.
+- **6 paradas dentro de la app** (`TourStop`, `GuidedTour`), con "Ver en la app" en la última página: descargar Selecciones
+  rápidas, Acceso rápido, Tu año, Letra, "Solo mientras se carga" y dónde repetirlo. La app cambia sola de pantalla,
+  oscurece todo menos lo señalado y lo explica en un cuadro. Solo responden los botones del cuadro.
+- **Cómo se señala algo:** `Modifier.tourSpot(...)` en el elemento y, si está en una lista, `ScrollToTourSpot` con la clave de
+  su fila (`core/ui/tour/TourGuide.kt`). Lo que no hay (sin canciones, fuera de diciembre y enero) no cuenta como parada.
+- `EDITION` cambió a `3.0-paseo`: a quien ya vio el de cinco páginas le sale una vez más.
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:

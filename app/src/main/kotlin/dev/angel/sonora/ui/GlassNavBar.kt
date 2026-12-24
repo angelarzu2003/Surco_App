@@ -56,7 +56,7 @@ import kotlinx.coroutines.flow.map
  * Pestaña tocada: siempre abre su pantalla principal, nunca la subpantalla donde te quedaste (Ajustes, Calidad,
  * un álbum…). Se vacía la pila hasta Inicio sin guardar estados, así que tampoco "regresa" a lo de antes.
  */
-private fun NavHostController.openTab(route: String) {
+internal fun NavHostController.openTab(route: String) {
     navigate(route) {
         popUpTo(graph.findStartDestination().id)
         launchSingleTop = true

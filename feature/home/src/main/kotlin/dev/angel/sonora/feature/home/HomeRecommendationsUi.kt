@@ -45,6 +45,8 @@ import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.theme.Dimens
+import dev.angel.sonora.core.ui.tour.TourSpot
+import dev.angel.sonora.core.ui.tour.tourSpot
 import dev.angel.sonora.feature.home.R
 
 /** Un chip de arriba de Inicio: un estado de ánimo, una estación por idioma o "+ Idioma". */
@@ -198,13 +200,16 @@ internal fun QuickPicksActions(picks: List<Track>) {
             }
         }.takeIf { missing.isNotEmpty() },
         onPlay = { actions.play(picks) },
+        downloadModifier = Modifier.tourSpot(TourSpot.QUICK_DOWNLOAD),
     )
 }
 
 @Composable
-private fun GlassActions(downloadLabel: String, onDownload: (() -> Unit)?, onPlay: () -> Unit) {
+private fun GlassActions(downloadLabel: String, onDownload: (() -> Unit)?, onPlay: () -> Unit, downloadModifier: Modifier = Modifier) {
     Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        onDownload?.let { LiquidIconButton(Icons.Rounded.Download, downloadLabel, onClick = it, size = ACTION_SIZE) }
+        onDownload?.let {
+            LiquidIconButton(Icons.Rounded.Download, downloadLabel, onClick = it, modifier = downloadModifier, size = ACTION_SIZE)
+        }
         LiquidIconButton(Icons.Rounded.PlayArrow, stringResource(R.string.home_play_all), onClick = onPlay, size = ACTION_SIZE)
     }
 }
