@@ -18,6 +18,7 @@ Mejoras
 • La app abre más rápido y se mueve con más fluidez.
 • Las portadas de tus descargas se guardan para verlas sin internet.
 • Al buscar, los álbumes y los artistas aparecen sin esperar a la fuente más lenta.
+• La página de un artista y los géneros de Explorar muestran sus canciones mucho antes.
 • «Opciones de calidad» encuentra más formatos.
 • El temporizador «Al terminar la canción» termina justo al final y luego te devuelve tu volumen.
 • Más protección ante enlaces, listas y archivos dañados.
@@ -30,6 +31,7 @@ Correcciones
 • Un cierre al descargar una mezcla.
 • Un cierre al abrir Surco justo después de encender el teléfono, y el riesgo de perder de vista tu música en ese momento.
 • Un cierre al abrir algunos enlaces mal escritos.
+• Un cierre al salir rápido de la página de un artista en línea.
 • Con tarjeta SD, se podían perder los Me gusta de sus canciones si abrías Surco antes de que el teléfono la leyera.
 • Textos cortados cuando usas la letra del teléfono muy grande.
 • Pausar mientras una canción carga, pasar a la siguiente después de un error y el orden aleatorio al volver a abrir.

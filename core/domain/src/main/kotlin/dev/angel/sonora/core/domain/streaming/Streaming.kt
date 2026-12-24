@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -88,6 +89,13 @@ interface OnlineCatalog {
     /** Guarda las pistas (o reutiliza las que ya estaban) y las devuelve con su id, en el mismo orden. */
     suspend fun save(tracks: List<RemoteTrack>): List<Track>
 }
+
+/**
+ * Lo de [source] en cuanto contesta, sin esperar a las demás fuentes: en la prueba del 23/12/2026 YouTube contestaba en 1 s
+ * y la última en 15, y la página de un artista se quedaba en blanco todo ese rato. Vacía si [source] falla o no hay red.
+ */
+suspend fun OnlineCatalog.searchSoonest(source: TrackSource, query: String): List<RemoteTrack> =
+    searchProgressive(query).firstOrNull { source in it.bySource || source in it.failed }?.bySource?.get(source).orEmpty()
 
 /** Artistas parecidos según escuchas reales de otras personas (ListenBrainz); solo recibe un nombre de artista. */
 interface SimilarArtistsSource {

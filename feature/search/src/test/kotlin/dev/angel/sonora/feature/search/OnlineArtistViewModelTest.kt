@@ -11,7 +11,10 @@ import dev.angel.sonora.core.testing.FakeOnlineCatalog
 import dev.angel.sonora.core.testing.FakeSimilarArtists
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,6 +37,8 @@ class OnlineArtistViewModelTest {
             calls++
             return OnlineSearchResults(query, mapOf(TrackSource.YOUTUBE to if (emptyFirst-- > 0) emptyList() else songs))
         }
+
+        override fun searchProgressive(query: String) = flow { emit(search(query)) }
     }
 
     private fun viewModel(catalog: OnlineCatalog, name: String, browser: FakeOnlineBrowser = FakeOnlineBrowser()) = OnlineArtistViewModel(
@@ -57,6 +62,22 @@ class OnlineArtistViewModelTest {
         val model = viewModel(FlakyCatalog(emptyList(), emptyFirst = 0), "Kungs")
         advanceUntilIdle()
         assertTrue(model.state.value.failed)
+    }
+
+    /** YouTube contestaba en 1 s y la última fuente en 15: la página se quedaba en blanco todo ese rato (23/12/2026). */
+    @Test
+    fun `the songs show as soon as youtube answers although another source never does`() = runTest(main.dispatcher.scheduler) {
+        val catalog = object : OnlineCatalog by FakeOnlineCatalog() {
+            override fun searchProgressive(query: String) = flow {
+                emit(OnlineSearchResults(query, mapOf(TrackSource.AUDIUS to listOf(song("x", "Otra", "Kungs")))))
+                emit(OnlineSearchResults(query, mapOf(TrackSource.YOUTUBE to listOf(song("k1", "Never Going Home", "Kungs")))))
+                awaitCancellation()
+            }
+        }
+        val model = viewModel(catalog, "Kungs")
+        runCurrent()
+        assertEquals(false, model.state.value.loading)
+        assertEquals(listOf("Never Going Home"), model.state.value.songs.map { it.title })
     }
 
     /** YouTube Music bloqueado por un rato (23/12/2026): la búsqueda de canciones sí contestaba. */

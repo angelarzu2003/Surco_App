@@ -12,6 +12,7 @@ import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.searchSoonest
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -106,7 +107,7 @@ class ExploreViewModel @Inject constructor(
     /** Las canciones más conocidas del género en YouTube Music. */
     private suspend fun popular(): List<RemoteTrack> {
         val query = genre?.let(GENRE_QUERY::get) ?: return emptyList()
-        return SongFilter.remoteSongs(catalog.search(query).bySource[TrackSource.YOUTUBE].orEmpty())
+        return SongFilter.remoteSongs(catalog.searchSoonest(TrackSource.YOUTUBE, query))
     }
 
     internal companion object {

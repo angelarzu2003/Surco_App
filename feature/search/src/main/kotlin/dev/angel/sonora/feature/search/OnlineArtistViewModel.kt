@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.SimilarArtistsSource
+import dev.angel.sonora.core.domain.streaming.searchSoonest
 import java.text.Normalizer
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -150,7 +151,7 @@ class OnlineArtistViewModel @Inject constructor(
         repeat(ATTEMPTS) { attempt ->
             if (attempt > 0) delay(RETRY_DELAY_MS * attempt)
             val songs = try {
-                SongFilter.remoteSongs(catalog.search(name).bySource[TrackSource.YOUTUBE].orEmpty()).filter { isBy(it.artist) }
+                SongFilter.remoteSongs(catalog.searchSoonest(TrackSource.YOUTUBE, name)).filter { isBy(it.artist) }
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -192,7 +193,7 @@ class OnlineArtistViewModel @Inject constructor(
         coroutineScope {
             similar.similarTo(name, SIMILAR_ARTISTS).map { other ->
                 async {
-                    SongFilter.remoteSongs(catalog.search(other).bySource[TrackSource.YOUTUBE].orEmpty())
+                    SongFilter.remoteSongs(catalog.searchSoonest(TrackSource.YOUTUBE, other))
                         .filter { normalize(it.artist).contains(normalize(other)) }
                         .take(PER_SIMILAR)
                 }

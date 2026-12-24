@@ -8,6 +8,7 @@ Solo la lista (23/12/2026). No se empieza hasta que la 3.0.0 esté publicada. To
 - [ ] Transmitir a la Xbox real y al navegador de la TV.
 - [ ] Reproducir un video con la pantalla apagada.
 - [ ] Android Auto con el simulador de Google (DHU) en la PC.
+- [ ] Android Auto: buscar algo que no está en tu biblioteca espera a todas las fuentes (hasta ~15 s, medido el 23/12).
 
 ## 2. Funciones pequeñas y muy usadas
 
