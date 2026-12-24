@@ -12,7 +12,6 @@ import dev.angel.sonora.core.testing.FakeSimilarArtists
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -38,7 +37,7 @@ class OnlineArtistViewModelTest {
             return OnlineSearchResults(query, mapOf(TrackSource.YOUTUBE to if (emptyFirst-- > 0) emptyList() else songs))
         }
 
-        override fun searchProgressive(query: String) = flow { emit(search(query)) }
+        override suspend fun searchOnly(source: TrackSource, query: String) = search(query).bySource[source].orEmpty()
     }
 
     private fun viewModel(catalog: OnlineCatalog, name: String, browser: FakeOnlineBrowser = FakeOnlineBrowser()) = OnlineArtistViewModel(
@@ -68,11 +67,10 @@ class OnlineArtistViewModelTest {
     @Test
     fun `the songs show as soon as youtube answers although another source never does`() = runTest(main.dispatcher.scheduler) {
         val catalog = object : OnlineCatalog by FakeOnlineCatalog() {
-            override fun searchProgressive(query: String) = flow {
-                emit(OnlineSearchResults(query, mapOf(TrackSource.AUDIUS to listOf(song("x", "Otra", "Kungs")))))
-                emit(OnlineSearchResults(query, mapOf(TrackSource.YOUTUBE to listOf(song("k1", "Never Going Home", "Kungs")))))
-                awaitCancellation()
-            }
+            override suspend fun search(query: String): OnlineSearchResults = awaitCancellation()
+
+            override suspend fun searchOnly(source: TrackSource, query: String) =
+                if (source == TrackSource.YOUTUBE) listOf(song("k1", "Never Going Home", "Kungs")) else awaitCancellation()
         }
         val model = viewModel(catalog, "Kungs")
         runCurrent()

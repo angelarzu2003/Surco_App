@@ -1,5 +1,7 @@
 package dev.angel.sonora.engine.playback.streaming
 
+import dev.angel.sonora.core.domain.diagnostics.awaitDetached
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.AudioPreloader
@@ -22,12 +24,16 @@ class CacheAudioPreloader @Inject constructor(
     private val network: NetworkStatus,
 ) : AudioPreloader {
 
+    /** Al cancelar no se espera a que suelte la conexión: la búsqueda se quedaba con lo viejo ([awaitDetached]). */
+    private val scope = backgroundScope(Dispatchers.IO)
+
     override suspend fun preload(items: List<Pair<TrackSource, String>>) {
         val remote = items.filter { (source, _) -> source.isRemote }
         if (remote.isEmpty() || !network.canStream.value) return
-        resolver.prefetch(remote)
-        if (network.isMetered.value) return
-        preloadStarts(remote)
+        scope.awaitDetached {
+            resolver.prefetch(remote)
+            if (!network.isMetered.value) preloadStarts(remote)
+        }
     }
 
     private suspend fun preloadStarts(items: List<Pair<TrackSource, String>>) {

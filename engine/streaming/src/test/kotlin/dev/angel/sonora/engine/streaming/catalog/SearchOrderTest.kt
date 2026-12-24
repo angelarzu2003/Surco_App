@@ -17,8 +17,16 @@ import dev.angel.sonora.engine.streaming.chain.Clock
 import dev.angel.sonora.engine.streaming.chain.ProviderHealth
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -43,6 +51,23 @@ class SearchOrderTest {
         override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = emptyList()
     }
 
+    /** Una fuente que se queda conectando: no se entera de que la cancelaron. */
+    private class Stuck : SourceProvider {
+        override val id = ProviderId.AUDIUS
+        val release = CountDownLatch(1)
+        var searches = 0
+
+        override fun isEnabled(settings: StreamingSettings) = true
+
+        override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
+            searches++
+            release.await(STUCK_S, TimeUnit.SECONDS)
+            return emptyList()
+        }
+
+        override suspend fun resolve(track: RemoteTrack): List<StreamCandidate> = emptyList()
+    }
+
     private val health = ProviderHealth(FakeProviderHealthStore(), ResilienceConfig(), Clock { 0L })
 
     private fun catalog(vararg providers: SourceProvider) = DefaultOnlineCatalog(
@@ -52,6 +77,7 @@ class SearchOrderTest {
         health = health,
         config = StreamingConfig(),
         network = FakeNetworkStatus(),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )
 
     @Test
@@ -77,5 +103,34 @@ class SearchOrderTest {
         val found = catalog(newPipe, publicServer).searchIn(TrackSource.YOUTUBE, "canción")
 
         assertEquals(listOf("videos"), found?.map { it.sourceId })
+    }
+
+    /** Al escribir otra cosa o salir, lo ya encontrado se quedaba hasta que la fuente trabada soltara (13 s; 23/12/2026). */
+    @Test
+    fun `leaving a search does not wait for a source that is stuck`() = runBlocking {
+        val stuck = Stuck()
+        val catalog = catalog(Provider(ProviderId.NEWPIPE, "musica"), stuck)
+        val startedAt = System.nanoTime()
+
+        val found = catalog.searchProgressive("canción").first { TrackSource.YOUTUBE in it.bySource }
+
+        val waitedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
+        stuck.release.countDown()
+        assertEquals(listOf("musica"), found.bySource[TrackSource.YOUTUBE]?.map { it.sourceId })
+        assertTrue("esperó $waitedMs ms", waitedMs < TimeUnit.SECONDS.toMillis(STUCK_S) / 2)
+    }
+
+    @Test
+    fun `asking only youtube does not bother the other sources`() = runBlocking {
+        val stuck = Stuck()
+
+        val found = catalog(Provider(ProviderId.NEWPIPE, "musica"), stuck).searchOnly(TrackSource.YOUTUBE, "canción")
+
+        assertEquals(listOf("musica"), found.map { it.sourceId })
+        assertEquals(0, stuck.searches)
+    }
+
+    private companion object {
+        const val STUCK_S = 10L
     }
 }

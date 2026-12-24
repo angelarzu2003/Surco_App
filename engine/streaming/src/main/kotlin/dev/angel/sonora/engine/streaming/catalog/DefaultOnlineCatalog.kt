@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.streaming.catalog
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.awaitDetached
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -17,11 +18,13 @@ import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.engine.streaming.chain.OfflineException
 import dev.angel.sonora.engine.streaming.chain.ProviderHealth
+import dev.angel.sonora.engine.streaming.di.StreamingScope
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -43,6 +46,7 @@ class DefaultOnlineCatalog @Inject constructor(
     private val health: ProviderHealth,
     private val config: StreamingConfig,
     private val network: NetworkStatus,
+    @StreamingScope private val scope: CoroutineScope,
 ) : OnlineCatalog {
 
     override val availableSources: Flow<Set<TrackSource>> = settings.flow.map(::sourcesFor)
@@ -66,7 +70,7 @@ class DefaultOnlineCatalog @Inject constructor(
         }
         val current = settings.get()
         val sources = sourcesFor(current)
-        val cacheKey = "${sources.joinToString { it.key }}|${trimmed.lowercase()}"
+        val cacheKey = cacheKey(sources, trimmed)
         cached(cacheKey)?.let {
             send(it.copy(query = query))
             return@channelFlow
@@ -109,6 +113,8 @@ class DefaultOnlineCatalog @Inject constructor(
         )
     }
 
+    private fun cacheKey(sources: Set<TrackSource>, trimmed: String) = "${sources.joinToString { it.key }}|${trimmed.lowercase()}"
+
     private fun cached(key: String): OnlineSearchResults? = synchronized(searchCache) {
         val (savedAt, results) = searchCache[key] ?: return null
         if (System.currentTimeMillis() - savedAt > SEARCH_CACHE_TTL_MS) {
@@ -132,6 +138,13 @@ class DefaultOnlineCatalog @Inject constructor(
     override suspend fun searchIn(source: TrackSource, query: String): List<RemoteTrack>? {
         if (!network.canStream.value || query.isBlank()) return null
         return searchAnswer(source, settings.get()) { it.search(query.trim(), config.searchLimitPerSource) }
+    }
+
+    override suspend fun searchOnly(source: TrackSource, query: String): List<RemoteTrack> {
+        val trimmed = query.trim()
+        // Si se acaba de buscar ese mismo texto, sale al instante.
+        cached(cacheKey(sourcesFor(settings.get()), trimmed))?.bySource?.get(source)?.let { return it }
+        return SearchRelevance.rank(searchIn(source, trimmed).orEmpty(), trimmed, RemoteTrack::title, RemoteTrack::artist)
     }
 
     override suspend fun save(tracks: List<RemoteTrack>): List<Track> = remoteTracks.upsert(tracks)
@@ -186,10 +199,11 @@ class DefaultOnlineCatalog @Inject constructor(
         return firstFound(calls, HEDGE_DELAY_MS)
     }
 
+    /** El pedido va en [scope] para no esperar a una fuente que se queda conectando ([awaitDetached]). */
     private suspend fun tryProvider(provider: SourceProvider, call: suspend (SourceProvider) -> List<RemoteTrack>): List<RemoteTrack>? =
         try {
             val limit = provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
-            withTimeout(limit) { call(provider) }
+            withTimeout(limit) { scope.awaitDetached { call(provider) } }
         } catch (e: CancellationException) {
             // withTimeout lanza una CancellationException propia: se trata como fallo de este proveedor.
             if (e !is kotlinx.coroutines.TimeoutCancellationException) throw e

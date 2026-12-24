@@ -44,6 +44,7 @@ Correcciones
 • Las recomendaciones no encontraban artistas parecidos a los tuyos.
 • Letras que no aparecían en canciones en línea o cuando una fuente fallaba.
 • La búsqueda decía que no había resultados cuando en realidad no había cargado; ahora puedes reintentar.
+• Al corregir lo que buscabas, seguían saliendo los resultados anteriores durante varios segundos.
 • «Sin conexión» decía «Bajando» cuando en realidad esperaba el Wi‑Fi o el cargador; ahora te dice qué espera.
 • Las descargas que borrabas volvían a bajarse solas si tenías «Mantener descargado».
 • La página de un artista salía con error si solo fallaban sus álbumes.
