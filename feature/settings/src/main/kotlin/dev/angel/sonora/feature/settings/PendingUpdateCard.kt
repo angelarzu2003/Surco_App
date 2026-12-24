@@ -1,5 +1,6 @@
 package dev.angel.sonora.feature.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,6 +29,7 @@ import dev.angel.sonora.core.domain.recommendation.IaVariant
 import dev.angel.sonora.core.domain.repository.AppUpdate
 import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.settings.R as SettingsR
 
@@ -53,7 +56,7 @@ internal fun PendingUpdateCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = colors.primary, modifier = Modifier.size(32.dp))
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(32.dp))
             Text(
                 stringResource(SettingsR.string.pending_update_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -70,10 +73,14 @@ internal fun PendingUpdateCard(
             Button(onClick = onInstall, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.update_button, available.version))
             }
+            // El mismo aviso que sale al abrir la app, con todos los cambios.
+            LocalPendingUpdate.current?.let { pending ->
+                CardButton(stringResource(SettingsR.string.pending_update_changes), pending.open)
+            }
         }
         iaUpdates.forEach { release ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.primary)
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.onPrimaryContainer)
                 Text(
                     stringResource(
                         SettingsR.string.pending_update_ia,
@@ -86,12 +93,24 @@ internal fun PendingUpdateCard(
             }
         }
         if (iaUpdates.isNotEmpty()) {
-            OutlinedButton(onClick = onOpenIa, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(SettingsR.string.pending_update_ia_open))
-            }
+            CardButton(stringResource(SettingsR.string.pending_update_ia_open), onOpenIa)
         }
     }
 }
+
+/** Con la letra y el borde de la tarjeta: los colores de siempre no se leen sobre su fondo. */
+@Composable
+private fun CardButton(text: String, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.onPrimaryContainer
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+        border = BorderStroke(1.dp, color.copy(alpha = BORDER_ALPHA)),
+    ) { Text(text) }
+}
+
+private const val BORDER_ALPHA = 0.6f
 
 @Composable
 private fun progressText(progress: UpdateProgress): String = when (progress) {

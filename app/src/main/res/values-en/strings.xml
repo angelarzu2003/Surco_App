@@ -51,6 +51,25 @@
     <string name="background_cut_resume">Keep listening</string>
     <string name="background_cut_settings">Open settings</string>
     <string name="background_cut_close">Close</string>
+    <!-- What changed in a version: update notice and Settings → Version -->
+    <string name="changes_title">Surco %1$s</string>
+    <string name="changes_from">What changes from your version %1$s</string>
+    <string name="changes_installed">What came with the version you have</string>
+    <string name="changes_close">Close</string>
+    <string name="changes_show">See all</string>
+    <string name="changes_hide">Hide</string>
+    <plurals name="changes_more">
+        <item quantity="one">%1$d more new thing</item>
+        <item quantity="other">%1$d more new things</item>
+    </plurals>
+    <plurals name="changes_improvements">
+        <item quantity="one">%1$d improvement</item>
+        <item quantity="other">%1$d improvements</item>
+    </plurals>
+    <plurals name="changes_fixes">
+        <item quantity="one">%1$d fix</item>
+        <item quantity="other">%1$d fixes</item>
+    </plurals>
     <string name="tour_header">New in Surco</string>
     <string name="tour_skip">Skip</string>
     <string name="tour_next">Next</string>
@@ -70,19 +89,14 @@
     <string name="tour_lyrics_lines">Turn it up\nthe night is long\nand this song\nplays with you</string>
     <string name="guide_step">%1$s · %2$d of %3$d</string>
     <string name="guide_done">Done</string>
-    <string name="guide_player">Player</string>
-    <string name="guide_download_title">One-tap download</string>
-    <string name="guide_download_text">This new button downloads all your Quick picks so you can listen offline.</string>
-    <string name="guide_access_title">Quick access, renewed</string>
-    <string name="guide_access_text">Your top list is now shown large, with the others beside it. Tap one and it starts playing.</string>
-    <string name="guide_year_title">Your year as a story</string>
-    <string name="guide_year_text">Tap here to see your year in music and share it as an image. It shows up in December and January.</string>
-    <string name="guide_lyrics_title">Here are the lyrics</string>
-    <string name="guide_lyrics_text">Tap Lyrics and watch each word light up. Tap it again to go back to the artwork.</string>
-    <string name="guide_charging_title">Download while charging</string>
-    <string name="guide_charging_text">Turn it on and automatic downloads wait for the charger. Your lists are now checked every day.</string>
-    <string name="guide_again_title">Watch it anytime</string>
-    <string name="guide_again_text">This tour stays here, in Settings, in case you want to see it again.</string>
+    <string name="guide_ia_title">AI recommendations</string>
+    <string name="guide_ia_text">Choose what builds your recommendations: the usual method or an AI that runs on your phone. Your history never leaves it.</string>
+    <string name="guide_clean_title">Clean up names</string>
+    <string name="guide_clean_text">Songs with messy names? Surco looks up their name and artist online and shows them to you before changing anything. Your files stay untouched.</string>
+    <string name="guide_restore_title">Restore names</string>
+    <string name="guide_restore_text">Didn\'t like a change? Here your songs go back to the name in their file. You choose which ones.</string>
+    <string name="guide_videos_title">YouTube videos</string>
+    <string name="guide_videos_text">Turn this on and Home gets a button to watch videos by name or link, in full screen and in the quality you choose.</string>
     <string name="tampered_title">This copy of Surco was modified</string>
     <string name="tampered_message">For your safety it will not open. Download Surco from its official page: it is free and gets updates.</string>
     <string name="tampered_download">Go to the official download</string>

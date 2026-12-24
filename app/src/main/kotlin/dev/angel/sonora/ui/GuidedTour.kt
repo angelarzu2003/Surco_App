@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +69,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.R
+import dev.angel.sonora.core.ui.R as UiR
 import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
@@ -78,36 +78,29 @@ import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.tour.TourGuide
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * El paseo por la app: cambia solo de pantalla ([goTo]), oscurece todo menos una cosa nueva y la explica en un cuadro con
+ * El paseo por la app: abre Ajustes ([onOpen]), baja solo hasta cada cosa, oscurece lo demás y la explica en un cuadro con
  * "Siguiente". Mientras dura solo responden los botones del cuadro, así que no se cambia ni suena nada sin querer. Atrás
  * vuelve una parada y, en la primera, a las páginas ([onBack]).
  */
 @Composable
-internal fun GuidedTour(guide: TourGuide, hasSong: () -> Boolean, goTo: (TourPlace) -> Unit, onBack: () -> Unit, onDone: () -> Unit) {
-    var stops by remember { mutableStateOf<List<TourStop>?>(null) }
+internal fun GuidedTour(guide: TourGuide, onOpen: () -> Unit, onBack: () -> Unit, onDone: () -> Unit) {
+    var stops by remember { mutableStateOf(TourStop.entries.toList()) }
     var index by rememberSaveable { mutableIntStateOf(0) }
-    val stop = stops?.getOrNull(index)
+    val stop = stops.getOrNull(index)
     var ready by remember(stop) { mutableStateOf(false) }
-    val open by rememberUpdatedState(goTo)
+    val open by rememberUpdatedState(onOpen)
 
-    LaunchedEffect(guide) {
-        open(TourPlace.HOME)
-        val atHome = withTimeoutOrNull(HOME_WAIT_MS) { snapshotFlow { guide.atHome }.filterNotNull().first() }
-        stops = stopsFor(atHome.orEmpty(), hasSong())
-    }
+    LaunchedEffect(guide) { open() }
     LaunchedEffect(stop) {
         if (stop == null) return@LaunchedEffect
         guide.pointAt(stop.spot)
-        open(stop.place)
         // Si no aparece (una lista que cambió mientras tanto), esa parada se quita y sigue la siguiente.
-        if (withTimeoutOrNull(FIND_MS) { guide.awaitStill() } != null) ready = true else stops = stops.orEmpty() - stop
+        if (withTimeoutOrNull(FIND_MS) { guide.awaitStill() } != null) ready = true else stops = stops - stop
     }
-    val finished = stops?.let { index > it.lastIndex } == true
+    val finished = index > stops.lastIndex
     LaunchedEffect(finished) { if (finished) onDone() }
     DisposableEffect(guide) { onDispose { guide.finish() } }
     // Se vuelve a registrar en cada parada: el de una pantalla recién abierta quedaría por delante de este.
@@ -120,7 +113,7 @@ internal fun GuidedTour(guide: TourGuide, hasSong: () -> Boolean, goTo: (TourPla
         Spotlight(hole = { guide.place.takeIf { ready } }, shown = { shown.value }, pulsing = moving && ready)
         val hole = guide.place
         if (stop != null && ready && hole != null) {
-            val total = stops.orEmpty().size
+            val total = stops.size
             BesideHole(hole, Modifier.graphicsLayer { alpha = shown.value }) {
                 StopCard(stop, index + 1, total, onNext = { if (index + 1 < total) index++ else onDone() }, onSkip = onDone)
             }
@@ -231,7 +224,7 @@ private fun StopCard(stop: TourStop, number: Int, total: Int, onNext: () -> Unit
     ) {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                stringResource(R.string.guide_step, stringResource(stop.place.label), number, total),
+                stringResource(R.string.guide_step, stringResource(UiR.string.action_settings), number, total),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.primary,
             )
@@ -257,7 +250,6 @@ private fun StopCard(stop: TourStop, number: Int, total: Int, onNext: () -> Unit
     }
 }
 
-private const val HOME_WAIT_MS = 1_500L
 private const val FIND_MS = 3_000L
 private const val STILL_MS = 90L
 private const val OPEN_MS = 240

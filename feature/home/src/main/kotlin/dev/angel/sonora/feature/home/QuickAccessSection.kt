@@ -39,8 +39,6 @@ import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.tour.TourSpot
-import dev.angel.sonora.core.ui.tour.tourSpot
 import dev.angel.sonora.feature.home.R as HomeR
 
 /**
@@ -54,7 +52,7 @@ internal fun QuickAccessSection(recs: HomeRecommendations) {
     val actions = LocalTrackActions.current
     val mosaic = mosaicOf(discoveryLists(recs)) ?: return
     val play: (DiscoveryList, String) -> Unit = { list, title -> actions.playRecommended(list.mix.tracks, 0, title) }
-    Column(Modifier.tourSpot(TourSpot.QUICK_ACCESS)) {
+    Column {
         SectionHeader(stringResource(HomeR.string.home_quick_access))
         LazyRow(
             contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding),

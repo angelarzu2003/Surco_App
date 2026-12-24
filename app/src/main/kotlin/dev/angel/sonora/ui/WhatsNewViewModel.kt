@@ -51,6 +51,6 @@ class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context
         const val KEY_SEEN = "vista"
 
         /** Cambiarlo hace que se vuelva a mostrar (con las páginas nuevas) a quien actualice. */
-        const val EDITION = "3.0-paseo"
+        const val EDITION = "3.0-ajustes"
     }
 }

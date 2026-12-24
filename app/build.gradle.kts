@@ -1,4 +1,5 @@
-﻿import dev.angel.sonora.buildlogic.releaseSigning
+﻿import dev.angel.sonora.buildlogic.BundledNotes
+import dev.angel.sonora.buildlogic.releaseSigning
 import dev.angel.sonora.buildlogic.sonoraCertSha256
 import dev.angel.sonora.buildlogic.sonoraHiddenSecret
 import dev.angel.sonora.buildlogic.sonoraSecret
@@ -16,6 +17,9 @@ val secretFields = mapOf(
     "OWNED_FLAC_CATALOG_URL" to "ownedFlacCatalogUrl",
 )
 
+/** Las notas de una versión; las de prueba no tienen. */
+fun notesOf(version: String?) = rootProject.file("docs/publicaciones/notas-$version.md").takeIf { it.isFile }
+
 android {
     namespace = "dev.angel.sonora"
 
@@ -23,6 +27,8 @@ android {
         applicationId = "dev.angel.sonora"
         versionCode = 330
         versionName = "3.0.0"
+        // Ajustes ofrece ver los cambios de esta versión solo si sus notas van dentro de la app.
+        buildConfigField("boolean", "HAS_NOTES", "${notesOf(versionName) != null}")
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).
         buildConfigField("String", "ACOUSTID_CLIENT_KEY", "\"${sonoraSecret("acoustIdClientKey")}\"")
         // Client ID de Jamendo (música Creative Commons), también desde secrets.properties.
@@ -100,6 +106,15 @@ android {
             versionNameSuffix = "-exp"
             matchingFallbacks += "release"
         }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<BundledNotes>("${variant.name}BundledNotes") {
+            notesOf(android.defaultConfig.versionName)?.let(notes::set)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, BundledNotes::assets)
     }
 }
 

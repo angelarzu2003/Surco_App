@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import dev.angel.sonora.BuildConfig
 import dev.angel.sonora.core.ui.navigation.BackOnce
 import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
 import dev.angel.sonora.core.ui.navigation.openScreen
@@ -63,6 +64,7 @@ internal fun SonoraNavHost(
     onImportLink: () -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenWhatsNew: () -> Unit,
+    onOpenChanges: () -> Unit,
 ) {
     val back = remember(navController) { BackOnce(navController) }
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
@@ -134,6 +136,7 @@ internal fun SonoraNavHost(
             onOpenReport = navController::navigateToReport,
             onOpenIa = navController::navigateToIaAlgorithm,
             onOpenWhatsNew = onOpenWhatsNew,
+            onOpenChanges = onOpenChanges.takeIf { BuildConfig.HAS_NOTES },
         )
         reportScreen(onBack = back)
     }

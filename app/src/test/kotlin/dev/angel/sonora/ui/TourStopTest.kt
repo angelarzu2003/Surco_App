@@ -9,22 +9,10 @@ import org.junit.Test
 class TourStopTest {
 
     @Test
-    fun `a new install only visits what it already has`() {
-        assertEquals(listOf(TourStop.KEEP_CHARGING, TourStop.WHATS_NEW), stopsFor(atHome = emptySet(), hasSong = false))
-    }
+    fun `it visits the ai, the names and the videos`() {
+        val spots = listOf(TourSpot.RECOMMENDATIONS, TourSpot.CLEAN_NAMES, TourSpot.RESTORE_NAMES, TourSpot.VIDEOS)
 
-    @Test
-    fun `with music it visits everything in order`() {
-        val all = setOf(TourSpot.YEAR, TourSpot.QUICK_ACCESS, TourSpot.QUICK_DOWNLOAD)
-
-        assertEquals(TourStop.entries.toList(), stopsFor(all, hasSong = true))
-    }
-
-    @Test
-    fun `out of season the year is skipped`() {
-        val stops = stopsFor(setOf(TourSpot.QUICK_ACCESS), hasSong = true)
-
-        assertEquals(listOf(TourStop.QUICK_ACCESS, TourStop.LYRICS, TourStop.KEEP_CHARGING, TourStop.WHATS_NEW), stops)
+        assertEquals(spots, TourStop.entries.map { it.spot })
     }
 
     @Test

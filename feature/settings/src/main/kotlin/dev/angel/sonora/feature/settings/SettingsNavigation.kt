@@ -27,6 +27,7 @@ fun NavGraphBuilder.settingsScreens(
     onOpenReport: () -> Unit,
     onOpenIa: () -> Unit,
     onOpenWhatsNew: () -> Unit,
+    onOpenChanges: (() -> Unit)?,
 ) {
     screen(SETTINGS_ROUTE) {
         SettingsRoute(
@@ -41,6 +42,7 @@ fun NavGraphBuilder.settingsScreens(
             onOpenReport,
             onOpenIa,
             onOpenWhatsNew,
+            onOpenChanges,
         )
     }
     screen(IA_ROUTE) { IaAlgorithmRoute(onBack) }

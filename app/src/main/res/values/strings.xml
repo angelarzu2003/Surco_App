@@ -53,6 +53,28 @@
     <string name="background_cut_resume">Seguir escuchando</string>
     <string name="background_cut_settings">Abrir ajustes</string>
     <string name="background_cut_close">Cerrar</string>
+    <!-- Los cambios de una versión: aviso de actualización y Ajustes → Versión -->
+    <string name="changes_title">Surco %1$s</string>
+    <string name="changes_from">Esto cambia desde tu versión %1$s</string>
+    <string name="changes_installed">Lo que trae la versión que tienes</string>
+    <string name="changes_close">Cerrar</string>
+    <string name="changes_show">Ver todas</string>
+    <string name="changes_hide">Ocultar</string>
+    <plurals name="changes_more">
+        <item quantity="one">%1$d novedad más</item>
+        <item quantity="many">%1$d de novedades más</item>
+        <item quantity="other">%1$d novedades más</item>
+    </plurals>
+    <plurals name="changes_improvements">
+        <item quantity="one">%1$d mejora</item>
+        <item quantity="many">%1$d de mejoras</item>
+        <item quantity="other">%1$d mejoras</item>
+    </plurals>
+    <plurals name="changes_fixes">
+        <item quantity="one">%1$d corrección</item>
+        <item quantity="many">%1$d de correcciones</item>
+        <item quantity="other">%1$d correcciones</item>
+    </plurals>
     <string name="tour_header">Lo nuevo en Surco</string>
     <string name="tour_skip">Saltar</string>
     <string name="tour_next">Siguiente</string>
@@ -72,19 +94,14 @@
     <string name="tour_lyrics_lines">Sube el volumen\nla noche es larga\ny esta canción\nsuena contigo</string>
     <string name="guide_step">%1$s · %2$d de %3$d</string>
     <string name="guide_done">Terminar</string>
-    <string name="guide_player">Reproductor</string>
-    <string name="guide_download_title">Descarga de un toque</string>
-    <string name="guide_download_text">Este botón nuevo baja todas tus Selecciones rápidas para escucharlas sin internet.</string>
-    <string name="guide_access_title">Acceso rápido, renovado</string>
-    <string name="guide_access_text">La lista más tuya va en grande y las demás a su lado. Toca una y empieza a sonar.</string>
-    <string name="guide_year_title">Tu año, como historia</string>
-    <string name="guide_year_text">Toca aquí para ver tu año en música y compartirlo con una imagen. Sale en diciembre y enero.</string>
-    <string name="guide_lyrics_title">Aquí está la letra</string>
-    <string name="guide_lyrics_text">Toca Letra y mira cómo se ilumina cada palabra. Tócalo otra vez para volver a la portada.</string>
-    <string name="guide_charging_title">Descargas mientras cargas</string>
-    <string name="guide_charging_text">Enciéndelo y lo automático baja solo mientras cargas el teléfono. Ahora tus listas se revisan cada día.</string>
-    <string name="guide_again_title">Míralo cuando quieras</string>
-    <string name="guide_again_text">Este recorrido se queda aquí, en Ajustes, por si quieres repetirlo.</string>
+    <string name="guide_ia_title">Recomendaciones con IA</string>
+    <string name="guide_ia_text">Elige quién arma tus recomendaciones: lo de siempre o una IA que corre en tu teléfono. Tu historial nunca sale de él.</string>
+    <string name="guide_clean_title">Limpiar nombres</string>
+    <string name="guide_clean_text">¿Canciones con nombres raros? Surco busca en internet su nombre y artista, y te los propone antes de cambiarlos. Tus archivos no se tocan.</string>
+    <string name="guide_restore_title">Restaurar nombres</string>
+    <string name="guide_restore_text">¿No te gustó un cambio? Aquí tus canciones vuelven al nombre que trae su archivo. Tú eliges cuáles.</string>
+    <string name="guide_videos_title">Videos de YouTube</string>
+    <string name="guide_videos_text">Con esto encendido sale un botón en Inicio para ver videos por nombre o enlace, en pantalla completa y con la calidad que elijas.</string>
     <string name="tampered_title">Esta copia de Surco fue modificada</string>
     <string name="tampered_message">Por seguridad no se abre. Descarga Surco desde su página oficial: es gratis y recibe las actualizaciones.</string>
     <string name="tampered_download">Ir a la descarga oficial</string>

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -54,9 +53,6 @@ import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
-import dev.angel.sonora.core.ui.tour.ScrollToTourSpot
-import dev.angel.sonora.core.ui.tour.TourSpot
-import dev.angel.sonora.core.ui.tour.tourSpot
 import dev.angel.sonora.feature.downloads.R as DownloadsR
 
 /**
@@ -126,11 +122,8 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? =
         // cambio de pestaña y hacía saltar la pantalla.
         if (state.loading) return@Scaffold
         val keep = state.streaming
-        val list = rememberLazyListState()
-        ScrollToTourSpot(list, OFFLINE_TOUR_KEYS)
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            state = list,
             contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
         ) {
             item(key = "ready") { ReadyCard(state, actions.retryFailed) }
@@ -188,14 +181,13 @@ fun OfflineScreen(state: OfflineUiState, actions: OfflineActions, videos: Int? =
                     onChange = actions.keepLiked,
                 )
             }
-            item(key = KEEP_CHARGING_KEY) {
+            item(key = "keep_charging") {
                 KeepRow(
                     icon = Icons.Rounded.BatteryChargingFull,
                     title = stringResource(DownloadsR.string.offline_keep_charging),
                     description = stringResource(DownloadsR.string.offline_keep_charging_desc),
                     checked = keep.keepWhileCharging,
                     onChange = actions.keepWhileCharging,
-                    modifier = Modifier.tourSpot(TourSpot.KEEP_CHARGING),
                 )
             }
             if (state.playlists.isNotEmpty()) {
@@ -270,26 +262,16 @@ private fun PendingLines(pending: Int, waiting: DownloadActivity?) {
 }
 
 @Composable
-private fun KeepRow(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun KeepRow(icon: ImageVector, title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
         leadingContent = { Icon(icon, contentDescription = null) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = modifier.clickable(role = Role.Switch) { onChange(!checked) },
+        modifier = Modifier.clickable(role = Role.Switch) { onChange(!checked) },
     )
 }
 
 /** "Tus 50 más escuchadas" (lo mismo que mantiene OfflineKeeper). */
 private const val OFFLINE_TOP = 50
-
-private const val KEEP_CHARGING_KEY = "keep_charging"
-private val OFFLINE_TOUR_KEYS = mapOf(TourSpot.KEEP_CHARGING to KEEP_CHARGING_KEY)

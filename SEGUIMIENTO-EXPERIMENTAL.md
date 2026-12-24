@@ -1520,16 +1520,31 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
     responde" esperando a la tarjeta gráfica simulada, no a código de la app.
 - **Lo que sigue:** `docs/plan-3.0.1.md` (solo la lista; no se empieza hasta cerrar la 3.0.0).
 
-**Recorrido con paseo guiado (pedido del dueño, 23/12).** Solo cuenta lo que estrena la 3.0.0 respecto a la 2.0.110:
+**Recorrido con paseo guiado (pedido del dueño, 23/12).** Las páginas cuentan lo que estrena la 3.0.0 respecto a la 2.0.110:
 
 - **5 páginas** (`TourPage`, `WhatsNewTour`): seguir donde ibas, la portada, letras palabra por palabra (antes "Tu música,
   aun sin internet", que ya existía), Tu año y el widget de dos filas. "Saltar" es un botón de vidrio en todas.
-- **6 paradas dentro de la app** (`TourStop`, `GuidedTour`), con "Ver en la app" en la última página: descargar Selecciones
-  rápidas, Acceso rápido, Tu año, Letra, "Solo mientras se carga" y dónde repetirlo. La app cambia sola de pantalla,
-  oscurece todo menos lo señalado y lo explica en un cuadro. Solo responden los botones del cuadro.
+- **4 paradas dentro de la app** (`TourStop`, `GuidedTour`), con "Ver en la app" en la última página. Las eligió el dueño en
+  lugar de las seis primeras, aunque no todas sean nuevas: recomendaciones con IA, Limpiar nombres, Restaurar nombres y
+  Videos de YouTube. Todas están en Ajustes: se abre solo, baja hasta cada una, oscurece lo demás y la explica en un cuadro.
+  Solo responden los botones del cuadro.
 - **Cómo se señala algo:** `Modifier.tourSpot(...)` en el elemento y, si está en una lista, `ScrollToTourSpot` con la clave de
-  su fila (`core/ui/tour/TourGuide.kt`). Lo que no hay (sin canciones, fuera de diciembre y enero) no cuenta como parada.
-- `EDITION` cambió a `3.0-paseo`: a quien ya vio el de cinco páginas le sale una vez más.
+  su fila (`core/ui/tour/TourGuide.kt`).
+- `EDITION` cambió a `3.0-ajustes`: a quien ya vio una versión anterior del recorrido le sale una vez más.
+
+**Mosaico de cambios (pedido del dueño, 23/12; eligió la propuesta 3 de 5).** Cambia el cuadro de texto de "Versión nueva":
+
+- **Dónde sale:** en el aviso de versión nueva (`UpdateScreen`, con "Actualizar", "Más tarde", la descarga y la oferta de IA) y
+  en Ajustes → Acerca de → Versión (`InstalledChangesScreen`). La tarjeta "Actualización pendiente" también lo abre.
+- **El aviso lo dibuja la versión instalada:** al pasar de la 2.0.110 a la 3.0.0 todavía sale el cuadro de antes. El mosaico se
+  ve en el aviso desde la siguiente.
+- **De dónde salen los textos:** `VersionChanges` separa las notas en lo nuevo, mejoras, correcciones y lo demás. Las de la
+  versión instalada van dentro del APK: la tarea `BundledNotes` copia `docs/publicaciones/notas-X.md` al compilar. Sin ese archivo,
+  Ajustes no ofrece verlas.
+- **Cómo escribir las notas:** en "Implementaciones nuevas", cada línea es `• Título corto: explicación.` (título de 34 letras o
+  menos). `ChangePicture` elige el dibujo por las palabras del título; si ninguna le suena, pone una nota musical. El orden
+  importa: la primera va a todo lo ancho, luego dos, una, dos… `VersionChangesTest` revisa las notas de la versión actual.
+- **Colores:** la letra clara tiene contraste de 4.5 o más sobre todas las manchas del fondo.
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 

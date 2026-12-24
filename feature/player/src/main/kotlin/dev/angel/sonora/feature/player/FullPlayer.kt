@@ -121,8 +121,6 @@ import dev.angel.sonora.core.ui.glass.rememberPressProgress
 import dev.angel.sonora.core.ui.glass.sink
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.theme.rememberDominantColor
-import dev.angel.sonora.core.ui.tour.TourSpot
-import dev.angel.sonora.core.ui.tour.tourSpot
 import dev.angel.sonora.feature.player.R as PlayerR
 import kotlinx.coroutines.flow.Flow
 
@@ -458,7 +456,7 @@ private fun PlayerDetails(
                     onClick = onOpenQueue,
                 )
             }
-            LiquidButton(onClick = onToggleLyrics, modifier = Modifier.tourSpot(TourSpot.LYRICS)) {
+            LiquidButton(onClick = onToggleLyrics) {
                 Icon(Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(
                     stringResource(PlayerR.string.player_lyrics),

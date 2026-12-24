@@ -14,14 +14,21 @@ import androidx.compose.ui.semantics.Role
 
 /** Fila de Ajustes con interruptor: se toca en cualquier parte. */
 @Composable
-internal fun SwitchRow(title: String, description: String?, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(
+    title: String,
+    description: String?,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    onChange: (Boolean) -> Unit,
+) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = description?.let { { Text(it) } },
         leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         colors = TransparentItem,
-        modifier = Modifier.clickable(role = Role.Switch) { onChange(!checked) },
+        modifier = modifier.clickable(role = Role.Switch) { onChange(!checked) },
     )
 }
 

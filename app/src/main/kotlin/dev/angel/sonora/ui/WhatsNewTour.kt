@@ -1,7 +1,6 @@
 package dev.angel.sonora.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -11,8 +10,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,10 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,7 +50,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -65,7 +59,6 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.angel.sonora.R
@@ -73,11 +66,7 @@ import dev.angel.sonora.core.ui.actions.withTouch
 import dev.angel.sonora.core.ui.component.SurcoMark
 import dev.angel.sonora.core.ui.component.rememberMarqueeEnabled
 import dev.angel.sonora.core.ui.glass.GlassDefaults
-import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
-import dev.angel.sonora.core.ui.glass.interactionStates
-import dev.angel.sonora.core.ui.glass.liquidGlass
-import dev.angel.sonora.core.ui.glass.rememberPressProgress
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
@@ -143,7 +132,7 @@ private fun TourHeader(onSkip: () -> Unit, modifier: Modifier) {
             color = INK,
             modifier = Modifier.weight(1f),
         )
-        GlassPill(onSkip, INK.copy(alpha = SKIP_ALPHA), Modifier.heightIn(min = SKIP_HEIGHT).padding(horizontal = 18.dp, vertical = 6.dp)) {
+        GlassPill(onSkip, inner = Modifier.heightIn(min = SKIP_HEIGHT).padding(horizontal = 18.dp, vertical = 6.dp)) {
             Text(stringResource(R.string.tour_skip), style = MaterialTheme.typography.labelLarge, color = INK)
         }
     }
@@ -157,33 +146,8 @@ private fun TourFooter(pager: PagerState, moving: Boolean, last: Boolean, onNext
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Dots(pager.currentPage, moving)
-        NextButton(stringResource(if (last) R.string.tour_see else R.string.tour_next), withTouch(action = onNext))
+        WhitePill(stringResource(if (last) R.string.tour_see else R.string.tour_next), withTouch(action = onNext))
     }
-}
-
-/** Vidrio blanco con letra oscura en todos los temas: el fondo del recorrido no cambia con el tema. */
-@Composable
-private fun NextButton(text: String, onClick: () -> Unit) {
-    val inner = Modifier.heightIn(min = BUTTON_HEIGHT).padding(horizontal = 28.dp, vertical = 8.dp)
-    GlassPill(onClick, Color.White.copy(alpha = BUTTON_ALPHA), inner) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = BUTTON_INK)
-    }
-}
-
-/** Botón de vidrio líquido con su propio velo ([fill]); [inner] mide lo de adentro. */
-@Composable
-private fun GlassPill(onClick: () -> Unit, fill: Color, inner: Modifier, content: @Composable () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val press = rememberPressProgress(interaction)
-    Box(
-        Modifier
-            .minimumInteractiveComponentSize()
-            .interactionStates(interaction, CircleShape)
-            .liquidGlass(CircleShape, GlassWeight.Control, Color.Transparent, fill, press)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .then(inner),
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }
 
 /** Un punto por página; el de la actual se alarga. */
@@ -297,31 +261,9 @@ private fun Modifier.pageMotion(pager: PagerState, index: Int): Modifier = graph
     alpha = 1f - AWAY_FADE * away
 }
 
-/** Hora y batería en blanco mientras dura lo nuevo: con el tema claro eran oscuras sobre el degradado y sobre el velo. */
-@Composable
-internal fun LightBarIcons() {
-    val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
-        val bars = WindowCompat.getInsetsController(window, window.decorView)
-        val status = bars.isAppearanceLightStatusBars
-        val navigation = bars.isAppearanceLightNavigationBars
-        bars.isAppearanceLightStatusBars = false
-        bars.isAppearanceLightNavigationBars = false
-        onDispose {
-            bars.isAppearanceLightStatusBars = status
-            bars.isAppearanceLightNavigationBars = navigation
-        }
-    }
-}
-
-internal val INK = Color(0xFFF7F7FA)
-private val BUTTON_INK = Color(0xFF1B1B26)
 private val HEADER = 56.dp
 private val FOOTER = 80.dp
-private val BUTTON_HEIGHT = 52.dp
-private const val BUTTON_ALPHA = 0.88f
 private val SKIP_HEIGHT = 40.dp
-private const val SKIP_ALPHA = 0.16f
 private val DOT = 8.dp
 private val DOT_CURRENT = 24.dp
 private val MAX_TEXT = 480.dp

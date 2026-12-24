@@ -1,11 +1,13 @@
 package dev.angel.sonora.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +61,6 @@ import dev.angel.sonora.core.ui.tour.LocalTourGuide
 import dev.angel.sonora.core.ui.tour.TourGuide
 import dev.angel.sonora.crash.AppDiagnostics
 import dev.angel.sonora.crash.CrashReportDialog
-import dev.angel.sonora.feature.downloads.DOWNLOADS_ROUTE
 import dev.angel.sonora.feature.home.HOME_ROUTE
 import dev.angel.sonora.feature.home.YEAR_STORY_ROUTE
 import dev.angel.sonora.feature.player.ExpandablePlayer
@@ -133,6 +134,10 @@ fun SonoraAppUi(
     val whatsNew: WhatsNewViewModel = hiltViewModel()
     val tourPhase by whatsNew.phase.collectAsStateWithLifecycle()
     val tour = tourPhase != TourPhase.OFF
+    // El aviso de versión nueva espera a que termine el recorrido.
+    val offered = update.takeUnless { tour }
+    var showChanges by rememberSaveable { mutableStateOf(false) }
+    val covered = tour || showChanges || offered != null
     val guide = remember { TourGuide() }
     CompositionLocalProvider(
         LocalCanStream provides canStream,
@@ -145,7 +150,7 @@ fun SonoraAppUi(
         LocalCoverTravel provides covers.takeUnless { eco },
         LocalTourGuide provides guide,
     ) {
-        Box(Modifier.fillMaxSize().then(if (tour) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
             Box(
                 Modifier
@@ -166,6 +171,7 @@ fun SonoraAppUi(
                             onImportLink = { sheets.linkImport = "" },
                             onOpenPlayer = { playerExpanded = true },
                             onOpenWhatsNew = whatsNew::open,
+                            onOpenChanges = { showChanges = true },
                         )
                         if (!eco) TravellingCover(covers)
                     }
@@ -220,31 +226,47 @@ fun SonoraAppUi(
 
         AppSheetsHost(sheets, trackActions, links, actionsViewModel, playerViewModel)
 
-        // Los cuadros esperan a que termine el recorrido: son ventanas y saldrían encima de él.
-        if (!tour) {
+        // Los cuadros esperan a que terminen el recorrido y los cambios de versión: son ventanas y saldrían encima.
+        if (!covered) {
             FirstRun()
             CrashReportDialog(onReport = navController::navigateToReport)
 
-            val iaOffer: IaOfferViewModel = hiltViewModel()
-            update?.let { UpdateOffer(it, updateProgress, iaOffer, onInstallUpdate, onPostponeUpdate) }
-            IaOfferDialog(iaOffer)
+            IaOfferDialog()
             BackgroundPlayDialog()
             CopiedShareOffer(onShared)
         }
 
         SharedTextHandler(sharedText, sheets, links, onSharedHandled)
 
-        // Al final: va encima de todo, también del reproductor.
-        WhatsNew(tourPhase, whatsNew, guide, hasSong = { playerViewModel.state.value.current != null }) { place ->
-            playerExpanded = place == TourPlace.PLAYER
-            navController.openTourPlace(place)
+        // Al final: van encima de todo, también del reproductor.
+        OnTop(Unit.takeIf { showChanges }) { InstalledChangesScreen(onClose = { showChanges = false }) }
+        OnTop(offered) { UpdateOffer(it, updateProgress, onInstallUpdate, onPostponeUpdate) }
+        WhatsNew(tourPhase, whatsNew, guide) { route ->
+            playerExpanded = false
+            if (navController.currentDestination?.route != route) navController.openTab(route)
         }
     }
 }
 
-/** Lo nuevo: primero sus páginas y después el paseo por las pantallas de verdad. */
+/** Una pantalla entera encima de la app mientras haya [target]; al quitarse se despide con lo último que enseñaba. */
 @Composable
-private fun WhatsNew(phase: TourPhase, viewModel: WhatsNewViewModel, guide: TourGuide, hasSong: () -> Boolean, goTo: (TourPlace) -> Unit) {
+private fun <T : Any> OnTop(target: T?, content: @Composable (T) -> Unit) {
+    val eco = LocalEcoMode.current
+    AnimatedContent(
+        target,
+        transitionSpec = {
+            val enter = if (eco) EnterTransition.None else fadeIn(tween(SCREEN_ANIMATION_MS))
+            val exit = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS))
+            enter togetherWith exit using null
+        },
+        contentKey = { it != null },
+        label = "encima",
+    ) { shown -> if (shown != null) content(shown) }
+}
+
+/** Lo nuevo: primero sus páginas y después el paseo por la app de verdad. */
+@Composable
+private fun WhatsNew(phase: TourPhase, viewModel: WhatsNewViewModel, guide: TourGuide, goTo: (String) -> Unit) {
     val eco = LocalEcoMode.current
     val enter = if (eco) EnterTransition.None else fadeIn(tween(SCREEN_ANIMATION_MS))
     val exit = if (eco) ExitTransition.None else fadeOut(tween(SCREEN_ANIMATION_MS))
@@ -252,11 +274,10 @@ private fun WhatsNew(phase: TourPhase, viewModel: WhatsNewViewModel, guide: Tour
     AnimatedVisibility(phase == TourPhase.GUIDE, enter = enter, exit = exit) {
         GuidedTour(
             guide,
-            hasSong,
-            goTo,
+            onOpen = { goTo(SETTINGS_ROUTE) },
             onBack = viewModel::backToPages,
             onDone = {
-                goTo(TourPlace.HOME)
+                goTo(HOME_ROUTE)
                 viewModel.done()
             },
         )
@@ -266,28 +287,19 @@ private fun WhatsNew(phase: TourPhase, viewModel: WhatsNewViewModel, guide: Tour
     }
 }
 
-private fun NavHostController.openTourPlace(place: TourPlace) {
-    val route = when (place) {
-        TourPlace.HOME, TourPlace.PLAYER -> HOME_ROUTE
-        TourPlace.OFFLINE -> DOWNLOADS_ROUTE
-        TourPlace.SETTINGS -> SETTINGS_ROUTE
-    }
-    if (currentDestination?.route != route) openTab(route)
-}
-
 /**
- * Versión nueva publicada: el cuadro sigue abierto mientras descarga e instala; "Más tarde" la deja en el botón de Inicio
+ * Versión nueva publicada: el aviso sigue abierto mientras descarga e instala; "Más tarde" la deja en el botón de Inicio
  * y en Ajustes hasta que se vuelva a abrir la app (ver PostponedUpdate). Una obligatoria no se pospone.
  */
 @Composable
 private fun UpdateOffer(
     update: AppUpdate,
     progress: UpdateProgress,
-    iaOffer: IaOfferViewModel,
     onInstall: () -> Unit,
     onPostpone: (String) -> Unit,
+    iaOffer: IaOfferViewModel = hiltViewModel(),
 ) {
-    UpdateDialog(
+    UpdateScreen(
         update = update,
         progress = progress,
         onUpdate = onInstall,

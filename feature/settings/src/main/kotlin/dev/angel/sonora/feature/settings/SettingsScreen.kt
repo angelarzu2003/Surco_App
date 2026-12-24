@@ -21,8 +21,10 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -98,6 +100,7 @@ fun SettingsRoute(
     onOpenReport: () -> Unit,
     onOpenIa: () -> Unit,
     onOpenWhatsNew: () -> Unit,
+    onOpenChanges: (() -> Unit)?,
     viewModel: SettingsViewModel = hiltViewModel(),
     iaViewModel: IaAlgorithmViewModel = hiltViewModel(),
 ) {
@@ -156,13 +159,13 @@ fun SettingsRoute(
             }
 
             item { SectionHeader(stringResource(SettingsR.string.ia_title)) }
-            item(key = "ia") { IaSettings(iaViewModel, onOpenIa) }
+            item(key = IA_KEY) { IaSettings(iaViewModel, onOpenIa) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_data_section)) }
             item(key = "your_data") { DataSettings(onOpenYourData) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_library)) }
-            item(key = "library") {
+            item(key = LIBRARY_KEY) {
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
@@ -172,11 +175,11 @@ fun SettingsRoute(
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
-            item(key = "videos") { VideoSettings(state.settings, viewModel) }
+            item(key = VIDEOS_KEY) { VideoSettings(state.settings, viewModel) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
-            item(key = ABOUT_KEY) {
-                AboutSettings(version, onOpenWhatsNew, onOpenLicenses, onOpenPrivacy, onOpenServiceStatus, onOpenReport)
+            item(key = "about") {
+                AboutSettings(version, onOpenChanges, onOpenWhatsNew, onOpenLicenses, onOpenPrivacy, onOpenServiceStatus, onOpenReport)
             }
         }
     }
@@ -262,6 +265,7 @@ private fun IaSettings(viewModel: IaAlgorithmViewModel, onOpen: () -> Unit) {
             icon = Icons.Rounded.AutoAwesome,
             arrow = false,
             onClick = onOpen,
+            modifier = Modifier.tourSpot(TourSpot.RECOMMENDATIONS),
         )
     }
 }
@@ -293,6 +297,7 @@ private fun VideoSettings(settings: AppSettings, viewModel: SettingsViewModel) {
             title = stringResource(SettingsR.string.settings_hidden_videos),
             description = stringResource(SettingsR.string.settings_hidden_videos_desc),
             checked = settings.hiddenVideos,
+            modifier = Modifier.tourSpot(TourSpot.VIDEOS),
             icon = Icons.Rounded.OndemandVideo,
             onChange = viewModel::setHiddenVideos,
         )
@@ -311,6 +316,7 @@ private fun VideoSettings(settings: AppSettings, viewModel: SettingsViewModel) {
 @Composable
 private fun AboutSettings(
     version: String,
+    onOpenChanges: (() -> Unit)?,
     onOpenWhatsNew: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenPrivacy: () -> Unit,
@@ -318,20 +324,22 @@ private fun AboutSettings(
     onOpenReport: () -> Unit,
 ) {
     GlassCard {
-        ListItem(
-            headlineContent = { Text(stringResource(SettingsR.string.settings_version, version)) },
-            colors = TransparentItem,
-        )
+        val name = stringResource(SettingsR.string.settings_version, version)
+        if (onOpenChanges != null) {
+            LinkRow(name, stringResource(SettingsR.string.settings_version_changes), onOpenChanges, icon = Icons.Rounded.GridView)
+        } else {
+            ListItem(headlineContent = { Text(name) }, colors = TransparentItem)
+        }
         LinkRow(
             title = stringResource(SettingsR.string.settings_whats_new),
             description = stringResource(SettingsR.string.settings_whats_new_desc),
             icon = Icons.Rounded.AutoAwesome,
             onClick = onOpenWhatsNew,
-            modifier = Modifier.tourSpot(TourSpot.WHATS_NEW),
         )
         LinkRow(
             title = stringResource(SettingsR.string.settings_licenses),
             description = stringResource(SettingsR.string.settings_licenses_desc),
+            icon = Icons.Rounded.Description,
             onClick = onOpenLicenses,
         )
         // Al final de Ajustes, como en las apps de siempre.
@@ -399,6 +407,7 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         icon = Icons.Rounded.AutoFixHigh,
         arrow = false,
         onClick = { names = true },
+        modifier = Modifier.tourSpot(TourSpot.CLEAN_NAMES),
     )
     if (names) NameCleanupSheet(onDismiss = { names = false })
     var restoreNames by rememberSaveable { mutableStateOf(false) }
@@ -408,6 +417,7 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         icon = Icons.Rounded.Refresh,
         arrow = false,
         onClick = { restoreNames = true },
+        modifier = Modifier.tourSpot(TourSpot.RESTORE_NAMES),
     )
     if (restoreNames) NameRestoreSheet(onDismiss = { restoreNames = false })
     SwitchRow(
@@ -609,5 +619,12 @@ private val ThemeMode.label: Int
     }
 
 /** Donde está "Lo nuevo en Surco", para el paseo guiado. */
-private const val ABOUT_KEY = "about"
-private val SETTINGS_TOUR_KEYS = mapOf(TourSpot.WHATS_NEW to ABOUT_KEY)
+private const val IA_KEY = "ia"
+private const val LIBRARY_KEY = "library"
+private const val VIDEOS_KEY = "videos"
+private val SETTINGS_TOUR_KEYS = mapOf(
+    TourSpot.RECOMMENDATIONS to IA_KEY,
+    TourSpot.CLEAN_NAMES to LIBRARY_KEY,
+    TourSpot.RESTORE_NAMES to LIBRARY_KEY,
+    TourSpot.VIDEOS to VIDEOS_KEY,
+)

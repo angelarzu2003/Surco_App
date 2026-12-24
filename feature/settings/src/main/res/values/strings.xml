@@ -18,6 +18,7 @@
     <string name="settings_scan_failed">No se pudo leer la biblioteca</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_version">Versión %s</string>
+    <string name="settings_version_changes">Ver los cambios de esta versión</string>
     <string name="settings_wifi_only">Descargar solo con Wi-Fi</string>
     <string name="settings_find_artwork">Buscar carátulas de todas las canciones</string>
     <string name="settings_find_artwork_desc">Reconoce tus canciones y les pone portada y nombre original</string>
@@ -295,6 +296,7 @@
     <string name="ia_wifi_only">Bajar solo con Wi-Fi</string>
     <string name="ia_wifi_only_summary">Los modelos pesan cientos de MB: con datos móviles se gastarían rápido</string>
     <string name="pending_update_title">Actualización pendiente</string>
+    <string name="pending_update_changes">Ver qué trae</string>
     <string name="pending_update_ia">%1$s: hay una versión nueva del modelo (versión %2$d)</string>
     <string name="pending_update_ia_open">Ver mejoras del modelo</string>
     <string name="names_title">Limpiar nombres de canciones</string>

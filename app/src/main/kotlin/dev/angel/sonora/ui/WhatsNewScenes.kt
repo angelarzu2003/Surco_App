@@ -68,7 +68,7 @@ import kotlin.math.sin
 internal typealias SceneTime = () -> Float
 
 /** Cuánto va de un movimiento que ocurre entre [from] y [to], con arranque y frenado suaves. */
-private fun SceneTime.between(from: Float, to: Float): Float =
+internal fun SceneTime.between(from: Float, to: Float): Float =
     FastOutSlowInEasing.transform(((this() - from) / (to - from)).coerceIn(0f, 1f))
 
 /** Sube entre [from] y [to] y vuelve a bajar al final, para que el bucle empiece donde acabó. */
@@ -357,7 +357,7 @@ private fun Panel(modifier: Modifier, shape: Shape, content: @Composable BoxScop
 
 /** Un renglón de texto figurado. */
 @Composable
-private fun Line(width: Dp, alpha: Float = 0.92f, height: Dp = 8.dp) {
+internal fun Line(width: Dp, alpha: Float = 0.92f, height: Dp = 8.dp) {
     Box(Modifier.size(width, height).clip(CircleShape).background(INK.copy(alpha = alpha)))
 }
 
@@ -379,7 +379,7 @@ private fun SongRow(cover: Int, trailing: @Composable () -> Unit = {}) {
 
 /** Portadas inventadas: un degradado y un motivo sencillo cada una. */
 @Composable
-private fun Cover(index: Int, size: Dp, modifier: Modifier = Modifier, outlined: Boolean = false) {
+internal fun Cover(index: Int, size: Dp, modifier: Modifier = Modifier, outlined: Boolean = false) {
     val shape = RoundedCornerShape(size * 0.2f)
     Box(
         modifier
@@ -476,11 +476,11 @@ private fun Finger(x: () -> Float, y: () -> Float, press: () -> Float, visible: 
     )
 }
 
-private fun sceneText(size: Int, weight: FontWeight) = TextStyle(color = INK, fontSize = size.sp, fontWeight = weight)
+internal fun sceneText(size: Int, weight: FontWeight) = TextStyle(color = INK, fontSize = size.sp, fontWeight = weight)
 
 private val SONG_WIDTHS = listOf(118.dp, 96.dp, 130.dp, 84.dp)
 
-private val COVERS = listOf(
+internal val COVERS = listOf(
     listOf(Color(0xFFFF5A1F), Color(0xFFB0306A)),
     listOf(Color(0xFFFFB84C), Color(0xFFFF4F7B)),
     listOf(Color(0xFF2EC4B6), Color(0xFF1E5AA8)),
