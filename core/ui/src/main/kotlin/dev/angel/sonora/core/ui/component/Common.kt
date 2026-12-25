@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
@@ -177,3 +179,13 @@ fun MediaCard(
 
 /** Fondo de lo que está elegido: el color principal, apenas. */
 private const val SELECTED_ALPHA = 0.16f
+
+/**
+ * La forma de una celda que se toca entera, con la portada arriba y sus textos debajo pegados al borde: arriba, la de la
+ * portada; abajo, casi recta. Con la misma curva abajo, la esquina se comía la primera letra del último renglón: en
+ * "Acceso rápido" se leía "HilalDeep" sin media H (24/12/2026).
+ */
+fun CornerBasedShape.withTextBelow(): CornerBasedShape = copy(bottomEnd = TEXT_CORNER, bottomStart = TEXT_CORNER)
+
+/** Cabe en el aire que queda debajo del último renglón. */
+private val TEXT_CORNER = CornerSize(4.dp)

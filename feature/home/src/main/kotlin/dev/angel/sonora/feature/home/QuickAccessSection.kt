@@ -34,6 +34,7 @@ import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.withTextBelow
 import dev.angel.sonora.core.ui.format.mixTitle
 import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
@@ -100,7 +101,7 @@ private fun FeaturedCell(list: DiscoveryList, onPlay: (DiscoveryList, String) ->
     val backdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
     val darkGlass = liveGlass && GlassDefaults.isDark()
-    Column(Modifier.width(BIG).clip(RoundedCornerShape(Dimens.CardCorner)).clickable { onPlay(list, title) }) {
+    Column(Modifier.width(BIG).clip(RoundedCornerShape(Dimens.CardCorner).withTextBelow()).clickable { onPlay(list, title) }) {
         Box {
             CollageArtwork(
                 collage(list.mix),
@@ -144,7 +145,7 @@ private fun FeaturedCell(list: DiscoveryList, onPlay: (DiscoveryList, String) ->
 
 @Composable
 private fun DiscoveryCell(mix: Mix, title: String, onClick: () -> Unit) {
-    Column(Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick)) {
+    Column(Modifier.clip(MaterialTheme.shapes.small.withTextBelow()).clickable(onClick = onClick)) {
         CollageArtwork(collage(mix), contentDescription = null, modifier = Modifier.size(SMALL), shape = RoundedCornerShape(CORNER))
         Text(
             title,

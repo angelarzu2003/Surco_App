@@ -79,6 +79,7 @@ import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.component.withTextBelow
 import dev.angel.sonora.core.ui.flight.CoverKey
 import dev.angel.sonora.core.ui.flight.CoverRole
 import dev.angel.sonora.core.ui.flight.travellingCover
@@ -322,7 +323,7 @@ private fun AlbumGridRow(row: List<ArtistAlbum>, onOpen: (ArtistAlbum) -> Unit) 
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(MaterialTheme.shapes.medium)
+                    .clip(MaterialTheme.shapes.medium.withTextBelow())
                     .clickable { onOpen(album) },
             ) {
                 Box {
@@ -363,6 +364,7 @@ private fun AlbumGridRow(row: List<ArtistAlbum>, onOpen: (ArtistAlbum) -> Unit) 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
         }

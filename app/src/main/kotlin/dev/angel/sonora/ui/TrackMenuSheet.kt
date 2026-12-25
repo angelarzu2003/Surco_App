@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.Download
@@ -126,7 +130,8 @@ fun TrackMenuSheet(
             // Acciones rápidas arriba: lo más usado y, sobre todo, BORRAR a la vista (no hasta abajo del menú).
             val downloaded = track.isRemote && download?.state == DownloadState.DONE
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                // Todos tan altos como el que lleva dos renglones.
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QuickAction(Icons.Rounded.SkipNext, stringResource(R.string.action_play_next), close(onPlayNext))
@@ -203,7 +208,10 @@ fun TrackMenuSheet(
     }
 }
 
-/** Botón cuadrado de la fila de acciones rápidas del menú (ícono grande + texto corto). */
+/**
+ * Botón cuadrado de la fila de acciones rápidas del menú (ícono grande + texto corto). El texto va hasta en dos renglones:
+ * en uno se leía "Reproducir si…" y "Borrar desc…".
+ */
 @Composable
 private fun RowScope.QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
     val colors = MaterialTheme.colorScheme
@@ -212,6 +220,7 @@ private fun RowScope.QuickAction(icon: ImageVector, label: String, onClick: () -
     Column(
         Modifier
             .weight(1f)
+            .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .background(container)
             .clickable(onClick = onClick)
@@ -223,7 +232,8 @@ private fun RowScope.QuickAction(icon: ImageVector, label: String, onClick: () -
             label,
             color = content,
             style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )
