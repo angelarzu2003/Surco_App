@@ -8,6 +8,7 @@ import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.database.entity.PlayEventEntity
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
@@ -19,6 +20,7 @@ import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.testing.FakeProblemLog
 import dev.angel.sonora.core.testing.FakeSettingsRepository
@@ -26,9 +28,12 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,7 +81,7 @@ class SonoraDataFolderTest : DatabaseTest() {
         }
     }
 
-    private fun TestScope.folder(): SonoraDataFolder {
+    private fun TestScope.folder(settings: SettingsRepository = this@SonoraDataFolderTest.settings): SonoraDataFolder {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val backup = FileLibraryBackup(context, library, playlists, catalog(), Dispatchers.IO)
         return SonoraDataFolder(
@@ -151,6 +156,15 @@ class SonoraDataFolderTest : DatabaseTest() {
         assertEquals(ThemeMode.LIGHT, settings.current.value.themeMode)
         assertEquals(listOf(TasteSeed(TasteSeed.Kind.ARTIST, "Joji")), RoomTasteStore(db.recommenderDao(), Dispatchers.IO).seeds())
         assertTrue("no vuelve a preguntar los gustos", settings.current.value.recommendations.onboardingDone)
+    }
+
+    @Test
+    fun `a restore cut short is still known after closing the app`() = runTest {
+        assertFalse(folder().restoring)
+        folder().restoring = true
+        assertTrue(folder().restoring)
+        folder().restoring = false
+        assertFalse(folder().restoring)
     }
 
     @Test
@@ -286,6 +300,38 @@ class SonoraDataFolderTest : DatabaseTest() {
         File(root, "datos").mkdirs()
         File(root, "datos/${SonoraDataFolder.DATA_FILE}").writeText("{ esto no es json")
         assertNull(folder().saved())
+    }
+
+    /** Ajustes que a veces no se pueden leer (el Keystore o la base que no responden no son un error de disco). */
+    private class Unreadable(private val real: FakeSettingsRepository) : SettingsRepository by real {
+        var broken = false
+        override val settings: Flow<AppSettings> = flow {
+            check(!broken) { "sin respuesta" }
+            emitAll(real.settings)
+        }
+    }
+
+    @Test
+    fun `a change is still pending when saving fails for any reason`() = runTest {
+        seed(entity("1"))
+        val unreadable = Unreadable(settings)
+        val folder = folder(unreadable)
+        folder.save()
+        assertFalse("sin cambios no se vuelve a guardar", folder.saveIfChanged())
+
+        unreadable.broken = true
+        assertTrue(runCatching { folder.save() }.exceptionOrNull() is IllegalStateException)
+        unreadable.broken = false
+        assertTrue(folder.saveIfChanged())
+    }
+
+    @Test
+    fun `the automatic save survives an unexpected error and leaves it noted`() = runTest {
+        settings.setRestoreOffered()
+        val unreadable = Unreadable(settings).apply { broken = true }
+        folder(unreadable).saveSoon()
+        runCurrent()
+        assertEquals(listOf(ErrorCode.DATA_SAVE), problems.recorded.map { it.what })
     }
 
     @Test

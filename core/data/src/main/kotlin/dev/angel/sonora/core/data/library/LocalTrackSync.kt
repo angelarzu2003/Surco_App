@@ -35,7 +35,7 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
             .mapValues { it.value.toMutableList() }
         val moved = HashSet<Long>()
         val overrides = trackDao.artworkOverrides().associateBy { it.sourceId }
-        val withIds = scanned.map { track ->
+        val withIds = scanned.map { it.withShortNames() }.map { track ->
             val previous = if (track.sourceId in existing) null else movable[signature(track.folder, track.sizeBytes)]?.takeSamePath(track)
             previous?.let { moved += it.id }
             val inherited = previous?.let { overrides[it.sourceId] }
@@ -49,6 +49,9 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
 
         return ScanState.Done(trackCount = scanned.size, added = withIds.count { it.id == 0L }, removed = removed.size)
     }
+
+    private fun TrackEntity.withShortNames(): TrackEntity =
+        copy(title = title.shortName(), artist = artist.shortName(), album = album.shortName(), genre = genre?.shortName())
 
     /** La carátula de "Buscar carátulas" gana a la del archivo (null = la de Sonora), y también el nombre original que encontró. */
     private fun TrackEntity.withOverride(override: ArtworkOverrideEntity?): TrackEntity = if (override == null) {

@@ -24,4 +24,12 @@ class OverrideTrackEditorTest : DatabaseTest() {
         assertEquals("content://albumart/1", edited.artworkUri)
         assertEquals(true, db.trackDao().artworkOverride("1")?.userEdited)
     }
+
+    @Test
+    fun `a huge text pasted as a name does not leave a row the library cannot read`() = runTest {
+        val (track) = seed(entity("1"))
+        OverrideTrackEditor(db.trackDao(), Dispatchers.IO).rename(track, "a".repeat(3_000_000), "b".repeat(3_000_000), "Memes")
+        val edited = library.observeTracks(TrackFilter.All).first().single()
+        assertEquals(listOf(1_000, 1_000, 5), listOf(edited.title, edited.artist, edited.album).map { it.length })
+    }
 }

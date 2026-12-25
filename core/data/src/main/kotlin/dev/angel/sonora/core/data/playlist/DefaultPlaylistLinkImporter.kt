@@ -42,21 +42,31 @@ class DefaultPlaylistLinkImporter @Inject constructor(
     override val state: StateFlow<LinkImportState> = _state.asStateFlow()
 
     private var job: Job? = null
+    private var last: String? = null
 
     override fun findLink(text: String): String? = URL.findAll(text).map { it.value.trimEnd('.', ',', ')') }
         .firstOrNull { link -> readers.any { it.supports(link) } }
 
     override fun start(link: String) {
         val reader = readers.firstOrNull { it.supports(link) }
+        val previous = job?.takeIf { it.isActive }
         when {
             reader == null -> _state.value = LinkImportState.Failed(LinkImportError.UNSUPPORTED)
+
+            // La misma (dos toques, o compartida dos veces): ya viene en camino.
+            previous != null && link == last -> Unit
 
             !network.canStream.value -> _state.value = LinkImportState.Failed(LinkImportError.OFFLINE)
 
             else -> {
-                job?.cancel()
-                _state.value = LinkImportState.Reading
-                job = scope.launch { import(reader, link) }
+                // Si todavía se importa otra, espera su turno: al compartir dos seguidas, una se perdía sin decir nada.
+                if (previous == null) _state.value = LinkImportState.Reading
+                last = link
+                job = scope.launch {
+                    previous?.join()
+                    _state.value = LinkImportState.Reading
+                    import(reader, link)
+                }
             }
         }
     }
@@ -111,9 +121,10 @@ class DefaultPlaylistLinkImporter @Inject constructor(
             throw e
         } catch (
             // Lista privada o borrada, servicio caído o una respuesta que cambió de forma.
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             val offline = e is IOException && !network.canStream.value
+            if (!offline) Faults.note(ErrorCode.PLAYLIST_LINK, e)
             LinkImportState.Failed(if (offline) LinkImportError.OFFLINE else LinkImportError.UNREADABLE)
         }
     }

@@ -76,7 +76,7 @@ object SharedMusic {
     private fun parseLinks(text: String): Shared? {
         var described: String? = null
         val songs = mutableListOf<Song>()
-        text.lineSequence().map(String::trim).filter(String::isNotEmpty).forEach { line ->
+        text.lineSequence().map { it.trim().take(MAX_LINE) }.filter(String::isNotEmpty).forEach { line ->
             val url = URL.find(line)?.value
             val id = url?.let { videoId(it) ?: surcoSongId(it) }
             val query = url?.let { searchQuery(it) ?: surcoSongQuery(it) }
@@ -185,6 +185,12 @@ object SharedMusic {
     private const val SEARCH = "https://music.youtube.com/search?q="
     private const val DASH = " — "
     private const val MAX_SHARED = 200
+
+    /**
+     * Letras de cada renglón que se miran: un título, un artista y su enlace caben de sobra. Otra app puede compartir un
+     * renglón de un millón de letras, y su "título" se quedaba en la biblioteca haciéndola lenta o imposible de abrir.
+     */
+    private const val MAX_LINE = 2_048
 
     /** Canciones dentro del código de una lista: unas 500 caben de sobra en un mensaje de WhatsApp. */
     private const val MAX_CODED = 500

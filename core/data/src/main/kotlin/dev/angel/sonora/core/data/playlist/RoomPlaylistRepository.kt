@@ -2,6 +2,7 @@ package dev.angel.sonora.core.data.playlist
 
 import androidx.room.withTransaction
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.data.library.shortName
 import dev.angel.sonora.core.data.mapper.toDomain
 import dev.angel.sonora.core.database.SonoraDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
@@ -56,7 +57,13 @@ class RoomPlaylistRepository @Inject constructor(
     override suspend fun create(name: String, description: String): PlaylistId = withContext(io) {
         val now = now()
         val id = playlistDao.insertPlaylist(
-            PlaylistEntity(name = name.trim(), description = description.trim(), coverUri = null, createdAt = now, updatedAt = now),
+            PlaylistEntity(
+                name = name.trim().shortName(),
+                description = description.trim().shortName(MAX_DESCRIPTION),
+                coverUri = null,
+                createdAt = now,
+                updatedAt = now,
+            ),
         )
         PlaylistId(id)
     }
@@ -66,7 +73,7 @@ class RoomPlaylistRepository @Inject constructor(
     }
 
     override suspend fun update(id: PlaylistId, name: String, description: String) = withContext(io) {
-        playlistDao.updatePlaylist(id.value, name.trim(), description.trim(), now())
+        playlistDao.updatePlaylist(id.value, name.trim().shortName(), description.trim().shortName(MAX_DESCRIPTION), now())
     }
 
     override suspend fun setCover(id: PlaylistId, coverUri: String?) = withContext(io) {
@@ -180,5 +187,6 @@ class RoomPlaylistRepository @Inject constructor(
     private companion object {
         const val SQL_CHUNK = 500
         const val PREVIEW_ARTWORK_COUNT = 4
+        const val MAX_DESCRIPTION = 5_000
     }
 }

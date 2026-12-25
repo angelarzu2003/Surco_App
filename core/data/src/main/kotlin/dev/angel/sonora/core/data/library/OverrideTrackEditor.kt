@@ -17,15 +17,18 @@ class OverrideTrackEditor @Inject constructor(private val trackDao: TrackDao, @I
         if (track.isRemote) return@withContext
         // En las canciones del teléfono el id de MediaStore es el final del URI.
         val sourceId = track.uri.substringAfterLast('/')
+        val newTitle = title.trim().shortName()
+        val newArtist = artist.trim().shortName()
+        val newAlbum = album.trim().shortName()
         val previous = trackDao.artworkOverride(sourceId)
         // Sin revisión previa se conserva la portada que ya tenía (si no, el reescaneo la quitaría).
         val override = (previous ?: ArtworkOverrideEntity(sourceId, track.artworkUri, System.currentTimeMillis())).copy(
-            title = title.trim(),
-            artist = artist.trim(),
-            album = album.trim(),
+            title = newTitle,
+            artist = newArtist,
+            album = newAlbum,
             userEdited = true,
         )
         trackDao.upsertArtworkOverride(override)
-        trackDao.renameLocal(sourceId, title.trim(), artist.trim(), album.trim())
+        trackDao.renameLocal(sourceId, newTitle, newArtist, newAlbum)
     }
 }

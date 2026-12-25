@@ -48,6 +48,17 @@ class FaultsTest {
     }
 
     @Test
+    fun `a cancellation wrapped by the player is still a cancellation`() {
+        Faults.note(ErrorCode.PLAY_PREPARE_NEXT, IOException("cargando", InterruptedIOException("interrupted")))
+        Faults.note(ErrorCode.PLAY_PREPARE_NEXT, IOException("Resolución cancelada", CancellationException()))
+        assertEquals(emptyList<Any>(), noted)
+
+        Faults.note(ErrorCode.PLAY_PREPARE_NEXT, IOException("cargando", SocketTimeoutException()))
+        Faults.note(ErrorCode.PLAY_PREPARE_NEXT, IOException("cargando", IOException("HTTP 403")))
+        assertEquals(2, noted.size)
+    }
+
+    @Test
     fun `without anyone listening nothing happens`() {
         Faults.sink = null
         Faults.note(ErrorCode.PLAY_SONG, IOException())

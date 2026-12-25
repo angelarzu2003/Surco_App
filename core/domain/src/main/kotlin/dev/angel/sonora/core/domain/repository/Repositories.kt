@@ -65,6 +65,9 @@ interface LibraryRepository {
     suspend fun search(query: String): SearchResults
     suspend fun setLiked(id: TrackId, liked: Boolean)
 
+    /** "Me gusta" a varias de una vez, en el orden en que deben verse: la primera queda arriba de todas. */
+    suspend fun likeAll(ids: List<TrackId>)
+
     /** Mueve una canción dentro de "Me gusta" (orden propio del usuario; las recién marcadas van arriba). */
     suspend fun moveLiked(id: TrackId, toIndex: Int)
     fun observeFeedback(id: TrackId): Flow<Feedback?>

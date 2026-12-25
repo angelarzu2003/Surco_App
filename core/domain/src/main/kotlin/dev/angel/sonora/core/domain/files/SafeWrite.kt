@@ -11,7 +11,11 @@ fun File.writeSafely(text: String) {
     parentFile?.mkdirs()
     val partial = File(parentFile, "$name.tmp")
     try {
-        partial.writeText(text)
+        partial.outputStream().use { out ->
+            out.write(text.toByteArray())
+            // Los datos primero y el nombre después: si se apagaba justo entonces, quedaba el nombre con un archivo vacío.
+            out.fd.sync()
+        }
         if (!partial.renameTo(this)) {
             // Donde no se puede reemplazar uno que ya existe (Windows, algunas tarjetas).
             delete()

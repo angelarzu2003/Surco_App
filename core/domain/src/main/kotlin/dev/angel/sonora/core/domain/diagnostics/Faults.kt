@@ -29,9 +29,29 @@ object Faults {
     /** Cancelar no es fallar: se cambió de pantalla o de canción. OkHttp lo cuenta como un error de red más. */
     private fun isCancellation(error: Throwable): Boolean = when (error) {
         is TimeoutCancellationException, is SocketTimeoutException -> false
+
         is CancellationException, is InterruptedException -> true
+
         is InterruptedIOException -> error.message != "timeout"
-        is IOException -> error.message == "Canceled"
+
+        // El reproductor y la cadena envuelven el corte en un error suyo: cuenta lo que hay dentro.
+        is IOException -> error.message == "Canceled" || error.cause?.takeIf { it !== error }?.let(::isCancellation) == true
+
         else -> false
     }
+}
+
+/**
+ * Lo que da [block], o null si falla: el error se anota con [what] y quien llama decide qué decir. Cancelar sigue
+ * cancelando.
+ */
+inline fun <T> nullOnFault(what: ErrorCode, block: () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (
+    @Suppress("TooGenericExceptionCaught") e: Exception,
+) {
+    Faults.note(what, e)
+    null
 }

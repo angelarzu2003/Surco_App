@@ -70,7 +70,10 @@ interface MusicTree {
     fun release(tree: String)
     fun describe(tree: String): Pair<String, FolderVolume>
 
-    /** Todos los archivos de audio debajo de [tree]. Lanza SecurityException si ya no hay permiso. */
+    /**
+     * Todos los archivos de audio debajo de [tree]. Lanza SecurityException si ya no hay permiso e IllegalArgumentException
+     * si no se puede leer (tarjeta fuera, carpeta borrada): no es lo mismo que una carpeta vacía.
+     */
     fun audioDocuments(tree: String): List<AudioDocument>
 }
 
@@ -81,7 +84,7 @@ interface AudioTagReader {
 
 /** Portadas que traen los archivos: el selector del sistema no da la carátula de álbum de MediaStore. */
 interface EmbeddedArtwork {
-    /** Guarda la imagen (una sola vez por [key]) y devuelve su URI. */
+    /** Guarda la imagen (una sola vez por [key]) y devuelve su URI; null si no es una imagen o no hay espacio. */
     fun save(key: String, bytes: ByteArray): String?
 
     /** Borra las que ya ninguna canción usa. */
@@ -132,12 +135,8 @@ class FolderLibraryReader @Inject constructor(
     private fun listing(root: String): List<AudioDocument>? = try {
         tree.audioDocuments(root)
     } catch (
-        e: SecurityException,
-    ) {
-        Faults.note(ErrorCode.LIBRARY_FOLDER, e)
-        null
-    } catch (
-        e: IllegalArgumentException,
+        // Sin permiso, tarjeta fuera, carpeta borrada o un proveedor de archivos que falla: cada uno lanza el suyo.
+        @Suppress("TooGenericExceptionCaught") e: RuntimeException,
     ) {
         Faults.note(ErrorCode.LIBRARY_FOLDER, e)
         null
@@ -298,7 +297,9 @@ class SafMusicTree @Inject constructor(@ApplicationContext private val context: 
 
     private fun childrenOf(treeUri: Uri, parent: String): List<Child> {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent)
-        val cursor = resolver.query(uri, COLUMNS, null, null, null) ?: return emptyList()
+        // Sin la tarjeta o sin la carpeta, Android contesta null. Tomarlo por "vacía" borraba sus canciones de la
+        // biblioteca, y con ellas sus "Me gusta", su lugar en las listas y su historial.
+        val cursor = requireNotNull(resolver.query(uri, COLUMNS, null, null, null)) { "La carpeta no se puede leer" }
         return cursor.use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -405,10 +406,18 @@ class FileEmbeddedArtwork internal constructor(private val dir: File) : Embedded
         if (file.exists()) return file.toUri().toString()
         val reduced = reduce(bytes) ?: return null
         // Primero a un temporal: varios archivos del mismo álbum se pueden leer a la vez.
-        val partial = File.createTempFile(file.name, ".part", dir)
-        partial.writeBytes(reduced)
-        if (!partial.renameTo(file)) partial.delete()
-        return file.toUri().toString()
+        var partial: File? = null
+        return try {
+            partial = File.createTempFile(file.name, ".part", dir)
+            partial.writeBytes(reduced)
+            if (!partial.renameTo(file)) partial.delete()
+            file.toUri().toString()
+        } catch (e: IOException) {
+            // Sin espacio: la canción entra sin su portada en vez de parar la lectura de todas.
+            Faults.note(ErrorCode.LIBRARY_TAGS, e)
+            partial?.delete()
+            null
+        }
     }
 
     override fun prune(keep: Set<String>) {

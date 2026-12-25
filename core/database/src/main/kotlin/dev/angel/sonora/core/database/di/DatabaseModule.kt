@@ -2,6 +2,7 @@ package dev.angel.sonora.core.database.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,10 +21,12 @@ import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.dao.VideoHistoryDao
 import dev.angel.sonora.core.database.sonoraMigrations
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.security.AeadProvider
 import dev.angel.sonora.core.security.PassphraseVault
 import java.io.File
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Module
@@ -36,6 +39,16 @@ object DatabaseModule {
 
     /** Marca de que la base ya usa la clave cruda (ver RawKeyMigration). */
     private const val RAW_KEY_MARKER = "sonora_db.rawkey"
+
+    /** Las consultas a la vez que Room usa de fábrica. */
+    private const val QUERIES_AT_ONCE = 4
+
+    /**
+     * Room vigila los cambios de la base en un alcance propio donde nadie atrapa los errores: con el teléfono lleno, abrir
+     * Biblioteca cerraba la app. En este se anotan y ya; la pantalla lo intenta otra vez.
+     */
+    internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withQuietBackground(): RoomDatabase.Builder<T> =
+        setQueryCoroutineContext(backgroundScope(Dispatchers.IO.limitedParallelism(QUERIES_AT_ONCE)).coroutineContext)
 
     @Provides
     @Singleton
@@ -54,6 +67,7 @@ object DatabaseModule {
         return Room.databaseBuilder(context, SonoraDatabase::class.java, SonoraDatabase.NAME)
             .openHelperFactory(factory)
             .addMigrations(*sonoraMigrations(context))
+            .withQuietBackground()
             .build()
     }
 

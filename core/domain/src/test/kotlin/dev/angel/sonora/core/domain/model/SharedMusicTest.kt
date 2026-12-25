@@ -150,6 +150,14 @@ class SharedMusicTest {
         assertEquals(500, SharedMusic.parse(links)?.songs?.size)
     }
 
+    @Test
+    fun `an endless line is cut`() {
+        val shared = SharedMusic.parse("a".repeat(1_000_000) + "\nhttps://youtu.be/abcdefghijk")
+
+        assertEquals("abcdefghijk", shared?.songs?.single()?.youtubeId)
+        assertEquals(2_048, shared?.songs?.single()?.title?.length)
+    }
+
     private fun code(write: (java.io.OutputStream) -> Unit): String {
         val packed = java.io.ByteArrayOutputStream()
         java.util.zip.DeflaterOutputStream(packed).use(write)

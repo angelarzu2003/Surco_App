@@ -9,6 +9,10 @@ import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.Track
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+
+/** Una canción que no abrió y se pasó a la siguiente. [fileMissing]: su archivo ya no está (o la tarjeta SD no está puesta). */
+data class SkippedSong(val title: String, val fileMissing: Boolean)
 
 /** Lo que la UI puede pedirle al reproductor. La implementación vive en :engine:playback. */
 interface PlaybackController {
@@ -16,6 +20,9 @@ interface PlaybackController {
 
     /** Emite la posición periódicamente mientras alguien la observa. */
     val progress: Flow<PlaybackProgress>
+
+    /** Las que no abrieron: sin decirlo, tocar una canción y que suene otra parece una falla. */
+    val skipped: Flow<SkippedSong> get() = emptyFlow()
 
     /**
      * [origin]: si la lista la armó el recomendador (el bandido aprende de lo que se salta). [from]: de dónde viene la

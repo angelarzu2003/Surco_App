@@ -253,6 +253,9 @@ class FakeRecommender : Recommender {
     val home = MutableStateFlow(HomeRecommendations())
     val summary = MutableStateFlow(TasteSummary(0, 0, 0, emptyList(), emptyList(), emptyList(), AnalysisProgress(0, 0, 0)))
     val calls = mutableListOf<String>()
+
+    /** Lo que devuelve [explain] para cada canción. */
+    val reasons = mutableMapOf<TrackId, RecommendationReason>()
     var radioResult: (Track) -> Mix = { Mix("radio-${it.id.value}", MixKind.RADIO, it.title, emptyList()) }
 
     /** Lo que devuelve [languageStations] (null = sin IA o modelo sin idiomas). */
@@ -272,12 +275,16 @@ class FakeRecommender : Recommender {
     override suspend fun onPlayed(event: PlayEvent) {
         calls += "played(${event.trackId.value})"
     }
-    override suspend fun explain(id: TrackId): RecommendationReason? = null
+    override suspend fun explain(id: TrackId): RecommendationReason? = reasons[id]
     override suspend fun saveSeeds(seeds: List<TasteSeed>) {
         calls += "seeds(${seeds.size})"
     }
     override fun observeSummary(): Flow<TasteSummary> = summary
+
+    /** Mientras no se complete, olvidar espera (rehacer las recomendaciones tarda). */
+    var slow: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun forgetMe() {
+        slow?.await()
         calls += "forget"
     }
 }

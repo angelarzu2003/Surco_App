@@ -36,8 +36,10 @@ import dev.angel.sonora.core.ui.theme.Dimens
 fun PrimaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val shown = GlassDefaults.tinted(accent)
-    // El velo del vidrio oscurece el acento: con tema oscuro, la letra oscura de "onPrimary" no se leía (V2547A, 22/12).
-    val ink = listOf(MaterialTheme.colorScheme.onPrimary, Color.White).maxBy { contrast(it, shown) }
+    // El velo del vidrio cambia el acento: con tema oscuro, la letra oscura de "onPrimary" no se leía (V2547A, 22/12), y con
+    // tema claro queda pálido y la blanca tampoco (24/12): se usa la que más se distinga.
+    val colors = MaterialTheme.colorScheme
+    val ink = listOf(colors.onPrimary, Color.White, colors.onBackground).maxBy { contrast(it, shown) }
     LiquidButton(
         onClick = onClick,
         modifier = modifier,
@@ -120,7 +122,7 @@ fun SonoraTextField(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = onValueChange,
+        onValueChange = { onValueChange(it.take(MAX_FIELD_LENGTH)) },
         modifier = modifier,
         label = label,
         placeholder = placeholder,
@@ -141,3 +143,6 @@ fun SonoraTextField(
 }
 
 private val FIELD_CORNER = 16.dp
+
+/** Nadie escribe tanto: pegar un texto enorme por accidente trababa la pantalla y cerraba la app al salir de ella. */
+private const val MAX_FIELD_LENGTH = 5_000

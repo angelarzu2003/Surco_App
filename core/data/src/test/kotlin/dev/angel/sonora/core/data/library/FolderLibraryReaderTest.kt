@@ -1,8 +1,18 @@
 package dev.angel.sonora.core.data.library
 
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.model.FolderVolume
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +22,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 
 @RunWith(AndroidJUnit4::class)
 class FolderLibraryReaderTest {
@@ -125,6 +136,40 @@ class FolderLibraryReaderTest {
         }
         val scan = reader(tree, Tags()).read(setOf(root), emptyMap())
         assertEquals(setOf(root), scan.lost)
+    }
+
+    /** Lo que contesta Android cuando se sacó la tarjeta o se borró la carpeta: null, ni siquiera una lista vacía. */
+    class GoneFolder : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor? = null
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
+    }
+
+    @Test
+    fun `a folder on a card that was taken out is lost, not empty`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        Robolectric.setupContentProvider(GoneFolder::class.java, "com.android.externalstorage.documents")
+        val card = "content://com.android.externalstorage.documents/tree/1A2B-3C4D%3AMusic"
+        context.contentResolver.takePersistableUriPermission(card.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        val scan = reader(SafMusicTree(context), Tags()).read(setOf(card), emptyMap())
+
+        // Perdida: LocalTrackSync conserva sus canciones. Vacía, las borraba con sus "Me gusta" y su lugar en las listas.
+        assertEquals(setOf(card), scan.lost)
+        assertEquals(FolderVolume.SD_CARD, scan.folders.single().volume)
+    }
+
+    @Test
+    fun `album art that does not fit in the phone leaves the song without it instead of stopping the scan`() {
+        val picture = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        // Un archivo donde iba la carpeta: no se puede escribir, igual que con el almacenamiento lleno.
+        val notAFolder = File.createTempFile("art", "").apply { deleteOnExit() }
+        assertEquals(null, FileEmbeddedArtwork(notAFolder).save("Faros|Disco", picture.toByteArray()))
     }
 
     @Test

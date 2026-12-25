@@ -25,8 +25,8 @@ class PassphraseVault(
         class Existing(override val passphrase: ByteArray) : Result
 
         /**
-         * Es nueva: no había clave, o el juego de claves abrió bien y aun así no descifra la anterior (se borró el
-         * Keystore). Los datos cifrados con la anterior no se pueden leer con esta.
+         * Es nueva: no había clave, o el juego de claves abrió bien y aun así no descifra la anterior (se perdió la clave
+         * maestra y [Keysets] empezó de nuevo). Los datos cifrados con la anterior no se pueden leer con esta.
          */
         class Created(override val passphrase: ByteArray) : Result
     }

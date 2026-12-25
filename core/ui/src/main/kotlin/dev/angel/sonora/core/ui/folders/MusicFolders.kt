@@ -156,7 +156,7 @@ fun MusicFoldersSheet(
                     supportingContent = {
                         Text(
                             if (folder.accessLost) {
-                                stringResource(R.string.folders_access_lost)
+                                accessLostLabel(folder.volume)
                             } else {
                                 joinSubtitle(volumeLabel(folder.volume), songCount(folder.trackCount))
                             },
@@ -272,6 +272,11 @@ private fun volumeLabel(volume: FolderVolume): String = stringResource(
         FolderVolume.SD_CARD -> R.string.folders_volume_sd
         FolderVolume.OTHER -> R.string.folders_volume_other
     },
+)
+
+@Composable
+private fun accessLostLabel(volume: FolderVolume): String = stringResource(
+    if (volume == FolderVolume.SD_CARD) R.string.folders_access_lost_card else R.string.folders_access_lost,
 )
 
 private fun volumeIcon(volume: FolderVolume): ImageVector = when (volume) {

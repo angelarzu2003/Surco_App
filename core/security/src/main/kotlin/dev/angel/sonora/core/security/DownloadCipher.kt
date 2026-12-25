@@ -1,10 +1,8 @@
 package dev.angel.sonora.core.security
 
 import android.content.Context
-import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.StreamingAead
-import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import com.google.crypto.tink.streamingaead.StreamingAeadConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -65,14 +63,7 @@ class DownloadCipher(primitive: () -> StreamingAead) {
 
         private fun keystorePrimitive(context: Context): StreamingAead {
             StreamingAeadConfig.register()
-            MasterKeys.ensure(context, KeystoreAeadProvider.MASTER_KEY_ALIAS)
-            return AndroidKeysetManager.Builder()
-                .withSharedPref(context, KEYSET_NAME, KeystoreAeadProvider.KEYSET_PREFS)
-                .withKeyTemplate(KeyTemplates.get(KEY_TEMPLATE))
-                .withMasterKeyUri(KeystoreAeadProvider.MASTER_KEY_URI)
-                .build()
-                .keysetHandle
-                .getPrimitive(RegistryConfiguration.get(), StreamingAead::class.java)
+            return Keysets.open(context, KEYSET_NAME, KEY_TEMPLATE).getPrimitive(RegistryConfiguration.get(), StreamingAead::class.java)
         }
     }
 }

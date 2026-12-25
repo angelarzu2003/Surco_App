@@ -57,6 +57,8 @@
     <string name="player_error_format">Unsupported format</string>
     <string name="player_error_permission">No permission to read the file</string>
     <string name="player_error_generic">Could not play</string>
+    <string name="song_skipped">Couldn’t play “%s”. Playing the next one.</string>
+    <string name="song_skipped_missing">The file for “%s” wasn’t found. Playing the next one.</string>
 
     <!-- Quality -->
     <string name="quality_hi_res">Hi-Res</string>
@@ -279,6 +281,7 @@
     <string name="folders_volume_sd">SD card</string>
     <string name="folders_volume_other">Other location</string>
     <string name="folders_access_lost">No access: choose it again</string>
+    <string name="folders_access_lost_card">No access: insert the SD card or choose it again</string>
     <string name="folders_repick">Choose again</string>
     <string name="folders_remove">Remove</string>
     <string name="folders_remove_title">Remove “%1$s”?</string>

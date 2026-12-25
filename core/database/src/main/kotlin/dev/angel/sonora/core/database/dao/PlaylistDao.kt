@@ -20,7 +20,7 @@ interface PlaylistDao {
     @Query(
         """
         SELECT p.*, (SELECT COUNT(*) FROM playlist_tracks pt WHERE pt.playlistId = p.id) AS trackCount
-        FROM playlists p ORDER BY p.updatedAt DESC
+        FROM playlists p ORDER BY p.updatedAt DESC, p.id DESC
         """,
     )
     fun observePlaylists(): Flow<List<PlaylistWithCount>>

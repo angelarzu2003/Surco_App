@@ -12,6 +12,7 @@ import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.DownloadState
@@ -41,12 +42,12 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
@@ -132,14 +133,16 @@ class SonoraDataFolder @Inject constructor(
             writing.withLock {
                 val plays = signals.playEventCount()
                 dirty = false
+                var saved = false
                 try {
                     val text = JSON.encodeToString(UserDataFile.serializer(), snapshot())
                     dataDir.mkdirs()
                     keepPrevious()
                     writeSafely(dataFile, text)
-                } catch (e: IOException) {
-                    dirty = true
-                    throw e
+                    saved = true
+                } finally {
+                    // Falle lo que falle (el disco o la base), el cambio sigue pendiente para el próximo guardado.
+                    if (!saved) dirty = true
                 }
                 playsAtLastSave = plays
             }
@@ -201,9 +204,8 @@ class SonoraDataFolder @Inject constructor(
                     .drop(1)
                     .onEach { dirty = true }
                     .debounce(CHANGE_DELAY_MS)
-                    // Si la base no se puede leer (dañada, sin espacio), se anota y queda el guardado periódico: un
-                    // error aquí no debe cerrar la app.
-                    .catch { e -> problems.record(ErrorCode.DATA_WATCH, e) }
+                    // Si la base no se puede leer (dañada, sin espacio) se sigue intentando, y queda el guardado periódico.
+                    .keepTrying(ErrorCode.DATA_WATCH)
                     .collect { saveQuietly() }
             }
             while (true) {
@@ -222,16 +224,27 @@ class SonoraDataFolder @Inject constructor(
      * instalación nueva y vacía pisaría lo guardado.
      */
     private suspend fun saveQuietly() {
-        if (!settings.settings.first().restoreOffered) return
         try {
+            if (!settings.settings.first().restoreOffered) return
             saveIfChanged()
+        } catch (e: CancellationException) {
+            throw e
         } catch (
-            // Sin espacio o la carpeta se borró a mano: se intenta en el próximo cambio.
-            e: IOException,
+            // Sin espacio, la carpeta borrada a mano o la base sin responder: se intenta en el próximo cambio. Cualquier
+            // otro error también: uno sin atrapar apagaba el guardado automático hasta volver a abrir la app.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             problems.record(ErrorCode.DATA_SAVE, e)
         }
     }
+
+    private val restoringMark = File(context.filesDir, "recuperando")
+
+    override var restoring: Boolean
+        get() = restoringMark.exists()
+        set(value) {
+            if (value) restoringMark.createNewFile() else restoringMark.delete()
+        }
 
     override suspend fun restore(): BackupSummary = withContext(io) {
         val data = read() ?: throw IOException("No hay datos de Surco en la carpeta")
@@ -269,7 +282,8 @@ class SonoraDataFolder @Inject constructor(
                 output = RESTORED_OUTPUT,
             )
         }
-        events.chunked(INSERT_CHUNK).forEach { signals.insertPlayEvents(it) }
+        // Todo de una vez (Room lo hace en una transacción): si se cortaba a la mitad ya había escuchas y el resto no volvía.
+        signals.insertPlayEvents(events)
     }
 
     /** Las canciones en línea que ya estaban descargadas en la carpeta vuelven a contar como descargadas. */
@@ -436,7 +450,7 @@ class SonoraDataFolder @Inject constructor(
         private const val EXPERIMENTAL_FOLDER = "Surco Exp"
         private const val RESTORED_OUTPUT = "restored"
         private const val MAX_HISTORY = 5_000
-        private const val INSERT_CHUNK = 500
+
         private const val KEEP_PREVIOUS = 3
         private const val CHANGE_DELAY_MS = 5_000L
         private const val PERIODIC_MS = 15 * 60 * 1000L

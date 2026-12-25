@@ -49,6 +49,7 @@ import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.playback.SkippedSong
 import dev.angel.sonora.core.domain.repository.AppNotes
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
@@ -71,6 +72,7 @@ import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -110,6 +112,7 @@ class FakeLibraryRepository : LibraryRepository {
     }
 
     override suspend fun setLiked(id: TrackId, liked: Boolean) = setFeedback(id, if (liked) Feedback.LIKE else null)
+    override suspend fun likeAll(ids: List<TrackId>) = ids.forEach { setLiked(it, true) }
     override suspend fun moveLiked(id: TrackId, toIndex: Int) = tracks.update { list ->
         val from = list.indexOfFirst { it.id == id }
         if (from < 0) list else list.toMutableList().apply { add(toIndex.coerceIn(0, lastIndex), removeAt(from)) }
@@ -154,6 +157,7 @@ class FakePlaybackController : PlaybackController {
     val mutableState = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = mutableState
     override val progress: Flow<PlaybackProgress> = flowOf(PlaybackProgress())
+    override val skipped = MutableSharedFlow<SkippedSong>(extraBufferCapacity = 4)
 
     fun setQueue(tracks: List<Track>, currentIndex: Int = 0) {
         mutableState.value = PlaybackState(
@@ -287,7 +291,13 @@ class FakeSettingsRepository : SettingsRepository {
 
 class FakePlaylistCoverStore(var importResult: String? = "file:///covers/1.jpg") : PlaylistCoverStore {
     val deleted = mutableListOf<PlaylistId>()
-    override suspend fun import(playlistId: PlaylistId, sourceUri: String): String? = importResult
+
+    /** Mientras no se complete, leer la imagen espera. */
+    var slow: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override suspend fun import(playlistId: PlaylistId, sourceUri: String): String? {
+        slow?.await()
+        return importResult
+    }
     override suspend fun delete(playlistId: PlaylistId) {
         deleted += playlistId
     }
@@ -493,8 +503,11 @@ class FakePlaylistLinkImporter : dev.angel.sonora.core.domain.repository.Playlis
         dev.angel.sonora.core.domain.repository.LinkImportState.Idle,
     )
     var refreshes = 0
+    val started = mutableListOf<String>()
     override fun findLink(text: String): String? = null
-    override fun start(link: String) = Unit
+    override fun start(link: String) {
+        started += link
+    }
     override fun reset() = Unit
     override suspend fun refresh(id: PlaylistId): Int = 0.also { refreshes++ }
     override suspend fun refreshAll(): Int = 0
@@ -526,8 +539,13 @@ class FakeUserDataFolder(
     /** true: el próximo guardado falla (sin espacio o sin permiso). */
     var failSaves = false
 
+    /** Mientras no se complete, guardar y recuperar esperan (un teléfono lento). */
+    var slow: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override var restoring = false
+
     override suspend fun saved() = stored.takeIf { hasAccess }
     override suspend fun save() {
+        slow?.await()
         if (failSaves) throw java.io.IOException("sin espacio")
         saves++
     }
@@ -536,6 +554,7 @@ class FakeUserDataFolder(
         saves++
     }
     override suspend fun restore(): dev.angel.sonora.core.domain.repository.BackupSummary {
+        slow?.await()
         restored++
         return dev.angel.sonora.core.domain.repository.BackupSummary(likes = stored?.likes ?: 0, playlists = stored?.playlists ?: 0)
     }

@@ -312,9 +312,9 @@ class DefaultArtworkFixer @Inject constructor(
             artworkUri = artwork,
             checkedAt = System.currentTimeMillis(),
             found = true,
-            title = rename?.title,
-            artist = rename?.artist,
-            album = rename?.album?.takeIf { it.isNotBlank() },
+            title = rename?.title?.shortName(),
+            artist = rename?.artist?.shortName(),
+            album = rename?.album?.takeIf { it.isNotBlank() }?.shortName(),
             version = VERSION,
         )
         link(override)

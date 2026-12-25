@@ -2,10 +2,8 @@ package dev.angel.sonora.core.security
 
 import android.content.Context
 import com.google.crypto.tink.Aead
-import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
-import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,22 +24,11 @@ class KeystoreAeadProvider @Inject constructor(@ApplicationContext private val c
 
     override val aead: Aead by lazy {
         AeadConfig.register()
-        MasterKeys.ensure(context, MASTER_KEY_ALIAS)
-        AndroidKeysetManager.Builder()
-            .withSharedPref(context, KEYSET_NAME, KEYSET_PREFS)
-            .withKeyTemplate(KeyTemplates.get(KEY_TEMPLATE))
-            .withMasterKeyUri(MASTER_KEY_URI)
-            .build()
-            .keysetHandle
-            .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
+        Keysets.open(context, KEYSET_NAME, KEY_TEMPLATE).getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
 
-    companion object {
-        /** Archivo de SharedPreferences con el keyset cifrado; excluido de los respaldos. */
-        const val KEYSET_PREFS = "sonora_keyset"
-        private const val KEYSET_NAME = "sonora_aead_keyset"
-        private const val KEY_TEMPLATE = "AES256_GCM"
-        internal const val MASTER_KEY_ALIAS = "sonora_master_key"
-        internal const val MASTER_KEY_URI = "android-keystore://$MASTER_KEY_ALIAS"
+    private companion object {
+        const val KEYSET_NAME = "sonora_aead_keyset"
+        const val KEY_TEMPLATE = "AES256_GCM"
     }
 }

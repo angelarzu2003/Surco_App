@@ -2,6 +2,7 @@ package dev.angel.sonora.core.database.cipher
 
 import android.database.SQLException
 import java.io.File
+import java.io.IOException
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 
 /**
@@ -22,7 +23,12 @@ internal object RawKey {
  * vez; [marker] recuerda que ya se hizo. Si algo falla se sigue usando la clave anterior y se reintenta al próximo
  * arranque: nunca se pierde la base.
  */
-internal class RawKeyMigration(private val database: File, private val marker: File) {
+internal class RawKeyMigration(
+    private val database: File,
+    private val marker: File,
+    /** Abre la base con una clave y, si se da otra, la cambia por esa. Las pruebas lo reemplazan: SQLCipher es nativo. */
+    private val open: (key: ByteArray, newKey: ByteArray?) -> Unit = { key, newKey -> openCipher(database, key, newKey) },
+) {
 
     /** Clave con la que abrir la base. [freshSecret]: el secreto es nuevo y no hay base que migrar. */
     fun keyFor(secret: ByteArray, freshSecret: Boolean): ByteArray {
@@ -32,25 +38,39 @@ internal class RawKeyMigration(private val database: File, private val marker: F
 
             freshSecret || !database.exists() -> raw.also { markDone() }
 
-            else -> try {
-                SQLiteDatabase.openDatabase(database.path, secret, null, SQLiteDatabase.OPEN_READWRITE, null, null).use { db ->
-                    // rekey es transaccional en SQLCipher: o queda todo con la clave nueva o nada cambia.
-                    db.rawExecSQL("PRAGMA rekey = \"${raw.toString(Charsets.US_ASCII)}\"")
-                }
-                markDone()
-                raw
-            } catch (_: SQLException) {
-                secret
-            }
+            // Si la app se cerró justo entre el cambio de clave y la marca, la base ya abre con la cruda: sin mirar eso
+            // se probaba para siempre con la anterior y los datos no volvían a aparecer.
+            opens(secret, newKey = raw) || opens(raw) -> raw.also { markDone() }
+
+            else -> secret
         }
     }
 
+    private fun opens(key: ByteArray, newKey: ByteArray? = null): Boolean = try {
+        open(key, newKey)
+        true
+    } catch (_: SQLException) {
+        false
+    }
+
+    /** Sin espacio no se puede anotar: en el próximo arranque se vuelve a probar con cuál abre. */
     private fun markDone() {
-        marker.parentFile?.mkdirs()
-        marker.writeText(VERSION)
+        try {
+            marker.parentFile?.mkdirs()
+            marker.writeText(VERSION)
+        } catch (_: IOException) {
+            marker.delete()
+        }
     }
 
     private companion object {
         const val VERSION = "1"
+
+        fun openCipher(database: File, key: ByteArray, newKey: ByteArray?) {
+            SQLiteDatabase.openDatabase(database.path, key, null, SQLiteDatabase.OPEN_READWRITE, null, null).use { db ->
+                // rekey es transaccional en SQLCipher: o queda todo con la clave nueva o nada cambia.
+                if (newKey != null) db.rawExecSQL("PRAGMA rekey = \"${newKey.toString(Charsets.US_ASCII)}\"")
+            }
+        }
     }
 }

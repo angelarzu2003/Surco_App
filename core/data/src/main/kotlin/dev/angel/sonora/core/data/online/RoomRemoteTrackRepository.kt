@@ -2,6 +2,7 @@ package dev.angel.sonora.core.data.online
 
 import androidx.room.withTransaction
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.data.library.shortName
 import dev.angel.sonora.core.data.mapper.toDomain
 import dev.angel.sonora.core.database.SonoraDatabase
 import dev.angel.sonora.core.database.dao.TrackDao
@@ -76,14 +77,14 @@ private fun RemoteTrack.toEntity(nowEpochSec: Long) = TrackEntity(
     source = source.key,
     sourceId = sourceId,
     uri = uri,
-    title = title,
-    artist = artist,
-    album = album,
+    title = title.shortName(),
+    artist = artist.shortName(),
+    album = album.shortName(),
     albumId = null,
     durationMs = durationMs,
     trackNumber = null,
     year = null,
-    genre = genre,
+    genre = genre?.shortName(),
     folder = null,
     mimeType = null,
     bitrateKbps = null,

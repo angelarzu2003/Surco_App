@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,13 +32,20 @@ class FilePlaylistCoverStore @Inject constructor(
 
     private val dir: File get() = File(context.filesDir, COVERS_DIR).apply { mkdirs() }
 
+    /** Las pruebas lo reemplazan para simular el teléfono lleno. */
+    internal var compress: (Bitmap, OutputStream) -> Boolean = { bitmap, output ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+    }
+
     override suspend fun import(playlistId: PlaylistId, sourceUri: String): String? = withContext(io) {
         val bitmap = decodeScaled(sourceUri) ?: return@withContext null
-        delete(playlistId)
         // El nombre cambia en cada importación para que la caché de imágenes no muestre la anterior.
         val file = File(dir, "${playlistId.value}_${System.currentTimeMillis()}.jpg")
         try {
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+            // Con el teléfono lleno no lanza nada: solo dice que no pudo.
+            if (!file.outputStream().use { compress(bitmap, it) }) throw IOException("La portada no se escribió completa")
+            // La anterior se borra cuando la nueva ya está completa: si no, una falla dejaba la lista sin ninguna.
+            covers(playlistId).filter { it.name != file.name }.forEach { it.delete() }
             file.toUri().toString()
         } catch (e: IOException) {
             Faults.note(ErrorCode.PLAYLIST_COVER, e)
@@ -48,10 +56,10 @@ class FilePlaylistCoverStore @Inject constructor(
         }
     }
 
-    override suspend fun delete(playlistId: PlaylistId) = withContext(io) {
-        dir.listFiles { f -> f.name.startsWith("${playlistId.value}_") }?.forEach { it.delete() }
-        Unit
-    }
+    override suspend fun delete(playlistId: PlaylistId) = withContext(io) { covers(playlistId).forEach { it.delete() } }
+
+    private fun covers(playlistId: PlaylistId): List<File> =
+        dir.listFiles { f -> f.name.startsWith("${playlistId.value}_") }.orEmpty().toList()
 
     private fun decodeScaled(sourceUri: String): Bitmap? {
         val uri = sourceUri.toUri()
@@ -66,10 +74,11 @@ class FilePlaylistCoverStore @Inject constructor(
             val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                 ?: return null
             scaleDown(decoded)
-        } catch (e: IOException) {
-            Faults.note(ErrorCode.PLAYLIST_COVER, e)
-            null
-        } catch (e: SecurityException) {
+        } catch (
+            // La imagen la presta otra app (la galería, la nube…) y puede fallar de muchas formas: la lista se queda como
+            // estaba y se avisa que no se pudo.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
             Faults.note(ErrorCode.PLAYLIST_COVER, e)
             null
         }
@@ -79,7 +88,8 @@ class FilePlaylistCoverStore @Inject constructor(
         val longest = maxOf(bitmap.width, bitmap.height)
         if (longest <= MAX_SIDE_PX) return bitmap
         val scale = MAX_SIDE_PX.toFloat() / longest
-        val scaled = bitmap.scale((bitmap.width * scale).toInt(), (bitmap.height * scale).toInt())
+        // Una imagen larguísima y muy angosta daría 0 de ancho.
+        val scaled = bitmap.scale((bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1))
         if (scaled != bitmap) bitmap.recycle()
         return scaled
     }

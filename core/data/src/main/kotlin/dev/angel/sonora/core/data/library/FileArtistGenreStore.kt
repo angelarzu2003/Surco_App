@@ -47,8 +47,15 @@ class FileArtistGenreStore internal constructor(private val file: File, private 
         locked { map ->
             if (genre.isNullOrBlank() && map[key]?.genre != null) return@locked
             map[key] = Entry(genre?.trim()?.takeIf { it.isNotEmpty() }, now())
-            withContext(Dispatchers.IO) { file.writeSafely(JSON.encodeToString(Saved(map))) }
+            withContext(Dispatchers.IO) { write(map) }
         }
+    }
+
+    /** Sin espacio se queda en la memoria: solo se vuelve a preguntar la próxima vez que se abra la app. */
+    private fun write(map: Map<String, Entry>) = try {
+        file.writeSafely(JSON.encodeToString(Saved(map)))
+    } catch (e: IOException) {
+        Faults.note(ErrorCode.LIBRARY_GENRES, e)
     }
 
     private suspend fun <T> locked(block: suspend (MutableMap<String, Entry>) -> T): T = mutex.withLock {

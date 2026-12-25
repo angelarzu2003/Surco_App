@@ -39,6 +39,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /**
  * Arma la biblioteca del teléfono y la guarda en Room. Lo normal son las carpetas que el usuario eligió, sin ningún permiso
@@ -87,7 +87,15 @@ class MediaStoreLibraryScanner @Inject constructor(
     private val mutex = Mutex()
     private val watching = AtomicBoolean(false)
 
-    override suspend fun scan() = withContext(io) {
+    override suspend fun scan() = toTheEnd { read() }
+
+    /**
+     * Termina aunque se cierre la pantalla que lo pidió: al salir de Ajustes a media lectura, la carpeta quedaba elegida sin
+     * sus canciones, y "Buscando música" se quedaba puesto sin dejar volver a intentarlo.
+     */
+    private suspend fun toTheEnd(work: suspend () -> Unit) = appScope.async(io) { work() }.await()
+
+    private suspend fun read() {
         mutex.withLock {
             val phone = hasPermission()
             _phoneAccess.value = phone
@@ -118,9 +126,12 @@ class MediaStoreLibraryScanner @Inject constructor(
             ) {
                 Faults.note(ErrorCode.LIBRARY_SCAN, e)
                 ScanState.Failed(AppError.PermissionDenied)
-            } catch (e: IllegalStateException) {
-                ScanState.Failed(AppError.Unexpected(e.message))
-            } catch (e: android.database.SQLException) {
+            } catch (
+                // Base de datos, almacenamiento lleno, MediaStore que falla…: se avisa y se puede reintentar. Leer la música
+                // nunca debe cerrar la app ni dejar de vigilar los cambios.
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                Faults.note(ErrorCode.LIBRARY_SCAN, e)
                 ScanState.Failed(AppError.Unexpected(e.message))
             } finally {
                 _scanProgress.value = null
@@ -128,23 +139,23 @@ class MediaStoreLibraryScanner @Inject constructor(
         }
     }
 
-    override suspend fun addFolder(uri: String) {
+    override suspend fun addFolder(uri: String) = toTheEnd {
         musicTree.grant(uri)
         settings.setMusicFolders(settings.settings.first().musicFolders + uri)
-        scan()
+        read()
     }
 
-    override suspend fun removeFolder(uri: String) {
+    override suspend fun removeFolder(uri: String) = toTheEnd {
         settings.setMusicFolders(settings.settings.first().musicFolders - uri)
         musicTree.release(uri)
-        scan()
+        read()
     }
 
-    override suspend fun replaceFolder(old: String, new: String) {
+    override suspend fun replaceFolder(old: String, new: String) = toTheEnd {
         musicTree.grant(new)
         settings.setMusicFolders(settings.settings.first().musicFolders - old + new)
         if (old != new) musicTree.release(old)
-        scan()
+        read()
     }
 
     @OptIn(FlowPreview::class)
@@ -229,7 +240,9 @@ class MediaStoreLibraryScanner @Inject constructor(
         } catch (_: IllegalArgumentException) {
             // Hay Android 14 que anuncian estas columnas y las rechazan: sin ellas solo se pierde un dato opcional.
             resolver.query(collectionUri(), projection(withAudioDetails = false), selection, args, null)
-        } ?: return emptyList()
+        }
+        // Null: MediaStore no contestó (se está reiniciando o actualizando). No es un teléfono sin música: se vuelve a intentar.
+        requireNotNull(cursor) { "MediaStore no contestó" }
         return cursor.use { c -> buildList { while (c.moveToNext()) if (!c.isDownload(kept)) add(c.toTrackEntity()) } }
     }
 

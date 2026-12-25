@@ -13,7 +13,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
-import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -159,11 +158,12 @@ class FileLibraryBackup @Inject constructor(
             }
         }
         val likes = find(file.likes).filterNot { it.liked }
-        likes.forEach { library.setFeedback(it.id, Feedback.LIKE) }
+        library.likeAll(likes.map { it.id })
         val existing = playlists.observePlaylists().first().associateBy { it.name.lowercase() }
         var created = 0
         var completed = 0
-        file.playlists.forEach { backup ->
+        // Al revés: la última que se crea sale primero en Listas, y así quedan en el orden en que estaban.
+        file.playlists.asReversed().forEach { backup ->
             val tracks = find(backup.tracks)
             val same = existing[backup.name.lowercase()]
             if (same != null) {
@@ -177,8 +177,9 @@ class FileLibraryBackup @Inject constructor(
                 return@forEach
             }
             val id = playlists.create(backup.name, backup.description)
-            if (tracks.isNotEmpty()) playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
+            // El enlace va antes que las canciones: si la app se cierra aquí, al repetir solo faltan ellas y se agregan.
             backup.sourceUrl?.let { playlists.setSource(id, it) }
+            if (tracks.isNotEmpty()) playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
             created++
         }
         return BackupSummary(likes = likes.size, playlists = created, missing = missing, completed = completed)

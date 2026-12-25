@@ -187,7 +187,8 @@ class DefaultServiceExportImporter @Inject constructor(
         fun trackOf(song: ExportedSong) = found[key(song)]?.let { tracks[it.source to it.sourceId] }
 
         var created = 0
-        export.playlists.forEach { list ->
+        // Al revés: la última que se crea sale primero en Listas, y así quedan en el orden que tenían en la otra app.
+        export.playlists.asReversed().forEach { list ->
             val ids = list.songs.mapNotNull(::trackOf).map { it.id }
             if (ids.isEmpty()) return@forEach
             val id = playlists.create(list.name.take(MAX_NAME))
@@ -195,7 +196,8 @@ class DefaultServiceExportImporter @Inject constructor(
             created++
         }
         val liked = export.liked.mapNotNull(::trackOf).distinctBy { it.id }
-        liked.forEach { library.setLiked(it.id, true) }
+        // Las que ya tenían Me gusta se quedan en su lugar.
+        library.likeAll(liked.filterNot { it.liked }.map { it.id })
         val plays = export.history.mapNotNull { play -> trackOf(play.song)?.let { ImportedPlay(it.id, play.atMs, it.durationMs) } }
         val added = history.importPlays(plays)
         return ExportImportState.Done(export.service, created, found.size, wanted.size, liked.size, added)

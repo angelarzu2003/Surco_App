@@ -154,6 +154,12 @@ class RoomLibraryRepository @Inject constructor(
 
     override suspend fun setLiked(id: TrackId, liked: Boolean) = setFeedback(id, if (liked) Feedback.LIKE else null)
 
+    override suspend fun likeAll(ids: List<TrackId>) = withContext(io) {
+        val now = System.currentTimeMillis()
+        // Se ordenan por fecha, la más nueva arriba: con un milisegundo entre una y otra quedan en el orden que traían.
+        signalDao.upsertAllFeedback(ids.mapIndexed { index, id -> FeedbackEntity(id.value, FeedbackEntity.LIKE, now - index) })
+    }
+
     override fun observeFeedback(id: TrackId): Flow<Feedback?> =
         signalDao.observeFeedback(id.value).map { type -> Feedback.entries.firstOrNull { it.name == type } }
 

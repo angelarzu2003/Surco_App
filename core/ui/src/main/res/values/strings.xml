@@ -58,6 +58,8 @@
     <string name="player_error_format">Formato no compatible</string>
     <string name="player_error_permission">Sin permiso para leer el archivo</string>
     <string name="player_error_generic">No se pudo reproducir</string>
+    <string name="song_skipped">No se pudo reproducir “%s”. Suena la siguiente.</string>
+    <string name="song_skipped_missing">No se encontró el archivo de “%s”. Suena la siguiente.</string>
 
     <!-- Calidad -->
     <string name="quality_hi_res">Hi-Res</string>
@@ -286,6 +288,7 @@
     <string name="folders_volume_sd">Tarjeta SD</string>
     <string name="folders_volume_other">Otra ubicación</string>
     <string name="folders_access_lost">Sin acceso: vuelve a elegirla</string>
+    <string name="folders_access_lost_card">Sin acceso: pon la tarjeta SD o vuelve a elegirla</string>
     <string name="folders_repick">Volver a elegir</string>
     <string name="folders_remove">Quitar</string>
     <string name="folders_remove_title">¿Quitar “%1$s”?</string>

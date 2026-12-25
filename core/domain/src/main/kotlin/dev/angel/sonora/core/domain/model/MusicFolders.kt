@@ -5,8 +5,9 @@ enum class FolderVolume { INTERNAL, SD_CARD, OTHER }
 
 /**
  * Carpeta que el usuario le abrió a Sonora con el selector del sistema: la app solo ve lo que hay dentro. [uri] es el
- * URI de árbol con el permiso guardado. [accessLost]: Android retiró el permiso (se desmontó la tarjeta, se borró la
- * carpeta…) y hay que volver a elegirla; sus canciones no se borran de la biblioteca mientras tanto.
+ * URI de árbol con el permiso guardado. [accessLost]: ahora no se puede leer (Android retiró el permiso, se sacó la
+ * tarjeta, se borró la carpeta…): se arregla poniendo la tarjeta o volviendo a elegirla; sus canciones no se borran de
+ * la biblioteca mientras tanto.
  */
 data class MusicFolder(val uri: String, val name: String, val volume: FolderVolume, val trackCount: Int, val accessLost: Boolean = false)
 

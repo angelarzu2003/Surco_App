@@ -25,6 +25,7 @@ import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -50,15 +51,31 @@ class AutoBackupWorker @AssistedInject constructor(
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val name = "$PREFIX${LocalDate.now()}.json"
             val file = DocumentsContract.createDocument(resolver, parent, MIME, name) ?: throw IOException("No se pudo crear $name")
-            backup.export(file.toString())
+            exportTo(file)
             prune(tree)
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (
             // Carpeta borrada o permiso retirado: se reintenta la próxima semana (el usuario puede elegir otra).
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             problems.record(ErrorCode.DATA_AUTO_BACKUP, e)
             Result.failure()
+        }
+    }
+
+    /**
+     * Una copia que falla a la mitad (sin espacio) se borra: es la de fecha más nueva, así que se veía como la buena y al
+     * limpiar se quedaba ella y se borraba una completa.
+     */
+    private suspend fun exportTo(file: Uri) {
+        var saved = false
+        try {
+            backup.export(file.toString())
+            saved = true
+        } finally {
+            if (!saved) runCatching { DocumentsContract.deleteDocument(applicationContext.contentResolver, file) }
         }
     }
 

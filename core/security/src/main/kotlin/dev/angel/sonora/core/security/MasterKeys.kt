@@ -17,9 +17,15 @@ internal object MasterKeys {
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_BITS = 256
 
+    /**
+     * Se pide la clave y no `containsAlias`, que contesta "no está" también cuando el Keystore falla; así, desde Android
+     * 12, una falla lanza UnrecoverableKeyException y solo es null si la clave de verdad no existe.
+     */
+    fun exists(alias: String): Boolean = KeyStore.getInstance(KEYSTORE).apply { load(null) }.getKey(alias, null) != null
+
+    /** Llamar solo cuando todavía no hay nada cifrado con ella (ver [Keysets]). */
     fun ensure(context: Context, alias: String) {
-        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        if (keyStore.containsAlias(alias)) return
+        if (exists(alias)) return
         // StrongBox existe desde Android 9.
         val strongBox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)

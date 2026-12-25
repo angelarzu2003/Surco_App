@@ -78,6 +78,33 @@ class FileLibraryBackupTest : DatabaseTest() {
     }
 
     @Test
+    fun `likes and playlists come back in the order they had`() = runTest {
+        val songs = (1..40).map { entity("$it", title = "Canción $it", artist = "Faros") }
+        val tracks = seed(*songs.toTypedArray())
+        tracks.forEach { library.setFeedback(it.id, Feedback.LIKE) }
+        // Una que la persona subió a mano, y las listas de la más vieja a la más nueva.
+        library.moveLiked(tracks[4].id, 0)
+        listOf("Primera", "Segunda", "Tercera").forEach { name ->
+            playlists.addTracks(playlists.create(name), listOf(tracks[0].id), allowDuplicates = true)
+            Thread.sleep(2)
+        }
+        suspend fun likes() = library.observeTracks(TrackFilter.Liked).first().map { it.title }
+        suspend fun lists() = playlists.observePlaylists().first().map { it.name }
+        val likedBefore = likes()
+        val listsBefore = lists()
+        assertEquals("Canción 5", likedBefore.first())
+        val file = backup().snapshot()
+
+        closeDatabase()
+        createDatabase()
+        seed(*songs.toTypedArray())
+        backup().restore(file)
+
+        assertEquals(likedBefore, likes())
+        assertEquals(listsBefore, lists())
+    }
+
+    @Test
     fun `undoing the deletion of an imported playlist keeps its link`() = runTest {
         val id = playlists.create("De internet", "")
         playlists.setSource(id, "https://www.youtube.com/playlist?list=PL1")

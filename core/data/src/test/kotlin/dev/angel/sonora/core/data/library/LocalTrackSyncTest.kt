@@ -47,6 +47,15 @@ class LocalTrackSyncTest : DatabaseTest() {
         assertEquals(listOf(a.id), playlists.getEntries(playlist).map { it.track.id })
     }
 
+    @Test
+    fun `a file with an endless title does not stop the library from opening`() = runTest {
+        sync.replace(listOf(entity("1", title = "a".repeat(3_000_000)), entity("2")))
+
+        val songs = library.observeTracks(TrackFilter.All).first()
+        assertEquals(2, songs.size)
+        assertEquals(1_000, songs.maxOf { it.title.length })
+    }
+
     private fun fromFolder(sourceId: String) = entity(sourceId).copy(uri = "content://docs/tree/primary%3AMusic/document/$sourceId")
 
     @Test

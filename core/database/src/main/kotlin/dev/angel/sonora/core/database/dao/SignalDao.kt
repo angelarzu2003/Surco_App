@@ -37,6 +37,9 @@ interface SignalDao {
     @Upsert
     suspend fun upsertFeedback(feedback: FeedbackEntity)
 
+    @Upsert
+    suspend fun upsertAllFeedback(feedback: List<FeedbackEntity>)
+
     @Query("DELETE FROM feedback WHERE trackId = :trackId")
     suspend fun deleteFeedback(trackId: Long)
 

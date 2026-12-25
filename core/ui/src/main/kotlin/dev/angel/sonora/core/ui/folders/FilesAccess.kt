@@ -7,11 +7,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 
 /**
  * Pide permiso para la carpeta `Sonora/` (ADR 0029): en Android 11+ abre el ajuste "Acceso a todos los archivos" (no
@@ -27,16 +30,20 @@ fun rememberFilesAccessRequest(onResult: () -> Unit): () -> Unit {
     return {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val forApp = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", context.packageName, null))
-            try {
-                settings.launch(forApp)
-            } catch (
-                // Algunas capas de fabricante solo tienen la lista general de apps.
-                @Suppress("SwallowedException") e: ActivityNotFoundException,
-            ) {
-                settings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            }
+            // Algunas capas de fabricante solo tienen la lista general de apps; y alguna, ninguna de las dos: ahí se sigue sin
+            // el permiso en vez de cerrar la app.
+            val opened = settings.open(forApp) || settings.open(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            if (!opened) result()
         } else {
             permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
+}
+
+private fun ActivityResultLauncher<Intent>.open(screen: Intent): Boolean = try {
+    launch(screen)
+    true
+} catch (e: ActivityNotFoundException) {
+    Faults.note(ErrorCode.PHONE_NO_PICKER, e)
+    false
 }

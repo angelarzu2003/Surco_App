@@ -19,16 +19,24 @@ object SaveToDownloads {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Sin lugar")
-            resolver.openOutputStream(uri)?.use(write) ?: throw IOException("Sin archivo")
+            var saved = false
+            try {
+                resolver.openOutputStream(uri)?.use(write) ?: throw IOException("Sin archivo")
+                saved = true
+            } finally {
+                // Sin espacio a la mitad: que no quede en Descargas un archivo vacío con el nombre del bueno.
+                if (!saved) resolver.delete(uri, null, null)
+            }
         } else {
             @Suppress("DEPRECATION")
             val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
             File(folder, name).outputStream().use(write)
         }
         true
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
+    } catch (
+        // Sin espacio, sin permiso o un Descargas que no contesta: quien llama lo avisa.
+        @Suppress("TooGenericExceptionCaught") _: Exception,
+    ) {
         false
     }
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DefaultPlaylistLinkImporterTest {
@@ -55,6 +56,30 @@ class DefaultPlaylistLinkImporterTest {
         assertEquals(2 to 3, done.matched to done.total)
         assertEquals("pato", playlists.playlists.value.single().name)
         assertEquals(true, progress.any { it == LinkImportState.Matching(1, 3) })
+    }
+
+    @Test
+    fun `a second link shared before the first one ends waits for it, and both lists stay`() = runTest {
+        val importer = importer()
+        importer.start("https://lista/pato")
+        importer.start("https://lista/ganso")
+        advanceUntilIdle()
+
+        assertEquals(2, playlists.playlists.value.size)
+        assertTrue(importer.state.value is LinkImportState.Done)
+    }
+
+    @Test
+    fun `two taps on the same link make one list, and asking for it again later makes another`() = runTest {
+        val importer = importer()
+        importer.start("https://lista/pato")
+        importer.start("https://lista/pato")
+        advanceUntilIdle()
+        assertEquals(1, playlists.playlists.value.size)
+
+        importer.start("https://lista/pato")
+        advanceUntilIdle()
+        assertEquals(2, playlists.playlists.value.size)
     }
 
     @Test
