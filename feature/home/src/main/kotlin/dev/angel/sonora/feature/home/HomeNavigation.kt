@@ -29,6 +29,7 @@ fun NavGraphBuilder.homeScreen(
     onOpenVideos: () -> Unit = {},
     onOpenYear: (Int) -> Unit = {},
     onOpenPlayer: () -> Unit = {},
+    onSearch: (String) -> Unit = {},
 ) {
     screen(HOME_ROUTE) {
         // En diciembre y enero la tarjeta del resumen invita a "Tu año en Surco" y abre la historia del año.
@@ -36,7 +37,7 @@ fun NavGraphBuilder.homeScreen(
             val today = LocalDate.now()
             if (YearStory.inSeason(today)) onOpenYear(YearStory.yearFor(today)) else onOpenRecap()
         }
-        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, openRecap, onOpenVideos, onOpenPlayer)
+        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, openRecap, onOpenVideos, onOpenPlayer, onSearch)
     }
     screen(ONBOARDING_ROUTE) { TasteOnboardingRoute(onBack) }
     screen(RECAP_ROUTE) { RecapRoute(onBack, onOpenYear) }

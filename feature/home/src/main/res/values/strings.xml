@@ -106,6 +106,19 @@
     <string name="home_resume_play">Seguir escuchando</string>
     <string name="home_resume_open">Abrir el reproductor</string>
     <string name="home_mix_artists">%1$s, %2$s y más</string>
+    <!-- Temporales, del 25/12/2026 al 1/1/2027 (feature.home.holidays) -->
+    <string name="christmas_title">¡Feliz Navidad!</string>
+    <string name="christmas_message">Gracias por escuchar con Surco</string>
+    <string name="christmas_music">Música navideña</string>
+    <!-- Lo que se busca al tocar el botón -->
+    <string name="christmas_search">música navideña</string>
+    <string name="new_year_title">¡Feliz año nuevo!</string>
+    <string name="new_year_message">Que tu 2027 suene increíble</string>
+    <string name="new_year_music">Música para celebrar</string>
+    <string name="new_year_search">música para fiesta de año nuevo</string>
+    <string name="snow_remove">Quitar nieve</string>
+    <string name="snow_removed">Nieve quitada. Puedes volver a ponerla en Ajustes.</string>
+    <string name="snow_undo">Deshacer</string>
     <string name="home_picks_download">Descargar selecciones rápidas</string>
     <plurals name="home_picks_downloading">
         <item quantity="one">Descargando %d canción</item>

@@ -89,6 +89,8 @@ import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.fadeUnderTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
+import dev.angel.sonora.feature.home.holidays.SnowLayer
+import dev.angel.sonora.feature.home.holidays.rememberHolidayGreeting
 import dev.angel.sonora.feature.home.recap.RecapCard
 
 @Composable
@@ -100,6 +102,7 @@ fun HomeRoute(
     onOpenRecap: () -> Unit,
     onOpenVideos: () -> Unit = {},
     onOpenPlayer: () -> Unit = {},
+    onSearch: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     resume: ResumeViewModel = hiltViewModel(),
 ) {
@@ -111,25 +114,30 @@ fun HomeRoute(
         val chosen by viewModel.chosenLanguages.collectAsStateWithLifecycle()
         LanguagePicker(allLanguages, chosen, onToggle = viewModel::toggleLanguage, onDismiss = { picking = false })
     }
-    HomeScreen(
-        state = state,
-        refreshing = refreshing,
-        onRefresh = viewModel::refresh,
-        onOpenSearch = onOpenSearch,
-        onOpenSettings = onOpenSettings,
-        onOpenPlaylist = onOpenPlaylist,
-        onRescan = viewModel::rescan,
-        onSelectMood = viewModel::selectMood,
-        onSelectLanguage = viewModel::selectLanguage,
-        onAddLanguage = {
-            viewModel.loadAllLanguages()
-            picking = true
-        },
-        onOpenOnboarding = onOpenOnboarding,
-        onOpenRecap = onOpenRecap,
-        onOpenVideos = onOpenVideos,
-        resume = rememberResumeSlot(resume, onOpenPlayer),
-    )
+    val holidays = rememberHolidayGreeting()
+    Box {
+        HomeScreen(
+            state = state,
+            refreshing = refreshing,
+            onRefresh = viewModel::refresh,
+            onOpenSearch = onOpenSearch,
+            onOpenSettings = onOpenSettings,
+            onOpenPlaylist = onOpenPlaylist,
+            onRescan = viewModel::rescan,
+            onSelectMood = viewModel::selectMood,
+            onSelectLanguage = viewModel::selectLanguage,
+            onAddLanguage = {
+                viewModel.loadAllLanguages()
+                picking = true
+            },
+            onOpenOnboarding = onOpenOnboarding,
+            onOpenRecap = onOpenRecap,
+            onOpenVideos = onOpenVideos,
+            resume = rememberResumeSlot(resume, onOpenPlayer),
+            greeting = holidays?.slot(onSearch),
+        )
+        if (holidays != null) SnowLayer(holidays, Modifier.matchParentSize())
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,6 +157,7 @@ fun HomeScreen(
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     resume: ResumeSlot = ResumeSlot(),
+    greeting: (@Composable () -> Unit)? = null,
 ) {
     val videos = LocalVideosEnabled.current
     val pendingUpdate = LocalPendingUpdate.current
@@ -178,19 +187,22 @@ fun HomeScreen(
         when {
             state.loading -> SkeletonFeed(Modifier.padding(padding))
 
-            state.isEmpty -> EmptyState(
-                icon = Icons.Rounded.LibraryMusic,
-                title = stringResource(HomeR.string.home_empty_title),
-                message = stringResource(HomeR.string.home_empty_message),
-                modifier = Modifier.padding(padding),
-                action = {
-                    if (state.scanning) {
-                        CircularProgressIndicator()
-                    } else {
-                        PrimaryButton(onClick = onRescan) { Text(stringResource(R.string.action_rescan)) }
-                    }
-                },
-            )
+            state.isEmpty -> Column(Modifier.padding(padding)) {
+                greeting?.invoke()
+                EmptyState(
+                    icon = Icons.Rounded.LibraryMusic,
+                    title = stringResource(HomeR.string.home_empty_title),
+                    message = stringResource(HomeR.string.home_empty_message),
+                    modifier = Modifier.weight(1f),
+                    action = {
+                        if (state.scanning) {
+                            CircularProgressIndicator()
+                        } else {
+                            PrimaryButton(onClick = onRescan) { Text(stringResource(R.string.action_rescan)) }
+                        }
+                    },
+                )
+            }
 
             // Deslizar hacia abajo: recomendaciones nuevas. El indicador baja bajo la barra (el contenido pasa por detrás).
             else -> {
@@ -215,6 +227,7 @@ fun HomeScreen(
                         onOpenRecap,
                         topPadding = padding.calculateTopPadding(),
                         resume = resume,
+                        greeting = greeting,
                     )
                 }
             }
@@ -231,6 +244,7 @@ private fun HomeContent(
     onOpenRecap: () -> Unit,
     topPadding: Dp,
     resume: ResumeSlot,
+    greeting: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val actions = LocalTrackActions.current
@@ -245,6 +259,7 @@ private fun HomeContent(
         state = list,
         contentPadding = PaddingValues(top = topPadding, bottom = LocalFloatingBarsPadding.current + 24.dp),
     ) {
+        greeting?.let { card -> item(key = "greeting") { card() } }
         item(key = "moods") {
             HomeChips(state.mood?.mood, state.language?.code, state.languages, chips.onMood, chips.onLanguage, chips.onAddLanguage)
         }

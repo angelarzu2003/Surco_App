@@ -97,6 +97,19 @@
     <string name="home_resume_play">Keep listening</string>
     <string name="home_resume_open">Open the player</string>
     <string name="home_mix_artists">%1$s, %2$s and more</string>
+    <!-- Temporary, from 2026-12-25 to 2027-01-01 (feature.home.holidays) -->
+    <string name="christmas_title">Merry Christmas!</string>
+    <string name="christmas_message">Thanks for listening with Surco</string>
+    <string name="christmas_music">Christmas music</string>
+    <!-- What the button searches for -->
+    <string name="christmas_search">christmas music</string>
+    <string name="new_year_title">Happy New Year!</string>
+    <string name="new_year_message">May your 2027 sound amazing</string>
+    <string name="new_year_music">Music to celebrate</string>
+    <string name="new_year_search">new year party music</string>
+    <string name="snow_remove">Stop the snow</string>
+    <string name="snow_removed">Snow removed. You can turn it back on in Settings.</string>
+    <string name="snow_undo">Undo</string>
     <string name="home_picks_download">Download quick picks</string>
     <plurals name="home_picks_downloading">
         <item quantity="one">Downloading %d song</item>
