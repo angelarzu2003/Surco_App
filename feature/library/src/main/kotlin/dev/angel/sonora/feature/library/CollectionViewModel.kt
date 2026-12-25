@@ -141,7 +141,7 @@ class CollectionViewModel @Inject constructor(
         all.filter { it.artist.equals(value, ignoreCase = true) }
             .sortedWith(compareByDescending<AlbumSummary> { it.year ?: 0 }.thenBy { it.title.lowercase() })
             .map { ArtistAlbum("l${it.id}", it.title, it.artworkUri, it.trackCount, it.year, albumId = it.id) }
-    }
+    }.keepTrying()
 
     /** Busca al artista en los catálogos y agrupa por álbum lo que sea suyo. Sin red, no aparece nada extra. */
     private fun onlineAlbums(): Flow<List<ArtistAlbum>> = flow {

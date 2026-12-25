@@ -1,6 +1,7 @@
 package dev.angel.sonora
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -22,6 +23,7 @@ import dev.angel.sonora.crash.ExitReasons
 import dev.angel.sonora.engine.streaming.download.DownloadMover
 import dev.angel.sonora.engine.streaming.download.OfflineCoverStore
 import dev.angel.sonora.engine.streaming.download.OfflineKeeper
+import dev.angel.sonora.health.MemoryNotes
 import dev.angel.sonora.health.SessionNotes
 import javax.inject.Inject
 
@@ -45,6 +47,8 @@ class SonoraApp :
     @Inject lateinit var diagnostics: Diagnostics
 
     @Inject lateinit var sessionNotes: SessionNotes
+
+    private val memoryNotes = MemoryNotes()
 
     override fun onCreate() {
         super.onCreate()
@@ -75,10 +79,12 @@ class SonoraApp :
         super.onTrimMemory(level)
         // El nivel 20 (UI_HIDDEN) solo dice que la app pasó a segundo plano: antes se anotaba como "poca memoria" cada vez
         // que se salía de la app y el registro se llenaba de avisos falsos (19/12).
-        when {
-            level >= TRIM_MEMORY_BACKGROUND -> diagnostics.event("memoria", "en segundo plano y Android pide memoria (nivel $level)")
-            level >= TRIM_MEMORY_RUNNING_LOW && level < TRIM_MEMORY_UI_HIDDEN -> diagnostics.event("memoria", "poca memoria (nivel $level)")
+        val note = when {
+            level >= TRIM_MEMORY_BACKGROUND -> "en segundo plano y Android pide memoria (nivel $level)"
+            level >= TRIM_MEMORY_RUNNING_LOW && level < TRIM_MEMORY_UI_HIDDEN -> "poca memoria (nivel $level)"
+            else -> return
         }
+        if (memoryNotes.isNew(level, SystemClock.elapsedRealtime())) diagnostics.event("memoria", note)
     }
 
     /** Portadas: menos memoria y menor profundidad de color en teléfonos modestos, donde cuesta más que la nitidez. */
