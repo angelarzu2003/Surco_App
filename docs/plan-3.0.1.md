@@ -1,12 +1,14 @@
 # Lista para Surco 3.0.1
 
-Lista del 23/12/2026; empezada el 25/12, con la 3.0.0 ya publicada. Todo es gratis: nada pide suscripción.
+Lista del 23/12/2026; la 3.0.1 se empezó y se publicó el 25/12, con las secciones 1b y 2. Todo es gratis: nada pide
+suscripción.
 
 ## 1. Probar en el teléfono lo que el emulador no puede
 
 - [ ] Vibración, widget y fluidez de Biblioteca y Explorar en el Vivo.
 - [ ] Transmitir a la Xbox real y al navegador de la TV.
 - [ ] Reproducir un video con la pantalla apagada.
+- [ ] Sacar y volver a poner una tarjeta SD de verdad (con una virtual, en el emulador, no se borró nada).
 - [ ] Android Auto con el simulador de Google (DHU) en la PC.
 - [ ] Android Auto: buscar algo que no está en tu biblioteca espera a todas las fuentes (hasta ~15 s, medido el 23/12).
 

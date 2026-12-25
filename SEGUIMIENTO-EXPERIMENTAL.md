@@ -1,29 +1,31 @@
 # Seguimiento de Surco Exp (rama `experimental/ui`)
 
-Estado al 15 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en la nube sin repetir nada.
+Estado al 25 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en la nube sin repetir nada.
 
 ## Lo esencial
 
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `2.0.96-exp` (versionCode 296). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `3.0.1-exp` (versionCode 331). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- **Última estable publicada: 2.0.96** (14/12, `v2.0.96-instalar` en sonora-releases). Modelos publicados:
+- **Última estable publicada: 3.0.1** (25/12, `v3.0.1-instalar` en sonora-releases). Modelos publicados:
   `ia-ligero-v3` e `ia-completo-v3` (cifrados), más `ia-ligero-v2` e `ia-completo-v2`.
-  Antes: 2.0.89 (`v2.0.89-instalar` en sonora-releases, la del README). El usuario prueba la
+  Antes: 3.0.0 (25/12), 2.0.110 y 2.0.96. Las capturas del README son de la 2.0.89. El usuario prueba la
   experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
 
 ## Para seguir en otra sesión (traspaso del 15/12/2026)
 
+**Lo de ahora** está en `docs/plan-3.0.1.md` y en la sección "3.0.1" de este archivo; los pendientes de abajo son del 15/12.
+
 **Dónde quedó todo:**
-- **App publicada:** Surco **2.0.96** (versionCode 296) en sonora-releases (`v2.0.96` + `v2.0.96-instalar`). Ramas
-  `experimental/ui` y `surco-2.0` iguales en GitHub. Las notas de cada versión y los scripts de publicación están en
-  `docs/publicaciones/` (en la PC del dueño también en `app/release/`, que git ignora).
+- **App publicada:** Surco **3.0.1** (versionCode 331) en sonora-releases (`v3.0.1` + `v3.0.1-instalar`), compilada desde
+  `9bbd057` de `experimental/ui`. `surco-2.0` se quedó atrás y no se toca sin permiso del dueño. Las notas de cada
+  versión y los scripts de publicación están en `docs/publicaciones/` (en la PC del dueño también en `app/release/`, que git ignora).
 - **Modelos de IA publicados:** `ia-ligero-v3` y `ia-completo-v3` (cifrados, formato 2) y las v2 sin cifrar. Las v1 se
   borraron. `ia-artistas` (lista de artistas hechos con IA).
 - **Servicios en Cloudflare** (código en `tools/cloudflare/`, ver su `LEEME.md`):
@@ -1548,9 +1550,10 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   importa: la primera va a todo lo ancho, luego dos, una, dos… `VersionChangesTest` revisa las notas de la versión actual.
 - **Colores:** la letra clara tiene contraste de 4.5 o más sobre todas las manchas del fondo.
 
-### 3.0.1 (Exp, código 331; 25/12): importar de otras apps y lo que quedó de la revisión
+### 3.0.1 (publicada como estable el 25/12, código 331): importar de otras apps y lo que quedó de la revisión
 
-La 3.0.0 se publicó el 25/12. Lista completa en `docs/plan-3.0.1.md` (secciones 1b y 2 hechas; la 1 necesita el teléfono).
+La 3.0.0 se publicó el mismo día por la mañana. APK de la 3.0.1: sha256 `db028c8c…56e6`, en `v3.0.1-instalar`. Lista
+completa en `docs/plan-3.0.1.md` (secciones 1b y 2 hechas; la 1 necesita el teléfono).
 
 - **Importar de otra app** (pedido del dueño: Pandora). Pandora no deja leer sus listas desde un enlace, así que se importa un
   archivo: Tune My Music lo saca gratis hasta 500 canciones. `SongTable` lee cualquier CSV por el nombre de sus columnas y
@@ -1567,6 +1570,16 @@ La 3.0.0 se publicó el 25/12. Lista completa en `docs/plan-3.0.1.md` (secciones
   1, una vez por apertura; se quita con el botón que sale mientras nieva o en Ajustes → Apariencia. El 2 de enero ya no queda nada
   a la vista: en la siguiente versión se puede borrar todo.
 - **Cómo probar el widget:** su receptor es privado, `adb shell am broadcast` no le llega. Hay que ponerlo en la pantalla y tocarlo.
+- **Lo último antes de publicar:** una comilla suelta en un título (`12" Mix`, como los exporta iTunes) se tragaba las
+  canciones siguientes de la lista importada (`CsvReader`); y el aviso «Surco se actualizó» se quedaba puesto si la app ya
+  estaba abierta (ahora se quita en `onStart`).
+- **Comprobado en el emulador al publicar:** pasar de la 2.0.110 y de la 3.0.0 a la 3.0.1 conserva canciones, listas, Me
+  gusta y dónde ibas; el aviso de la 3.0.0 baja e instala la 3.0.1; sacar y volver a poner una tarjeta SD (virtual) no borra
+  nada; 0 cierres en 1 250 toques al azar. Falta en un teléfono real: vibración, Xbox, video con la pantalla apagada,
+  Android Auto y una tarjeta SD de verdad.
+- **Quien viene de la 3.0.0** ve los cambios en el aviso de versión nueva; el mosaico que sale solo al abrir es uno por
+  edición (`WhatsNewViewModel.EDITION`) y no se repite con cada versión chica.
+- **GitHub tarda cerca de un minuto** en contarle a la app que hay versión nueva: si se abre justo al publicar, no avisa.
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
