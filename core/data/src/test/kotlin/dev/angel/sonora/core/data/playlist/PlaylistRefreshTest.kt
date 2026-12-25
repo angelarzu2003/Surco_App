@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -60,5 +61,37 @@ class PlaylistRefreshTest : DatabaseTest() {
         remoteSongs = remoteSongs + ("v3" to "Sanctuary")
         assertEquals(1, importer.refreshAll())
         assertEquals(listOf("Glimpse of Us", "Run", "Sanctuary"), playlists.getEntries(id).map { it.track.title })
+    }
+
+    @Test
+    fun `a song taken out by hand does not come back, unless it is added again`() = runTest {
+        val importer = DefaultPlaylistLinkImporter(setOf(reader), catalog(), playlists, FakeNetworkStatus(true), this)
+        importer.start("https://lista/pato")
+        val id = (importer.state.first { it is LinkImportState.Done } as LinkImportState.Done).playlistId
+        fun titles() = runBlocking { playlists.getEntries(id).map { it.track.title } }
+
+        val removed = playlists.removeEntry(id, playlists.getEntries(id).first().entryId)!!
+        assertEquals("no vuelve", 0, importer.refresh(id))
+        assertEquals(listOf("Run"), titles())
+
+        // Borrar la lista y deshacer tampoco lo olvida.
+        playlists.restore(playlists.delete(id)!!)
+        assertEquals(0, importer.refresh(id))
+
+        // Agregada otra vez a mano y borrada del todo en la otra app: es una más de la lista.
+        playlists.addTracks(id, listOf(removed.track.id), allowDuplicates = true)
+        assertEquals(emptySet<String>(), playlists.removedSongs(id))
+        assertEquals(listOf("Run", "Glimpse of Us"), titles())
+    }
+
+    @Test
+    fun `undoing the removal of a song forgets it was removed`() = runTest {
+        val importer = DefaultPlaylistLinkImporter(setOf(reader), catalog(), playlists, FakeNetworkStatus(true), this)
+        importer.start("https://lista/pato")
+        val id = (importer.state.first { it is LinkImportState.Done } as LinkImportState.Done).playlistId
+        val removed = playlists.removeEntry(id, playlists.getEntries(id).first().entryId)!!
+        assertEquals(1, playlists.removedSongs(id).size)
+        playlists.restoreEntry(id, removed)
+        assertEquals(emptySet<String>(), playlists.removedSongs(id))
     }
 }

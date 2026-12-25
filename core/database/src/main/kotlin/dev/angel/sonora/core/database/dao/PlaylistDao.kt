@@ -9,6 +9,7 @@ import dev.angel.sonora.core.database.entity.EntryPosition
 import dev.angel.sonora.core.database.entity.PlaylistArtwork
 import dev.angel.sonora.core.database.entity.PlaylistEntity
 import dev.angel.sonora.core.database.entity.PlaylistEntryRow
+import dev.angel.sonora.core.database.entity.PlaylistRemovedEntity
 import dev.angel.sonora.core.database.entity.PlaylistTrackEntity
 import dev.angel.sonora.core.database.entity.PlaylistTrackRef
 import dev.angel.sonora.core.database.entity.PlaylistWithCount
@@ -126,4 +127,17 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlist_tracks WHERE entryId = :entryId")
     suspend fun deleteEntry(entryId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRemoved(removed: List<PlaylistRemovedEntity>)
+
+    @Query("SELECT uri FROM playlist_removed WHERE playlistId = :playlistId")
+    suspend fun removedUris(playlistId: Long): List<String>
+
+    /** Se volvieron a agregar a mano: ya no cuentan como quitadas. */
+    @Query(
+        "DELETE FROM playlist_removed WHERE playlistId = :playlistId " +
+            "AND uri IN (SELECT uri FROM tracks WHERE id IN (:trackIds))",
+    )
+    suspend fun forgetRemoved(playlistId: Long, trackIds: List<Long>)
 }

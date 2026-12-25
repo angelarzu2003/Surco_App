@@ -171,6 +171,10 @@ class ServiceExportParserTest {
         assertTrue(ServiceExportParser.isRelevant("Takeout/YouTube y YouTube Music/listas de reproducción/a.csv"))
         assertTrue(ServiceExportParser.isRelevant("Spotify Account Data/Playlist1.json"))
         assertTrue(ServiceExportParser.isRelevant("mis listas/fiesta.csv"))
+        assertTrue(ServiceExportParser.isRelevant("Takeout/YouTube y YouTube Music/historial/historial de reproducciones.html"))
+        assertFalse(ServiceExportParser.isRelevant("Takeout/YouTube y YouTube Music/historial/historial de búsquedas.html"))
+        assertFalse("las ubicaciones pesan cientos de MB", ServiceExportParser.isRelevant("Takeout/Location History/Records.json"))
+        assertFalse(ServiceExportParser.isRelevant("Takeout/archive_browser.html"))
         assertFalse(ServiceExportParser.isRelevant("Takeout/Google Fotos/IMG_1.jpg.json"))
         assertFalse(ServiceExportParser.isRelevant("Takeout/YouTube y YouTube Music/videos/mi video.mp4"))
     }
@@ -195,5 +199,45 @@ class ServiceExportParserTest {
         assertEquals(listOf("a", "b, \"c\"\nd", "e"), rows[0])
         assertEquals(emptyList<String>(), rows[1])
         assertEquals(listOf("f"), rows[2])
+    }
+
+    @Test
+    fun `any other app - a zip of csv lists, or one alone with whatever name the browser gave it`() {
+        val exportify = "Track URI,Track Name,Artist Name(s),Track Duration (ms)\nspotify:track:1,Ruta 66,Los Viajeros;Invitada,240000\n"
+        val zipped = ServiceExportParser.read(zip("viaje.csv" to exportify, "gym.csv" to exportify), "exportify.zip")!!
+        assertEquals(ExportService.OTHER, zipped.service)
+        assertEquals(listOf("viaje", "gym"), zipped.playlists.map { it.name })
+        val song = zipped.playlists.first().songs.single()
+        assertEquals("Los Viajeros, Invitada" to 240_000L, song.artist to song.durationMs)
+
+        val table = "title,artist,uri\nLevitating,Dua Lipa,sonora://youtube/FFFFFFFFFFF\n"
+        listOf("Mi lista.csv", "Mi lista.txt", "Mi lista").forEach { name ->
+            val list = ServiceExportParser.read(ByteArrayInputStream(table.toByteArray()), name)!!.playlists.single()
+            assertEquals("Mi lista", list.name)
+            assertEquals("la que exportó Surco ya dice cuál es", "FFFFFFFFFFF", list.songs.single().youtubeId)
+        }
+    }
+
+    @Test
+    fun `an itunes text in utf 16 and an old m3u keep their accents`() {
+        val itunes = "Name\tArtist\tTime\r\nCorazón\tFaros\t225\r\n".toByteArray(Charsets.UTF_16)
+        val m3u = "#EXTM3U\r\n#EXTINF:225,Faros - Corazón\r\nC:\\Música\\1.mp3\r\n".toByteArray(charset("windows-1252"))
+        listOf(itunes to "Noche.txt", m3u to "Noche.m3u").forEach { (bytes, name) ->
+            val list = ServiceExportParser.read(ByteArrayInputStream(bytes), name)!!.playlists.single()
+            assertEquals(name, "Corazón" to 225_000L, list.songs.single().let { it.title to it.durationMs })
+        }
+    }
+
+    @Test
+    fun `the history in html is read from the zip or alone`() {
+        val page = """<div class="outer-cell"><p>YouTube Music<br></p><div>Has visto """ +
+            """<a href="https://music.youtube.com/watch?v=FFFFFFFFFFF">Levitating</a><br><a href="x">Dua Lipa - Topic</a><br>2 may 2024, 10:00:00 UTC<br></div></div>"""
+        val inZip = ServiceExportParser.read(zip("$base/historial/historial de reproducciones.html" to page), "t.zip")!!
+        val alone = ServiceExportParser.read(ByteArrayInputStream(page.toByteArray()), "watch-history.html")!!
+        listOf(inZip, alone).forEach { export ->
+            assertEquals(ExportService.YOUTUBE_MUSIC, export.service)
+            assertEquals(1_714_644_000_000L, export.history.single().atMs)
+            assertEquals("Dua Lipa", export.history.single().song.artist)
+        }
     }
 }

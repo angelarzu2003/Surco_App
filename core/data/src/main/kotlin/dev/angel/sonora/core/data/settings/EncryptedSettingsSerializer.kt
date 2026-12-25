@@ -23,6 +23,7 @@ data class StoredSettings(
     val customColor: Int? = null,
     val crossfadeSeconds: Int = 0,
     val automix: Boolean = false,
+    val skipSilence: Boolean = false,
     val visualizer: Boolean = false,
     // Ya no se usa (se quitó el modo técnico en la 2.0.26); se queda para leer los ajustes guardados de antes.
     val technicalMode: Boolean = false,

@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.data.library
 
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.data.DatabaseTest
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -86,6 +87,61 @@ class LocalTrackSyncTest : DatabaseTest() {
         assertEquals(listOf(a.id), playlists.getEntries(playlist).map { it.track.id })
     }
 
+    private fun onCard(sourceId: String) = entity(sourceId).copy(volume = CARD)
+
+    @Test
+    fun `taking the memory card out hides its songs but keeps their likes and lists until it is back`() = runTest {
+        val (inPhone, inCard) = seed(entity("1"), onCard("2"))
+        val playlist = playlists.create("Favoritas")
+        playlists.addTracks(playlist, listOf(inPhone.id, inCard.id), allowDuplicates = false)
+        library.setLiked(inCard.id, true)
+
+        val out = sync.replace(listOf(entity("1")), away = setOf(CARD))
+
+        assertEquals(0, out.removed)
+        assertEquals(listOf(inPhone.id), library.observeTracks(TrackFilter.All).first().map { it.id })
+        assertEquals(listOf(inPhone.id, inCard.id), playlists.getEntries(playlist).map { it.track.id })
+        assertEquals(listOf(inCard.id), library.observeTracks(TrackFilter.Liked).first().map { it.id })
+
+        // De vuelta: Android pudo darle otro número al mismo archivo.
+        val back = sync.replace(listOf(entity("1"), onCard("77")))
+
+        assertEquals(0 to 0, back.added to back.removed)
+        assertEquals(setOf(inPhone.id, inCard.id), library.observeTracks(TrackFilter.All).first().map { it.id }.toSet())
+        assertEquals(listOf(inPhone.id, inCard.id), playlists.getEntries(playlist).map { it.track.id })
+    }
+
+    @Test
+    fun `a song deleted from a card that is in place is deleted, and another file of the same size is another song`() = runTest {
+        val (song) = seed(onCard("2"))
+        val result = sync.replace(listOf(onCard("3").copy(durationMs = 1_234)))
+        assertEquals(1 to 1, result.added to result.removed)
+        assertTrue(library.observeTracks(TrackFilter.All).first().none { it.id == song.id })
+    }
+
+    @Test
+    fun `a card is waited for thirty days, counted from the last time it was seen`() {
+        val day = 24 * 60 * 60 * 1000L
+        val now = 1_000 * day
+        val phone = setOf("external_primary")
+        val known = phone + CARD
+        fun cards() = MemoryCards(ApplicationProvider.getApplicationContext())
+        assertEquals(emptySet<String>(), cards().away(known, known, now))
+        assertEquals(setOf(CARD), cards().away(known, phone, now + 29 * day))
+        assertEquals("se dio por perdida", emptySet<String>(), cards().away(known, phone, now + 31 * day))
+        // Vuelta a poner, y el reloj del teléfono regresa a su hora: el plazo empieza otra vez.
+        assertEquals(emptySet<String>(), cards().away(known, known, now + 40 * day))
+        assertEquals(setOf(CARD), cards().away(known, phone, now))
+        assertEquals(setOf(CARD), cards().away(known, phone, now + 30 * day))
+        assertEquals("una que nunca se había visto", setOf("9999-ffff"), cards().away(setOf("9999-ffff"), phone, now))
+    }
+
+    @Test
+    fun `before android ten the card comes from the path`() {
+        assertEquals("1234-abcd", PhoneStorage.volumeOf("/storage/1234-ABCD/Music/a.mp3"))
+        assertEquals("external_primary", PhoneStorage.volumeOf("/storage/emulated/0/Music/1234-ABCD/a.mp3"))
+    }
+
     @Test
     fun `a file seen both ways counts once`() {
         val merged = LocalTrackSync.merge(listOf(entity("1")), listOf(fromFolder("a"), fromFolder("b").copy(sizeBytes = 5)))
@@ -116,5 +172,9 @@ class LocalTrackSyncTest : DatabaseTest() {
         )
         assertEquals(listOf("Music/A/" to 1, "Music/B/" to 2), folders.map { it.path to it.trackCount })
         assertEquals("B", folders[1].name)
+    }
+
+    private companion object {
+        const val CARD = "1234-abcd"
     }
 }

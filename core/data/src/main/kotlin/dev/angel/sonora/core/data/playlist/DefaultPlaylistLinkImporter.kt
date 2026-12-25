@@ -79,7 +79,9 @@ class DefaultPlaylistLinkImporter @Inject constructor(
         val link = playlists.observePlaylist(id).first()?.sourceUrl ?: return 0
         val reader = readers.firstOrNull { it.supports(link) } ?: return 0
         val linked = reader.read(link) { _, _ -> }
-        val present = playlists.getEntries(id).mapNotNullTo(HashSet()) { RemoteTrack.parseUri(it.track.uri) }
+        // Lo que está y lo que se quitó a mano: una canción borrada de la lista volvía cada semana.
+        val present = (playlists.getEntries(id).map { it.track.uri } + playlists.removedSongs(id))
+            .mapNotNullTo(HashSet()) { RemoteTrack.parseUri(it) }
         val fresh = linked.found.distinctBy { it.source to it.sourceId }.filter { (it.source to it.sourceId) !in present }
         if (fresh.isEmpty()) return 0
         val tracks = catalog.save(fresh)

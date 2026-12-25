@@ -14,6 +14,18 @@ class SongFilterTest {
     }
 
     @Test
+    fun `hour long mixes and whole albums are not songs to explore`() {
+        assertTrue(SongFilter.isLongMix("Pop Hits 2026", 3_600_000))
+        assertTrue(SongFilter.isLongMix("Best Pop Songs - 2 Hours", 0))
+        assertTrue(SongFilter.isLongMix("Éxitos del pop | 1 hora", 0))
+        assertTrue(SongFilter.isLongMix("Nevermind (Full Album)", 0))
+        assertFalse(SongFilter.isLongMix("Blue Monday (Extended Mix)", 450_000))
+        assertFalse(SongFilter.isLongMix("Bohemian Rhapsody", 355_000))
+        assertFalse("sin duración no se sabe", SongFilter.isLongMix("Glimpse of Us", 0))
+        assertFalse("un movimiento de sinfonía", SongFilter.isLongMix("Symphony No. 9: IV. Presto", 1_500_000, maxMs = 2_700_000))
+    }
+
+    @Test
     fun `an unknown duration does not hide anything`() {
         assertTrue(SongFilter.isSong("Glimpse of Us", 0))
     }

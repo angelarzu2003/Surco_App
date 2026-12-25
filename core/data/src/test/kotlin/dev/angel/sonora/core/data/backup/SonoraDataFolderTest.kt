@@ -7,6 +7,7 @@ import dev.angel.sonora.core.data.DatabaseTest
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
+import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.AppSettings
@@ -165,6 +166,28 @@ class SonoraDataFolderTest : DatabaseTest() {
         assertTrue(folder().restoring)
         folder().restoring = false
         assertFalse(folder().restoring)
+    }
+
+    @Test
+    fun `while the library is lost the empty one is not saved over the good copy`() = runTest {
+        settings.setRestoreOffered()
+        val folder = folder()
+        folder.save()
+        val file = File(root, "datos/surco-datos.json")
+        file.writeText("la copia buena")
+        assertFalse(folder.libraryLost())
+
+        // La base se dañó: la app ya empezó con una vacía, y un Me gusta nuevo pide guardar.
+        LostLibrary(ApplicationProvider.getApplicationContext<android.content.Context>()).note()
+        assertTrue(folder.libraryLost())
+        val reopened = folder()
+        reopened.saveQuietly()
+        assertEquals("la copia buena", file.readText())
+
+        reopened.forgetLoss()
+        assertFalse(reopened.libraryLost())
+        reopened.saveQuietly()
+        assertTrue("ya decidido, vuelve a guardar", file.readText() != "la copia buena")
     }
 
     @Test

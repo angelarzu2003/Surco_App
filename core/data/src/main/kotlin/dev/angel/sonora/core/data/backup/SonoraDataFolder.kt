@@ -9,10 +9,12 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.DownloadState
@@ -223,9 +225,10 @@ class SonoraDataFolder @Inject constructor(
      * Hasta que se responde "Usar datos de usuario guardados" (o la app ya tenía datos) no se escribe nada: una
      * instalación nueva y vacía pisaría lo guardado.
      */
-    private suspend fun saveQuietly() {
+    internal suspend fun saveQuietly() {
         try {
-            if (!settings.settings.first().restoreOffered) return
+            // Si la biblioteca se perdió, tampoco: la copia de la carpeta es lo único que queda de ella.
+            if (!settings.settings.first().restoreOffered || libraryLost()) return
             saveIfChanged()
         } catch (e: CancellationException) {
             throw e
@@ -237,6 +240,17 @@ class SonoraDataFolder @Inject constructor(
             problems.record(ErrorCode.DATA_SAVE, e)
         }
     }
+
+    private val lost = LostLibrary(context)
+
+    override suspend fun libraryLost(): Boolean = withContext(io) {
+        // La base se abre con la primera consulta, y es ahí donde se descubre que está dañada. Sin espacio o sin Keystore no
+        // abre y no se sabe: vale lo que diga la marca y se vuelve a mirar en la próxima.
+        nullOnFault(ErrorCode.DATA_WATCH) { signals.playEventCount() }
+        lost.isLost
+    }
+
+    override fun forgetLoss() = lost.forget()
 
     private val restoringMark = File(context.filesDir, "recuperando")
 
@@ -504,6 +518,7 @@ internal data class SavedSettings(
     val customColor: Int? = null,
     val crossfadeSeconds: Int? = null,
     val automix: Boolean? = null,
+    val skipSilence: Boolean? = null,
     val visualizer: Boolean? = null,
     val reorderLocked: Boolean? = null,
     val hiddenVideos: Boolean? = null,
@@ -516,6 +531,7 @@ internal data class SavedSettings(
         applyLook(settings)
         crossfadeSeconds?.let { settings.setCrossfadeSeconds(it) }
         automix?.let { settings.setAutomix(it) }
+        skipSilence?.let { settings.setSkipSilence(it) }
         visualizer?.let { settings.setVisualizer(it) }
         reorderLocked?.let { settings.setReorderLocked(it) }
         hiddenVideos?.let { settings.setHiddenVideos(it) }
@@ -544,6 +560,7 @@ internal data class SavedSettings(
             customColor = settings.customColor,
             crossfadeSeconds = settings.crossfadeSeconds,
             automix = settings.automix,
+            skipSilence = settings.skipSilence,
             visualizer = settings.visualizer,
             reorderLocked = settings.reorderLocked,
             hiddenVideos = settings.hiddenVideos,

@@ -1,13 +1,18 @@
 package dev.angel.sonora.core.data.importer
 
+import dev.angel.sonora.core.domain.model.PlaylistFileEntry
+import dev.angel.sonora.core.domain.model.PlaylistFiles
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.ExportService
 import dev.angel.sonora.core.domain.repository.ExportedPlay
 import dev.angel.sonora.core.domain.repository.ExportedPlaylist
 import dev.angel.sonora.core.domain.repository.ExportedSong
 import dev.angel.sonora.core.domain.repository.ServiceExport
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.nio.charset.Charset
 import java.text.Normalizer
-import java.time.Instant
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,8 +28,10 @@ import kotlinx.serialization.json.jsonPrimitive
  *   biblioteca de YouTube Music ("music library songs.csv") y el historial (watch-history.json) dan títulos y artistas.
  * - **Spotify, "Descargar tus datos de la cuenta"** (.zip): `Playlist1.json`… con las listas y `YourLibrary.json` con
  *   las canciones guardadas.
- * Solo se leen los CSV y JSON, con topes por archivo y en total: un .zip enorme (Takeout de todo Google) o dañado no
- * llena la memoria.
+ * - **Cualquier otra app**: un CSV o M3U con sus canciones (el de Tune My Music para Pandora, Apple Music, Deezer…), suelto
+ *   o varios en un .zip ([PlaylistFiles]).
+ * Solo se leen esos archivos, con topes por archivo y en total: un .zip enorme (Takeout de todo Google) o dañado no
+ * llena la memoria. El historial no tiene tope: se lee entrada por entrada ([TakeoutHistory]).
  */
 object ServiceExportParser {
     private const val MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -32,12 +39,17 @@ object ServiceExportParser {
     private const val MAX_FILES = 3_000
     private const val BUFFER = 64 * 1024
 
+    /** Un oyente de años tiene decenas de miles de escuchas: más que esto es un archivo dañado. */
+    private const val MAX_PLAYS = 300_000
+
     /** Excel y Takeout a veces empiezan el CSV con esta marca invisible. */
     private const val BYTE_ORDER_MARK = "\uFEFF"
 
+    /** Así empieza todo .zip: el nombre no siempre lo dice. */
+    private const val ZIP_MARK = "PK"
+
     private val json = Json { ignoreUnknownKeys = true }
     private val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
-    private val VIDEO_PARAM = Regex("[?&]v=([A-Za-z0-9_-]{11})")
 
     /** "Música que me gusta" en los idiomas de Takeout: pasa a "Me gusta" de Surco. */
     private val LIKED_MUSIC = setOf("liked music", "musica que me gusta", "musica que te gusta", "music you liked")
@@ -45,30 +57,38 @@ object ServiceExportParser {
     /** "Ver más tarde" de YouTube: no se importa como lista. */
     private val WATCH_LATER = setOf("watch later", "ver mas tarde")
     private val NOT_ALPHANUMERIC = Regex("[^a-z0-9]+")
+    private val EXTENSIONS = setOf("csv", "json", "m3u", "m3u8", "txt")
+    private val WINDOWS = Charset.forName("windows-1252")
+    private val UTF16_MARKS = setOf<Pair<Byte, Byte>>(0xFF.toByte() to 0xFE.toByte(), 0xFE.toByte() to 0xFF.toByte())
     private val VIDEOS_SUFFIX = Regex("[\\s_-]+v[ií]deos?$", RegexOption.IGNORE_CASE)
 
-    /** "Watched X" / "Has visto X": el historial pone un verbo delante del título. */
-    private val HISTORY_PREFIXES = listOf("Watched ", "Listened to ", "Has visto ", "Viste ", "Has escuchado ", "Escuchaste ")
-
-    /** Un .zip o un solo .csv/.json ([name] dice cuál); null si no es una exportación que se reconozca. */
+    /** Un .zip o un solo archivo ([name] dice cuál); null si no trae nada que se reconozca. */
     fun read(input: InputStream, name: String?): ServiceExport? {
-        val lower = name.orEmpty().lowercase()
-        val files = if (lower.endsWith(".csv") || lower.endsWith(".json")) {
-            // Un CSV suelto se toma como lista aunque su carpeta no diga "playlists" (se eligió a propósito).
-            val path = name.orEmpty().takeIf { lower.endsWith(".json") || isPlaylistPath(lower) } ?: "playlists/${name.orEmpty()}"
-            listOf(path to readText(input))
-        } else {
-            unzip(input)
+        val file = input.buffered(BUFFER)
+        file.mark(ZIP_MARK.length)
+        val zipped = ZIP_MARK.all { file.read() == it.code }
+        file.reset()
+        val parts = TakeoutParts()
+        val files = if (zipped) unzip(file, parts) else listOfNotNull(single(file, name.orEmpty(), parts))
+        return parse(files, parts)
+    }
+
+    /** Un archivo suelto se eligió a propósito: un CSV vale como lista aunque su carpeta no diga "playlists". */
+    private fun single(input: InputStream, name: String, parts: TakeoutParts): Pair<String, String>? {
+        val lower = name.lowercase()
+        return when {
+            isHistory(lower) || lower.endsWith(".html") -> null.also { readHistory(lower, input, parts) }
+            lower.endsWith(".json") || isPlaylistPath(lower) -> name to readText(input)
+            else -> "playlists/$name" to readText(input)
         }
-        return parse(files)
     }
 
     /**
-     * Solo los CSV/JSON de la carpeta de YouTube (Takeout) y los de Spotify: un Takeout de todo Google (fotos, videos,
-     * miles de JSON de Fotos) puede pesar decenas de GB; todo lo demás se salta sin guardarlo. Los topes cuentan solo
-     * lo que se guarda.
+     * Solo los archivos de la carpeta de YouTube (Takeout), los de Spotify y las listas sueltas: un Takeout de todo
+     * Google (fotos, videos, miles de JSON de Fotos) puede pesar decenas de GB; todo lo demás se salta sin guardarlo. Los
+     * topes cuentan solo lo que se guarda.
      */
-    private fun unzip(input: InputStream): List<Pair<String, String>> {
+    private fun unzip(input: InputStream, parts: TakeoutParts): List<Pair<String, String>> {
         val files = mutableListOf<Pair<String, String>>()
         var total = 0L
         ZipInputStream(input).use { zip ->
@@ -76,9 +96,13 @@ object ServiceExportParser {
             while (entry != null && files.size < MAX_FILES && total < MAX_TOTAL_BYTES) {
                 val path = entry.name.replace('\\', '/')
                 if (!entry.isDirectory && isRelevant(path)) {
-                    val text = readText(zip)
-                    total += text.length
-                    files += path to text
+                    if (isHistory(path.lowercase())) {
+                        readHistory(path.lowercase(), zip, parts)
+                    } else {
+                        val text = readText(zip)
+                        total += text.length
+                        files += path to text
+                    }
                 }
                 entry = zip.nextEntry
             }
@@ -86,10 +110,10 @@ object ServiceExportParser {
         return files
     }
 
-    /** Lo que puede traer canciones: la carpeta de YouTube de Takeout o los archivos de la cuenta de Spotify. */
+    /** Lo que puede traer canciones: la carpeta de YouTube de Takeout, los archivos de la cuenta de Spotify o listas sueltas. */
     internal fun isRelevant(path: String): Boolean {
         val lower = path.lowercase()
-        if (!lower.endsWith(".csv") && !lower.endsWith(".json")) return false
+        if (lower.substringAfterLast('.') !in EXTENSIONS && !isHistory(lower)) return false
         val file = lower.substringAfterLast('/')
         val spotify = file.startsWith("playlist") || file.startsWith("yourlibrary") || "spotify" in lower
         // Fuera de un Takeout (un .zip propio con las listas) también vale, salvo que sea otra cosa de Google.
@@ -99,25 +123,59 @@ object ServiceExportParser {
 
     /** Hasta [MAX_FILE_BYTES]; si el archivo es más grande, se lee solo el principio (y se ignora si queda roto). */
     private fun readText(input: InputStream): String {
-        val out = java.io.ByteArrayOutputStream()
+        val out = ByteArrayOutputStream()
         val buffer = ByteArray(BUFFER)
         while (out.size() < MAX_FILE_BYTES) {
             val read = input.read(buffer, 0, minOf(buffer.size, MAX_FILE_BYTES - out.size()))
             if (read < 0) break
             out.write(buffer, 0, read)
         }
-        return out.toString(Charsets.UTF_8.name()).removePrefix(BYTE_ORDER_MARK)
+        return decode(out.toByteArray())
     }
 
-    /** [files]: ruta y contenido de cada CSV/JSON. */
-    fun parse(files: List<Pair<String, String>>): ServiceExport? {
-        val spotify = parseSpotify(files)
-        val youtube = parseYouTube(files)
-        return when {
-            youtube != null && !youtube.isEmpty -> youtube
-            spotify != null && !spotify.isEmpty -> spotify
-            else -> youtube ?: spotify
+    /** UTF-8 casi siempre; iTunes guarda sus listas en UTF-16 y los M3U viejos en el alfabeto de Windows. */
+    private fun decode(bytes: ByteArray): String {
+        val wide = bytes.size > 1 && (bytes[0] to bytes[1]) in UTF16_MARKS
+        val text = when {
+            wide -> bytes.toString(Charsets.UTF_16)
+            else -> runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrElse { bytes.toString(WINDOWS) }
         }
+        return text.removePrefix(BYTE_ORDER_MARK)
+    }
+
+    /** [files]: ruta y contenido de cada archivo que no es el historial (ese ya está en [parts]). */
+    private fun parse(files: List<Pair<String, String>>, parts: TakeoutParts): ServiceExport? {
+        val youtube = parseYouTube(files, parts)
+        val found = sequenceOf(youtube, parseSpotify(files), parseLists(files)).filterNotNull()
+        return found.firstOrNull { !it.isEmpty } ?: found.firstOrNull()
+    }
+
+    // --- Listas de cualquier otra app (CSV, M3U) ---
+
+    private fun parseLists(files: List<Pair<String, String>>): ServiceExport? {
+        val lists = files
+            .filterNot { (path, _) -> path.endsWith(".json", true) }
+            .flatMap { (path, text) -> PlaylistFiles.parse(text, path) }
+        val (liked, playlists) = lists.partition { it.liked }
+        if (lists.isEmpty()) return null
+        return ServiceExport(
+            ExportService.OTHER,
+            playlists.map { list -> ExportedPlaylist(list.name ?: DEFAULT_NAME, list.entries.map(::songOf)) },
+            liked.flatMap { it.entries }.map(::songOf),
+        )
+    }
+
+    private fun songOf(entry: PlaylistFileEntry): ExportedSong {
+        // Una canción en línea que Surco mismo exportó lleva su enlace: no hace falta buscarla.
+        val exported = entry.location?.let(RemoteTrack::parseUri)?.takeIf { it.first == TrackSource.YOUTUBE }?.second
+        return ExportedSong(
+            title = entry.title,
+            artist = entry.artist.ifBlank { null },
+            album = entry.album,
+            youtubeId = entry.youtubeId ?: exported,
+            durationMs = entry.durationMs ?: 0,
+            location = entry.location,
+        )
     }
 
     // --- YouTube y YouTube Music (Google Takeout) ---
@@ -130,13 +188,8 @@ object ServiceExportParser {
         var recognized = false
     }
 
-    private fun parseYouTube(files: List<Pair<String, String>>): ServiceExport? {
-        val parts = TakeoutParts()
-        files.forEach { (path, text) ->
-            val lower = path.lowercase()
-            if (lower.endsWith(".json") && isHistoryPath(lower)) readHistory(text, parts)
-            if (lower.endsWith(".csv")) readTakeoutCsv(path, text, parts)
-        }
+    private fun parseYouTube(files: List<Pair<String, String>>, parts: TakeoutParts): ServiceExport? {
+        files.forEach { (path, text) -> if (path.endsWith(".csv", true)) readTakeoutCsv(path, text, parts) }
         if (!parts.recognized) return null
         val (liked, others) = parts.playlists.partition { normalize(it.name) in LIKED_MUSIC }
         return ServiceExport(
@@ -148,14 +201,20 @@ object ServiceExportParser {
         )
     }
 
-    private fun isHistoryPath(path: String): Boolean = "history" in path || "historial" in path
+    /** "watch-history.json" / "historial de reproducciones.html"; el de búsquedas no trae canciones. */
+    private fun isHistory(path: String): Boolean {
+        val file = path.substringAfterLast('/')
+        return (file.endsWith(".json") || file.endsWith(".html")) && ("history" in path || "historial" in path) && "search" !in file &&
+            "squeda" !in file
+    }
 
-    private fun readHistory(text: String, parts: TakeoutParts) {
-        val plays = runCatching { historyPlays(text) }.getOrNull() ?: return
-        if (plays.isNotEmpty()) parts.recognized = true
-        plays.forEach { (song, atMs) ->
-            song.youtubeId?.let { id -> parts.known.putIfAbsent(id, song) }
-            atMs?.let { parts.history += ExportedPlay(song, it) }
+    private fun readHistory(path: String, input: InputStream, parts: TakeoutParts) {
+        val plays = if (path.endsWith(".html")) TakeoutHistory.readHtml(input) else TakeoutHistory.readJson(input)
+        plays.take(MAX_PLAYS).forEach { (song, atMs) ->
+            parts.recognized = true
+            // La misma canción mil veces es un solo objeto: las escuchas casi no pesan.
+            val known = parts.known.getOrPut(song.youtubeId.orEmpty()) { song }
+            atMs?.let { parts.history += ExportedPlay(known, it) }
         }
     }
 
@@ -229,26 +288,6 @@ object ServiceExportParser {
         return ExportedPlaylist(oldTitle ?: fileName.ifBlank { DEFAULT_NAME }, songs)
     }
 
-    /**
-     * Lo escuchado en YouTube Music: la canción (también sirve para conocer títulos y artistas por ID) y cuándo sonó
-     * ("time", "2024-05-01T12:34:56.789Z"; null si no viene o no se entiende).
-     */
-    private fun historyPlays(text: String): List<Pair<ExportedSong, Long?>> {
-        val entries = json.parseToJsonElement(text) as? JsonArray ?: return emptyList()
-        return entries.mapNotNull { element ->
-            val o = element as? JsonObject ?: return@mapNotNull null
-            val url = o.string("titleUrl") ?: return@mapNotNull null
-            val music = o.string("header") == "YouTube Music" || "music.youtube.com" in url
-            val id = VIDEO_PARAM.find(url)?.groupValues?.get(1)
-            if (!music || id == null) return@mapNotNull null
-            val raw = o.string("title").orEmpty()
-            val title = HISTORY_PREFIXES.firstOrNull { raw.startsWith(it) }?.let { raw.removePrefix(it) } ?: raw
-            val channel = (o["subtitles"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonObject)?.string("name") }
-            val song = ExportedSong(title = title.ifBlank { null }, artist = channel?.let(::artistFromChannel), youtubeId = id)
-            song to o.string("time")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-        }
-    }
-
     // --- Spotify ---
 
     private fun parseSpotify(files: List<Pair<String, String>>): ServiceExport? {
@@ -294,9 +333,6 @@ object ServiceExportParser {
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonElement)?.let {
         runCatching { it.jsonPrimitive.contentOrNull }.getOrNull()
     }
-
-    /** "Bad Bunny - Topic" (canal automático de YouTube Music) → "Bad Bunny". */
-    private fun artistFromChannel(channel: String): String = channel.removeSuffix(" - Topic").removeSuffix(" - Tema").trim()
 
     /** Sin acentos ni mayúsculas, para reconocer columnas y nombres en cualquier idioma. */
     internal fun normalize(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)

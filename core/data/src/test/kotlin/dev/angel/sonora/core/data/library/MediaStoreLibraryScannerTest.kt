@@ -56,6 +56,7 @@ class MediaStoreLibraryScannerTest : DatabaseTest() {
     private fun TestScope.scanner(tree: MusicTree) = MediaStoreLibraryScanner(
         context = ApplicationProvider.getApplicationContext<Context>(),
         sync = sync,
+        cards = MemoryCards(ApplicationProvider.getApplicationContext()),
         folderReader = FolderLibraryReader(tree, tags, NoArt, LibraryConfig(), Dispatchers.IO),
         musicTree = tree,
         downloads = db.streamingDao(),

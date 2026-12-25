@@ -43,6 +43,10 @@ data class TrackEntity(
     val sizeBytes: Long?,
     val artworkUri: String?,
     val dateAdded: Long,
+    /** En qué memoria está el archivo, como la nombra MediaStore ("1234-abcd", una tarjeta SD); null si no se sabe. */
+    val volume: String? = null,
+    /** Su tarjeta SD no está puesta: no sale en la biblioteca, pero conserva su "Me gusta" y su lugar en las listas. */
+    @ColumnInfo(defaultValue = "0") val away: Boolean = false,
 )
 
 /**
@@ -91,6 +95,21 @@ data class PlaylistTrackEntity(
     val position: Double,
     val addedAt: Long,
 )
+
+/** Una canción que se quitó a mano de una lista importada por enlace: ponerla al día no la vuelve a traer. */
+@Entity(
+    tableName = "playlist_removed",
+    primaryKeys = ["playlistId", "uri"],
+    foreignKeys = [
+        ForeignKey(
+            entity = PlaylistEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["playlistId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class PlaylistRemovedEntity(val playlistId: Long, val uri: String)
 
 @Entity(
     tableName = "play_events",
@@ -196,6 +215,23 @@ data class LyricsEntity(
     val fetchedAt: Long,
 )
 
+/**
+ * Lo que el usuario adelantó (+) o atrasó (−) la letra de una canción. Aparte de [LyricsEntity]: esa se reescribe al buscar
+ * la letra de nuevo, y la que viene en el archivo ni siquiera se guarda.
+ */
+@Entity(
+    tableName = "lyrics_offsets",
+    foreignKeys = [
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["trackId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class LyricsOffsetEntity(@PrimaryKey val trackId: Long, val offsetMs: Long)
+
 /** Un intento de resolver audio con un proveedor; se guardan las últimas 24 h. */
 @Entity(tableName = "provider_events", indices = [Index(value = ["provider", "at"])])
 data class ProviderEventEntity(
@@ -235,7 +271,15 @@ data class PlaylistTrackRef(val playlistId: Long, val trackId: Long)
 
 data class EntryPosition(val entryId: Long, val position: Double)
 
-data class LocalTrackRow(val id: Long, val sourceId: String, val uri: String, val folder: String?, val sizeBytes: Long?)
+data class LocalTrackRow(
+    val id: Long,
+    val sourceId: String,
+    val uri: String,
+    val folder: String?,
+    val sizeBytes: Long?,
+    val durationMs: Long,
+    val volume: String?,
+)
 
 data class SourceIdPair(val id: Long, val sourceId: String)
 

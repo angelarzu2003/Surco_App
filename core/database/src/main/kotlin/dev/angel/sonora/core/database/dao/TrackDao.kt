@@ -158,8 +158,16 @@ interface TrackDao {
     suspend fun idsForSource(source: String): List<SourceIdPair>
 
     /** Lo necesario para reconocer el mismo archivo aunque ahora se llegue a él por otra vía. */
-    @Query("SELECT id, sourceId, uri, folder, sizeBytes FROM tracks WHERE source = :source")
+    @Query("SELECT id, sourceId, uri, folder, sizeBytes, durationMs, volume FROM tracks WHERE source = :source")
     suspend fun localRows(source: String): List<LocalTrackRow>
+
+    /** Las memorias (del teléfono o tarjetas) donde hay canciones guardadas. */
+    @Query("SELECT DISTINCT volume FROM tracks WHERE source = 'local' AND volume IS NOT NULL")
+    suspend fun localVolumes(): List<String>
+
+    /** Su tarjeta SD se sacó: fuera de la biblioteca hasta que vuelva (al volver a verla, el escaneo la escribe de nuevo). */
+    @Query("UPDATE tracks SET away = 1 WHERE id IN (:ids)")
+    suspend fun markAway(ids: List<Long>)
 
     /** Filas completas: un escaneo de carpetas reutiliza lo ya leído de los archivos que no cambiaron. */
     @Query("SELECT * FROM tracks WHERE source = :source")
@@ -182,7 +190,7 @@ interface TrackDao {
 
     /** Todas las canciones del teléfono, en el orden de la biblioteca (por título). */
     @Query(
-        "SELECT sourceId, uri, title, artist, album, folder, durationMs FROM tracks WHERE source = 'local' " +
+        "SELECT sourceId, uri, title, artist, album, folder, durationMs FROM tracks WHERE source = 'local' AND away = 0 " +
             "ORDER BY title COLLATE NOCASE, sourceId",
     )
     suspend fun artworkTargets(): List<ArtworkTarget>

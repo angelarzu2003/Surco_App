@@ -18,18 +18,23 @@ import javax.inject.Inject
  * carpeta elegida) se reconoce por su carpeta y su tamaño: sigue siendo la misma canción para las listas y el historial.
  *
  * [unreachable]: canciones que no se pudieron ver esta vez pero no desaparecieron (sin permiso por el momento o en una
- * carpeta sin acceso): se conservan.
+ * carpeta sin acceso): se conservan. [away]: tarjetas SD que se sacaron hace poco ([MemoryCards]); lo suyo se conserva
+ * también, pero fuera de la biblioteca.
  */
 class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private val trackDao: TrackDao) {
-    suspend fun replace(scanned: List<TrackEntity>, unreachable: (uri: String) -> Boolean = { false }): ScanState.Done =
-        db.withTransaction { sync(scanned, unreachable) }
+    suspend fun replace(
+        scanned: List<TrackEntity>,
+        away: Set<String> = emptySet(),
+        unreachable: (uri: String) -> Boolean = { false },
+    ): ScanState.Done = db.withTransaction { sync(scanned, away, unreachable) }
 
-    private suspend fun sync(scanned: List<TrackEntity>, unreachable: (uri: String) -> Boolean): ScanState.Done {
+    private suspend fun sync(scanned: List<TrackEntity>, away: Set<String>, unreachable: (uri: String) -> Boolean): ScanState.Done {
         val source = TrackSource.LOCAL.key
         val rows = trackDao.localRows(source)
         val existing = rows.associate { it.sourceId to it.id }
         val seen = scanned.mapTo(HashSet()) { it.sourceId }
-        val missing = rows.filter { it.sourceId !in seen && !unreachable(it.uri) }
+        val (onAwayCard, missing) = rows.filter { it.sourceId !in seen && !unreachable(it.uri) }.partition { it.volume in away }
+        onAwayCard.map { it.id }.chunked(SQL_CHUNK).forEach { trackDao.markAway(it) }
         val movable = missing.filter { it.folder != null && it.sizeBytes != null }
             .groupByTo(HashMap()) { signature(it.folder, it.sizeBytes) }
             .mapValues { it.value.toMutableList() }
@@ -65,12 +70,20 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
         )
     }
 
-    /** Solo entre vías distintas: uno borrado y otro nuevo del mismo tamaño en la misma carpeta no son el mismo archivo. */
-    private fun MutableList<LocalTrackRow>.takeSamePath(track: TrackEntity): LocalTrackRow? =
-        firstOrNull { isMediaStore(it.uri) != isMediaStore(track.uri) }?.also(::remove)
+    /**
+     * Por la misma vía, uno borrado y otro nuevo del mismo tamaño en la misma carpeta solo son el mismo archivo si además
+     * duran lo mismo: pasa al volver a poner una tarjeta SD, que Android puede numerar de nuevo.
+     */
+    private fun MutableList<LocalTrackRow>.takeSamePath(track: TrackEntity): LocalTrackRow? = firstOrNull {
+        val sameCard = it.volume != null && it.volume == track.volume
+        isMediaStore(it.uri) != isMediaStore(track.uri) || (sameCard && it.durationMs == track.durationMs)
+    }?.also(::remove)
 
     /** Lo ya guardado de cada archivo, para no volver a leer los que no cambiaron. */
     suspend fun known(): Map<String, TrackEntity> = trackDao.entitiesForSource(TrackSource.LOCAL.key).associateBy { it.sourceId }
+
+    /** Las memorias donde hay canciones guardadas (ver [TrackEntity.volume]). */
+    suspend fun volumes(): Set<String> = trackDao.localVolumes().toSet()
 
     companion object {
         private const val SQL_CHUNK = 500

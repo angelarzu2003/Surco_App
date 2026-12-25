@@ -28,7 +28,6 @@ import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
 import dev.angel.sonora.core.domain.model.PlaylistFormat
 import dev.angel.sonora.core.domain.model.PlaylistId
-import dev.angel.sonora.core.domain.model.PlaylistImportResult
 import dev.angel.sonora.core.domain.model.PlaylistSnapshot
 import dev.angel.sonora.core.domain.model.ProviderEvent
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -57,6 +56,7 @@ import dev.angel.sonora.core.domain.repository.ArtworkLookup
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
+import dev.angel.sonora.core.domain.repository.LyricsOffsets
 import dev.angel.sonora.core.domain.repository.LyricsRepository
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
@@ -127,6 +127,9 @@ class FakePlaylistRepository : PlaylistRepository {
     val playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val covers = mutableMapOf<PlaylistId, String?>()
 
+    /** Las canciones agregadas a cada lista, en orden. */
+    val added = mutableMapOf<PlaylistId, List<TrackId>>()
+
     override fun observePlaylists(): Flow<List<Playlist>> = playlists
     override fun observePlaylist(id: PlaylistId): Flow<Playlist?> = playlists.map { list -> list.firstOrNull { it.id == id } }
     override fun observeEntries(id: PlaylistId): Flow<List<PlaylistEntry>> = flowOf(emptyList())
@@ -144,11 +147,14 @@ class FakePlaylistRepository : PlaylistRepository {
     }
     override suspend fun delete(id: PlaylistId): PlaylistSnapshot? = null
     override suspend fun restore(snapshot: PlaylistSnapshot) = Unit
-    override suspend fun addTracks(id: PlaylistId, trackIds: List<TrackId>, allowDuplicates: Boolean) =
-        AddToPlaylistResult.Added(trackIds.size)
+    override suspend fun addTracks(id: PlaylistId, trackIds: List<TrackId>, allowDuplicates: Boolean): AddToPlaylistResult {
+        added[id] = added[id].orEmpty() + trackIds
+        return AddToPlaylistResult.Added(trackIds.size)
+    }
     override suspend fun moveEntry(id: PlaylistId, entryId: Long, toIndex: Int) = Unit
     override suspend fun removeEntry(id: PlaylistId, entryId: Long): PlaylistEntry? = null
     override suspend fun restoreEntry(id: PlaylistId, entry: PlaylistEntry) = Unit
+    override suspend fun removedSongs(id: PlaylistId): Set<String> = emptySet()
 }
 
 /** Reproductor falso: guarda lo que se le pidió y permite fijar el estado. */
@@ -257,6 +263,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setDynamicColor(enabled: Boolean) = current.update { it.copy(dynamicColor = enabled) }
     override suspend fun setCrossfadeSeconds(seconds: Int) = current.update { it.copy(crossfadeSeconds = seconds) }
     override suspend fun setAutomix(enabled: Boolean) = current.update { it.copy(automix = enabled) }
+    override suspend fun setSkipSilence(enabled: Boolean) = current.update { it.copy(skipSilence = enabled) }
     override suspend fun setVisualizer(enabled: Boolean) = current.update { it.copy(visualizer = enabled) }
     override suspend fun setMusicFolders(uris: Set<String>) = current.update { it.copy(musicFolders = uris) }
     override suspend fun setPerformanceMode(mode: PerformanceMode) = current.update { it.copy(performanceMode = mode) }
@@ -488,8 +495,6 @@ class FakePlaylistTransfer : PlaylistTransfer {
         exported += id to format
         return 0
     }
-
-    override suspend fun import(source: String, defaultName: String) = PlaylistImportResult(PlaylistId(1), defaultName, 0, 0)
 }
 
 class FakeAudioSpectrum(override var permissionGranted: Boolean = false) : AudioSpectrum {
@@ -543,6 +548,15 @@ class FakeUserDataFolder(
     var slow: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override var restoring = false
 
+    /** La base se dañó y la app empezó vacía. */
+    var lost = false
+
+    override suspend fun libraryLost() = lost
+
+    override fun forgetLoss() {
+        lost = false
+    }
+
     override suspend fun saved() = stored.takeIf { hasAccess }
     override suspend fun save() {
         slow?.await()
@@ -570,6 +584,13 @@ class FakeUserDataFolder(
     }
     override suspend fun downloadsDirectory() = downloads
     override fun isInDownloads(file: java.io.File) = downloads != null && file.parentFile == downloads
+}
+
+class FakeLyricsOffsets : LyricsOffsets {
+    val saved = MutableStateFlow<Map<TrackId, Long>>(emptyMap())
+
+    override fun observe(id: TrackId): Flow<Long> = saved.map { it[id] ?: 0L }
+    override suspend fun set(id: TrackId, offsetMs: Long) = saved.update { it + (id to offsetMs) }
 }
 
 /** Guarda en memoria lo que se anota, en el orden en que pasó. */

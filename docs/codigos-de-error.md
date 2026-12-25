@@ -199,6 +199,7 @@ No preocupan **R01** y **R02** sueltos (sin internet o red lenta) ni **R19** (la
 | `DAT-06` | No se anotó una escucha | Falta una reproducción en tu historial |
 | `DAT-07` **grave** | La base de datos tiene un daño | Puede faltar música, listas o Me gusta |
 | `DAT-08` **grave** | El teléfono perdió la clave de tus datos | La app empieza vacía y ofrece recuperar |
+| `DAT-09` **grave** | La base de datos se dañó y no abre | La app empieza vacía y ofrece recuperar |
 
 ### ACT · Actualizaciones
 

@@ -32,6 +32,18 @@ internal object PhoneStorage {
         return cards.none { it.isPending(known) }
     }
 
+    /** Las memorias con las que se cuenta ahora mismo, con el nombre que les da MediaStore. */
+    fun mounted(context: Context): Set<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return MediaStore.getExternalVolumeNames(context)
+        val manager = context.getSystemService(StorageManager::class.java) ?: return emptySet()
+        return manager.storageVolumes
+            .filter { it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY }
+            .mapNotNullTo(HashSet()) { if (it.isPrimary) PRIMARY else it.uuid?.lowercase() }
+    }
+
+    /** Antes de Android 10 MediaStore no dice la memoria: sale de la ruta ("/storage/1234-ABCD/Music/a.mp3"). */
+    fun volumeOf(path: String): String = CARD_PATH.find(path)?.groupValues?.get(1)?.lowercase() ?: PRIMARY
+
     /** Una tarjeta puesta: su nombre en MediaStore (null si Android aún no lo sabe) y su estado (`Environment.MEDIA_*`). */
     internal data class Card(val name: String?, val state: String) {
         /** [known]: los volúmenes que MediaStore ya reconoce (null antes de Android 10). Una que se sacó no está pendiente. */
@@ -57,5 +69,9 @@ internal object PhoneStorage {
         return null
     }
 
+    private val CARD_PATH = Regex("^/storage/([0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})/")
+
+    /** Como `MediaStore.VOLUME_EXTERNAL_PRIMARY`, que solo existe desde Android 10. */
+    private const val PRIMARY = "external_primary"
     private const val TRIES = 30
 }

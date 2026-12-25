@@ -17,8 +17,10 @@ import dev.angel.sonora.core.database.entity.BanditArmEntity
 import dev.angel.sonora.core.database.entity.DownloadEntity
 import dev.angel.sonora.core.database.entity.FeedbackEntity
 import dev.angel.sonora.core.database.entity.LyricsEntity
+import dev.angel.sonora.core.database.entity.LyricsOffsetEntity
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.database.entity.PlaylistEntity
+import dev.angel.sonora.core.database.entity.PlaylistRemovedEntity
 import dev.angel.sonora.core.database.entity.PlaylistTrackEntity
 import dev.angel.sonora.core.database.entity.ProviderEventEntity
 import dev.angel.sonora.core.database.entity.QuickAccessPinEntity
@@ -36,11 +38,13 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         TrackFtsEntity::class,
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
+        PlaylistRemovedEntity::class,
         PlayEventEntity::class,
         FeedbackEntity::class,
         DownloadEntity::class,
         ProviderEventEntity::class,
         LyricsEntity::class,
+        LyricsOffsetEntity::class,
         TrackFeaturesEntity::class,
         AnalysisFailureEntity::class,
         TasteClusterEntity::class,
@@ -57,7 +61,8 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
     // de "Me gusta"), v8 (nombre original de las canciones reconocidas), v9 (enlace de las listas importadas) y v10
     // (historial de videos) solo agregan tablas o columnas opcionales, así que Room genera las migraciones. La 12 es
     // igual a la 10 y salta la 11, que usó otra rama; esas y la 11 están en sonoraMigrations(). La 13 agrega los
-    // fijados de Acceso rápido y la 14 cambia el índice de play_events por (trackId, startedAt): Room genera las dos.
+    // fijados de Acceso rápido, la 14 cambia el índice de play_events por (trackId, startedAt) y la 15 agrega en qué
+    // tarjeta SD está cada canción, lo que se quitó de las listas enlazadas y el ajuste de la letra: Room genera las tres.
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -70,6 +75,7 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 abstract class SonoraDatabase : RoomDatabase() {
@@ -84,6 +90,6 @@ abstract class SonoraDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "sonora.db"
-        const val VERSION = 14
+        const val VERSION = 15
     }
 }

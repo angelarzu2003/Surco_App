@@ -122,6 +122,10 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(automix = enabled) }
     }
 
+    override suspend fun setSkipSilence(enabled: Boolean) {
+        store.updateData { it.copy(skipSilence = enabled) }
+    }
+
     override suspend fun setCrossfadeSeconds(seconds: Int) {
         store.updateData { it.copy(crossfadeSeconds = seconds.coerceIn(0, AppSettings.MAX_CROSSFADE_SECONDS)) }
     }
@@ -208,6 +212,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
         customColor = customColor,
         crossfadeSeconds = crossfadeSeconds.coerceIn(0, AppSettings.MAX_CROSSFADE_SECONDS),
         automix = automix,
+        skipSilence = skipSilence,
         visualizer = visualizer,
         reorderLocked = reorderLocked,
         hiddenVideos = hiddenVideos,

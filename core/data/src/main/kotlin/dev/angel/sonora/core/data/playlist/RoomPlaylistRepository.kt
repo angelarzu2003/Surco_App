@@ -9,6 +9,7 @@ import dev.angel.sonora.core.database.dao.PlaylistDao
 import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.entity.PlaylistArtwork
 import dev.angel.sonora.core.database.entity.PlaylistEntity
+import dev.angel.sonora.core.database.entity.PlaylistRemovedEntity
 import dev.angel.sonora.core.database.entity.PlaylistTrackEntity
 import dev.angel.sonora.core.domain.model.AddToPlaylistResult
 import dev.angel.sonora.core.domain.model.Playlist
@@ -84,6 +85,7 @@ class RoomPlaylistRepository @Inject constructor(
         db.withTransaction {
             val entity = playlistDao.getPlaylist(id.value) ?: return@withTransaction null
             val entries = playlistDao.getEntries(id.value).map { it.toDomain() }
+            val removed = playlistDao.removedUris(id.value).toSet()
             playlistDao.deletePlaylist(id.value)
             val playlist = Playlist(
                 id = id,
@@ -97,7 +99,7 @@ class RoomPlaylistRepository @Inject constructor(
                 // Sin el enlace, "Deshacer" devolvía la lista pero dejaba de actualizarse sola.
                 sourceUrl = entity.sourceUrl,
             )
-            PlaylistSnapshot(playlist, entries)
+            PlaylistSnapshot(playlist, entries, removed)
         }
     }
 
@@ -107,6 +109,7 @@ class RoomPlaylistRepository @Inject constructor(
             playlistDao.restorePlaylist(
                 PlaylistEntity(p.id.value, p.name, p.description, p.coverUri, p.createdAtMs, p.updatedAtMs, p.sourceUrl),
             )
+            playlistDao.insertRemoved(snapshot.removed.map { PlaylistRemovedEntity(p.id.value, it) })
             // Si alguna canción desapareció del teléfono mientras tanto, se omite.
             val stillThere = snapshot.entries.map { it.track.id.value }.distinct()
                 .chunked(SQL_CHUNK)
@@ -140,6 +143,7 @@ class RoomPlaylistRepository @Inject constructor(
                     PlaylistTrackEntity(playlistId = id.value, trackId = trackId, position = position, addedAt = now)
                 }
                 playlistDao.insertEntries(entries)
+                ids.distinct().chunked(SQL_CHUNK).forEach { playlistDao.forgetRemoved(id.value, it) }
                 playlistDao.touch(id.value, now)
                 AddToPlaylistResult.Added(entries.size)
             }
@@ -169,6 +173,9 @@ class RoomPlaylistRepository @Inject constructor(
             val entity = playlistDao.getEntry(entryId) ?: return@withTransaction null
             val track = trackDao.getTracks(listOf(entity.trackId)).firstOrNull()
             playlistDao.deleteEntry(entryId)
+            // Solo importa en las que se ponen al día solas desde su enlace.
+            val linked = playlistDao.getPlaylist(id.value)?.sourceUrl != null
+            if (linked && track != null) playlistDao.insertRemoved(listOf(PlaylistRemovedEntity(id.value, track.track.uri)))
             playlistDao.touch(id.value, now())
             track?.let { PlaylistEntry(entity.entryId, entity.position, it.toDomain()) }
         }
@@ -178,8 +185,11 @@ class RoomPlaylistRepository @Inject constructor(
         playlistDao.insertEntries(
             listOf(PlaylistTrackEntity(entry.entryId, id.value, entry.track.id.value, entry.position, now())),
         )
+        playlistDao.forgetRemoved(id.value, listOf(entry.track.id.value))
         playlistDao.touch(id.value, now())
     }
+
+    override suspend fun removedSongs(id: PlaylistId): Set<String> = withContext(io) { playlistDao.removedUris(id.value).toSet() }
 
     private fun List<PlaylistArtwork>.groupPreview(): Map<Long, List<String>> =
         groupBy({ it.playlistId }, { it.artworkUri }).mapValues { it.value.take(PREVIEW_ARTWORK_COUNT) }

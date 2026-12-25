@@ -14,9 +14,10 @@ object TrackQueries {
 
     /**
      * La biblioteca son los archivos del teléfono y las descargas; lo escuchado en línea queda fuera
-     * (aparece en historial, "Me gusta" y listas). Requiere el alias `t` para la tabla de canciones.
+     * (aparece en historial, "Me gusta" y listas), igual que lo de una tarjeta SD que ahora no está puesta. Requiere el
+     * alias `t` para la tabla de canciones.
      */
-    const val IN_LIBRARY = "(t.source = 'local' OR t.id IN (SELECT trackId FROM downloads WHERE state = 'DONE'))"
+    const val IN_LIBRARY = "((t.source = 'local' AND t.away = 0) OR t.id IN (SELECT trackId FROM downloads WHERE state = 'DONE'))"
 
     /** Canción que se escuchó al menos una vez (también en línea). Requiere el alias `t`. */
     const val HEARD = "EXISTS(SELECT 1 FROM play_events e WHERE e.trackId = t.id)"

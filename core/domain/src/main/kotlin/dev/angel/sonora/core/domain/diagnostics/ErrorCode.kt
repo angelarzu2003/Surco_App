@@ -155,6 +155,7 @@ enum class ErrorCode(val code: String, val what: String, val seen: String, val s
     DATA_HISTORY("DAT-06", "No se anotó una escucha", "Falta una reproducción en tu historial"),
     DATA_DATABASE("DAT-07", "La base de datos tiene un daño", "Puede faltar música, listas o Me gusta", serious = true),
     DATA_KEY_LOST("DAT-08", "El teléfono perdió la clave de tus datos", "La app empieza vacía y ofrece recuperar", serious = true),
+    DATA_LOST("DAT-09", "La base de datos se dañó y no abre", "La app empieza vacía y ofrece recuperar", serious = true),
 
     // Actualizaciones
     UPDATE_CHECK("ACT-01", "No se pudo preguntar si hay versión nueva", "No sale el aviso de actualizar"),

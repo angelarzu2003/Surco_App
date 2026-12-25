@@ -41,6 +41,8 @@ data class AppSettings(
     val crossfadeSeconds: Int = 0,
     /** Automix tipo DJ (plan, Fase 5): mezcla en los puntos que detectó el análisis e iguala el tempo. */
     val automix: Boolean = false,
+    /** Quita el silencio de antes de la primera nota y el de después de la última. */
+    val skipSilence: Boolean = false,
     /** Barras que siguen la música sobre la portada del reproductor (extra del plan). */
     val visualizer: Boolean = false,
     /** Sin arrastrar canciones en listas, "Me gusta" y la cola; se mueven desde el menú ⋮. */

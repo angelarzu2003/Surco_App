@@ -41,6 +41,15 @@ interface UserDataFolder {
      */
     var restoring: Boolean
 
+    /**
+     * La biblioteca de antes no se pudo abrir (se dañó o se perdió su clave) y la app empezó vacía. Hasta que se decida qué
+     * hacer ([forgetLoss]) no se guarda encima de la copia de la carpeta. Abre la base: antes de eso no se sabe.
+     */
+    suspend fun libraryLost(): Boolean
+
+    /** Ya se recuperó la copia o se eligió empezar de cero. */
+    fun forgetLoss()
+
     /** Borra las copias de `anteriores/`: al dejar fuera el historial todavía lo tenían. */
     suspend fun clearPrevious()
 

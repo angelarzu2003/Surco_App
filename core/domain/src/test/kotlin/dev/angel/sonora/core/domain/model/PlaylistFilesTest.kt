@@ -43,7 +43,7 @@ class PlaylistFilesTest {
         assertTrue(text.startsWith("#EXTM3U"))
         assertTrue(text.contains("#EXTINF:240,Los Viajeros - Ruta 66"))
 
-        val parsed = PlaylistFiles.parse(text, "otra.m3u8")
+        val parsed = PlaylistFiles.parse(text, "otra.m3u8").single()
         assertEquals("Para manejar", parsed.name)
         assertEquals(listOf(library[2], library[0]), PlaylistFiles.match(parsed.entries, library))
     }
@@ -58,7 +58,7 @@ class PlaylistFilesTest {
             #EXTINF:100,Nadie - No existe
             /musica/no.mp3
         """.trimIndent()
-        val parsed = PlaylistFiles.parse(text, "Viaje.m3u")
+        val parsed = PlaylistFiles.parse(text, "Viaje.m3u").single()
         assertEquals("Viaje", parsed.name)
         assertEquals(listOf(library[0], library[1], null), PlaylistFiles.match(parsed.entries, library))
     }
@@ -70,7 +70,7 @@ class PlaylistFilesTest {
             /musica/Faros%20-%20Luz%20de%20ne%C3%B3n.flac
             /musica/Faros - 100% Ruta.mp3
         """.trimIndent()
-        val entries = PlaylistFiles.parse(text, "Viaje.m3u").entries
+        val entries = PlaylistFiles.parse(text, "Viaje.m3u").single().entries
         assertEquals(listOf("Luz de neón", "100% Ruta"), entries.map { it.title })
         assertEquals(listOf("Faros", "Faros"), entries.map { it.artist })
     }
@@ -79,7 +79,7 @@ class PlaylistFilesTest {
     fun `csv round trip handles commas and quotes inside fields`() {
         val odd = track(9, "Hola, \"amigo\"", "Faros, y más", album = "Uno,\nDos")
         val text = PlaylistFiles.export("x", listOf(odd), PlaylistFormat.CSV)
-        val parsed = PlaylistFiles.parse(text, "x.csv")
+        val parsed = PlaylistFiles.parse(text, "x.csv").single()
         assertEquals("Hola, \"amigo\"", parsed.entries.single().title)
         assertEquals(listOf(odd), PlaylistFiles.match(parsed.entries, listOf(odd)))
     }
@@ -89,15 +89,56 @@ class PlaylistFilesTest {
         val text = "﻿\"Track URI\",\"Track Name\",\"Artist Name(s)\",\"Duration (ms)\"\n" +
             "\"spotify:track:1\",\"Ruta 66\",\"Otra Banda,Invitado\",\"151000\"\n" +
             "\"spotify:track:2\",\"Ruta 66\",\"\",\"239000\"\n"
-        val parsed = PlaylistFiles.parse(text, "Spotify.csv")
+        val parsed = PlaylistFiles.parse(text, "Spotify.csv").single()
         assertEquals("Spotify", parsed.name)
         assertEquals(listOf(library[3], library[2]), PlaylistFiles.match(parsed.entries, library))
     }
 
     @Test
     fun `a csv without a title column imports nothing`() {
-        val parsed = PlaylistFiles.parse("a,b\n1,2\n", "raro.csv")
-        assertTrue(parsed.entries.isEmpty())
+        assertTrue(PlaylistFiles.parse("a,b\n1,2\n", "raro.csv").isEmpty())
         assertNull(PlaylistFiles.match(listOf(PlaylistFileEntry("Nada", "")), library).single())
+    }
+
+    @Test
+    fun `tune my music puts every pandora list and the thumbs up in one file`() {
+        val text = "\uFEFFTrack name,Artist name,Album,Playlist name,Type,ISRC,Pandora - id\r\n" +
+            "Luz de neón,Faros,Noche,Para correr,Playlist,MXA001,TR:1\r\n" +
+            "\"Hola, amigo\",\"Faros, Invitada\",Día,Para correr,Playlist,,TR:2\r\n" +
+            "Marea alta,Faros,,My Thumbs Up,Playlist,,TR:3\r\n" +
+            "Ruta 66,Otra Banda,,,Favorite,,TR:4\r\n" +
+            "Faros,Faros,,,Favorite Artist,,AR:1\r\n" +
+            ",Faros,Noche,,Album,,AL:1\r\n" +
+            "Marea alta,Faros,,Viaje,Playlist,,TR:3\r\n"
+        val lists = PlaylistFiles.parse(text, "My Pandora Library.csv")
+        assertEquals(listOf("Para correr" to false, null to true, "Viaje" to false), lists.map { it.name to it.liked })
+        assertEquals(
+            PlaylistFileEntry("Hola, amigo", "Faros, Invitada", album = "Día"),
+            lists[0].entries[1],
+        )
+        assertEquals(listOf("Marea alta", "Ruta 66"), lists[1].entries.map { it.title })
+    }
+
+    @Test
+    fun `soundiiz csv names the list after the file and understands its seconds`() {
+        val text = "title,artist,album,isrc,platform,trackId,duration,addedDate,addedBy,url\n" +
+            "Unholy,\"Sam Smith, Kim Petras\",Gloria,GBUM72205415,pandora,TR:9,157s,,,https://pandora.app.link/x\n"
+        val list = PlaylistFiles.parse(text, "Fiesta.csv").single()
+        assertEquals("Fiesta", list.name)
+        assertEquals(PlaylistFileEntry("Unholy", "Sam Smith, Kim Petras", 157_000, album = "Gloria"), list.entries.single())
+    }
+
+    @Test
+    fun `tables saved by a spanish excel, with tabs or with clock times are read too`() {
+        fun durations(text: String) = PlaylistFiles.parse(text, "x.csv").single().entries.map { it.durationMs }
+        assertEquals(listOf(225_000L, 3_723_000L), durations("Título;Artista;Duración\nUno;Faros;3:45\nDos;Faros;1:02:03\n"))
+        assertEquals(listOf(225_000L, null), durations("Name\tArtist\tTime\r\nUno, dos\tFaros\t225\r\nTres\tFaros\t\r\n"))
+        assertEquals(listOf(225_000L, 5_000L), durations("name,artist,duration_ms\nUno,Faros,225000\nDos,Faros,5000\n"))
+    }
+
+    @Test
+    fun `an artist with guests in the other app is still the one in your file`() {
+        val entry = PlaylistFileEntry("Luz de neón", "Faros, Invitada")
+        assertEquals(library[0], PlaylistFiles.match(listOf(entry), library).single())
     }
 }

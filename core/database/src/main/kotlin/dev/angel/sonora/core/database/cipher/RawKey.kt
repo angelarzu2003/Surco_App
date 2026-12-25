@@ -30,6 +30,13 @@ internal class RawKeyMigration(
     private val open: (key: ByteArray, newKey: ByteArray?) -> Unit = { key, newKey -> openCipher(database, key, newKey) },
 ) {
 
+    /**
+     * false: no se supo con cuál clave abre por algo que no es un daño (sin espacio, ocupada). Entonces que no abra no dice
+     * que la base esté mal y no se aparta.
+     */
+    var isSure = true
+        private set
+
     /** Clave con la que abrir la base. [freshSecret]: el secreto es nuevo y no hay base que migrar. */
     fun keyFor(secret: ByteArray, freshSecret: Boolean): ByteArray {
         val raw = RawKey.of(secret)
@@ -49,7 +56,8 @@ internal class RawKeyMigration(
     private fun opens(key: ByteArray, newKey: ByteArray? = null): Boolean = try {
         open(key, newKey)
         true
-    } catch (_: SQLException) {
+    } catch (e: SQLException) {
+        if (!e.isDamage()) isSure = false
         false
     }
 

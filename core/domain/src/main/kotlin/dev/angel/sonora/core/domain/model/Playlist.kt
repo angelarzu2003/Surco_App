@@ -23,8 +23,8 @@ data class Playlist(
 /** Una fila de la lista. La misma canción puede aparecer más de una vez, por eso tiene su propio id. */
 data class PlaylistEntry(val entryId: Long, val position: Double, val track: Track)
 
-/** Lo que se necesita para deshacer el borrado de una lista. */
-data class PlaylistSnapshot(val playlist: Playlist, val entries: List<PlaylistEntry>)
+/** Lo que se necesita para deshacer el borrado de una lista; [removed]: ver `PlaylistRepository.removedSongs`. */
+data class PlaylistSnapshot(val playlist: Playlist, val entries: List<PlaylistEntry>, val removed: Set<String> = emptySet())
 
 sealed interface AddToPlaylistResult {
     data class Added(val count: Int) : AddToPlaylistResult

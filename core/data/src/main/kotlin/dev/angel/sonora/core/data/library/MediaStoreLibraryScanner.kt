@@ -60,6 +60,7 @@ import kotlinx.coroutines.sync.withLock
 class MediaStoreLibraryScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sync: LocalTrackSync,
+    private val cards: MemoryCards,
     private val folderReader: FolderLibraryReader,
     private val musicTree: MusicTree,
     private val downloads: StreamingDao,
@@ -117,7 +118,10 @@ class MediaStoreLibraryScanner @Inject constructor(
                 val visible = all.filterNot { LocalTrackSync.isExcluded(it.folder, current.excludedFolders) }
                 // Sin permiso, sin almacenamiento o tarjeta montados, o sin acceso a una carpeta no se sabe qué hay ahí: no es
                 // lo mismo que si se hubiera borrado.
-                sync.replace(visible) { uri -> (!phoneKnown && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith) }
+                val away = if (phoneKnown) cards.away(sync.volumes(), PhoneStorage.mounted(context)) else emptySet()
+                sync.replace(visible, away) { uri ->
+                    (!phoneKnown && uri.startsWith(MEDIA_STORE_URI)) || scan.lost.any(uri::startsWith)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -209,6 +213,7 @@ class MediaStoreLibraryScanner @Inject constructor(
         add(MediaStore.Audio.Media.DATE_ADDED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             add(MediaStore.Audio.Media.RELATIVE_PATH)
+            add(MediaStore.Audio.Media.VOLUME_NAME)
         } else {
             @Suppress("DEPRECATION")
             add(MediaStore.Audio.Media.DATA)
@@ -279,7 +284,15 @@ class MediaStoreLibraryScanner @Inject constructor(
             sizeBytes = sizeBytes,
             artworkUri = albumId?.let { ContentUris.withAppendedId(ALBUM_ART_URI, it).toString() },
             dateAdded = long(MediaStore.Audio.Media.DATE_ADDED) ?: 0,
+            volume = volumeOf(),
         )
+    }
+
+    private fun Cursor.volumeOf(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        string(MediaStore.Audio.Media.VOLUME_NAME)
+    } else {
+        @Suppress("DEPRECATION")
+        string(MediaStore.Audio.Media.DATA)?.let(PhoneStorage::volumeOf)
     }
 
     private fun Cursor.folderOf(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

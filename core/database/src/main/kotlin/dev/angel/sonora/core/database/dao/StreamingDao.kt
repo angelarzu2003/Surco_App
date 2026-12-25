@@ -8,6 +8,7 @@ import androidx.room.Upsert
 import dev.angel.sonora.core.database.entity.DownloadEntity
 import dev.angel.sonora.core.database.entity.DownloadWithTrack
 import dev.angel.sonora.core.database.entity.LyricsEntity
+import dev.angel.sonora.core.database.entity.LyricsOffsetEntity
 import dev.angel.sonora.core.database.entity.ProviderEventEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -52,6 +53,15 @@ interface StreamingDao {
 
     @Query("DELETE FROM lyrics WHERE found = 0")
     suspend fun deleteMissingLyrics()
+
+    @Query("SELECT offsetMs FROM lyrics_offsets WHERE trackId = :trackId")
+    fun observeLyricsOffset(trackId: Long): Flow<Long?>
+
+    @Upsert
+    suspend fun upsertLyricsOffset(offset: LyricsOffsetEntity)
+
+    @Query("DELETE FROM lyrics_offsets WHERE trackId = :trackId")
+    suspend fun deleteLyricsOffset(trackId: Long)
 
     @Insert
     suspend fun insertEvent(event: ProviderEventEntity)

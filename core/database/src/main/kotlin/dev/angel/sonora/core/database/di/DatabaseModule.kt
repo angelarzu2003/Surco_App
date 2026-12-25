@@ -1,6 +1,7 @@
 package dev.angel.sonora.core.database.di
 
 import android.content.Context
+import android.database.SQLException
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import dagger.Module
@@ -10,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.database.SonoraDatabase
 import dev.angel.sonora.core.database.cipher.DeferredOpenHelperFactory
+import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.cipher.RawKeyMigration
 import dev.angel.sonora.core.database.cipher.UnreadableDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
@@ -21,6 +23,8 @@ import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.dao.VideoHistoryDao
 import dev.angel.sonora.core.database.sonoraMigrations
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.security.AeadProvider
 import dev.angel.sonora.core.security.PassphraseVault
@@ -53,15 +57,24 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context, aeadProvider: AeadProvider): SonoraDatabase {
-        val factory = DeferredOpenHelperFactory {
+        val database = context.getDatabasePath(SonoraDatabase.NAME)
+        val lost = LostLibrary(context)
+        val migration = RawKeyMigration(database, File(context.noBackupFilesDir, RAW_KEY_MARKER))
+        val setAsideDamaged = { error: SQLException ->
+            migration.isSure.also { sure ->
+                if (sure) {
+                    Faults.note(ErrorCode.DATA_LOST, error)
+                    UnreadableDatabase.setAside(database, lost)
+                }
+            }
+        }
+        val factory = DeferredOpenHelperFactory(setAsideDamaged) {
             System.loadLibrary(SQLCIPHER_LIBRARY)
             val vault = PassphraseVault(File(context.noBackupFilesDir, PASSPHRASE_FILE), { aeadProvider.aead })
             val result = vault.getOrCreate()
             val fresh = result is PassphraseVault.Result.Created
-            val database = context.getDatabasePath(SonoraDatabase.NAME)
             // Clave nueva: una base anterior (sin cifrar o con una clave perdida) no se puede abrir; se aparta, no se borra.
-            if (fresh) UnreadableDatabase.setAside(database)
-            val migration = RawKeyMigration(database, File(context.noBackupFilesDir, RAW_KEY_MARKER))
+            if (fresh) UnreadableDatabase.setAside(database, lost)
             SupportOpenHelperFactory(migration.keyFor(result.passphrase, fresh))
         }
         return Room.databaseBuilder(context, SonoraDatabase::class.java, SonoraDatabase.NAME)

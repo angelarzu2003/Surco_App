@@ -22,7 +22,6 @@ import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
 import dev.angel.sonora.core.domain.model.PlaylistFormat
 import dev.angel.sonora.core.domain.model.PlaylistId
-import dev.angel.sonora.core.domain.model.PlaylistImportResult
 import dev.angel.sonora.core.domain.model.PlaylistSnapshot
 import dev.angel.sonora.core.domain.model.ProviderEvent
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -126,15 +125,18 @@ interface PlaylistRepository {
     suspend fun moveEntry(id: PlaylistId, entryId: Long, toIndex: Int)
     suspend fun removeEntry(id: PlaylistId, entryId: Long): PlaylistEntry?
     suspend fun restoreEntry(id: PlaylistId, entry: PlaylistEntry)
+
+    /**
+     * Las canciones (su URI) que se quitaron a mano de una lista importada por enlace: al ponerla al día no vuelven a
+     * entrar. Si se agregan otra vez, dejan de estar aquí.
+     */
+    suspend fun removedSongs(id: PlaylistId): Set<String>
 }
 
-/** Listas desde y hacia archivos M3U o CSV que el usuario elige con el selector del sistema (URIs de contenido). */
+/** Listas hacia archivos M3U o CSV que el usuario elige con el selector del sistema (leerlos: [ServiceExportImporter]). */
 interface PlaylistTransfer {
     /** Devuelve cuántas canciones se escribieron. */
     suspend fun export(id: PlaylistId, format: PlaylistFormat, destination: String): Int
-
-    /** Crea una lista nueva con las canciones encontradas en la biblioteca; [defaultName] si el archivo no trae nombre. */
-    suspend fun import(source: String, defaultName: String): PlaylistImportResult
 }
 
 /** Búsquedas recientes (plan: "Búsqueda en línea… historial, sugerencias"); se guardan cifradas en el teléfono. */
@@ -177,6 +179,7 @@ interface SettingsRepository {
     suspend fun setPastelPalette(id: String, customColor: Int? = null)
     suspend fun setCrossfadeSeconds(seconds: Int)
     suspend fun setAutomix(enabled: Boolean)
+    suspend fun setSkipSilence(enabled: Boolean)
     suspend fun setVisualizer(enabled: Boolean)
     suspend fun setPerformanceMode(mode: PerformanceMode)
     suspend fun setReorderLocked(locked: Boolean)
@@ -240,6 +243,12 @@ interface LyricsCache {
 
     /** Olvida los "sin letra" recordados: al sumar una fuente de letras, se le pregunta sin esperar la semana. */
     suspend fun forgetMissing()
+}
+
+/** Cuánto se adelanta (+) o se atrasa (−) la letra de cada canción, en ms: 0 si no se ajustó. */
+interface LyricsOffsets {
+    fun observe(id: TrackId): Flow<Long>
+    suspend fun set(id: TrackId, offsetMs: Long)
 }
 
 /** Letra guardada dentro del archivo (etiquetas LYRICS / USLT), en LRC o texto plano. */

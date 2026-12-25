@@ -16,6 +16,7 @@ import dev.angel.sonora.core.data.library.RoomBlockedArtists
 import dev.angel.sonora.core.data.library.RoomLibraryRepository
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomLyricsCache
+import dev.angel.sonora.core.data.online.RoomLyricsOffsets
 import dev.angel.sonora.core.data.online.RoomProviderHealthStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.playlist.ContentPlaylistTransfer
@@ -43,6 +44,7 @@ import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.LyricsCache
+import dev.angel.sonora.core.domain.repository.LyricsOffsets
 import dev.angel.sonora.core.domain.repository.PlaybackHistoryRepository
 import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
@@ -145,6 +147,9 @@ object DataProvidersModule {
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class UserDataBindingsModule {
+    @Binds
+    abstract fun bindLyricsOffsets(impl: RoomLyricsOffsets): LyricsOffsets
+
     @Binds
     abstract fun bindPlaylistTransfer(impl: ContentPlaylistTransfer): PlaylistTransfer
 
