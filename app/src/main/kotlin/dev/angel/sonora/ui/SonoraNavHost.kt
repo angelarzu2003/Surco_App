@@ -41,6 +41,7 @@ import dev.angel.sonora.feature.search.OnlineNavigation
 import dev.angel.sonora.feature.search.SEARCH_ROUTE
 import dev.angel.sonora.feature.search.navigateToOnlineAlbum
 import dev.angel.sonora.feature.search.navigateToOnlineArtist
+import dev.angel.sonora.feature.search.navigateToSearch
 import dev.angel.sonora.feature.search.searchScreen
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
 import dev.angel.sonora.feature.settings.navigateToEqualizer
@@ -62,6 +63,7 @@ internal fun SonoraNavHost(
     navController: NavHostController,
     modifier: Modifier,
     onImportLink: () -> Unit,
+    onImportFile: (String) -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenWhatsNew: () -> Unit,
     onOpenChanges: () -> Unit,
@@ -92,6 +94,7 @@ internal fun SonoraNavHost(
             onOpenPlayer = onOpenPlayer,
             onBack = back,
             onOpenVideos = { VideoActivity.open(context) },
+            onSearch = navController::navigateToSearch,
         )
         exploreScreens(
             onOpenSearch = openSearch,
@@ -112,6 +115,7 @@ internal fun SonoraNavHost(
             onOpenPlaylist = navController::navigateToPlaylist,
             onOpenCollection = navController::navigateToCollection,
             onImportLink = onImportLink,
+            onImportFile = onImportFile,
             onBack = back,
             onChooseFolders = navController::navigateToFoldersSettings,
         )
@@ -137,6 +141,7 @@ internal fun SonoraNavHost(
             onOpenIa = navController::navigateToIaAlgorithm,
             onOpenWhatsNew = onOpenWhatsNew,
             onOpenChanges = onOpenChanges.takeIf { BuildConfig.HAS_NOTES },
+            onImport = { onImportFile("") },
         )
         reportScreen(onBack = back)
     }

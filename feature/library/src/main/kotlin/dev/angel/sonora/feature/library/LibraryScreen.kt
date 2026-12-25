@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
@@ -116,6 +117,7 @@ fun LibraryRoute(
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenCollection: (CollectionType, String?) -> Unit,
     onImportLink: () -> Unit,
+    onImportFile: (String) -> Unit,
     onChooseFolders: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -123,23 +125,10 @@ fun LibraryRoute(
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val grid by viewModel.gridView.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
-    val messenger = LocalMessenger.current
     val scope = rememberSafeScope()
-    val importedText = stringResource(LibraryR.string.playlist_imported)
-    val importFailedText = stringResource(LibraryR.string.playlist_import_failed)
-    val importedName = stringResource(LibraryR.string.playlist_imported_default_name)
     // Selector de documentos: la app solo recibe permiso para el archivo elegido.
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val result = viewModel.importPlaylist(uri.toString(), importedName)
-            if (result == null) {
-                messenger.show(importFailedText)
-            } else {
-                messenger.show(importedText.format(result.name, result.matched, result.total))
-                onOpenPlaylist(result.playlistId)
-            }
-        }
+        uri?.let { onImportFile(it.toString()) }
     }
 
     val context = LocalContext.current
@@ -196,6 +185,7 @@ fun LibraryRoute(
                         onCreate = { creating = true },
                         onImport = { importFile.launchOrTell(context, PLAYLIST_FILE_TYPES) },
                         onImportLink = onImportLink,
+                        onImportApp = { onImportFile("") },
                         onOpenPlaylist = onOpenPlaylist,
                         onOpenCollection = onOpenCollection,
                         onChooseFolders = onChooseFolders,
@@ -227,6 +217,7 @@ private fun LibraryTabContent(
     onCreate: () -> Unit,
     onImport: () -> Unit,
     onImportLink: () -> Unit,
+    onImportApp: () -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenCollection: (CollectionType, String?) -> Unit,
     onChooseFolders: () -> Unit,
@@ -243,6 +234,7 @@ private fun LibraryTabContent(
                 onCreate = onCreate,
                 onImport = onImport,
                 onImportLink = onImportLink,
+                onImportApp = onImportApp,
                 onOpenLiked = { onOpenCollection(CollectionType.LIKED, null) },
                 onOpen = onOpenPlaylist,
             )
@@ -473,6 +465,7 @@ private fun PlaylistsTab(
     onCreate: () -> Unit,
     onImport: () -> Unit,
     onImportLink: () -> Unit,
+    onImportApp: () -> Unit,
     onOpenLiked: () -> Unit,
     onOpen: (PlaylistId) -> Unit,
 ) {
@@ -484,7 +477,7 @@ private fun PlaylistsTab(
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Text(stringResource(R.string.playlist_new), modifier = Modifier.padding(start = 8.dp))
             }
-            // Importar: de un archivo (M3U, CSV) o de un enlace de YouTube Music o Spotify.
+            // Importar: de un enlace de YouTube Music o Spotify, de otra app (con sus pasos) o de un archivo.
             Box {
                 TextButton(onClick = { importMenu = true }) {
                     Icon(Icons.Rounded.FileOpen, contentDescription = null)
@@ -497,6 +490,14 @@ private fun PlaylistsTab(
                         onClick = {
                             importMenu = false
                             onImportLink()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(LibraryR.string.playlist_import_app)) },
+                        leadingIcon = { Icon(Icons.Rounded.LibraryAdd, contentDescription = null) },
+                        onClick = {
+                            importMenu = false
+                            onImportApp()
                         },
                     )
                     DropdownMenuItem(

@@ -21,6 +21,7 @@ import dev.angel.sonora.core.domain.repository.UpdateProgress
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.engine.playback.SavedQueue
 import dev.angel.sonora.engine.streaming.chain.StreamWarmup
+import dev.angel.sonora.shortcuts.AppShortcut
 import dev.angel.sonora.ui.InfiniteMix
 import dev.angel.sonora.update.PostponedUpdate
 import javax.inject.Inject
@@ -116,6 +117,19 @@ class MainViewModel @Inject constructor(
 
     fun onSharedHandled() {
         _sharedText.value = null
+    }
+
+    private val _shortcut = MutableStateFlow<AppShortcut?>(null)
+
+    /** El acceso del icono con el que se abrió la app; null cuando ya se atendió. */
+    val shortcut: StateFlow<AppShortcut?> = _shortcut.asStateFlow()
+
+    fun onShortcut(shortcut: AppShortcut) {
+        _shortcut.value = shortcut
+    }
+
+    fun onShortcutHandled() {
+        _shortcut.value = null
     }
 
     private var lastScanMs = 0L

@@ -8,6 +8,9 @@
     <string name="theme_system">System default</string>
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_dynamic_color_desc">Use your wallpaper colors (Material You)</string>
+    <!-- Temporary: from 2026-12-25 to 2027-01-01 -->
+    <string name="settings_snow">Seasonal snow</string>
+    <string name="settings_snow_desc">Falls over Home for a few seconds when you open Surco, until January 1</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_crossfade">Crossfade</string>
     <string name="settings_crossfade_off">Off: no gaps between songs</string>
@@ -101,6 +104,9 @@
     <string name="settings_your_data_summary">Recommendations, history and privacy</string>
     <string name="settings_automix">Automix (DJ-style mixing)</string>
     <string name="settings_automix_desc">Blends songs with no silence, on the beat</string>
+    <string name="settings_skip_silence">Skip silence</string>
+    <string name="settings_skip_silence_desc">Removes the silence at the start and end of songs</string>
+    <string name="settings_skip_silence_offload">Doesn\'t work together with \"Battery saver while listening\"</string>
     <string name="settings_encrypt_downloads">Encrypt downloads</string>
     <string name="settings_encrypt_downloads_desc">Encrypts new downloads (uses a bit more battery)</string>
     <string name="theme_pink">Pink</string>
@@ -207,16 +213,38 @@
     <string name="headphones_resolution" tools:ignore="PluralsCandidate">%1$d bits / %2$s kHz</string>
     <string name="headphones_khz">%s kHz</string>
     <string name="headphones_up_to_kbps">up to %d kbps</string>
-    <string name="service_import">Import from YouTube Music or Spotify</string>
-    <string name="service_import_desc">Pick the Google Takeout .zip (YouTube and YouTube Music) or Spotify\'s \"Download your data\" one: creates your playlists and brings your likes and your YouTube Music history</string>
+    <string name="service_import">Import from another app</string>
+    <string name="service_import_desc">Bring your playlists and likes from Pandora, YouTube Music, Spotify, Apple Music, Deezer and more</string>
+    <string name="service_import_intro">Tap an app to see how to get your playlists out. If you already have the file, choose it.</string>
+    <string name="service_import_pick">Choose file</string>
+    <string name="service_import_close">Done</string>
+    <string name="import_from_how">See how</string>
+    <string name="import_from_open">Open the page</string>
+    <string name="import_from_pandora">Pandora</string>
+    <string name="import_from_pandora_steps">1. Open Tune My Music and sign in to your Pandora account.\n2. Pick your playlists and choose a CSV file as the destination.\n3. Download it and choose it here.\n\nThis page isn\'t part of Surco and is free for up to 500 songs. Your thumbs up go to Liked songs.</string>
+    <string name="import_from_youtube_steps">1. Open Google Takeout with your YouTube Music account.\n2. Leave only “YouTube and YouTube Music” checked and create the export.\n3. Google emails you: download the .zip and choose it here.\n\nIt also brings your history, for your recommendations.</string>
+    <string name="import_from_spotify_steps">1. Open the privacy page of your Spotify account.\n2. Request “Account data”: it arrives by email in a few days.\n3. Download the .zip and choose it here.\n\nJust one playlist? Pasting its link in Library → Playlists → Import is faster.</string>
+    <string name="import_from_other">Apple Music, Deezer and more</string>
+    <string name="import_from_other_steps">1. Open Tune My Music and pick your app.\n2. Pick your playlists and choose a CSV file as the destination.\n3. Download it and choose it here.\n\nThis page isn\'t part of Surco and is free for up to 500 songs. Any CSV or M3U playlist works too.</string>
+    <string name="import_done_songs" tools:ignore="PluralsCandidate">%1$d of %2$d songs found</string>
+    <plurals name="import_done_playlists">
+        <item quantity="one">%d playlist created</item>
+        <item quantity="other">%d playlists created</item>
+    </plurals>
+    <plurals name="import_done_liked">
+        <item quantity="one">%d like</item>
+        <item quantity="other">%d likes</item>
+    </plurals>
     <string name="service_import_reading">Reading the file… (one of several GB takes a few minutes)</string>
     <string name="service_import_matching">Finding your songs: %1$d of %2$d (you can leave, it keeps going)</string>
-    <string name="service_import_done" tools:ignore="PluralsCandidate">Done: %1$d of %2$d songs, %3$d playlists, %4$d likes and %5$d plays from your history. Tap to import another</string>
-    <string name="service_import_not_export">That file isn\'t a YouTube Music or Spotify export</string>
+    <string name="service_import_not_export">That file has no song lists. Choose the .zip from YouTube Music or Spotify, or a CSV or M3U playlist.</string>
     <string name="service_import_unreadable">The file couldn\'t be read. Try downloading it again</string>
     <string name="service_import_offline">Internet is needed to find your songs</string>
     <string name="service_import_empty">The file has no songs that could be found</string>
+    <string name="service_import_search_failed">Your file is fine, but YouTube is not answering searches right now. Try again later.</string>
+    <string name="import_done_unanswered">Not every song could be searched for: the internet failed or YouTube didn\'t answer. You can import the file again later.</string>
     <string name="service_import_choosing">Choose which playlists to import</string>
+    <string name="import_choice_title_other">What\'s in your file</string>
     <string name="import_choice_title">Playlists in your %1$s file</string>
     <string name="import_choice_title_plain">Your %1$s file</string>
     <string name="import_choice_youtube">YouTube Music</string>

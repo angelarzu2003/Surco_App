@@ -78,15 +78,35 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
             RemoteTrack(TrackSource.YOUTUBE, "", title, artist, durationMs = track["duration"]?.jsonPrimitive?.longOrNull ?: 0)
         }.take(MAX_TRACKS)
         if (wanted.isEmpty()) throw IOException("La lista de Spotify está vacía o es privada")
-        val found = mutableListOf<RemoteTrack>()
-        wanted.forEachIndexed { index, reference ->
-            findOnYouTubeMusic(reference)?.let(found::add)
-            onProgress(index + 1, wanted.size)
-        }
-        return LinkedPlaylist(name = name, found = found, total = wanted.size)
+        return LinkedPlaylist(name = name, found = findAll(wanted, onProgress), total = wanted.size)
     }
 
-    /** Para "Importar de YouTube Music o Spotify": la misma búsqueda que con las listas de Spotify. */
+    /** Una búsqueda que falla deja fuera solo esa canción; si YouTube no contesta a ninguna, el que falla es el enlace. */
+    private suspend fun findAll(wanted: List<RemoteTrack>, onProgress: suspend (Int, Int) -> Unit): List<RemoteTrack> {
+        val found = mutableListOf<RemoteTrack>()
+        var failedInARow = 0
+        for ((index, reference) in wanted.withIndex()) {
+            try {
+                findOnYouTubeMusic(reference)?.let(found::add)
+                failedInARow = 0
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                Faults.note(ErrorCode.PLAYLIST_LINK, e)
+                failedInARow++
+                // Si dejó de contestar, insistir con cientos de canciones más solo alarga el bloqueo.
+                val last = index == wanted.lastIndex || failedInARow >= GIVE_UP_AFTER
+                if (last && found.isEmpty()) throw IOException("YouTube no contestó a las búsquedas", e)
+                if (last) break
+            }
+            onProgress(index + 1, wanted.size)
+        }
+        return found
+    }
+
+    /** Para "Importar de otra app": la misma búsqueda que con las listas de Spotify. */
     override suspend fun find(title: String, artist: String, durationMs: Long): RemoteTrack? =
         findOnYouTubeMusic(RemoteTrack(TrackSource.YOUTUBE, "", title, artist, durationMs = durationMs))
 
@@ -130,17 +150,7 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
     }
 
     private suspend fun find(reference: RemoteTrack, query: String): RemoteTrack? {
-        val results = try {
-            newPipe.search(query, SEARCH_RESULTS)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (
-            // Una búsqueda que falla deja fuera solo esa canción.
-            @Suppress("TooGenericExceptionCaught") e: Exception,
-        ) {
-            Faults.note(ErrorCode.PLAYLIST_LINK, e)
-            return null
-        }
+        val results = newPipe.search(query, SEARCH_RESULTS)
         return results.firstOrNull { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, DURATION_TOLERANCE_MS) }
             ?: results.firstOrNull { TrackMatcher.sameSong(reference.copy(artist = ""), it.title, it.artist, it.durationMs, EXACT_MS) }
     }
@@ -159,6 +169,7 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com")
         private val SPOTIFY_ID = Regex("^/(?:intl-[a-z]{2}/)?(?:embed/)?playlist/([A-Za-z0-9]{10,40})")
         private const val MAX_TRACKS = 500
+        private const val GIVE_UP_AFTER = 12
         private const val SEARCH_RESULTS = 5
         private const val DURATION_TOLERANCE_MS = 6_000L
         private const val EXACT_MS = 2_500L

@@ -63,6 +63,24 @@ class ExploreViewModelTest {
     }
 
     @Test
+    fun `hour long mixes are left out unless there is nothing else`() = runTest {
+        // El catálogo de prueba busca por el título: las dos llevan lo que se busca en Pop.
+        val song = RemoteTrack(TrackSource.YOUTUBE, "y1", "Espresso - Pop Hits", "Sabrina Carpenter", durationMs = 175_000)
+        val mix = RemoteTrack(TrackSource.YOUTUBE, "y2", "Pop Hits 2026", "Mixes", durationMs = 5_400_000)
+        val pop = SavedStateHandle(mapOf("genre" to ExploreGenre.POP.name))
+        fun titles(model: ExploreViewModel): List<String> {
+            val youtube = model.state.value.sections.first { it.source == TrackSource.YOUTUBE }
+            return (youtube.state as SectionState.Ready).tracks.map { it.title }
+        }
+
+        catalog.results[TrackSource.YOUTUBE] = listOf(mix, song)
+        assertEquals(listOf("Espresso - Pop Hits"), titles(ExploreViewModel(pop, catalog, network)))
+
+        catalog.results[TrackSource.YOUTUBE] = listOf(mix)
+        assertEquals(listOf("Pop Hits 2026"), titles(ExploreViewModel(pop, catalog, network)))
+    }
+
+    @Test
     fun `no online sources means an empty explore`() = runTest {
         catalog.sources.value = emptySet()
         val viewModel = ExploreViewModel(SavedStateHandle(), catalog, network)

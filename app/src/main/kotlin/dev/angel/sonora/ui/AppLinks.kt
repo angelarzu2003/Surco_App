@@ -17,9 +17,12 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import dev.angel.sonora.feature.library.CollectionType
 import dev.angel.sonora.feature.library.navigateToAlbum
 import dev.angel.sonora.feature.library.navigateToArtist
+import dev.angel.sonora.feature.library.navigateToCollection
 import dev.angel.sonora.feature.playlists.navigateToPlaylist
+import dev.angel.sonora.feature.search.SEARCH_ROUTE
 import dev.angel.sonora.feature.search.navigateToOnlineArtist
 import dev.angel.sonora.feature.search.navigateToQualityOptions
 import dev.angel.sonora.feature.video.VideoActivity
@@ -34,6 +37,10 @@ internal class AppLinks(private val navController: NavHostController, private va
     fun onlineArtist(name: String) = open { navigateToOnlineArtist(OnlineArtist("", name)) }
 
     fun playlist(id: PlaylistId) = open { navigateToPlaylist(id) }
+
+    fun liked() = open { navigateToCollection(CollectionType.LIKED) }
+
+    fun search() = open { navigate(SEARCH_ROUTE) { launchSingleTop = true } }
 
     fun qualityOptions(track: Track) = open { navigateToQualityOptions(track) }
 

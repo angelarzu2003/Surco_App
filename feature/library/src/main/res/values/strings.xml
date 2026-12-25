@@ -12,9 +12,7 @@
     <string name="sort_most_played">Más escuchadas</string>
     <string name="filter_hi_res">Solo Hi-Res</string>
     <string name="playlist_import">Importar</string>
-    <string name="playlist_imported" tools:ignore="PluralsCandidate">«%1$s»: %2$d de %3$d canciones encontradas en tu biblioteca</string>
-    <string name="playlist_import_failed">No se pudo leer ese archivo de lista</string>
-    <string name="playlist_imported_default_name">Lista importada</string>
+    <string name="playlist_import_app">Desde otra app (Pandora, Apple Music…)</string>
     <string name="playlist_import_link">Desde un enlace (YouTube Music, Spotify)</string>
     <string name="playlist_import_file">Desde un archivo (M3U, CSV)</string>
     <string name="folders_manage">Administrar</string>

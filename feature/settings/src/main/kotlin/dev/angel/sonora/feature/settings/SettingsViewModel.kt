@@ -116,6 +116,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setAutomix(enabled) }
     }
 
+    fun setSkipSilence(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSkipSilence(enabled) }
+    }
+
     /** Incluye o excluye una carpeta y vuelve a escanear para que la biblioteca refleje el cambio. */
     fun setFolderIncluded(path: String, included: Boolean) {
         viewModelScope.launch {

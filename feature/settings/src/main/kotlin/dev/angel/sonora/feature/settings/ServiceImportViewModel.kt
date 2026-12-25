@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * "Importar de YouTube Music o Spotify" en Tus datos: elige el archivo, deja ver y elegir sus listas y muestra cómo va.
+ * "Importar de otra app" ([ServiceImportSheet]): elige el archivo, deja ver y elegir sus listas y muestra cómo va.
  * [previews]: el contenido de cada lista que se abrió (por su índice); null mientras carga.
  */
 @HiltViewModel
@@ -44,6 +44,9 @@ class ServiceImportViewModel @Inject constructor(private val importer: ServiceEx
     }
 
     fun confirm(playlists: Set<Int>, liked: Boolean, history: Boolean) = importer.confirm(playlists, liked, history)
+
+    /** Deja la búsqueda a medias; no queda nada creado. */
+    fun cancel() = importer.cancel()
 
     /** Al tocar el resultado o cancelar la elección: lo quita (no corta una importación en curso). */
     fun dismiss() {

@@ -234,6 +234,7 @@ private fun AppearanceSettings(settings: AppSettings, viewModel: SettingsViewMod
                 onChange = viewModel::setDynamicColor,
             )
         }
+        SeasonalSnowSetting()
     }
 }
 
@@ -246,6 +247,18 @@ private fun PlaybackSettings(settings: AppSettings, viewModel: SettingsViewModel
             description = stringResource(SettingsR.string.settings_automix_desc),
             checked = settings.automix,
             onChange = viewModel::setAutomix,
+        )
+        // Con el ahorro de batería el audio va comprimido al chip: no hay silencio que reconocer.
+        val silence = if (settings.audio.offloadActive) {
+            SettingsR.string.settings_skip_silence_offload
+        } else {
+            SettingsR.string.settings_skip_silence_desc
+        }
+        SwitchRow(
+            title = stringResource(SettingsR.string.settings_skip_silence),
+            description = stringResource(silence),
+            checked = settings.skipSilence,
+            onChange = viewModel::setSkipSilence,
         )
     }
 }

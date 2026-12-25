@@ -28,6 +28,7 @@ fun NavGraphBuilder.settingsScreens(
     onOpenIa: () -> Unit,
     onOpenWhatsNew: () -> Unit,
     onOpenChanges: (() -> Unit)?,
+    onImport: () -> Unit,
 ) {
     screen(SETTINGS_ROUTE) {
         SettingsRoute(
@@ -52,7 +53,7 @@ fun NavGraphBuilder.settingsScreens(
     screen(SERVICE_STATUS_ROUTE) { ServiceStatusRoute(onBack, onOpenReport) }
     screen(EQUALIZER_ROUTE) { EqualizerRoute(onBack) }
     screen(HEADPHONES_ROUTE) { HeadphonesRoute(onBack) }
-    screen(YOUR_DATA_ROUTE) { YourDataRoute(onBack, onChangeTaste) }
+    screen(YOUR_DATA_ROUTE) { YourDataRoute(onBack, onChangeTaste, onImport) }
 }
 
 fun NavController.navigateToEqualizer() = navigate(EQUALIZER_ROUTE) { launchSingleTop = true }

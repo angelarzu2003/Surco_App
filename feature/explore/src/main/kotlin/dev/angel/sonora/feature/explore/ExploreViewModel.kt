@@ -87,7 +87,7 @@ class ExploreViewModel @Inject constructor(
                     val result = try {
                         val tracks = if (source == TrackSource.YOUTUBE) popular() else catalog.trending(source, genre)
                         // La lista usa el id de clave: uno repetido cerraría la app.
-                        SectionState.Ready(tracks.distinctBy { it.sourceId })
+                        SectionState.Ready(withoutMixes(tracks).distinctBy { it.sourceId })
                     } catch (e: CancellationException) {
                         throw e
                     } catch (
@@ -104,6 +104,15 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Sin las mezclas de 1 o 2 horas que salían en Pop entre las canciones. En clásica las obras son largas de por sí. Si
+     * solo hay mezclas (Lo-fi), se quedan: peor es una sección vacía.
+     */
+    private fun withoutMixes(tracks: List<RemoteTrack>): List<RemoteTrack> {
+        val longest = if (genre in LONG_WORKS) LONG_WORK_MS else SongFilter.MAX_SONG_MS
+        return tracks.filterNot { SongFilter.isLongMix(it.title, it.durationMs, longest) }.ifEmpty { tracks }
+    }
+
     /** Las canciones más conocidas del género en YouTube Music. */
     private suspend fun popular(): List<RemoteTrack> {
         val query = genre?.let(GENRE_QUERY::get) ?: return emptyList()
@@ -112,6 +121,10 @@ class ExploreViewModel @Inject constructor(
 
     internal companion object {
         const val ARG_GENRE = "genre"
+
+        /** Una sinfonía o una pieza ambiental pueden durar esto sin ser una mezcla. */
+        private const val LONG_WORK_MS = 45 * 60_000L
+        private val LONG_WORKS = setOf(ExploreGenre.CLASSICAL, ExploreGenre.AMBIENT)
 
         /** Lo que se busca en YouTube por género (lo mismo que usa el recomendador). */
         private val GENRE_QUERY = mapOf(

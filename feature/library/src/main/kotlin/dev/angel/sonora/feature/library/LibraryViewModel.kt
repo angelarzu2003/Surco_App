@@ -6,9 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.keepTrying
-import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
@@ -17,7 +15,6 @@ import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistId
-import dev.angel.sonora.core.domain.model.PlaylistImportResult
 import dev.angel.sonora.core.domain.model.PlaylistSnapshot
 import dev.angel.sonora.core.domain.model.ScanProgress
 import dev.angel.sonora.core.domain.model.Track
@@ -27,7 +24,6 @@ import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
-import dev.angel.sonora.core.domain.repository.PlaylistTransfer
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,7 +48,6 @@ class LibraryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val library: LibraryRepository,
     private val playlistRepository: PlaylistRepository,
-    private val transfer: PlaylistTransfer,
     private val scanner: LibraryScanner,
 ) : ViewModel(screenScope()) {
 
@@ -138,10 +133,6 @@ class LibraryViewModel @Inject constructor(
         if (name.isBlank()) return
         viewModelScope.launch { onCreated(playlistRepository.create(name, description)) }
     }
-
-    /** Lista desde un M3U o CSV elegido en el selector del sistema; null si no se pudo leer. Termina aunque salgas de aquí. */
-    suspend fun importPlaylist(uri: String, defaultName: String): PlaylistImportResult? =
-        nullOnFault(ErrorCode.PLAYLIST_IMPORT) { withContext(NonCancellable) { transfer.import(uri, defaultName) } }
 
     private fun <T> Flow<List<T>>.asState(): StateFlow<List<T>?> =
         keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

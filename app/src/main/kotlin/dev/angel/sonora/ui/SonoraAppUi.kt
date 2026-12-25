@@ -75,6 +75,8 @@ import dev.angel.sonora.feature.report.ReportTrail
 import dev.angel.sonora.feature.report.Screen
 import dev.angel.sonora.feature.report.navigateToReport
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
+import dev.angel.sonora.shortcuts.AppShortcut
+import dev.angel.sonora.shortcuts.ShortcutHandler
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -95,6 +97,8 @@ fun SonoraAppUi(
     sharedText: String? = null,
     onSharedHandled: () -> Unit = {},
     onShared: (String) -> Unit = {},
+    shortcut: AppShortcut? = null,
+    onShortcutHandled: () -> Unit = {},
     update: AppUpdate? = null,
     updateProgress: UpdateProgress = UpdateProgress.Idle,
     onInstallUpdate: () -> Unit = {},
@@ -171,6 +175,7 @@ fun SonoraAppUi(
                             navController,
                             Modifier.fillMaxSize(),
                             onImportLink = { sheets.linkImport = "" },
+                            onImportFile = { sheets.fileImport = it },
                             onOpenPlayer = { playerExpanded = true },
                             onOpenWhatsNew = whatsNew::open,
                             onOpenChanges = { showChanges = true },
@@ -240,6 +245,7 @@ fun SonoraAppUi(
         }
 
         SharedTextHandler(sharedText, sheets, links, onSharedHandled)
+        ShortcutHandler(shortcut, links, onShortcutHandled)
 
         // Al final: van encima de todo, también del reproductor.
         OnTop(Unit.takeIf { showChanges }) { InstalledChangesScreen(onClose = { showChanges = false }) }

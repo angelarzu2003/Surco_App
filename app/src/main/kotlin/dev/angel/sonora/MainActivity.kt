@@ -17,7 +17,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.DeviceIntegrity
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
@@ -29,6 +32,7 @@ import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.share.ShareMusicHost
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
+import dev.angel.sonora.shortcuts.AppShortcut
 import dev.angel.sonora.ui.SonoraAppUi
 import dev.angel.sonora.ui.TamperedScreen
 import dev.angel.sonora.ui.applyRefreshRate
@@ -36,6 +40,8 @@ import dev.angel.sonora.update.UpdateCheckWorker
 import dev.angel.sonora.update.UpdateIntentToken
 import dev.angel.sonora.widget.PlayerWidgetUpdater
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -64,6 +70,10 @@ class MainActivity : ComponentActivity() {
         UpdateCheckWorker.clearUpdated(this)
         // La app abre sin pedir nada: el acceso a la música se da eligiendo una carpeta en Biblioteca.
         viewModel.start()
+        // Preguntarle a Android por los accesos del icono puede tardar: no en el hilo que dibuja.
+        lifecycleScope.launch(Dispatchers.Default) {
+            nullOnFault(ErrorCode.APP_BACKGROUND_TASK) { AppShortcut.publish(this@MainActivity) }
+        }
         // Tapjacking: se ignoran los toques si otra app dibuja encima (p. ej. sobre DESCARGAR). Aplica a toda la UI.
         window.decorView.filterTouchesWhenObscured = true
         setContent {
@@ -88,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     LocalPendingUpdate provides pendingUpdate,
                 ) {
                     val shared by viewModel.sharedText.collectAsStateWithLifecycle()
+                    val shortcut by viewModel.shortcut.collectAsStateWithLifecycle()
                     val update by viewModel.updatePrompt.collectAsStateWithLifecycle()
                     val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
                     // Compartir pregunta antes con quién (con Surco o con cualquiera): la pregunta vive aquí arriba.
@@ -96,6 +107,8 @@ class MainActivity : ComponentActivity() {
                             sharedText = shared,
                             onSharedHandled = viewModel::onSharedHandled,
                             onShared = viewModel::onShared,
+                            shortcut = shortcut,
+                            onShortcutHandled = viewModel::onShortcutHandled,
                             update = update,
                             updateProgress = updateProgress,
                             onInstallUpdate = viewModel::installUpdate,
@@ -123,6 +136,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readShared(intent)
+        readShortcut(intent)
         readUpdate(intent)
     }
 
@@ -133,7 +147,14 @@ class MainActivity : ComponentActivity() {
     private fun readFirst(saved: Bundle?) {
         if (saved != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         readShared(intent)
+        readShortcut(intent)
         readUpdate(intent)
+    }
+
+    /** Un acceso del icono: buscar, Me gusta, aleatorio o seguir donde ibas. Una sola vez, como lo compartido. */
+    private fun readShortcut(intent: Intent?) {
+        viewModel.onShortcut(AppShortcut.of(intent) ?: return)
+        intent?.action = null
     }
 
     /** Tocar la notificación "Sonora X disponible": empieza a descargar e instalar. */

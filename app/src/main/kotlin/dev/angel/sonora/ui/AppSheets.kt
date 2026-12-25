@@ -20,12 +20,13 @@ import dev.angel.sonora.core.ui.actions.TrackActions
 import dev.angel.sonora.feature.player.PlayerViewModel
 import dev.angel.sonora.feature.player.PlayingQualitySheet
 import dev.angel.sonora.feature.playlists.SaveToPlaylistSheet
+import dev.angel.sonora.feature.settings.ServiceImportSheet
 
 internal data class MenuRequest(val track: Track, val extras: List<MenuAction>)
 
 /** Las hojas y cuadros que se abren desde cualquier pantalla: null (o false), cerrados. */
 @Stable
-internal class AppSheets(link: MutableState<String?>) {
+internal class AppSheets(link: MutableState<String?>, file: MutableState<String?>) {
     /** El menú ⋮ de una canción. */
     var menu by mutableStateOf<MenuRequest?>(null)
 
@@ -49,12 +50,16 @@ internal class AppSheets(link: MutableState<String?>) {
 
     /** "Importar desde un enlace": "" para pegarlo; si no, el enlace compartido. Sobrevive a girar el teléfono. */
     var linkImport by link
+
+    /** "Importar de otra app": "" para ver cómo se hace; si no, el archivo ya elegido. También sobrevive a girar. */
+    var fileImport by file
 }
 
 @Composable
 internal fun rememberAppSheets(): AppSheets {
     val link = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember(link) { AppSheets(link) }
+    val file = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember(link, file) { AppSheets(link, file) }
 }
 
 /** Dibuja las hojas abiertas de [sheets]. */
@@ -72,6 +77,13 @@ internal fun AppSheetsHost(
     sheets.menu?.let { TrackMenu(it, sheets, actions, links, viewModel, player) }
     sheets.tagFix?.let { TagFixSheet(it, onDismiss = { sheets.tagFix = null }) }
     ArtworkAndDataSheets(sheets)
+    sheets.fileImport?.let { file ->
+        ServiceImportSheet(
+            initialFile = file.ifEmpty { null },
+            onDismiss = { sheets.fileImport = null },
+            onOpenPlaylist = links::playlist,
+        )
+    }
     sheets.save?.let { tracks -> SaveToPlaylistSheet(tracks = tracks, onDismiss = { sheets.save = null }) }
     sheets.delete?.let { tracks ->
         DeleteFromDevice(tracks) { deleted ->

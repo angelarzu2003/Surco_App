@@ -61,10 +61,14 @@ sealed interface FirstRunStep {
     /** Pedir el permiso de Android para ver la música de todas las carpetas. */
     data object AskAccess : FirstRunStep
 
-    /** "Usar datos de usuario guardados": la carpeta Sonora tiene datos de una instalación anterior. */
-    data class OfferSaved(val saved: SavedUserData) : FirstRunStep
+    /**
+     * "Usar datos de usuario guardados": la carpeta Sonora tiene datos de una instalación anterior, o de esta si su
+     * biblioteca se dañó ([lost]).
+     */
+    data class OfferSaved(val saved: SavedUserData, val lost: Boolean = false) : FirstRunStep
 
-    data object Offer : FirstRunStep
+    /** Elegir un respaldo a mano. */
+    data class Offer(val lost: Boolean = false) : FirstRunStep
 
     /** El respaldo trae canciones del teléfono y sin acceso no se pueden enlazar. */
     data class NeedsAccess(val source: String, val phoneSongs: Int) : FirstRunStep
@@ -81,7 +85,8 @@ sealed interface RestoreResult {
 /**
  * Al entrar por primera vez, cada cosa una sola vez y en este orden: acceso a la carpeta Sonora, acceso a la música
  * y recuperar datos si la app está vacía. Con datos en la carpeta Sonora se ofrecen esos;
- * si no, el respaldo manual (se abre el selector en la carpeta donde se guardó). Quien ya tiene datos no ve la oferta.
+ * si no, el respaldo manual (se abre el selector en la carpeta donde se guardó). Quien ya tiene datos no ve la oferta,
+ * salvo que su biblioteca se haya dañado: entonces se vuelve a ofrecer antes de empezar de cero.
  */
 @HiltViewModel
 class FirstRunViewModel @Inject constructor(
@@ -110,10 +115,14 @@ class FirstRunViewModel @Inject constructor(
         _step.value = when {
             !current.dataFolderAsked && !folder.hasAccess -> FirstRunStep.AskFiles
             !current.phoneAccessAsked && !scanner.phoneAccess.value -> FirstRunStep.AskAccess
+            folder.libraryLost() -> offer(lost = true)
             !current.restoreOffered -> restoreStep() ?: return next()
             else -> FirstRunStep.Hidden
         }
     }
+
+    private suspend fun offer(lost: Boolean): FirstRunStep =
+        folder.saved()?.let { FirstRunStep.OfferSaved(it, lost) } ?: FirstRunStep.Offer(lost)
 
     /** null si no hay nada que ofrecer (la app ya tiene datos). */
     private suspend fun restoreStep(): FirstRunStep? {
@@ -125,12 +134,13 @@ class FirstRunViewModel @Inject constructor(
             decided()
             return null
         }
-        return folder.saved()?.let { FirstRunStep.OfferSaved(it) } ?: FirstRunStep.Offer
+        return offer(lost = false)
     }
 
     /** Ya se decidió qué pasa con los datos: desde aquí la carpeta Sonora guarda los de esta instalación. */
     private suspend fun decided() {
         folder.restoring = false
+        folder.forgetLoss()
         settings.setRestoreOffered()
         // Sin espacio o sin permiso al final: el guardado automático lo intenta en el próximo cambio.
         orNoted(ErrorCode.DATA_SAVE) { folder.save() }
@@ -241,7 +251,7 @@ class FirstRunViewModel @Inject constructor(
         ) {
             problems.record(ErrorCode.DATA_RESTORE, e, detail)
             _result.value = RestoreResult.Failed
-            _step.value = FirstRunStep.Offer
+            _step.value = FirstRunStep.Offer(folder.libraryLost())
         }
     }
 }
@@ -277,17 +287,17 @@ fun FirstRun(viewModel: FirstRunViewModel = hiltViewModel()) {
 
         FirstRunStep.AskFiles -> FilesAccessDialog(viewModel::onFilesAnswered)
 
-        is FirstRunStep.OfferSaved -> SavedDataDialog(current.saved, onUse = viewModel::useSaved, onFresh = viewModel::startFresh)
+        is FirstRunStep.OfferSaved -> SavedDataDialog(current, onUse = viewModel::useSaved, onFresh = viewModel::startFresh)
 
         FirstRunStep.AskAccess -> {
             val ask = rememberPhoneAccessRequest(viewModel::onAccessAnswered)
             LaunchedEffect(Unit) { ask() }
         }
 
-        FirstRunStep.Offer -> SonoraDialog(
+        is FirstRunStep.Offer -> SonoraDialog(
             onDismissRequest = viewModel::skipRestore,
-            title = { Text(stringResource(R.string.restore_offer_title)) },
-            text = { Text(stringResource(R.string.restore_offer_message)) },
+            title = { Text(stringResource(if (current.lost) R.string.lost_library_title else R.string.restore_offer_title)) },
+            text = { Text(stringResource(if (current.lost) R.string.lost_library_no_copy else R.string.restore_offer_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     try {
@@ -334,15 +344,22 @@ private fun FilesAccessDialog(onAnswered: () -> Unit) {
 
 /** Tocar fuera no decide nada: hay que elegir una de las dos. */
 @Composable
-private fun SavedDataDialog(saved: SavedUserData, onUse: () -> Unit, onFresh: () -> Unit) {
+private fun SavedDataDialog(offer: FirstRunStep.OfferSaved, onUse: () -> Unit, onFresh: () -> Unit) {
+    val saved = offer.saved
     val date = remember(saved.savedAtMs) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(saved.savedAtMs)) }
     val likes = pluralStringResource(R.plurals.saved_data_likes, saved.likes, saved.likes)
     val lists = pluralStringResource(R.plurals.saved_data_playlists, saved.playlists, saved.playlists)
     SonoraDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.saved_data_title)) },
-        text = { Text(stringResource(R.string.saved_data_message, likes, lists, date)) },
-        confirmButton = { TextButton(onClick = onUse) { Text(stringResource(R.string.saved_data_use)) } },
+        title = { Text(stringResource(if (offer.lost) R.string.lost_library_title else R.string.saved_data_title)) },
+        text = {
+            Text(stringResource(if (offer.lost) R.string.lost_library_message else R.string.saved_data_message, likes, lists, date))
+        },
+        confirmButton = {
+            TextButton(onClick = onUse) {
+                Text(stringResource(if (offer.lost) R.string.lost_library_use else R.string.saved_data_use))
+            }
+        },
         dismissButton = { TextButton(onClick = onFresh) { Text(stringResource(R.string.saved_data_fresh)) } },
     )
 }

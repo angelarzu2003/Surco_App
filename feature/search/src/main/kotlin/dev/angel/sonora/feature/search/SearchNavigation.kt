@@ -14,6 +14,9 @@ import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.navigation.screen
 
 const val SEARCH_ROUTE = "search"
+
+/** Lo escrito en la búsqueda; [SearchViewModel] lo lee y lo guarda con este nombre. */
+internal const val QUERY_ARG = "query"
 private const val OPTIONS_BASE = "quality-options"
 private const val OPTIONS_ROUTE = "$OPTIONS_BASE?" +
     "${QualityOptionsViewModel.ARG_TITLE}={${QualityOptionsViewModel.ARG_TITLE}}&" +
@@ -42,7 +45,7 @@ fun NavGraphBuilder.searchScreen(
     onOpenPlaylist: (PlaylistId) -> Unit,
     online: OnlineNavigation,
 ) {
-    screen(SEARCH_ROUTE) {
+    screen("$SEARCH_ROUTE?$QUERY_ARG={$QUERY_ARG}", arguments = stringArgs(listOf(QUERY_ARG))) {
         SearchRoute(onBack, onOpenAlbum, onOpenArtist, onOpenPlaylist, online)
     }
     screen(ONLINE_ALBUM_ROUTE, arguments = stringArgs(ONLINE_ALBUM_ARGS)) {
@@ -62,6 +65,9 @@ fun NavGraphBuilder.searchScreen(
         QualityOptionsRoute(onBack)
     }
 }
+
+/** La búsqueda ya con [text] escrito. */
+fun NavController.navigateToSearch(text: String) = openScreen("$SEARCH_ROUTE?$QUERY_ARG=${Uri.encode(text)}")
 
 /** "Buscar mejor versión" / "Opciones de calidad" de una canción. */
 fun NavController.navigateToQualityOptions(track: Track) =

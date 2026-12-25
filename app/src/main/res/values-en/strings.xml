@@ -8,6 +8,13 @@
     <string name="widget_previous">Previous</string>
     <string name="widget_play">Play or pause</string>
     <string name="widget_next">Next</string>
+    <!-- Al mantener presionado el icono de Surco -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_liked">Liked songs</string>
+    <string name="shortcut_shuffle">Shuffle</string>
+    <string name="shortcut_resume">Pick up where you left off</string>
+    <string name="shortcut_shuffle_empty">There are no songs in your library yet</string>
+    <string name="shortcut_resume_empty">There is nothing to pick up yet: play a song first</string>
     <string name="tile_play">Surco</string>
     <string name="tile_timer">Sleep timer</string>
     <string name="tile_timer_off">Off</string>

@@ -263,7 +263,7 @@ class SearchViewModel @Inject constructor(
     }
 
     private companion object {
-        const val KEY_QUERY = "query"
+        const val KEY_QUERY = QUERY_ARG
         const val KEY_FILTER = "filter"
         const val DEBOUNCE_MS = 80L
         const val ONLINE_DEBOUNCE_MS = 280L

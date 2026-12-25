@@ -64,7 +64,6 @@ import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.repository.AutoBackupControl
 import dev.angel.sonora.core.domain.repository.BackupSummary
-import dev.angel.sonora.core.domain.repository.ExportImportError
 import dev.angel.sonora.core.domain.repository.ExportImportState
 import dev.angel.sonora.core.domain.repository.LibraryBackup
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
@@ -208,6 +207,7 @@ class YourDataViewModel @Inject constructor(
 fun YourDataRoute(
     onBack: () -> Unit,
     onChangeTaste: () -> Unit,
+    onImport: () -> Unit,
     viewModel: YourDataViewModel = hiltViewModel(),
     // El mismo que usa la sección de la carpeta: el título de la sección lleva el nombre real ("Surco Exp").
     folder: DataFolderViewModel = hiltViewModel(),
@@ -215,13 +215,6 @@ fun YourDataRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val serviceImport by services.state.collectAsStateWithLifecycle()
-    val previews by services.previews.collectAsStateWithLifecycle()
-    (serviceImport as? ExportImportState.Choosing)?.let { choosing ->
-        ImportChoiceSheet(choosing, previews, onPreview = services::preview, onConfirm = services::confirm, onCancel = services::dismiss)
-    }
-    val pickExport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { services.start(it.toString()) }
-    }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
         uri?.let { viewModel.exportBackup(it.toString()) }
@@ -356,9 +349,7 @@ fun YourDataRoute(
                             importFile.launchOrTell(context, arrayOf(BACKUP_MIME, "text/plain", "application/octet-stream"))
                         },
                     )
-                    ServiceImportItem(serviceImport, onPick = {
-                        pickExport.launchOrTell(context, EXPORT_MIMES)
-                    }, onDismiss = services::dismiss)
+                    ServiceImportItem(serviceImport, onImport)
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.your_data_change_taste)) },
                         leadingContent = { Icon(Icons.Rounded.Tune, contentDescription = null) },
@@ -477,40 +468,16 @@ private fun Analysis(progress: AnalysisProgress, onAnalyzeNow: () -> Unit) {
 
 private const val BACKUP_MIME = "application/json"
 
-/** El .zip de Google Takeout o de Spotify (algunos exploradores lo marcan como binario); también un CSV o JSON suelto. */
-private val EXPORT_MIMES =
-    arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "text/csv", "application/json")
-
-/** "Importar de YouTube Music o Spotify": la fila dice cómo va y, al terminar, qué se importó (tocar el aviso lo quita). */
+/** "Importar de otra app": la fila dice cómo va y, al terminar, qué se importó; tocarla abre [ServiceImportSheet]. */
 @Composable
-private fun ServiceImportItem(state: ExportImportState, onPick: () -> Unit, onDismiss: () -> Unit) {
-    val busy = state is ExportImportState.Reading || state is ExportImportState.Matching
+private fun ServiceImportItem(state: ExportImportState, onOpen: () -> Unit) {
     val status: String? = when (state) {
         ExportImportState.Idle -> null
-
         ExportImportState.Reading -> stringResource(SettingsR.string.service_import_reading)
-
         is ExportImportState.Choosing -> stringResource(SettingsR.string.service_import_choosing)
-
         is ExportImportState.Matching -> stringResource(SettingsR.string.service_import_matching, state.done, state.total)
-
-        is ExportImportState.Done -> stringResource(
-            SettingsR.string.service_import_done,
-            state.songs,
-            state.total,
-            state.playlists,
-            state.liked,
-            state.plays,
-        )
-
-        is ExportImportState.Failed -> stringResource(
-            when (state.reason) {
-                ExportImportError.NOT_AN_EXPORT -> SettingsR.string.service_import_not_export
-                ExportImportError.UNREADABLE -> SettingsR.string.service_import_unreadable
-                ExportImportError.OFFLINE -> SettingsR.string.service_import_offline
-                ExportImportError.EMPTY -> SettingsR.string.service_import_empty
-            },
-        )
+        is ExportImportState.Done -> doneText(state)
+        is ExportImportState.Failed -> stringResource(errorText(state.reason))
     }
     ListItem(
         headlineContent = { Text(stringResource(SettingsR.string.service_import)) },
@@ -523,12 +490,10 @@ private fun ServiceImportItem(state: ExportImportState, onPick: () -> Unit, onDi
         },
         leadingContent = { Icon(Icons.Rounded.LibraryAdd, contentDescription = null) },
         colors = TransparentItem,
-        modifier = Modifier.clickable(enabled = !busy) {
-            if (state is ExportImportState.Done || state is ExportImportState.Failed) onDismiss()
-            onPick()
-        },
+        modifier = Modifier.clickable(onClick = onOpen),
     )
 }
+
 private const val BACKUP_FILE_NAME = "surco-respaldo.json"
 
 /** "primary:Música/Respaldos" → "Música/Respaldos": lo legible de la carpeta elegida. */

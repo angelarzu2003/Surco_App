@@ -23,6 +23,8 @@
     <string name="action_create">Crear</string>
     <string name="action_save">Guardar</string>
     <string name="action_clear">Borrar</string>
+    <string name="search_in_list">Buscar en esta lista</string>
+    <string name="search_in_list_none">Nada en esta lista con «%s»</string>
     <string name="action_move_up">Mover arriba</string>
     <string name="action_move_down">Mover abajo</string>
     <string name="action_drag_handle">Arrastrar para reordenar</string>
@@ -240,6 +242,10 @@
     </plurals>
     <string name="saved_data_use">Usar datos existentes</string>
     <string name="saved_data_fresh">No, iniciar desde 0</string>
+    <string name="lost_library_title">Recupera tu biblioteca</string>
+    <string name="lost_library_message">El archivo donde Surco guarda tus Me gusta y listas se dañó y ya no abre. Hay una copia en la carpeta Surco: %1$s · %2$s · guardados el %3$s.</string>
+    <string name="lost_library_no_copy">El archivo donde Surco guarda tus Me gusta y listas se dañó y ya no abre. Si guardaste un respaldo, elige el archivo surco-respaldo.json para recuperarlos.</string>
+    <string name="lost_library_use">Recuperar</string>
     <string name="restore_offer_title">¿Ya usabas Surco?</string>
     <string name="restore_offer_message">Si guardaste un respaldo, elige el archivo surco-respaldo.json para recuperar tus Me gusta y listas. Solo te lo preguntamos esta vez; después puedes hacerlo en Ajustes → Tus datos.</string>
     <string name="restore_offer_choose">Elegir respaldo</string>

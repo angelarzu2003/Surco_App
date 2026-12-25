@@ -8,6 +8,9 @@
     <string name="theme_system">Según el sistema</string>
     <string name="settings_dynamic_color">Color dinámico</string>
     <string name="settings_dynamic_color_desc">Usa los colores de tu fondo de pantalla (Material You)</string>
+    <!-- Temporal: del 25/12/2026 al 1/1/2027 -->
+    <string name="settings_snow">Nieve de temporada</string>
+    <string name="settings_snow_desc">Cae unos segundos sobre Inicio al abrir Surco, hasta el 1 de enero</string>
     <string name="settings_playback">Reproducción</string>
     <string name="settings_crossfade">Crossfade</string>
     <string name="settings_crossfade_off">Desactivado: sin pausas entre canciones</string>
@@ -102,6 +105,9 @@
     <string name="your_data_controls">Historial y respaldo</string>
     <string name="settings_automix">Automix (mezcla tipo DJ)</string>
     <string name="settings_automix_desc">Une canciones sin silencio, al ritmo de la música</string>
+    <string name="settings_skip_silence">Saltar silencios</string>
+    <string name="settings_skip_silence_desc">Quita el silencio al inicio y al final de las canciones</string>
+    <string name="settings_skip_silence_offload">No funciona junto con «Ahorro de batería al escuchar»</string>
     <string name="settings_encrypt_downloads">Cifrar descargas</string>
     <string name="settings_encrypt_downloads_desc">Cifra las nuevas descargas (gasta algo más de batería)</string>
     <string name="theme_pink">Rosa</string>
@@ -208,16 +214,40 @@
     <string name="headphones_resolution" tools:ignore="PluralsCandidate">%1$d bits / %2$s kHz</string>
     <string name="headphones_khz">%s kHz</string>
     <string name="headphones_up_to_kbps">hasta %d kbps</string>
-    <string name="service_import">Importar de YouTube Music o Spotify</string>
-    <string name="service_import_desc">Elige el .zip de Google Takeout (YouTube y YouTube Music) o el de \"Descargar tus datos\" de Spotify: crea tus listas, pasa tus Me gusta y tu historial de YouTube Music</string>
+    <string name="service_import">Importar de otra app</string>
+    <string name="service_import_desc">Trae tus listas y Me gusta de Pandora, YouTube Music, Spotify, Apple Music, Deezer y otras</string>
+    <string name="service_import_intro">Toca una app para ver cómo sacar tus listas. Si ya tienes el archivo, elígelo.</string>
+    <string name="service_import_pick">Elegir archivo</string>
+    <string name="service_import_close">Listo</string>
+    <string name="import_from_how">Ver cómo se hace</string>
+    <string name="import_from_open">Abrir la página</string>
+    <string name="import_from_pandora">Pandora</string>
+    <string name="import_from_pandora_steps">1. Abre Tune My Music y entra con tu cuenta de Pandora.\n2. Elige tus listas y, como destino, un archivo CSV.\n3. Descárgalo y elígelo aquí.\n\nEs una página ajena a Surco y es gratis hasta 500 canciones. Tus “pulgares arriba” pasan a Me gusta.</string>
+    <string name="import_from_youtube_steps">1. Abre Google Takeout con la cuenta de tu YouTube Music.\n2. Deja marcado solo “YouTube y YouTube Music” y crea la exportación.\n3. Google te avisa por correo: descarga el .zip y elígelo aquí.\n\nTrae también tu historial, para tus recomendaciones.</string>
+    <string name="import_from_spotify_steps">1. Abre la página de privacidad de tu cuenta de Spotify.\n2. Pide “Datos de la cuenta”: llegan por correo en unos días.\n3. Descarga el .zip y elígelo aquí.\n\n¿Una sola lista? Es más rápido pegar su enlace en Biblioteca → Listas → Importar.</string>
+    <string name="import_from_other">Apple Music, Deezer y otras</string>
+    <string name="import_from_other_steps">1. Abre Tune My Music y elige tu app.\n2. Elige tus listas y, como destino, un archivo CSV.\n3. Descárgalo y elígelo aquí.\n\nEs una página ajena a Surco y es gratis hasta 500 canciones. También sirve cualquier lista en CSV o M3U.</string>
+    <string name="import_done_songs" tools:ignore="PluralsCandidate">%1$d de %2$d canciones encontradas</string>
+    <plurals name="import_done_playlists">
+        <item quantity="one">%d lista creada</item>
+        <item quantity="many">%d listas creadas</item>
+        <item quantity="other">%d listas creadas</item>
+    </plurals>
+    <plurals name="import_done_liked">
+        <item quantity="one">%d Me gusta</item>
+        <item quantity="many">%d Me gusta</item>
+        <item quantity="other">%d Me gusta</item>
+    </plurals>
     <string name="service_import_reading">Leyendo el archivo… (uno de varios GB tarda unos minutos)</string>
     <string name="service_import_matching">Buscando tus canciones: %1$d de %2$d (puedes salir, sigue sola)</string>
-    <string name="service_import_done" tools:ignore="PluralsCandidate">Listo: %1$d de %2$d canciones, %3$d listas, %4$d Me gusta y %5$d escuchas del historial. Toca para importar otro</string>
-    <string name="service_import_not_export">Ese archivo no es una exportación de YouTube Music ni de Spotify</string>
+    <string name="service_import_not_export">Ese archivo no trae listas de canciones. Elige el .zip de YouTube Music o Spotify, o una lista en CSV o M3U.</string>
     <string name="service_import_unreadable">No se pudo leer el archivo. Prueba bajarlo de nuevo</string>
     <string name="service_import_offline">Hace falta internet para encontrar tus canciones</string>
     <string name="service_import_empty">El archivo no trae canciones que se puedan encontrar</string>
+    <string name="service_import_search_failed">Tu archivo está bien, pero YouTube no está respondiendo a las búsquedas. Inténtalo más tarde.</string>
+    <string name="import_done_unanswered">No se pudieron buscar todas: falló el internet o YouTube no respondió. Puedes importar el archivo otra vez más tarde.</string>
     <string name="service_import_choosing">Elige qué listas importar</string>
+    <string name="import_choice_title_other">Lo que trae tu archivo</string>
     <string name="import_choice_title">Listas en tu archivo de %1$s</string>
     <string name="import_choice_title_plain">Tu archivo de %1$s</string>
     <string name="import_choice_youtube">YouTube Music</string>

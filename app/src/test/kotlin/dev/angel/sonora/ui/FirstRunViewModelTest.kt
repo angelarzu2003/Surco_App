@@ -77,25 +77,25 @@ class FirstRunViewModelTest {
 
         assertTrue(settings.current.value.phoneAccessAsked)
         assertEquals("lee la música recién autorizada", 1, scanner.scans)
-        assertEquals(FirstRunStep.Offer, model.step.value)
+        assertEquals(FirstRunStep.Offer(), model.step.value)
     }
 
     @Test
     fun `whoever already gave access is not asked again`() = runTest {
         scanner.phoneAccess.value = true
-        assertEquals(FirstRunStep.Offer, viewModel().step.value)
+        assertEquals(FirstRunStep.Offer(), viewModel().step.value)
     }
 
     @Test
     fun `saying no to access is not asked again on the next launch`() = runTest {
         viewModel().onAccessAnswered()
-        assertEquals(FirstRunStep.Offer, viewModel().step.value)
+        assertEquals(FirstRunStep.Offer(), viewModel().step.value)
     }
 
     @Test
     fun `the backup is offered only once`() = runTest {
         val first = atOffer()
-        assertEquals(FirstRunStep.Offer, first.step.value)
+        assertEquals(FirstRunStep.Offer(), first.step.value)
         first.skipRestore()
         assertEquals(FirstRunStep.Hidden, first.step.value)
         assertEquals("no se vuelve a preguntar", FirstRunStep.Hidden, viewModel().step.value)
@@ -158,7 +158,7 @@ class FirstRunViewModelTest {
         val model = atOffer()
         model.onFilePicked("content://otra-cosa")
         assertEquals(RestoreResult.Failed, model.result.value)
-        assertEquals(FirstRunStep.Offer, model.step.value)
+        assertEquals(FirstRunStep.Offer(), model.step.value)
         assertFalse(settings.current.value.restoreOffered)
         assertEquals("queda anotado por qué no se pudo leer", listOf(ErrorCode.DATA_READ), problems.recorded.map { it.what })
     }
@@ -167,7 +167,7 @@ class FirstRunViewModelTest {
     fun `cancelling the picker keeps the question`() = runTest {
         val model = atOffer()
         model.onFilePicked(null)
-        assertEquals(FirstRunStep.Offer, model.step.value)
+        assertEquals(FirstRunStep.Offer(), model.step.value)
         assertFalse(settings.current.value.restoreOffered)
     }
 
@@ -260,6 +260,37 @@ class FirstRunViewModelTest {
         assertEquals(1, folder.setAside)
         assertEquals(0, folder.restored)
         assertTrue(settings.current.value.restoreOffered)
+        assertEquals(FirstRunStep.Hidden, model.step.value)
+    }
+
+    @Test
+    fun `a damaged library offers the copy of the folder even though it was already answered once`() = runTest {
+        settings.setPhoneAccessAsked()
+        settings.setRestoreOffered()
+        folder.hasAccess = true
+        folder.stored = saved
+        folder.lost = true
+        val model = viewModel()
+        assertEquals(FirstRunStep.OfferSaved(saved, lost = true), model.step.value)
+        assertEquals("la copia buena sigue intacta", 0, folder.saves)
+
+        model.useSaved()
+        assertEquals(1, folder.restored)
+        assertFalse(folder.lost)
+        assertEquals(1, folder.saves)
+        assertEquals("no se vuelve a preguntar", FirstRunStep.Hidden, viewModel().step.value)
+    }
+
+    @Test
+    fun `a damaged library without a copy asks for a backup file, and can start from zero`() = runTest {
+        settings.setPhoneAccessAsked()
+        settings.setRestoreOffered()
+        folder.lost = true
+        val model = viewModel()
+        assertEquals(FirstRunStep.Offer(lost = true), model.step.value)
+
+        model.skipRestore()
+        assertFalse(folder.lost)
         assertEquals(FirstRunStep.Hidden, model.step.value)
     }
 

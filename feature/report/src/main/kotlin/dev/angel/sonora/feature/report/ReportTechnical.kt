@@ -63,6 +63,7 @@ internal object ReportTechnical {
             .put("bitPerfectUsb", audio.bitPerfectUsb)
             .put("fundidoSeg", settings.crossfadeSeconds)
             .put("automix", settings.automix)
+            .put("saltarSilencios", settings.skipSilence)
             .put("velocidad", round(speed))
             .put("calidadDescarga", settings.streaming.downloadQuality.name)
             .put("descargasCifradas", settings.streaming.encryptDownloads)

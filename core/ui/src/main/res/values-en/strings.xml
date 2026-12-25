@@ -23,6 +23,8 @@
     <string name="action_create">Create</string>
     <string name="action_save">Save</string>
     <string name="action_clear">Clear</string>
+    <string name="search_in_list">Search this list</string>
+    <string name="search_in_list_none">Nothing in this list matches “%s”</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="action_drag_handle">Drag to reorder</string>
@@ -234,6 +236,10 @@
     </plurals>
     <string name="saved_data_use">Use existing data</string>
     <string name="saved_data_fresh">No, start from scratch</string>
+    <string name="lost_library_title">Get your library back</string>
+    <string name="lost_library_message">The file where Surco keeps your likes and playlists is damaged and won\'t open. There is a copy in the Surco folder: %1$s · %2$s · saved on %3$s.</string>
+    <string name="lost_library_no_copy">The file where Surco keeps your likes and playlists is damaged and won\'t open. If you saved a backup, choose the surco-respaldo.json file to get them back.</string>
+    <string name="lost_library_use">Recover</string>
     <string name="restore_offer_title">Already used Surco?</string>
     <string name="restore_offer_message">If you saved a backup, choose the surco-respaldo.json file to get your likes and playlists back. We only ask this once; later you can do it in Settings → Your data.</string>
     <string name="restore_offer_choose">Choose backup</string>
