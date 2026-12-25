@@ -1,5 +1,6 @@
 package dev.angel.sonora.ui
 
+import androidx.lifecycle.viewModelScope
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.repository.BackupPreview
 import dev.angel.sonora.core.domain.repository.BackupSummary
@@ -13,6 +14,8 @@ import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeUserDataFolder
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -207,6 +210,44 @@ class FirstRunViewModelTest {
         assertEquals("la carpeta ya es de esta instalación", 1, folder.saves)
         assertEquals(FirstRunStep.Hidden, model.step.value)
         assertEquals("no se vuelve a preguntar", FirstRunStep.Hidden, viewModel().step.value)
+    }
+
+    @Test
+    fun `a restore cut short is offered again and the incomplete data is not saved over the good copy`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        folder.slow = CompletableDeferred()
+        atOffer().useSaved()
+        assertTrue(folder.restoring)
+
+        // La app se cerró a la mitad: ya volvió una lista, pero no lo demás.
+        playlists.create("mi lista")
+        folder.slow = null
+        val again = viewModel()
+        assertEquals(FirstRunStep.OfferSaved(saved), again.step.value)
+        assertEquals(0, folder.saves)
+
+        again.useSaved()
+        assertFalse(folder.restoring)
+        assertEquals(1, folder.restored)
+        assertEquals(1, folder.saves)
+        assertEquals("no se vuelve a preguntar", FirstRunStep.Hidden, viewModel().step.value)
+    }
+
+    @Test
+    fun `closing the screen does not cut the restore short`() = runTest {
+        folder.hasAccess = true
+        folder.stored = saved
+        val slow = CompletableDeferred<Unit>()
+        folder.slow = slow
+        val model = atOffer()
+        model.useSaved()
+        model.viewModelScope.cancel()
+        slow.complete(Unit)
+
+        assertEquals(1, folder.restored)
+        assertTrue(settings.current.value.restoreOffered)
+        assertFalse(folder.restoring)
     }
 
     @Test

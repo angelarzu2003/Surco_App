@@ -42,6 +42,10 @@
     <string name="background_play_message">Algunos teléfonos cierran las apps en segundo plano y la música se detiene con la pantalla apagada. Deja que Surco funcione en segundo plano para escuchar sin cortes. Si tu teléfono tiene un botón para limpiar las apps recientes, ponle el candado a Surco ahí: si no, ese botón la cierra.</string>
     <string name="background_play_allow">Permitir</string>
     <string name="background_play_later">Ahora no</string>
+    <string name="no_space_title">Tu teléfono se quedó sin espacio</string>
+    <string name="no_space_message">Así Surco no puede abrir tu música ni guardar cambios. Tus canciones, listas y Me gusta siguen ahí: libera espacio y al volver aparecen solas.</string>
+    <string name="no_space_free">Liberar espacio</string>
+    <string name="no_space_later">Ahora no</string>
     <string name="background_cut_title">La música se cortó</string>
     <string name="background_cut_message">Tu teléfono cerró Surco mientras sonaba la música. Para que no vuelva a pasar:</string>
     <string name="background_cut_steps_vivo">1. En las apps recientes, desliza Surco hacia abajo (o mantenla presionada) y ponle el candado.\n2. Ajustes → Batería → Consumo de energía en segundo plano → Surco → Permitir.</string>

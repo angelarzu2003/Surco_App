@@ -30,8 +30,9 @@ object ExitReasons {
         try {
             collectExits(context, diagnostics)
         } catch (
-            // Es solo información extra: si Android no la da, no pasa nada.
-            @Suppress("TooGenericExceptionCaught") _: RuntimeException,
+            // Es solo información extra: si Android no la da o no hay dónde guardarla, no pasa nada. Corre en un hilo
+            // propio al abrir la app: un error sin atrapar aquí la cerraba, y otra vez en cada intento de abrirla.
+            @Suppress("TooGenericExceptionCaught") _: Exception,
         ) {
             Unit
         }

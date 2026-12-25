@@ -18,6 +18,8 @@ import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.diagnostics.backgroundScope
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.files.writeSafely
 import dev.angel.sonora.core.domain.recommendation.IaDownload
 import dev.angel.sonora.core.domain.recommendation.IaInstalled
 import dev.angel.sonora.core.domain.recommendation.IaModels
@@ -29,6 +31,7 @@ import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.engine.recommender.ia.IaModelKeys
 import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.limitedText
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -82,7 +85,7 @@ class IaModelManager @Inject constructor(
 
     init {
         // Con una actualización de los dos modelos hay una cadena: cuenta la que corre (o la siguiente que espera).
-        scope.launch { work.getWorkInfosForUniqueWorkFlow(WORK_NAME).collect { infos -> onWork(current(infos)) } }
+        scope.launch { work.getWorkInfosForUniqueWorkFlow(WORK_NAME).keepTrying().collect { infos -> onWork(current(infos)) } }
         scope.launch {
             listedAiArtists = IaReleases.BUILT_IN_AI_ARTISTS + readAiList()
             refreshAiList()
@@ -107,8 +110,8 @@ class IaModelManager @Inject constructor(
         val text = try {
             client.newCall(Request.Builder().url(IaReleases.AI_LIST_URL).build()).await().use { response ->
                 // Una página ("<html>…", el portal de un Wi-Fi público) no es la lista: borraría la buena.
-                if (response.isSuccessful) response.body.string().takeUnless { it.trimStart().startsWith("<") } else null
-            }?.also { File(context.filesDir, AI_LIST_FILE).writeText(it) }
+                if (response.isSuccessful) response.limitedText().takeUnless { it.trimStart().startsWith("<") } else null
+            }?.also { File(context.filesDir, AI_LIST_FILE).writeSafely(it) }
         } catch (e: IOException) {
             Faults.note(ErrorCode.IA_CATALOG, e, "lista de artistas")
             null
@@ -360,12 +363,19 @@ class IaModelManager @Inject constructor(
      */
     private fun scanInstalled(): Map<IaVariant, IaInstalled> = IaVariant.entries.mapNotNull { variant ->
         installedDir(variant)?.let { dir ->
-            val version = File(dir, RELEASE_FILE).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 0
-            val inSurco = userData.rootDir?.let { dir.canonicalPath.startsWith(it.canonicalPath) } == true
+            val inSurco = userData.rootDir?.let { dir.startsWith(it) } == true
             val folder = if (inSurco) "${userData.folderName}/$IA_DIR" else null
-            variant to IaInstalled(version, dir.listFiles().orEmpty().sumOf { it.length() }, folder)
+            variant to IaInstalled(versionIn(dir), dir.listFiles().orEmpty().sumOf { it.length() }, folder)
         }
     }.toMap()
+
+    /** Se pregunta al abrir la app: si la memoria del teléfono no deja leerla, cuenta como copiado a mano en vez de cerrarla. */
+    private fun versionIn(dir: File): Int = try {
+        File(dir, RELEASE_FILE).takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 0
+    } catch (e: IOException) {
+        Faults.note(ErrorCode.IA_CATALOG, e)
+        0
+    }
 
     private fun savedAlgorithm(): RecommendationAlgorithm =
         RecommendationAlgorithm.entries.firstOrNull { it.name == prefs.getString(KEY_ALGORITHM, null) } ?: RecommendationAlgorithm.CURRENT

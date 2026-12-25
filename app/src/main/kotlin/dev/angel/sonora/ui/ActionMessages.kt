@@ -7,12 +7,12 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalResources
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.Messenger
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -31,7 +31,7 @@ private class SnackbarMessenger(private val scope: CoroutineScope, private val h
 
 @Composable
 internal fun rememberMessenger(host: SnackbarHostState): Messenger {
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     return remember(host) { SnackbarMessenger(scope, host) }
 }
 
@@ -71,6 +71,9 @@ private fun Resources.messageFor(event: ActionEvent, byChoice: Boolean): String 
     ActionEvent.DownloadRemoved -> getString(R.string.download_removed)
 
     is ActionEvent.FormatKept -> getString(R.string.download_format_kept, event.title)
+
+    is ActionEvent.SongSkipped ->
+        getString(if (event.fileMissing) R.string.song_skipped_missing else R.string.song_skipped, event.title)
 
     is ActionEvent.RadioStarted -> getString(R.string.radio_started, event.title)
 

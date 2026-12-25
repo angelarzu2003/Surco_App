@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -41,6 +40,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.InvalidTagKeyException
 import dev.angel.sonora.core.domain.model.TagIdentification
 import dev.angel.sonora.core.domain.model.TagSuggestion
@@ -54,9 +56,9 @@ import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.joinSubtitle
-import java.io.IOException
 import javax.inject.Inject
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,31 +80,35 @@ class TagFixViewModel @Inject constructor(
     private val fingerprinter: AudioFingerprinter,
     private val lookup: TagLookup,
     private val scanner: LibraryScanner,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val _state = MutableStateFlow<TagFixState>(TagFixState.Listening)
     val state: StateFlow<TagFixState> = _state.asStateFlow()
 
     fun identify(track: Track) {
         _state.value = TagFixState.Listening
-        viewModelScope.launch {
-            _state.value = TagFixState.Identified(
-                when {
-                    !lookup.available() -> TagIdentification.NeedsKey
+        viewModelScope.launch { _state.value = TagFixState.Identified(identification(track)) }
+    }
 
-                    else -> try {
-                        val found = lookup.lookup(fingerprinter.fingerprint(track))
-                        if (found.isEmpty()) TagIdentification.NotFound else TagIdentification.Found(found)
-                    } catch (_: InvalidTagKeyException) {
-                        TagIdentification.InvalidKey
-                    } catch (_: UnsupportedFormatException) {
-                        TagIdentification.UnsupportedFormat
-                    } catch (e: IOException) {
-                        TagIdentification.Failed(e.message.orEmpty())
-                    }
-                },
-            )
+    private suspend fun identification(track: Track): TagIdentification = try {
+        if (lookup.available()) {
+            val found = lookup.lookup(fingerprinter.fingerprint(track))
+            if (found.isEmpty()) TagIdentification.NotFound else TagIdentification.Found(found)
+        } else {
+            TagIdentification.NeedsKey
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: InvalidTagKeyException) {
+        TagIdentification.InvalidKey
+    } catch (_: UnsupportedFormatException) {
+        TagIdentification.UnsupportedFormat
+    } catch (
+        // Sin red, sin permiso, tarjeta fuera, un archivo que el motor no entiende: se explica en la hoja, no cierra la app.
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        Faults.note(ErrorCode.LIBRARY_RECOGNITION, e)
+        TagIdentification.Failed(e.message.orEmpty())
     }
 
     /** Con el permiso ya concedido; luego reescanea para que la biblioteca muestre lo nuevo. */
@@ -113,9 +119,12 @@ class TagFixViewModel @Inject constructor(
                 fingerprinter.writeTags(track, tags)
                 scanner.scan()
                 TagFixState.Done
-            } catch (e: IOException) {
-                TagFixState.Identified(TagIdentification.Failed(e.message.orEmpty()))
-            } catch (e: SecurityException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                Faults.note(ErrorCode.LIBRARY_TAGS, e)
                 TagFixState.Identified(TagIdentification.Failed(e.message.orEmpty()))
             }
         }

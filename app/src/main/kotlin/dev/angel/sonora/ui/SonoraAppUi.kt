@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -53,6 +52,7 @@ import dev.angel.sonora.core.ui.flight.LocalCoverTravel
 import dev.angel.sonora.core.ui.flight.TravellingCover
 import dev.angel.sonora.core.ui.glass.AmbientBackground
 import dev.angel.sonora.core.ui.glass.GlassDefaults
+import dev.angel.sonora.core.ui.glass.LightBarIcons
 import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
@@ -130,6 +130,7 @@ fun SonoraAppUi(
     val eco = LocalEcoMode.current
     LaunchedEffect(playerExpanded) { playerSheet.animateTo(playerExpanded) }
     LaunchedEffect(playerSheet.expanded) { playerExpanded = playerSheet.expanded }
+    CloseEmptyPlayer(playerViewModel.state, playerExpanded) { playerExpanded = false }
     TrailRecorder(navController, playerExpanded)
     val whatsNew: WhatsNewViewModel = hiltViewModel()
     val tourPhase by whatsNew.phase.collectAsStateWithLifecycle()
@@ -235,6 +236,7 @@ fun SonoraAppUi(
             IaOfferDialog()
             BackgroundPlayDialog()
             CopiedShareOffer(onShared)
+            NoSpaceNotice()
         }
 
         SharedTextHandler(sharedText, sheets, links, onSharedHandled)

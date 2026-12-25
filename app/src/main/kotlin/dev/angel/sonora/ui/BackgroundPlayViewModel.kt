@@ -28,6 +28,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.R
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.feature.report.ProcessExits
@@ -83,7 +84,7 @@ sealed interface BackgroundPrompt {
 class BackgroundPlayViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val playback: PlaybackController,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _prompt = MutableStateFlow<BackgroundPrompt?>(null)

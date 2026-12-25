@@ -10,6 +10,8 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.allowRgb565
 import dagger.hilt.android.HiltAndroidApp
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.component.ArtworkSizeInterceptor
@@ -91,7 +93,13 @@ class SonoraApp :
 
     /** WorkManager se crea la primera vez que se usa, con los workers de descargas inyectados por Hilt. */
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            // Con la memoria del teléfono llena WorkManager no puede abrir su base: sin esto cerraba la app a los segundos
+            // de abrirla. Lo pendiente se retoma al volver a abrir Surco con espacio.
+            .setInitializationExceptionHandler { Faults.note(ErrorCode.PHONE_LOW_SPACE, it) }
+            .setSchedulingExceptionHandler { Faults.note(ErrorCode.DOWNLOAD_UPKEEP, it) }
+            .build()
 
     private companion object {
         const val DEFAULT_CACHE = 0.2

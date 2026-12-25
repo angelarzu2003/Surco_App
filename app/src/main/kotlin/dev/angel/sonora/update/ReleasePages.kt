@@ -1,6 +1,7 @@
 package dev.angel.sonora.update
 
 import dev.angel.sonora.engine.streaming.net.await
+import dev.angel.sonora.engine.streaming.net.limitedText
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -25,7 +26,7 @@ internal object ReleasePages {
                 .url("https://api.github.com/repos/${GitHubUpdateNotice.REPOSITORY}/releases?per_page=$PER_PAGE&page=$page")
                 .header("Accept", "application/vnd.github+json")
                 .build()
-            val body = client.newCall(request).await().use { response -> if (response.isSuccessful) response.body.string() else null }
+            val body = client.newCall(request).await().use { response -> if (response.isSuccessful) response.limitedText() else null }
                 ?: return null
             pages += body
             if (JSONArray(body).length() < PER_PAGE) break

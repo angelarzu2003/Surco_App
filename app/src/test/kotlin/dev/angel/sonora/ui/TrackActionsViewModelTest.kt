@@ -10,6 +10,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.playback.SkippedSong
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.testing.FakeArtworkFixer
 import dev.angel.sonora.core.testing.FakeDownloadStore
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -136,6 +138,15 @@ class TrackActionsViewModelTest {
     }
 
     @Test
+    fun `a song that would not open is told, not just skipped`() = runTest {
+        val model = viewModel()
+
+        playback.skipped.emit(SkippedSong("En la tarjeta", fileMissing = true))
+
+        assertEquals(ActionEvent.SongSkipped("En la tarjeta", fileMissing = true), model.events.first())
+    }
+
+    @Test
     fun `a radio plays as a recommendation and names its seed`() = runTest {
         val seed = testTrack(1, title = "Semilla")
         recommender.radioResult = { mix(seed, testTrack(2), testTrack(3)) }
@@ -238,5 +249,16 @@ class TrackActionsViewModelTest {
         assertEquals(listOf("removeQueueItem(2)", "removeQueueItem(0)"), playback.calls)
         assertEquals(1, scanner.scans)
         assertEquals(ActionEvent.Deleted(2), model.events.first())
+    }
+
+    @Test
+    fun `a song is not recommended for looking like itself`() = runTest {
+        val seed = testTrack(1, title = "Marea alta", artist = "Faros")
+        val similar = testTrack(2)
+        val reason = RecommendationReason.SimilarTo(seed.title, seed.artist)
+        recommender.reasons += mapOf(seed.id to reason, similar.id to reason)
+
+        assertNull(viewModel().reason(seed))
+        assertEquals(reason, viewModel().reason(similar))
     }
 }

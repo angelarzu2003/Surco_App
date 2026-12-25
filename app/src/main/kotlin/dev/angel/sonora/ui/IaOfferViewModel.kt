@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.R
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.update.IaModelManager
@@ -25,7 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * vez, al abrir la primera versión que la trae. Lo elegido al actualizar se hace al abrir la versión nueva.
  */
 @HiltViewModel
-class IaOfferViewModel @Inject constructor(@ApplicationContext context: Context, private val models: IaModelManager) : ViewModel() {
+class IaOfferViewModel @Inject constructor(@ApplicationContext context: Context, private val models: IaModelManager) :
+    ViewModel(screenScope()) {
 
     private val _offer = MutableStateFlow(false)
 

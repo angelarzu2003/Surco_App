@@ -11,6 +11,7 @@ import dev.angel.sonora.BuildConfig
 import dev.angel.sonora.core.data.problems.FileDiagnostics
 import dev.angel.sonora.core.data.problems.Redaction
 import java.io.File
+import java.io.IOException
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -82,9 +83,17 @@ object CrashReports {
     /** Lo ofrece para avisar a soporte al abrir, si no hay ya otro cierre pendiente. */
     fun offer(context: Context, report: String) {
         val file = File(context.filesDir, FILE)
-        if (file.isFile) return
-        file.parentFile?.mkdirs()
-        file.writeText(report)
+        if (!file.isFile) write(file, report)
+    }
+
+    /** Con el teléfono lleno no queda reporte (ni uno a medias), pero la app abre: es solo información de más. */
+    private fun write(file: File, report: String) {
+        try {
+            file.parentFile?.mkdirs()
+            file.writeText(report)
+        } catch (_: IOException) {
+            file.delete()
+        }
     }
 
     /**
@@ -95,9 +104,9 @@ object CrashReports {
     fun storeExternal(context: Context, report: String) {
         if (!canWriteStorage(context)) return
         val app = if (context.packageName.endsWith(".experimental")) "Surco Exp" else "Surco"
-        val folder = File(Environment.getExternalStorageDirectory(), "$app/Fallos").apply { mkdirs() }
+        val folder = File(Environment.getExternalStorageDirectory(), "$app/Fallos")
         val name = "fallo-" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date()) + ".txt"
-        File(folder, name).writeText(report)
+        write(File(folder, name), report)
         folder.listFiles()?.sortedByDescending { it.lastModified() }?.drop(MAX_EXTERNAL)?.forEach { it.delete() }
     }
 

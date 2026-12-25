@@ -7,6 +7,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.playlist.PlaylistSync
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.recommendation.AnalysisScheduler
 import dev.angel.sonora.core.domain.repository.AppUpdate
@@ -51,7 +53,7 @@ class MainViewModel @Inject constructor(
     private val updates: UpdateNotice,
     infiniteMix: InfiniteMix,
     private val streamWarmup: StreamWarmup,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     /** Versión nueva publicada (se revisa al arrancar, al volver a la app y una vez al día). */
     val update: StateFlow<AppUpdate?> = updates.available
@@ -98,6 +100,7 @@ class MainViewModel @Inject constructor(
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .onEach { _settingsLoaded.value = true }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private var libraryStarted = false
@@ -148,7 +151,7 @@ class MainViewModel @Inject constructor(
         }
         // Canciones que llegan con la app abierta (copiadas, descargadas): se analizan sin esperar a la carga.
         viewModelScope.launch {
-            library.observeTrackCount().drop(1).distinctUntilChanged().debounce(LIBRARY_SETTLE).collect { analyzeUnlessEco() }
+            library.observeTrackCount().drop(1).distinctUntilChanged().debounce(LIBRARY_SETTLE).keepTrying().collect { analyzeUnlessEco() }
         }
     }
 

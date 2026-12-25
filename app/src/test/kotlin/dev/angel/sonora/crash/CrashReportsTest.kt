@@ -3,6 +3,7 @@ package dev.angel.sonora.crash
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
 import java.util.Date
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,5 +58,21 @@ class CrashReportsTest {
         assertTrue(passedOn)
         CrashReports.discard(context)
         assertNull(CrashReports.pending(context))
+    }
+
+    @Test
+    fun `without room for the report the app still opens`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Donde va la carpeta hay un archivo: escribir falla igual que con el teléfono lleno.
+        val folder = File(context.filesDir, "crash").apply {
+            deleteRecursively()
+            writeText("")
+        }
+        try {
+            CrashReports.offer(context, "cierre anterior")
+            assertNull(CrashReports.pending(context))
+        } finally {
+            folder.delete()
+        }
     }
 }

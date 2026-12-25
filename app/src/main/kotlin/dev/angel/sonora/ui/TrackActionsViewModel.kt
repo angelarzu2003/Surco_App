@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.PlayOrigin
@@ -40,6 +42,9 @@ sealed interface ActionEvent {
 
     /** No se logró bajar el otro formato; la canción sigue descargada como estaba. */
     data class FormatKept(val title: String) : ActionEvent
+
+    /** No abrió y sonó la siguiente. */
+    data class SongSkipped(val title: String, val fileMissing: Boolean) : ActionEvent
     data class RadioStarted(val title: String) : ActionEvent
     data object RadioEmpty : ActionEvent
     data class Deleted(val count: Int) : ActionEvent
@@ -69,7 +74,7 @@ class TrackActionsViewModel @Inject constructor(
     private val infiniteMix: InfiniteMix,
     private val settings: SettingsRepository,
     network: NetworkStatus,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val canStream: StateFlow<Boolean> = network.canStream
 
@@ -81,6 +86,7 @@ class TrackActionsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { downloader.formatFailures.collect { _events.send(ActionEvent.FormatKept(it)) } }
+        viewModelScope.launch { playback.skipped.collect { _events.send(ActionEvent.SongSkipped(it.title, it.fileMissing)) } }
     }
 
     /** Apaga "Solo descargadas" desde el aviso que lo menciona. */
@@ -161,8 +167,9 @@ class TrackActionsViewModel @Inject constructor(
         }
     }
 
-    /** Por qué se recomendó (para el menú ⋮); null si no vino del recomendador. */
-    suspend fun reason(track: Track): RecommendationReason? = recommender.explain(track.id)
+    /** Por qué se recomendó (para el menú ⋮); null si no vino del recomendador o si la mezcla salió de ella misma. */
+    suspend fun reason(track: Track): RecommendationReason? = nullOnFault(ErrorCode.DATA_DATABASE) { recommender.explain(track.id) }
+        ?.takeUnless { it == RecommendationReason.SimilarTo(track.title, track.artist) }
 
     fun playNext(tracks: List<Track>) = playback.playNext(tracks)
 

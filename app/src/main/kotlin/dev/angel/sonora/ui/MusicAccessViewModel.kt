@@ -19,6 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.R
 import dev.angel.sonora.core.database.dao.TrackDao
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.folders.rememberPhoneAccessRequest
@@ -40,7 +41,7 @@ class MusicAccessViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val tracks: TrackDao,
     private val scanner: LibraryScanner,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val _lost = MutableStateFlow(false)
     val lost: StateFlow<Boolean> = _lost.asStateFlow()

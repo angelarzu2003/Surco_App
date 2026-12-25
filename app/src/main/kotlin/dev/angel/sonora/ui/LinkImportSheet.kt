@@ -48,11 +48,18 @@ fun LinkImportSheet(
     viewModel: LinkImportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
+    var link by rememberSaveable(initialLink) { mutableStateOf(initialLink.orEmpty()) }
+    // Al girar el teléfono, o si Android cerró la app y se vuelve a ella, la hoja se rehace con el mismo enlace: la lista se
+    // importaba otra vez (24/12/2026).
+    var started by rememberSaveable(initialLink) { mutableStateOf(false) }
+    var finished by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialLink) {
-        if (!initialLink.isNullOrBlank() && state !is LinkImportState.Reading && state !is LinkImportState.Matching) {
-            viewModel.start(initialLink)
-        }
+        if (!initialLink.isNullOrBlank() && !started) viewModel.start(initialLink)
+        started = true
+    }
+    LaunchedEffect(state) {
+        // Ya importada y la app empezó de nuevo: no queda nada que enseñar. A medias, el enlace sigue ahí para repetirla.
+        if (state == LinkImportState.Idle && finished) onDismiss() else finished = state is LinkImportState.Done
     }
     val close = {
         viewModel.reset()

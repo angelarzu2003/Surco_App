@@ -28,12 +28,27 @@ internal object SelfInstaller {
             }
         }
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite(APK_NAME, 0, apk.length()).use { output ->
-                apk.inputStream().use { it.copyTo(output) }
-                session.fsync(output)
+        var sent = false
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite(APK_NAME, 0, apk.length()).use { output ->
+                    apk.inputStream().use { it.copyTo(output) }
+                    session.fsync(output)
+                }
+                session.commit(statusReceiver(context, id))
             }
-            session.commit(statusReceiver(context, id))
+            sent = true
+        } finally {
+            if (!sent) discard(installer, id)
+        }
+    }
+
+    /** Sin espacio, por ejemplo: Android guarda la copia a medias de cada intento (unos 100 MB) hasta que se descarta. */
+    private fun discard(installer: PackageInstaller, id: Int) {
+        try {
+            installer.abandonSession(id)
+        } catch (_: SecurityException) {
+            // Android ya la había descartado.
         }
     }
 

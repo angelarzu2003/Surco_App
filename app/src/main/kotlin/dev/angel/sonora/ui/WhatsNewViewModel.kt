@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.BuildConfig
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,7 @@ enum class TourPhase { OFF, CHANGES, PAGES, GUIDE }
  * Primero el mosaico con los cambios y al cerrarlo, el recorrido (23/12). Desde Ajustes, cada uno por su lado.
  */
 @HiltViewModel
-class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context) : ViewModel() {
+class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context) : ViewModel(screenScope()) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _phase = MutableStateFlow(if (prefs.getString(KEY_SEEN, null) != EDITION) FIRST else TourPhase.OFF)

@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import dev.angel.sonora.core.domain.model.SharedMusic
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.copiedText
 
 /**
  * Si al abrir Surco hay copiado un código de Surco (de "Compartir con alguien que tiene Surco"), ofrece abrirlo. WhatsApp no
@@ -62,14 +63,20 @@ private fun copiedShare(context: Context): Pair<String, SharedMusic.Shared>? {
     val description = clipboard.primaryClipDescription ?: return null
     val stamp = description.timestamp
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val fresh = System.currentTimeMillis() - stamp in 0..RECENT_MS
-    val isText = description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
-    if (!fresh || !isText || prefs.getLong(KEY_SEEN, 0L) == stamp) return null
+    val fresh = System.currentTimeMillis() - stamp in 0..RECENT_MS && prefs.getLong(KEY_SEEN, 0L) != stamp
+    val readable = description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) && !description.isPrivate()
+    if (!fresh || !readable) return null
     prefs.edit { putLong(KEY_SEEN, stamp) }
-    val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() ?: return null
+    val text = clipboard.copiedText() ?: return null
     if (!SharedMusic.hasSurcoCode(text)) return null
     return SharedMusic.parse(text)?.let { text to it }
 }
+
+/** Una contraseña o un código que su app marcó como privado: no se lee. */
+private fun ClipDescription.isPrivate(): Boolean = extras?.getBoolean(EXTRA_IS_SENSITIVE) == true
+
+/** [ClipDescription.EXTRA_IS_SENSITIVE], que Android nombra desde la 13: antes ya la ponían los gestores de contraseñas. */
+private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
 private const val PREFS = "compartir"
 private const val KEY_SEEN = "copia_vista"

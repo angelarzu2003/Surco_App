@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.repository.BackupSummary
 import dev.angel.sonora.core.domain.repository.LibraryBackup
@@ -38,16 +39,17 @@ import dev.angel.sonora.core.ui.component.SonoraDialog
 import dev.angel.sonora.core.ui.folders.rememberFilesAccessRequest
 import dev.angel.sonora.core.ui.folders.rememberPhoneAccessRequest
 import dev.angel.sonora.core.ui.format.backupImportedText
-import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** En qué va la primera vez: la carpeta Sonora, el acceso a la música, recuperar datos y dónde van las descargas. */
 sealed interface FirstRunStep {
@@ -90,7 +92,7 @@ class FirstRunViewModel @Inject constructor(
     private val backup: LibraryBackup,
     private val folder: UserDataFolder,
     private val problems: ProblemLog,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val _step = MutableStateFlow<FirstRunStep>(FirstRunStep.Hidden)
     val step: StateFlow<FirstRunStep> = _step.asStateFlow()
@@ -117,7 +119,9 @@ class FirstRunViewModel @Inject constructor(
     private suspend fun restoreStep(): FirstRunStep? {
         val hasData =
             library.observeTracks(TrackFilter.Liked).first().isNotEmpty() || playlists.observePlaylists().first().isNotEmpty()
-        if (hasData) {
+        // Si la app se cerró a media recuperación, lo que hay no es todo: se vuelve a ofrecer. Antes se daba por bueno y se
+        // guardaba encima de la copia completa.
+        if (hasData && !folder.restoring) {
             decided()
             return null
         }
@@ -126,15 +130,22 @@ class FirstRunViewModel @Inject constructor(
 
     /** Ya se decidió qué pasa con los datos: desde aquí la carpeta Sonora guarda los de esta instalación. */
     private suspend fun decided() {
+        folder.restoring = false
         settings.setRestoreOffered()
-        try {
-            folder.save()
-        } catch (
-            // Sin espacio o sin permiso al final: el guardado automático lo intenta en el próximo cambio.
-            e: IOException,
-        ) {
-            problems.record(ErrorCode.DATA_SAVE, e)
-        }
+        // Sin espacio o sin permiso al final: el guardado automático lo intenta en el próximo cambio.
+        orNoted(ErrorCode.DATA_SAVE) { folder.save() }
+    }
+
+    /** Lo que da [block]; si falla queda anotado y da null: aquí un error no puede dejar la primera pantalla a medias. */
+    private suspend fun <T> orNoted(what: ErrorCode, detail: String? = null, block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        problems.record(what, e, detail)
+        null
     }
 
     /** Dijera lo que dijera: sin permiso todo sigue como antes y se puede dar después. */
@@ -156,39 +167,17 @@ class FirstRunViewModel @Inject constructor(
         }
     }
 
-    /** "Usar datos existentes": la música se lee antes para enlazar las canciones del teléfono. */
+    /** "Usar datos existentes". */
     fun useSaved() {
-        _step.value = FirstRunStep.Working
-        viewModelScope.launch {
-            try {
-                scanner.scan()
-                _result.value = RestoreResult.Done(folder.restore())
-                decided()
-                next()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") e: Exception,
-            ) {
-                problems.record(ErrorCode.DATA_RESTORE, e, "de la carpeta")
-                _result.value = RestoreResult.Failed
-                _step.value = FirstRunStep.Offer
-            }
-        }
+        viewModelScope.launch { recover("de la carpeta") { folder.restore() } }
     }
 
     /** "No, iniciar desde 0": lo guardado se aparta (no se borra) y la carpeta empieza con esta instalación. */
     fun startFresh() {
         _step.value = FirstRunStep.Hidden
         viewModelScope.launch {
-            try {
-                folder.setAside()
-            } catch (
-                // Si no se pudo apartar se escribe encima; la copia del día queda en anteriores/.
-                e: IOException,
-            ) {
-                problems.record(ErrorCode.DATA_SAVE, e, "apartar los de antes")
-            }
+            // Si no se pudo apartar se escribe encima; la copia del día queda en anteriores/.
+            orNoted(ErrorCode.DATA_SAVE, "apartar los de antes") { folder.setAside() }
             decided()
             next()
         }
@@ -198,10 +187,8 @@ class FirstRunViewModel @Inject constructor(
     fun onFilePicked(source: String?) {
         source ?: return
         viewModelScope.launch {
-            val preview = try {
-                backup.inspect(source)
-            } catch (e: IOException) {
-                problems.record(ErrorCode.DATA_READ, e, "el archivo elegido")
+            val preview = orNoted(ErrorCode.DATA_READ, "el archivo elegido") { backup.inspect(source) }
+            if (preview == null) {
                 _result.value = RestoreResult.Failed
                 return@launch
             }
@@ -213,7 +200,6 @@ class FirstRunViewModel @Inject constructor(
         }
     }
 
-    /** La música se lee antes de importar: si no, sus canciones contarían como no encontradas. */
     fun onRestoreAccessAnswered(source: String) {
         viewModelScope.launch { restore(source) }
     }
@@ -234,19 +220,26 @@ class FirstRunViewModel @Inject constructor(
         _result.value = null
     }
 
-    private suspend fun restore(source: String) {
+    private suspend fun restore(source: String) = recover { backup.import(source) }
+
+    /** La música se lee antes de recuperar: si no, las canciones del teléfono contarían como no encontradas. */
+    private suspend fun recover(detail: String? = null, work: suspend () -> BackupSummary) {
         _step.value = FirstRunStep.Working
         try {
-            scanner.scan()
-            _result.value = RestoreResult.Done(backup.import(source))
-            decided()
+            // Termina aunque se cierre la pantalla; si se cierra la app entera, la marca hace que se vuelva a ofrecer.
+            withContext(NonCancellable) {
+                folder.restoring = true
+                scanner.scan()
+                _result.value = RestoreResult.Done(work())
+                decided()
+            }
             next()
         } catch (e: CancellationException) {
             throw e
         } catch (
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            problems.record(ErrorCode.DATA_RESTORE, e)
+            problems.record(ErrorCode.DATA_RESTORE, e, detail)
             _result.value = RestoreResult.Failed
             _step.value = FirstRunStep.Offer
         }

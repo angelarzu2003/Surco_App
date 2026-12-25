@@ -40,6 +40,10 @@
     <string name="background_play_message">Some phones close apps in the background and the music stops with the screen off. Let Surco run in the background to listen without interruptions. If your phone has a button to clear recent apps, lock Surco there: otherwise that button closes it.</string>
     <string name="background_play_allow">Allow</string>
     <string name="background_play_later">Not now</string>
+    <string name="no_space_title">Your phone is out of space</string>
+    <string name="no_space_message">Surco can\'t open your music or save changes like this. Your songs, playlists and likes are still there: free up some space and they\'ll show up when you come back.</string>
+    <string name="no_space_free">Free up space</string>
+    <string name="no_space_later">Not now</string>
     <string name="background_cut_title">The music stopped</string>
     <string name="background_cut_message">Your phone closed Surco while the music was playing. To keep it from happening again:</string>
     <string name="background_cut_steps_vivo">1. In recent apps, swipe Surco down (or press and hold it) and lock it.\n2. Settings → Battery → Background power consumption → Surco → Allow.</string>

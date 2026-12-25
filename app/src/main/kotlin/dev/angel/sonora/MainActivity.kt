@@ -60,8 +60,7 @@ class MainActivity : ComponentActivity() {
         widgetUpdater.start()
         keepSplashUntilThemeIsKnown()
         enableEdgeToEdge()
-        readShared(intent)
-        readUpdate(intent)
+        readFirst(savedInstanceState)
         UpdateCheckWorker.clearUpdated(this)
         // La app abre sin pedir nada: el acceso a la música se da eligiendo una carpeta en Biblioteca.
         viewModel.start()
@@ -123,6 +122,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        readShared(intent)
+        readUpdate(intent)
+    }
+
+    /**
+     * Con qué se abrió la app, una sola vez. Al volver desde Recientes, o si Android la había cerrado y la rehace, llega de
+     * nuevo el mismo enlace compartido: la lista se importaba otra vez.
+     */
+    private fun readFirst(saved: Bundle?) {
+        if (saved != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         readShared(intent)
         readUpdate(intent)
     }

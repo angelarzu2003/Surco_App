@@ -38,6 +38,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import dev.angel.sonora.core.domain.repository.ArtworkLookup
@@ -73,7 +75,8 @@ sealed interface PickerState {
 }
 
 @HiltViewModel
-class ArtworkPickerViewModel @Inject constructor(private val search: ArtworkSearch, private val fixer: ArtworkFixer) : ViewModel() {
+class ArtworkPickerViewModel @Inject constructor(private val search: ArtworkSearch, private val fixer: ArtworkFixer) :
+    ViewModel(screenScope()) {
     private val _state = MutableStateFlow<PickerState>(PickerState.Idle)
     val state: StateFlow<PickerState> = _state.asStateFlow()
     private var job: Job? = null
@@ -98,7 +101,10 @@ class ArtworkPickerViewModel @Inject constructor(private val search: ArtworkSear
 
     fun choose(track: Track, match: SongMatch) {
         _state.value = PickerState.Searching
-        viewModelScope.launch { _state.value = PickerState.Chosen(fixer.choose(track, match) == ArtworkLookup.FOUND) }
+        viewModelScope.launch {
+            val lookup = nullOnFault(ErrorCode.LIBRARY_ARTWORK) { fixer.choose(track, match) }
+            _state.value = PickerState.Chosen(lookup == ArtworkLookup.FOUND)
+        }
     }
 
     private companion object {
