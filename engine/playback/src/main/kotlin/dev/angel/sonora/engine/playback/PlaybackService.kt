@@ -136,6 +136,10 @@ class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private var recorder: PlayEventRecorder? = null
     private var crossfader: Crossfader? = null
+
+    /** "Saltar silencios" de Ajustes; lo lee el hilo que reproduce. */
+    @Volatile
+    private var skipSilence = false
     private var effects: AudioEffectsController? = null
     private var bitPerfect: Any? = null // BitPerfectController (Android 14+)
     private var sleepTimer: SleepTimerController? = null
@@ -258,7 +262,7 @@ class PlaybackService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     private fun buildPlayer(mediaSourceFactory: MediaSource.Factory): ExoPlayer {
         // Opus, AAC y MP3 salen del decodificador en 16 bits (ver LossyPcmRenderersFactory): coma flotante solo para Hi-Res.
-        val renderers = LossyPcmRenderersFactory(this)
+        val renderers = LossyPcmRenderersFactory(this, skipSilence = { skipSilence })
             .setEnableAudioFloatOutput(true)
             .setEnableAudioOutputPlaybackParameters(true)
         // Arranque rápido: empieza a sonar con ~150 ms de audio en el búfer en vez de los 2.5 s por defecto.
@@ -308,7 +312,7 @@ class PlaybackService : MediaLibraryService() {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setAudioOffloadPreferences(preferences).build()
     }
 
-    /** Fundido y Automix según los ajustes; el plan de Automix sale del análisis de cada canción. */
+    /** Fundido, Automix y silencios según los ajustes; el plan de Automix sale del análisis de cada canción. */
     private fun configureCrossfade(fader: Crossfader) {
         settingsRepository.settings
             .map { it.crossfadeSeconds * MS_PER_SECOND }
@@ -321,6 +325,12 @@ class PlaybackService : MediaLibraryService() {
             .distinctUntilChanged()
             .keepTrying(ErrorCode.PLAY_EFFECTS)
             .onEach { fader.automix = it }
+            .launchIn(scope)
+        settingsRepository.settings
+            .map { it.skipSilence }
+            .distinctUntilChanged()
+            .keepTrying(ErrorCode.PLAY_EFFECTS)
+            .onEach { skipSilence = it }
             .launchIn(scope)
         // Sin análisis de la que se va, el fundido elegido en Ajustes (o 6 s).
         fader.planner = { current, next, durationMs ->

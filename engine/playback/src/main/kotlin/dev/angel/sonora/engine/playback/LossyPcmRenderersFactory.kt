@@ -5,7 +5,6 @@ import android.media.AudioFormat
 import android.media.MediaFormat
 import android.os.Handler
 import androidx.annotation.OptIn
-import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -13,8 +12,9 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
-import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import dev.angel.sonora.engine.playback.silence.PcmSink
+import dev.angel.sonora.engine.playback.silence.SurcoAudioRenderer
 
 /**
  * Los formatos con pérdida (Opus, AAC, MP3, Vorbis) se decodifican en 16 bits, como en las demás apps.
@@ -23,9 +23,11 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  * teléfono. Algunos de fabricante la entregan mal y se oye interferencia, "como de radio", en esas canciones, con
  * audífonos y descargadas también (reporte SR-W2KGT2: Xiaomi 15T, Android 15, Opus de YouTube). Opus, AAC y MP3 no
  * ganan nada con coma flotante; lo demás sigue igual que antes.
+ *
+ * El mismo reproductor de audio lleva "Saltar silencios" ([skipSilence], se consulta sobre la marcha).
  */
 @OptIn(UnstableApi::class)
-internal class LossyPcmRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+internal class LossyPcmRenderersFactory(context: Context, private val skipSilence: () -> Boolean) : DefaultRenderersFactory(context) {
 
     override fun buildAudioRenderers(
         context: Context,
@@ -51,40 +53,20 @@ internal class LossyPcmRenderersFactory(context: Context) : DefaultRenderersFact
         // El de Media3 se cambia por el mismo, con el ajuste de 16 bits; los demás (si los hay) quedan tal cual.
         built.mapTo(out) { renderer ->
             if (renderer.javaClass == MediaCodecAudioRenderer::class.java) {
-                LossyPcmAudioRenderer(
+                SurcoAudioRenderer(
                     context,
                     codecAdapterFactory,
                     mediaCodecSelector,
                     enableDecoderFallback,
                     eventHandler,
                     eventListener,
-                    audioSink,
+                    PcmSink(audioSink),
+                    skipSilence,
                 )
             } else {
                 renderer
             }
         }
-    }
-
-    private class LossyPcmAudioRenderer(
-        context: Context,
-        codecAdapterFactory: MediaCodecAdapter.Factory,
-        mediaCodecSelector: MediaCodecSelector,
-        enableDecoderFallback: Boolean,
-        eventHandler: Handler,
-        eventListener: AudioRendererEventListener,
-        audioSink: AudioSink,
-    ) : MediaCodecAudioRenderer(
-        context,
-        codecAdapterFactory,
-        mediaCodecSelector,
-        enableDecoderFallback,
-        eventHandler,
-        eventListener,
-        audioSink,
-    ) {
-        override fun getMediaFormat(format: Format, codecMimeType: String, codecMaxInputSize: Int, codecOperatingRate: Float): MediaFormat =
-            LossyPcm.adjust(super.getMediaFormat(format, codecMimeType, codecMaxInputSize, codecOperatingRate), codecMimeType)
     }
 }
 

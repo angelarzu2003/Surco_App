@@ -24,6 +24,7 @@ import dev.angel.sonora.R
 import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.engine.playback.PlaybackButtonReceiver
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Widget de la pantalla de inicio: portada, título, artista y anterior / reproducir / siguiente. Los botones llegan a
- * este mismo receptor y se pasan al reproductor; tocar el resto abre la app. Lo dibuja [PlayerWidgetUpdater].
+ * este mismo receptor y se pasan al reproductor; tocar el resto abre la app. Lo dibuja [PlayerWidgetUpdater]. Con Surco
+ * cerrado, ▶ retoma la última cola sin abrirla (antes siempre la abría); solo la abre si no hay nada que retomar.
  *
  * El reproductor se pide solo al tocar un botón ([Lazy]): crearlo conecta y arranca el servicio de reproducción. Antes
  * cada aviso del sistema al widget (y cada arranque de la app con un widget puesto) despertaba al servicio aunque no
@@ -58,9 +60,15 @@ class PlayerWidget : AppWidgetProvider() {
         if (intent.action !in BUTTONS) return
         val controller = player.get()
         when (intent.action) {
-            ACTION_PLAY -> if (controller.state.value.queue.isEmpty()) openApp(context) else controller.togglePlayPause()
+            ACTION_PLAY -> when {
+                controller.state.value.queue.isNotEmpty() -> controller.togglePlayPause()
+                !PlaybackButtonReceiver.playLast(context) -> openApp(context)
+            }
+
             ACTION_NEXT -> controller.skipNext()
+
             ACTION_PREVIOUS -> controller.skipPrevious()
+
             else -> return
         }
         updater.start()
