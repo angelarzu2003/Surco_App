@@ -25,8 +25,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.angel.sonora"
-        versionCode = 330
-        versionName = "3.0.0"
+        versionCode = 331
+        versionName = "3.0.1"
         // Ajustes ofrece ver los cambios de esta versión solo si sus notas van dentro de la app.
         buildConfigField("boolean", "HAS_NOTES", "${notesOf(versionName) != null}")
         // Clave de aplicación de AcoustID ("Corregir etiquetas") desde secrets.properties (fuera de git).

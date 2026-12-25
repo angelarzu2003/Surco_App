@@ -88,7 +88,7 @@ internal enum class ChangePicture(private val words: String, val icon: ImageVect
     SOUND("ecualizador|sonido|audio|calidad|volumen", Icons.Rounded.GraphicEq),
     LIST("listas?|cola", Icons.AutoMirrored.Rounded.QueueMusic),
     COVER("portadas?|caratulas?|album|albumes", Icons.Rounded.Album),
-    SAFE("seguridad|proteccion|privacidad", Icons.Rounded.Shield),
+    SAFE("seguridad|proteccion|privacidad|recuperar", Icons.Rounded.Shield),
     LOOK("tema|temas|color|colores|diseno", Icons.Rounded.Palette),
     SONG("", Icons.Rounded.MusicNote),
     ;

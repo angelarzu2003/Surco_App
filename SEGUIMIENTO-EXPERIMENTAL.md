@@ -1548,6 +1548,26 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
   importa: la primera va a todo lo ancho, luego dos, una, dos… `VersionChangesTest` revisa las notas de la versión actual.
 - **Colores:** la letra clara tiene contraste de 4.5 o más sobre todas las manchas del fondo.
 
+### 3.0.1 (Exp, código 331; 25/12): importar de otras apps y lo que quedó de la revisión
+
+La 3.0.0 se publicó el 25/12. Lista completa en `docs/plan-3.0.1.md` (secciones 1b y 2 hechas; la 1 necesita el teléfono).
+
+- **Importar de otra app** (pedido del dueño: Pandora). Pandora no deja leer sus listas desde un enlace, así que se importa un
+  archivo: Tune My Music lo saca gratis hasta 500 canciones. `SongTable` lee cualquier CSV por el nombre de sus columnas y
+  `DefaultServiceExportImporter` usa primero lo que ya está en la biblioteca y busca el resto en línea. Si la búsqueda no
+  contesta, lo dice en vez de culpar al archivo, y deja de insistir tras 12 fallos seguidos.
+- **Saltar silencios** (`engine/playback/.../silence`): solo al principio y al final. Una pausa a mitad de la canción se aparta
+  y se repone con su duración exacta. No es el de Media3, que solo sirve en 16 bits y también se come las pausas. Con el ahorro
+  de batería (audio comprimido) no hace nada, y Ajustes lo dice.
+- **Tarjeta SD:** sus canciones se guardan 30 días después de sacarla (`MemoryCards`).
+- **Biblioteca dañada:** el archivo que no abre se aparta (`LostLibrary`) y `RestoreOffer` ofrece la copia de la carpeta Surco.
+- **Letra a tu tiempo:** el ajuste de cada canción va en la tabla `lyrics_offsets` (base de datos 15).
+- **Navidad y año nuevo** (pedido del dueño, todo según el reloj del teléfono; `feature/home/.../holidays`): la tarjeta «¡Feliz
+  Navidad!» sale solo el 25/12/2026 y «¡Feliz año nuevo!» solo el 1/1/2027. La nieve (`SeasonalSnow`, en `core/ui`) cae del 25 al
+  1, una vez por apertura; se quita con el botón que sale mientras nieva o en Ajustes → Apariencia. El 2 de enero ya no queda nada
+  a la vista: en la siguiente versión se puede borrar todo.
+- **Cómo probar el widget:** su receptor es privado, `adb shell am broadcast` no le llega. Hay que ponerlo en la pantalla y tocarlo.
+
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 
 Es la página del dueño para bandas sonoras de videojuegos, sobre KHInsider. Se probó y entrega la canción completa:
