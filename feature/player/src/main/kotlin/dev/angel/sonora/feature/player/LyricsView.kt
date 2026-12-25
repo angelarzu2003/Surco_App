@@ -81,7 +81,10 @@ internal fun LyricsView(
     onShare: (Lyrics) -> Unit = {},
     /** "Buscar de nuevo" cuando no se encontró la letra. */
     onRetry: () -> Unit = {},
+    /** Lo que se adelantó o atrasó esta letra. */
+    sync: LyricsSync = LyricsSync(),
 ) {
+    val shifted = rememberShifted(position, sync.offsetMs)
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.player_lyrics), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -123,10 +126,13 @@ internal fun LyricsView(
                     TextButton(onClick = onRetry) { Text(stringResource(R.string.lyrics_retry)) }
                 }
 
-                is LyricsUiState.Ready -> LyricsContent(state.lyrics, position, onSeek, lines)
+                // La línea que se toca suena ahí mismo: se le quita el ajuste.
+                is LyricsUiState.Ready -> LyricsContent(state.lyrics, shifted, { onSeek((it - sync.offsetMs).coerceAtLeast(0)) }, lines)
             }
         }
-        (state as? LyricsUiState.Ready)?.let { Note(stringResource(creditOf(it.lyrics.source))) }
+        if (state is LyricsUiState.Ready) {
+            LyricsFooter(stringResource(creditOf(state.lyrics.source)), sync.takeIf { state.lyrics.isSynced })
+        }
     }
 }
 

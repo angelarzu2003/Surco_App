@@ -109,6 +109,9 @@ internal fun PlayerLyrics(state: PlaybackState, lyrics: LyricsUiState, viewModel
     val romanization by romanizer.state.collectAsStateWithLifecycle()
     val canRomanize by romanizer.available.collectAsStateWithLifecycle()
     LaunchedEffect(lyrics) { romanizer.show((lyrics as? LyricsUiState.Ready)?.lyrics) }
+    val adjuster: LyricsOffsetViewModel = hiltViewModel()
+    val offset by adjuster.offset.collectAsStateWithLifecycle()
+    LaunchedEffect(song?.trackId) { adjuster.show(song?.trackId) }
     var card by remember { mutableStateOf<Pair<Lyrics, Int>?>(null) }
     card?.let { (shown, line) ->
         LyricsCardSheet(
@@ -132,8 +135,9 @@ internal fun PlayerLyrics(state: PlaybackState, lyrics: LyricsUiState, viewModel
         onTranslate = translator::toggle,
         romanization = romanization,
         onRomanize = if (canRomanize) romanizer::toggle else null,
-        onShare = { shown -> card = shown to shown.lineAt(position.longValue) },
+        onShare = { shown -> card = shown to shown.lineAt(position.longValue + offset) },
         onRetry = viewModel::retryLyrics,
+        sync = LyricsSync(offset, adjuster::shift, adjuster::reset),
     )
 }
 

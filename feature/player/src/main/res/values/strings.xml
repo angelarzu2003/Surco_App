@@ -48,6 +48,13 @@
     <string name="lyrics_translate_offline">Sin conexión para traducir.</string>
     <string name="lyrics_translate_failed">No se pudo traducir.</string>
     <string name="lyrics_close">Cerrar letra</string>
+    <string name="lyrics_sync_open">¿No va a tiempo?</string>
+    <string name="lyrics_sync_later">Atrasar la letra</string>
+    <string name="lyrics_sync_sooner">Adelantar la letra</string>
+    <string name="lyrics_sync_done">Listo</string>
+    <string name="lyrics_sync_none">Sin ajuste</string>
+    <string name="lyrics_sync_ahead">%s s antes</string>
+    <string name="lyrics_sync_behind">%s s después</string>
     <string name="lyrics_source_file">Letra guardada en el archivo</string>
     <string name="lyrics_source">Letra de LRCLIB</string>
     <string name="player_speed">Velocidad</string>

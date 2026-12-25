@@ -74,11 +74,15 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.FastScrollbar
+import dev.angel.sonora.core.ui.component.FoundInList
 import dev.angel.sonora.core.ui.component.PlayShuffleButtons
+import dev.angel.sonora.core.ui.component.SearchInListButton
+import dev.angel.sonora.core.ui.component.SearchInListField
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.component.rememberSearchInList
 import dev.angel.sonora.core.ui.component.withTextBelow
 import dev.angel.sonora.core.ui.flight.CoverKey
 import dev.angel.sonora.core.ui.flight.CoverRole
@@ -108,21 +112,40 @@ fun CollectionRoute(onBack: () -> Unit, onOpenAlbum: (Long) -> Unit = {}, viewMo
         else -> stringResource(R.string.unknown_album)
     }
     val actions = LocalTrackActions.current
+    val search = rememberSearchInList()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { TopBarTitle(title) },
+                title = { if (search.isOpen) SearchInListField(search) else TopBarTitle(title) },
                 navigationIcon = {
-                    LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+                    LiquidIconButton(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        stringResource(R.string.action_back),
+                        onClick = { if (search.isOpen) search.close() else onBack() },
+                    )
+                },
+                // En un álbum caben todas a la vista; en Me gusta, un género o una carpeta puede haber miles.
+                actions = {
+                    if (!search.isOpen && state.type != CollectionType.ALBUM && state.tracks.isNotEmpty()) SearchInListButton(search)
                 },
             )
         },
     ) { padding ->
         if (state.loading) {
             SkeletonCollection(Modifier.padding(padding))
+            return@Scaffold
+        }
+        if (search.isSearching) {
+            FoundInList(
+                state.tracks,
+                search.query.orEmpty(),
+                onPlay = { actions.play(state.tracks, it) },
+                onMore = { index -> state.tracks.getOrNull(index)?.let { actions.openMenu(it) } },
+                Modifier.padding(padding),
+            )
             return@Scaffold
         }
         val isAlbum = state.type == CollectionType.ALBUM

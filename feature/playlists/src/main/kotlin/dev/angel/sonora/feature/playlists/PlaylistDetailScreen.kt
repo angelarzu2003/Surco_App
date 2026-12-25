@@ -84,11 +84,15 @@ import dev.angel.sonora.core.ui.actions.moveActions
 import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.FastScrollbar
+import dev.angel.sonora.core.ui.component.FoundInList
 import dev.angel.sonora.core.ui.component.PlayShuffleButtons
 import dev.angel.sonora.core.ui.component.PlaylistDialog
+import dev.angel.sonora.core.ui.component.SearchInListButton
+import dev.angel.sonora.core.ui.component.SearchInListField
 import dev.angel.sonora.core.ui.component.SkeletonCollection
 import dev.angel.sonora.core.ui.component.StayBelowWhileDragging
 import dev.angel.sonora.core.ui.component.TrackRow
+import dev.angel.sonora.core.ui.component.rememberSearchInList
 import dev.angel.sonora.core.ui.flight.CoverKey
 import dev.angel.sonora.core.ui.flight.CoverRole
 import dev.angel.sonora.core.ui.flight.travellingCover
@@ -116,9 +120,11 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     val actions = LocalTrackActions.current
     val scope = rememberSafeScope()
     var editing by rememberSaveable { mutableStateOf(false) }
+    val search = rememberSearchInList()
 
     val removedText = stringResource(PlaylistsR.string.playlist_entry_removed)
     val undoLabel = stringResource(PlaylistsR.string.action_undo)
+    val removeLabel = stringResource(PlaylistsR.string.action_remove_from_playlist)
 
     // Si la lista se borra desde otro lado, se cierra la pantalla.
     LaunchedEffect(state.loading, state.playlist) {
@@ -137,11 +143,17 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
         containerColor = Color.Transparent,
         topBar = {
             SonoraTopBar(
-                title = { TopBarTitle(state.playlist?.name.orEmpty()) },
+                title = { if (search.isOpen) SearchInListField(search) else TopBarTitle(state.playlist?.name.orEmpty()) },
                 navigationIcon = {
-                    LiquidIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+                    LiquidIconButton(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        stringResource(R.string.action_back),
+                        onClick = { if (search.isOpen) search.close() else onBack() },
+                    )
                 },
                 actions = {
+                    if (search.isOpen) return@SonoraTopBar
+                    if (state.entries.isNotEmpty()) SearchInListButton(search)
                     // La lista con un enlace por canción: otro Surco la importa entera y cualquiera puede abrir las canciones.
                     val sharePlaylist = rememberSharePlaylist()
                     if (state.entries.isNotEmpty()) {
@@ -160,12 +172,32 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
             SkeletonCollection(Modifier.padding(padding))
             return@Scaffold
         }
+        val playFrom = { index: Int -> actions.play(state.entries.map { it.track }, index, from = playlist.name) }
+        if (search.isSearching) {
+            val tracks = remember(state.entries) { state.entries.map { it.track } }
+            FoundInList(
+                tracks,
+                search.query.orEmpty(),
+                onPlay = playFrom,
+                onMore = { index ->
+                    val entry = state.entries.getOrNull(index)
+                    if (entry != null) {
+                        actions.openMenu(
+                            entry.track,
+                            listOf(MenuAction(removeLabel, Icons.Rounded.RemoveCircleOutline) { removeEntry(entry) }),
+                        )
+                    }
+                },
+                Modifier.padding(padding),
+            )
+            return@Scaffold
+        }
         ReorderableEntries(
             playlist = playlist,
             entries = state.entries,
             onMove = viewModel::move,
             onRemove = ::removeEntry,
-            onPlay = { index -> actions.play(state.entries.map { it.track }, index, from = playlist.name) },
+            onPlay = playFrom,
             onShuffle = { actions.play(state.entries.map { it.track }, shuffle = true, from = playlist.name) },
             modifier = Modifier.padding(padding),
         )
