@@ -67,7 +67,6 @@ class MainActivity : ComponentActivity() {
         keepSplashUntilThemeIsKnown()
         enableEdgeToEdge()
         readFirst(savedInstanceState)
-        UpdateCheckWorker.clearUpdated(this)
         // La app abre sin pedir nada: el acceso a la música se da eligiendo una carpeta en Biblioteca.
         viewModel.start()
         // Preguntarle a Android por los accesos del icono puede tardar: no en el hilo que dibuja.
@@ -123,6 +122,8 @@ class MainActivity : ComponentActivity() {
     /** Las carpetas elegidas no avisan cuando cambian: se revisan al volver a la app. */
     override fun onStart() {
         super.onStart()
+        // Aquí y no al crearse: el aviso puede llegar después de que la app se abrió sola tras actualizarse.
+        UpdateCheckWorker.clearUpdated(this)
         viewModel.onForeground()
     }
 

@@ -137,6 +137,15 @@ class PlaylistFilesTest {
     }
 
     @Test
+    fun `a loose quote in a title does not swallow the songs after it`() {
+        fun titles(text: String) = PlaylistFiles.parse(text, "x.txt").single().entries.map { it.title }
+        val itunes = "Name\tArtist\tTime\r\nBlue Monday 12\" Mix\tFaros\t449\r\nUno\tFaros\t225\r\n" +
+            "\"Heroes\"\tFaros\t200\r\nRa\"ro\tFaros\t90\r\nDos\tFaros\t100\r\n"
+        assertEquals(listOf("Blue Monday 12\" Mix", "Uno", "Heroes", "Ra\"ro", "Dos"), titles(itunes))
+        assertEquals(listOf("Hola, amigo", "Dos"), titles("artist,title\nFaros, \"Hola, amigo\"\nFaros,Dos\n"))
+    }
+
+    @Test
     fun `an artist with guests in the other app is still the one in your file`() {
         val entry = PlaylistFileEntry("Luz de neón", "Faros, Invitada")
         assertEquals(library[0], PlaylistFiles.match(listOf(entry), library).single())

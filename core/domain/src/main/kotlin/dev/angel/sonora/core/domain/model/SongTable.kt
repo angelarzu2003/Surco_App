@@ -144,14 +144,10 @@ internal class CsvReader(private val text: String, private val separator: Char =
 
     private fun read(char: Char) {
         when {
-            quoted && char == '"' && text.getOrNull(index + 1) == '"' -> {
-                field.append('"')
-                index++
-            }
+            quoted -> readQuoted(char)
 
-            char == '"' -> quoted = !quoted
-
-            quoted -> field.append(char)
+            // Solo al principio del campo abre comillas: iTunes no las usa y un título como 12" Mix se tragaba las demás filas.
+            char == '"' && field.isBlank() -> quoted = true
 
             char == separator -> endField()
 
@@ -161,6 +157,19 @@ internal class CsvReader(private val text: String, private val separator: Char =
             }
 
             else -> field.append(char)
+        }
+    }
+
+    private fun readQuoted(char: Char) {
+        when {
+            char != '"' -> field.append(char)
+
+            text.getOrNull(index + 1) == '"' -> {
+                field.append('"')
+                index++
+            }
+
+            else -> quoted = false
         }
     }
 
