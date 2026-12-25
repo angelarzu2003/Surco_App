@@ -22,11 +22,14 @@ Mejoras
 • «Opciones de calidad» encuentra más formatos.
 • El temporizador «Al terminar la canción» termina justo al final y luego te devuelve tu volumen.
 • Más protección ante enlaces, listas y archivos dañados.
+• Si tu teléfono se queda sin espacio, Surco te avisa y sigue abierta en vez de cerrarse.
+• Si una canción no abre, Surco te dice cuál fue y sigue con la siguiente.
 • El aviso de versión nueva estrena diseño, y en Ajustes puedes ver los cambios de la versión que tienes.
 • Reportar un problema manda un solo archivo, con un código por cada fallo, y puedes volver a abrir el correo o guardar una copia.
 
 Correcciones
 • Canciones de YouTube que no sonaban o se quedaban cargando.
+• Con mala conexión, el primer resultado de una búsqueda podía tardar muchos segundos en sonar.
 • «Explorar» decía que no había conexión aunque el Wi‑Fi funcionara.
 • Al elegir Opus, a veces se bajaba en AAC.
 • Un cierre al descargar una mezcla.
@@ -34,6 +37,17 @@ Correcciones
 • Un cierre al abrir algunos enlaces mal escritos.
 • Un cierre al salir rápido de la página de un artista en línea.
 • Con tarjeta SD, se podían perder los Me gusta de sus canciones si abrías Surco antes de que el teléfono la leyera.
+• Si elegías una carpeta de la tarjeta SD y la sacabas, sus canciones salían de tus Me gusta y de tus listas.
+• Al recuperar tus datos, los Me gusta y las listas volvían en orden inverso. Si Surco se cerraba a la mitad, se quedaba incompleto.
+• Un cierre al tocar ▶ en los audífonos con Surco cerrada.
+• El temporizador de apagado podía detener la música mucho después, a veces hasta el otro día.
+• La última canción de la cola contaba como saltada aunque la escucharas completa.
+• Agregar una carpeta o importar una lista se quedaba a medias si salías de la pantalla.
+• Una lista compartida se importaba otra vez al girar el teléfono o al volver a Surco, y si compartías dos seguidas se perdía una.
+• Al deslizar en la cola la canción que suena, volvía a empezar.
+• Con tema claro, casi no se leían las letras de algunos botones ni la hora sobre un video.
+• Algunas pantallas se quedaban en «Cargando» hasta cerrar y abrir Surco.
+• La búsqueda de videos dejaba de cargar más si se iba la conexión un momento.
 • Textos cortados cuando usas la letra del teléfono muy grande.
 • Pausar mientras una canción carga, pasar a la siguiente después de un error y el orden aleatorio al volver a abrir.
 • El widget decía «Nada sonando» con música puesta.
