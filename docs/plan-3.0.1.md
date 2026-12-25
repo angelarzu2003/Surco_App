@@ -16,7 +16,6 @@ Solo la lista (23/12/2026). No se empieza hasta que la 3.0.0 esté publicada. To
       listas (con una carpeta elegida ya no pasa). Idea: recordar de qué tarjeta es cada una y guardarlas unos 30 días.
 - [ ] Una canción que quitas a mano de una lista enlazada vuelve a entrar en la revisión semanal del enlace.
 - [ ] Explorar → Pop ofrece mezclas de 1 o 2 horas entre las canciones.
-- [ ] El texto «Reproducir siguiente» sale cortado en los botones rápidos de una canción.
 - [ ] Si la base de datos o su clave quedan dañadas para siempre, ofrecer «Recuperar desde la carpeta Surco» antes de empezar
       de cero.
 - [ ] El historial de YouTube Music de más de 20 MB se lee incompleto sin avisar.

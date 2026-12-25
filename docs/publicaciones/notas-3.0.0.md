@@ -48,7 +48,7 @@ Correcciones
 • Con tema claro, casi no se leían las letras de algunos botones ni la hora sobre un video.
 • Algunas pantallas se quedaban en «Cargando» hasta cerrar y abrir Surco.
 • La búsqueda de videos dejaba de cargar más si se iba la conexión un momento.
-• Textos cortados cuando usas la letra del teléfono muy grande.
+• Textos cortados en los botones del menú ⋮, en los álbumes de un artista y al usar la letra del teléfono muy grande.
 • Pausar mientras una canción carga, pasar a la siguiente después de un error y el orden aleatorio al volver a abrir.
 • El widget decía «Nada sonando» con música puesta.
 • Al reiniciar el teléfono, a veces se perdía la canción donde te quedaste.
