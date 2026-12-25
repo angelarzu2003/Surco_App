@@ -1,8 +1,10 @@
 package dev.angel.sonora.engine.streaming.chain
 
 import dev.angel.sonora.core.domain.config.ResilienceConfig
+import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioCodec
+import dev.angel.sonora.core.domain.model.CircuitState
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadedFile
@@ -32,11 +34,14 @@ import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -88,7 +93,8 @@ class StreamChainTest {
         store: DownloadStore = downloads,
     ) = StreamChain(
         providers = setOf(firstPlan, thirdPlan, secondPlan, audius),
-        settings = CurrentSettings(settings, integrity),
+        // En el hilo de la prueba: con uno de verdad de por medio, el reloj virtual se adelanta mientras tanto.
+        settings = CurrentSettings(settings, integrity, StreamingConfig(), Dispatchers.Unconfined),
         remoteTracks = tracks,
         downloads = store,
         library = library,
@@ -341,6 +347,40 @@ class StreamChainTest {
     }
 
     @Test
+    fun `touching a song that is being left ready ahead does not wait for a preparation that hangs`() = runTest {
+        saveSong()
+        val chain = chain()
+        // La precarga se quedó con una conexión colgada en cada plan: hasta 10 s con cada uno.
+        listOf(firstPlan, secondPlan, thirdPlan).forEach { it.delayMs = 60_000 }
+        backgroundScope.launch { chain.prefetch(listOf(song.source to song.sourceId)) }
+        runCurrent()
+        firstPlan.delayMs = 500
+
+        val played = chain.resolve(song.source, song.sourceId).candidate
+
+        assertEquals("3 s a la precarga y 0,5 s por su cuenta", 3_500L, currentTime)
+        // Cuando la precarga por fin acabe con otro plan, no cambia lo que ya está sonando.
+        secondPlan.delayMs = 0
+        delay(60_000)
+        assertEquals(played, chain.lastServed(song.source, song.sourceId)?.candidate)
+        assertEquals(played, chain.resolve(song.source, song.sourceId).candidate)
+    }
+
+    @Test
+    fun `touching a song that is almost ready uses that preparation`() = runTest {
+        saveSong()
+        val chain = chain()
+        firstPlan.delayMs = 2_000
+        backgroundScope.launch { chain.prefetch(listOf(song.source to song.sourceId)) }
+        runCurrent()
+
+        chain.resolve(song.source, song.sourceId)
+
+        assertEquals(2_000L, currentTime)
+        assertEquals("no se vuelve a pedir", 1, firstPlan.calls)
+    }
+
+    @Test
     fun `the order is the same on every phone, whatever each plan did lately`() = runTest {
         saveSong()
         val chain = chain()
@@ -382,6 +422,42 @@ class StreamChainTest {
         assertTrue(healthStore.events.value.none { it.provider == ProviderId.INNERTUBE && !it.success })
         firstPlan.delayMs = 0
         assertEquals(ProviderId.INNERTUBE, chain.resolveCandidates(song).first().provider)
+    }
+
+    @Test
+    fun `a blocked plan can be tried again when its trial ends without saying anything about it`() = runTest {
+        saveSong()
+        val chain = chain()
+        val trials = mapOf<String, suspend () -> Unit>(
+            "cambiaste de canción a la mitad" to {
+                firstPlan.delayMs = 2_000
+                val skipped = launch { chain.resolveCandidates(song) }
+                runCurrent()
+                skipped.cancelAndJoin()
+            },
+            "la canción estaba borrada" to {
+                firstPlan.unavailable = true
+                chain.resolveCandidates(song)
+            },
+            "una precarga lenta" to {
+                firstPlan.delayMs = 60_000
+                chain.prefetch(listOf(TrackSource.YOUTUBE to "otra"))
+            },
+        )
+        trials.forEach { (what, trial) ->
+            firstPlan.fail = true
+            repeat(config.failuresToOpenCircuit) { chain.resolveCandidates(song) }
+            assertEquals("bloqueado: $what", CircuitState.OPEN, health.circuitState(ProviderId.INNERTUBE))
+            now += config.circuitCooldown.inWholeMilliseconds
+            firstPlan.fail = false
+            val asked = firstPlan.calls
+            trial()
+            assertEquals("se probó: $what", asked + 1, firstPlan.calls)
+
+            firstPlan.unavailable = false
+            firstPlan.delayMs = 0
+            assertEquals(what, ProviderId.INNERTUBE, chain.resolveCandidates(song).first().provider)
+        }
     }
 
     @Test

@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.model.TagSuggestion
 import dev.angel.sonora.core.domain.streaming.TagLookup
 import dev.angel.sonora.engine.streaming.net.ApiJson
 import dev.angel.sonora.engine.streaming.net.HttpStatusException
+import dev.angel.sonora.engine.streaming.net.limitedText
 import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
@@ -45,7 +46,7 @@ class AcoustIdTagLookup @Inject constructor(
             .build()
         val request = Request.Builder().url(config.acoustIdApiUrl).post(body).build()
         // Los errores también llegan en JSON (con código 400): de ahí sale el motivo, p. ej. la clave inválida.
-        val (code, text) = client.newCall(request).read { response -> response.code to response.body.string() }
+        val (code, text) = client.newCall(request).read { response -> response.code to response.limitedText() }
         val parsed = runCatching { ApiJson.decodeFromString(AcoustIdResponse.serializer(), text) }.getOrNull()
             ?: throw HttpStatusException(code, "AcoustID respondió $code")
         problemOf(parsed)?.let { throw it }

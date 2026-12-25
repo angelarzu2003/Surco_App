@@ -6,6 +6,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.security.KeyFactory
 import java.security.PrivateKey
+import java.security.ProviderException
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import javax.crypto.AEADBadTagException
@@ -20,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -252,6 +254,17 @@ class IaKeyBrokerTest {
         device.unwrapError = BadPaddingException("otra llave")
         assertNull(broker.aesKey("v1"))
         assertEquals(IaKeyStatus.Pending, broker.status("v1"))
+    }
+
+    @Test
+    fun `a phone whose key store fails for a while goes without the model and keeps it for later`() {
+        fetch()
+        device.unwrapError = ProviderException("Keystore ocupado")
+        assertNull("sin IA, pero sin error que llegue a Inicio", broker.aesKey("v1"))
+        assertEquals("no se borra nada", IaKeyStatus.Ready, broker.status("v1"))
+
+        device.unwrapError = null
+        assertNotNull(broker.aesKey("v1"))
     }
 
     @Test

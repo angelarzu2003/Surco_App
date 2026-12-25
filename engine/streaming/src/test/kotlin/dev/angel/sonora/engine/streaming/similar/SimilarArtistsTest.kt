@@ -4,6 +4,7 @@ import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.testing.FakeNetworkStatus
 import dev.angel.sonora.engine.streaming.chain.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -54,6 +55,20 @@ class SimilarArtistsTest {
         // Segunda vez: desde la memoria, sin red.
         assertEquals(listOf("Gustavo Cerati"), source.similarTo("soda stereo", 1))
         assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `setting the clock back does not leave the search waiting`() = runTest {
+        repeat(2) { json("""{"artists":[]}""") }
+        var now = 1_700_000_000_000L
+        val config = config.copy(musicBrainzMinInterval = 1.seconds)
+        val source = ListenBrainzSimilarArtists(OkHttpClient(), config, FakeNetworkStatus(true), Clock { now })
+        source.similarTo("Soda Stereo", 5)
+        now = 0
+
+        source.similarTo("Café Tacvba", 5)
+
+        assertTrue("esperó ${testScheduler.currentTime} ms", testScheduler.currentTime <= 1_000)
     }
 
     @Test

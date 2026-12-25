@@ -90,7 +90,18 @@ class AnalysisWorker @AssistedInject constructor(
      */
     private suspend fun analyze(track: Track): Boolean {
         store.markAttempt(track.id, analyzer.version)
-        return when (val result = analyzer.analyze(track)) {
+        val result = try {
+            analyzer.analyze(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            // Una canción que falla de una forma inesperada no deja a las demás sin analizar.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            Faults.note(ErrorCode.LIBRARY_ANALYSIS, e)
+            AnalysisResult.Failed(e.javaClass.simpleName, permanent = false)
+        }
+        return when (result) {
             is AnalysisResult.Done -> {
                 store.put(result.features)
                 true

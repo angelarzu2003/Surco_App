@@ -79,9 +79,12 @@ internal class IaRanking(private val scorer: IaScorer, private val identities: S
     suspend fun identifyHistory(model: TasteModel, limit: Int) =
         identities.identifyAll(model.history.mapNotNull { model.tracks[it.trackId] }.asReversed(), limit)
 
-    /** Sin las hechas con IA y, si la IA ordenó, sin dos versiones de la misma canción (artista principal + título). */
+    /**
+     * Sin las hechas con IA y, si la IA ordenó, sin dos versiones de la misma canción (artista principal + título). Una
+     * misma canción nunca queda dos veces: las listas de Inicio la usan de llave y con una repetida la app se cerraría.
+     */
     fun filter(mix: Mix): Mix {
-        val clean = if (aiMade.isEmpty()) mix.items else mix.items.filterNot { it.track.id in aiMade }
+        val clean = mix.items.distinctBy { it.track.id }.filterNot { it.track.id in aiMade }
         val unique = if (active) clean.distinctBy { IaKeys.version(it.track.artist, it.track.title) } else clean
         return if (unique.size == mix.items.size) mix else mix.copy(items = unique)
     }

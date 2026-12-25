@@ -314,10 +314,10 @@ class OnlineArtworkSearch @Inject constructor(
                 body.contentLength() > MAX_IMAGE_BYTES -> "demasiado grande (${body.contentLength()} bytes)"
                 else -> null
             }
-            // Sin Content-Length se lee y se vuelve a revisar el tamaño.
-            val bytes = if (problem == null) body.bytes() else null
-            if (bytes == null || bytes.size > MAX_IMAGE_BYTES) throw IOException("Carátula: ${problem ?: "demasiado grande"}")
-            bytes
+            if (problem != null) throw IOException("Carátula: $problem")
+            // Sin Content-Length el tamaño se ve al leer: se para en el tope, no después de llenar la memoria.
+            if (body.source().request(MAX_IMAGE_BYTES + 1)) throw IOException("Carátula: demasiado grande")
+            body.bytes()
         }
     }
 

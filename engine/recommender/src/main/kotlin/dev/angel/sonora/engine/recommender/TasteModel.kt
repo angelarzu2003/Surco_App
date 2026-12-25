@@ -27,8 +27,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 
 /**
@@ -261,12 +264,23 @@ internal class TasteModelLoader @Inject constructor(
      * [KEEP_LIBRARY_MS] sin uso se suelta, y `replayExpirationMillis = 0` hace que la siguiente carga vuelva a leer: con
      * el valor por defecto se quedaría para siempre con la biblioteca vieja. Lo analizado ya se guarda en memoria en
      * su propio almacén (2.0.9) y lo barato (historial, pesos, sesión) se sigue leyendo en cada carga, al día.
+     *
+     * Si no se puede leer (el teléfono lleno), quien espera recibe el error y se intenta de nuevo. Sin eso la espera no
+     * terminaba nunca: ni recomendaciones ni radio hasta cerrar y abrir Surco.
      */
-    private val sharedLibrary = libraryRepository.observeTracks(TrackFilter.All).shareIn(
-        scope,
-        SharingStarted.WhileSubscribed(stopTimeoutMillis = KEEP_LIBRARY_MS, replayExpirationMillis = 0),
-        replay = 1,
-    )
+    private val sharedLibrary = libraryRepository.observeTracks(TrackFilter.All)
+        .map { Result.success(it) }
+        .retryWhen { cause, _ ->
+            if (cause !is Exception) return@retryWhen false
+            emit(Result.failure(cause))
+            delay(READ_AGAIN_MS)
+            true
+        }
+        .shareIn(
+            scope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis = KEEP_LIBRARY_MS, replayExpirationMillis = 0),
+            replay = 1,
+        )
 
     /** Pregunta en línea el género de los artistas que más escuchas y no tienen ninguno (de a pocos). */
     suspend fun learnGenres(artists: List<String>) {
@@ -274,8 +288,19 @@ internal class TasteModelLoader @Inject constructor(
     }
 
     suspend fun load(nowMs: Long, rebuildClusters: Boolean): TasteModel {
+        var leased: VectorSpace? = null
+        var ready = false
+        try {
+            return build(nowMs, rebuildClusters) { leased = it }.also { ready = true }
+        } finally {
+            // Si falla o se cancela a medias nadie más lo devuelve: el índice viejo se quedaba en memoria.
+            if (!ready) leased?.close()
+        }
+    }
+
+    private suspend fun build(nowMs: Long, rebuildClusters: Boolean, onLease: (VectorSpace) -> Unit): TasteModel {
         // Lo que no trae etiqueta de género toma el de su artista.
-        val library = genreFill.fill(sharedLibrary.first())
+        val library = genreFill.fill(sharedLibrary.first().getOrThrow())
         val allEvents = signals.playEvents(nowMs - HISTORY_WINDOW_HALF_LIVES * config.signalHalfLife.inWholeMilliseconds)
         val feedback = signals.feedback()
         val allWeights = Signals.weights(allEvents, feedback, signals.playlistAdds(), signals.downloads(), nowMs, config.signalHalfLife)
@@ -294,7 +319,7 @@ internal class TasteModelLoader @Inject constructor(
         val positions = featureList.withIndex().associate { (i, f) -> f.trackId to i }
         // El mismo índice mientras lo analizado no cambie (antes se rehacía en cada actualización).
         val space = featureList.takeIf { it.isNotEmpty() }?.let { list ->
-            sharedSpace.lease(list.map { it.trackId }) { list.map { it.embedding } }
+            sharedSpace.lease(list.map { it.trackId }) { list.map { it.embedding } }.also(onLease)
         }
 
         val seeds = taste.seeds()
@@ -457,6 +482,9 @@ internal class TasteModelLoader @Inject constructor(
     internal companion object {
         /** Cuánto se conserva la biblioteca sin que nadie la pida. */
         const val KEEP_LIBRARY_MS = 60_000L
+
+        /** Si no se pudo leer, cuándo se intenta otra vez. */
+        const val READ_AGAIN_MS = 5_000L
 
         /** Más allá de unas cuantas vidas medias el peso es despreciable: no hace falta leerlo. */
         private const val HISTORY_WINDOW_HALF_LIVES = 6

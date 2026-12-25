@@ -71,6 +71,11 @@ class DlnaTest {
             assertEquals("bytes 900-999/1000", part.headers["content-range"])
             assertEquals("100", part.headers["content-length"])
 
+            // "Los últimos 100" se contestaba con los primeros: ahora va el archivo entero.
+            val last = LanHttp.request(url, headers = mapOf("Range" to "bytes=-100"))
+            assertEquals(200, last.code)
+            assertEquals("1000", last.headers["content-length"])
+
             val head = LanHttp.request(url, method = "HEAD")
             assertEquals(200, head.code)
 

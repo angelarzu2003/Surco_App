@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.download
 
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.PlaylistId
@@ -76,12 +77,14 @@ class OfflineKeeper @Inject constructor(
                 settings.settings.map { it.streaming.downloadOnWifiOnly to it.streaming.keepWhileCharging }
                     .distinctUntilChanged()
                     .drop(1)
+                    .keepTrying(ErrorCode.DOWNLOAD_UPKEEP)
                     .collect { quietly { downloader.applyRules() } }
             }
             launch {
                 // El repaso diario sigue a los interruptores (Wi-Fi, cargador, nada que mantener).
                 settings.settings.map { OfflineRefreshPlan.of(it.streaming) }
                     .distinctUntilChanged()
+                    .keepTrying(ErrorCode.DOWNLOAD_UPKEEP)
                     .collect { quietly { refreshWork.schedule(it) } }
             }
             settings.settings.map { OfflineKeep.of(it.streaming) }
@@ -89,6 +92,7 @@ class OfflineKeeper @Inject constructor(
                 .flatMapLatest(::wanted)
                 // Agregar 20 canciones a una lista avisa 20 veces: se espera a que se calme.
                 .debounce(SETTLE_MS)
+                .keepTrying(ErrorCode.DOWNLOAD_UPKEEP)
                 .collect { tracks -> quietly { enqueueMissing(tracks, retryFailed = false) } }
         }
     }

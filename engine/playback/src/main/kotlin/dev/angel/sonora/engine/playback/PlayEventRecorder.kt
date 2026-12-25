@@ -27,6 +27,7 @@ internal class PlayEventRecorder(
     context: Context,
     private val history: PlaybackHistoryRepository,
     private val config: PlaybackConfig,
+    private val now: () -> Long = System::currentTimeMillis,
     /** Después de guardar: el recomendador premia o castiga lo que recomendó. */
     private val onRecorded: suspend (PlayEvent) -> Unit = {},
 ) : Player.Listener {
@@ -47,12 +48,15 @@ internal class PlayEventRecorder(
         nextTransitionCompletes = true
     }
 
-    private class Listening(val trackId: TrackId, val durationMs: Long, val origin: PlayOrigin) {
-        val startedAtMs: Long = System.currentTimeMillis()
+    private inner class Listening(val trackId: TrackId, val durationMs: Long, val origin: PlayOrigin) {
+        /** Cuando empezó a sonar, no cuando se puso: la cola de ayer vuelve en pausa y puede tardar horas en sonar. */
+        var startedAtMs: Long = 0
+            private set
         private var accumulatedMs = 0L
         private var playingSince: Long? = null
 
         fun resume() {
+            if (startedAtMs == 0L) startedAtMs = now()
             if (playingSince == null) playingSince = SystemClock.elapsedRealtime()
         }
 
@@ -90,8 +94,18 @@ internal class PlayEventRecorder(
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
+        // Terminó la cola y se le dio ▶ otra vez: es una escucha nueva de la misma canción, sin cambio de canción que avise.
+        if (isPlaying && current == null) start(player.currentMediaItem)
         val listening = current ?: return
         if (isPlaying) listening.resume() else listening.pause()
+    }
+
+    /**
+     * La última de la cola se terminó y no hay a cuál pasar. Sin esto quedaba abierta hasta poner otra cosa y se guardaba
+     * como saltada: el recomendador bajaba justo la que se escuchó completa.
+     */
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_ENDED && player.mediaItemCount > 0) finish(PlayEndReason.COMPLETED)
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

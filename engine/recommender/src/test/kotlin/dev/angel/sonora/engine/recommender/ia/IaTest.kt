@@ -262,6 +262,13 @@ class IaRankingTest {
     }
 
     @Test
+    fun `the same song is never twice in a mix, even without the AI`() {
+        val ranking = IaRanking(IaScorer.NONE)
+        val repeated = mix(testTrack(1, title = "Eres"), testTrack(2, title = "Otra"), testTrack(1, title = "Eres"))
+        assertEquals(listOf(1L, 2L), ranking.filter(repeated).items.map { it.track.id.value })
+    }
+
+    @Test
     fun `AI-made music and repeated versions are removed when the AI ranks`() = runBlocking {
         val ranking = IaRanking(Scorer(IaScores(emptyMap()), setOf(TrackId(3))))
         val tracks = listOf(testTrack(1, title = "Eres"), testTrack(2, title = "Eres (En vivo)"), testTrack(3, title = "Otra"))

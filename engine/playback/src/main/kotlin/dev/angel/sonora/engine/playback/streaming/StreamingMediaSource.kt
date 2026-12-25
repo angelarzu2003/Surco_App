@@ -21,6 +21,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.diagnostics.backgroundScope
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -77,6 +78,7 @@ class StreamingMediaSource @Inject constructor(
             downloads.observeAll()
                 .map(::downloadedUris)
                 .distinctUntilChanged()
+                .keepTrying()
                 .collect { uris -> if (cacheHolder.isInitialized()) dropDownloaded(uris) }
         }
     }

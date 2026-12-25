@@ -15,23 +15,28 @@ internal object VideoMuxer {
 
     fun mux(video: File, audio: File, out: File, webm: Boolean) {
         val format = if (webm) MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
-        val inputs = listOf(video, audio).map { file ->
-            MediaExtractor().apply {
-                setDataSource(file.path)
-                selectTrack(0)
-            }
-        }
-        val muxer = MediaMuxer(out.path, format)
+        // Lo que se abre se suelta también si el siguiente paso falla (un archivo cortado): los lectores son contados.
+        val inputs = listOf(MediaExtractor(), MediaExtractor())
+        var muxer: MediaMuxer? = null
         try {
-            val tracks = inputs.map { muxer.addTrack(it.getTrackFormat(0)) }
-            val buffers = inputs.map { ByteBuffer.allocate(maxSampleSize(it.getTrackFormat(0))) }
-            muxer.start()
-            copyInterleaved(inputs, tracks, buffers, muxer)
-            muxer.stop()
+            inputs.zip(listOf(video, audio)).forEach { (input, file) ->
+                input.setDataSource(file.path)
+                input.selectTrack(0)
+            }
+            muxer = MediaMuxer(out.path, format)
+            join(inputs, muxer)
         } finally {
             inputs.forEach { it.release() }
-            muxer.release()
+            muxer?.release()
         }
+    }
+
+    private fun join(inputs: List<MediaExtractor>, muxer: MediaMuxer) {
+        val tracks = inputs.map { muxer.addTrack(it.getTrackFormat(0)) }
+        val buffers = inputs.map { ByteBuffer.allocate(maxSampleSize(it.getTrackFormat(0))) }
+        muxer.start()
+        copyInterleaved(inputs, tracks, buffers, muxer)
+        muxer.stop()
     }
 
     /** Siempre la muestra más temprana de las dos pistas: el archivo queda intercalado y se puede ver mientras carga. */

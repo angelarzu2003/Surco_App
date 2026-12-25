@@ -28,6 +28,7 @@ import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.StreamFormat
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.playback.SkippedSong
 import java.security.SecureRandom
 import java.util.concurrent.ExecutionException
 import javax.inject.Inject
@@ -53,7 +54,10 @@ import kotlinx.coroutines.isActive
 class MediaControllerPlaybackController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val config: PlaybackConfig,
+    skippedSongs: SkippedSongs,
 ) : PlaybackController {
+
+    override val skipped: Flow<SkippedSong> = skippedSongs.all
 
     private val _state = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()

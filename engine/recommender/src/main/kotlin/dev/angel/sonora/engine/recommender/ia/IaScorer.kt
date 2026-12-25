@@ -147,7 +147,9 @@ internal class LiteRtIaScorer @Inject constructor(
                     val known = history.distinctBy { it.track.id }.count { model.index.row(it.track) != null }
                     candidates.forEach { model.index.row(it) }
                     logCoverage(model, known, history.distinctBy { it.track.id }.size)
-                } catch (e: SQLException) {
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
                     closeLater()
                     return@withLock skip("canciones.db: ${e.message}")
                 }
@@ -161,11 +163,10 @@ internal class LiteRtIaScorer @Inject constructor(
                     if (took > goal) diagnostics.event(AREA, "orden con IA lento: $took ms con ${candidates.size} candidatas")
                     lastReason = null
                     scores
-                } catch (e: IllegalArgumentException) {
-                    skip("error: ${e.message}")
-                } catch (e: IllegalStateException) {
-                    skip("error: ${e.message}")
-                } catch (e: IOException) {
+                } catch (
+                    // Sea lo que sea, se sigue con el algoritmo de siempre: la IA nunca deja Inicio ni la radio sin canciones.
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
                     skip("error: ${e.message}")
                 } finally {
                     closeLater()
@@ -175,14 +176,17 @@ internal class LiteRtIaScorer @Inject constructor(
 
     override suspend fun aiMade(candidates: Collection<Track>): Set<TrackId> = withContext(Dispatchers.Default) {
         lock.withLock {
-            val index = indexForFilter()
-            val fromModel = index?.aiArtists?.also(::rememberAiArtists) ?: cachedAiArtists()
-            val artists = fromModel + models.aiArtists().mapTo(HashSet(), IaKeys::clave)
-            if (index == null && artists.isEmpty()) return@withLock emptySet()
+            val published = models.aiArtists().mapTo(HashSet(), IaKeys::clave)
             try {
+                val index = indexForFilter()
+                val artists = published + (index?.aiArtists?.also(::rememberAiArtists) ?: cachedAiArtists())
+                if (index == null && artists.isEmpty()) return@withLock emptySet()
                 candidates.filter { index.isAiMade(it, artists) }.mapTo(HashSet()) { it.id }
-            } catch (e: SQLException) {
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
                 diagnostics.event(AREA, "filtro IA sin la base: ${e.message}")
+                val artists = published + cachedAiArtists()
                 candidates.filter { null.isAiMade(it, artists) }.mapTo(HashSet()) { it.id }
             } finally {
                 closeLater()
@@ -200,11 +204,9 @@ internal class LiteRtIaScorer @Inject constructor(
                 val songs = IaDiscovery.pick(rows.mapNotNull(model.index::song), history, aiArtistKeys(model.index), limit)
                 diagnostics.event(AREA, "descubre con IA: ${songs.size} en ${SystemClock.elapsedRealtime() - start} ms")
                 songs
-            } catch (e: IllegalArgumentException) {
-                skip("descubre con IA: ${e.message}") ?: emptyList()
-            } catch (e: IllegalStateException) {
-                skip("descubre con IA: ${e.message}") ?: emptyList()
-            } catch (e: SQLException) {
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
                 skip("descubre con IA: ${e.message}") ?: emptyList()
             } finally {
                 closeLater()
@@ -264,11 +266,9 @@ internal class LiteRtIaScorer @Inject constructor(
             val start = SystemClock.elapsedRealtime()
             try {
                 block(model).also { diagnostics.event(AREA, "$what: ${SystemClock.elapsedRealtime() - start} ms") }
-            } catch (e: IllegalArgumentException) {
-                skip("$what: ${e.message}")
-            } catch (e: IllegalStateException) {
-                skip("$what: ${e.message}")
-            } catch (e: SQLException) {
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
                 skip("$what: ${e.message}")
             } finally {
                 closeLater()
@@ -293,8 +293,17 @@ internal class LiteRtIaScorer @Inject constructor(
 
     private var filterOnly: SongIndex? = null
 
-    /** Abre el modelo elegido (con [lock] tomado); null con el motivo anotado si no se puede usar. */
-    private fun open(): Loaded? {
+    /** Abre el modelo elegido (con [lock] tomado); null con el motivo anotado si no se puede usar. Nunca lanza un error. */
+    private fun open(): Loaded? = try {
+        openChosen()
+    } catch (
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        Faults.note(ErrorCode.IA_FILES, e)
+        skip("no se pudo abrir (${e.javaClass.simpleName})")
+    }
+
+    private fun openChosen(): Loaded? {
         val dir = models.activeDir()
         if (dir != null && loaded?.dir == dir && loaded?.stamp == File(dir, MANIFEST).lastModified()) return loaded
         release()
@@ -337,10 +346,13 @@ internal class LiteRtIaScorer @Inject constructor(
         if (checking == dir.path) return
         checking = dir.path
         scope.launch(Dispatchers.IO) {
-            val status = integrity.fullCheck(dir)
-            val result = if (status == IaIntegrity.Status.TRUSTED) "comprobados" else "cambiados fuera de Surco ($status)"
-            diagnostics.event(AREA, "archivos del modelo ${dir.name}: $result")
-            checking = null
+            try {
+                val status = integrity.fullCheck(dir)
+                val result = if (status == IaIntegrity.Status.TRUSTED) "comprobados" else "cambiados fuera de Surco ($status)"
+                diagnostics.event(AREA, "archivos del modelo ${dir.name}: $result")
+            } finally {
+                checking = null
+            }
         }
     }
 
@@ -421,8 +433,11 @@ internal class LiteRtIaScorer @Inject constructor(
             if (requesting != dir.path) {
                 requesting = dir.path
                 scope.launch {
-                    keys.ensure(dir)
-                    requesting = null
+                    try {
+                        keys.ensure(dir)
+                    } finally {
+                        requesting = null
+                    }
                 }
             }
             "llave del modelo pendiente"

@@ -37,6 +37,8 @@ internal class StreamRecovery(
     private val playbackConfig: PlaybackConfig,
     private val resilienceConfig: ResilienceConfig,
     private val preloader: AudioPreloader,
+    /** Una que no abrió y se pasó a la siguiente: la pantalla lo dice. */
+    private val onSkipped: (MediaItem, PlaybackException) -> Unit = { _, _ -> },
 ) : Player.Listener {
 
     private var recoveries = 0
@@ -91,12 +93,16 @@ internal class StreamRecovery(
         }
         // Si varias seguidas fallan, el problema no es la canción (red, YouTube cambió, planes caídos): en vez de
         // recorrer toda la cola en silencio, se detiene con el error a la vista.
-        if (player.hasNextMediaItem() && skippedInARow < MAX_SKIPS_IN_A_ROW) {
-            skippedInARow++
-            player.seekToNextMediaItem()
-            player.prepare()
-            player.play()
-        }
+        if (player.hasNextMediaItem() && skippedInARow < MAX_SKIPS_IN_A_ROW) skip(item, error)
+    }
+
+    private fun skip(failed: MediaItem?, error: PlaybackException) {
+        // De una racha solo se dice la primera: es la que se eligió, y tres avisos seguidos no se alcanzan a leer.
+        if (skippedInARow == 0 && failed != null) onSkipped(failed, error)
+        skippedInARow++
+        player.seekToNextMediaItem()
+        player.prepare()
+        player.play()
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

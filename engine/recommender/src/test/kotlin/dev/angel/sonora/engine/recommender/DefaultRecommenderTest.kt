@@ -857,6 +857,30 @@ class DefaultRecommenderTest {
     }
 
     @Test
+    fun `a library that could not be read fails right away and works again later, instead of waiting forever`() = runTest {
+        listenToRock()
+        var full = true
+        val failing = object : LibraryRepository by library {
+            override fun observeTracks(filter: TrackFilter, sort: TrackSort) =
+                library.observeTracks(filter, sort).onStart { if (full) error("database or disk is full") }
+        }
+        val loader = TasteModelLoader(
+            failing, features, signals, taste, vectors, FakeAudioAnalyzer(), RecommenderConfig(minClusters = 2, maxClusters = 2),
+            FakeNetworkStatus(false), RecommenderEnvironment({ now }, Random(1), ZoneOffset.UTC),
+            genres,
+            backgroundScope,
+        )
+        repeat(2) {
+            val failure = runCatching { loader.load(now, rebuildClusters = false) }.exceptionOrNull()
+            assertEquals("database or disk is full", failure?.message)
+        }
+
+        full = false
+        advanceTimeBy(TasteModelLoader.READ_AGAIN_MS + 1)
+        loader.load(now, rebuildClusters = false).use { model -> assertTrue(model.tracks.isNotEmpty()) }
+    }
+
+    @Test
     fun `without a live session the profile of this time of day is used`() = runTest {
         listenToRock() // escuchas de hace días, justo antes de la medianoche UTC (franja de la noche)
         val loader = TasteModelLoader(

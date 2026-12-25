@@ -2,14 +2,18 @@ package dev.angel.sonora.engine.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
@@ -30,9 +34,11 @@ import com.google.common.util.concurrent.SettableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.ResilienceConfig
-import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.backgroundScope
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.TrackFeatures
-import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
 import dev.angel.sonora.core.domain.repository.Diagnostics
@@ -61,7 +67,7 @@ import dev.angel.sonora.engine.playback.streaming.remoteKey
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -117,10 +123,16 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var insights: PlaybackInsightsRecorder
 
-    /** Resultados de la última búsqueda de cada texto (Android Auto pide la búsqueda y luego sus páginas). */
+    @Inject lateinit var skippedSongs: SkippedSongs
+
+    /** Resultados de las últimas búsquedas (Android Auto pide la búsqueda y luego sus páginas). */
     private val searchResults = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
 
-    private val scope = MainScope()
+    /** Lo abrió ▶ con la app cerrada (audífonos, auto): Android exige que muestre su aviso en unos segundos. */
+    private var openedByButton = false
+
+    /** Un error aquí (la base o los ajustes sin responder) se anota y se pierde ese trabajo: no corta la música. */
+    private val scope = backgroundScope(Dispatchers.Main)
     private var session: MediaLibrarySession? = null
     private var recorder: PlayEventRecorder? = null
     private var crossfader: Crossfader? = null
@@ -132,7 +144,16 @@ class PlaybackService : MediaLibraryService() {
     /** Lo de las canciones en línea: reintentos y precarga (StreamRecovery) y cuánto tardan en sonar (StartupMeter). */
     @OptIn(UnstableApi::class)
     private fun addStreamingListeners(player: ExoPlayer) {
-        val recovery = StreamRecovery(player, streamResolver, networkStatus, scope, playbackConfig, resilienceConfig, audioPreloader)
+        val recovery = StreamRecovery(
+            player = player,
+            resolver = streamResolver,
+            network = networkStatus,
+            scope = scope,
+            playbackConfig = playbackConfig,
+            resilienceConfig = resilienceConfig,
+            preloader = audioPreloader,
+            onSkipped = skippedSongs::add,
+        )
         player.addListener(recovery)
         player.addAnalyticsListener(RejectedAddressWatcher(recovery::onAddressRejected))
         player.addListener(StartupMeter(player, startupLog))
@@ -181,9 +202,9 @@ class PlaybackService : MediaLibraryService() {
             null
         }
         bitPerfect = bitPerfectControl
-        settingsRepository.settings
-            .map { it.audio }
+        settingsRepository.settings.map { it.audio }
             .distinctUntilChanged()
+            .keepTrying(ErrorCode.PLAY_EFFECTS)
             .onEach { audio ->
                 audioEffects.update(audio)
                 applyOffload(player, audio.offloadActive)
@@ -211,7 +232,8 @@ class PlaybackService : MediaLibraryService() {
         val last = LastSession(this, libraryRepository)
         lastSession = last
         scope.launch {
-            last.restoreInto(player)
+            // Aunque no se pueda leer la cola de antes, la de ahora sí se guarda.
+            nullOnFault(ErrorCode.APP_BACKGROUND_TASK) { last.restoreInto(player) }
             last.watch(player, scope)
         }
     }
@@ -291,11 +313,13 @@ class PlaybackService : MediaLibraryService() {
         settingsRepository.settings
             .map { it.crossfadeSeconds * MS_PER_SECOND }
             .distinctUntilChanged()
+            .keepTrying(ErrorCode.PLAY_EFFECTS)
             .onEach { fader.crossfadeMs = it }
             .launchIn(scope)
         settingsRepository.settings
             .map { it.automix }
             .distinctUntilChanged()
+            .keepTrying(ErrorCode.PLAY_EFFECTS)
             .onEach { fader.automix = it }
             .launchIn(scope)
         // Sin análisis de la que se va, el fundido elegido en Ajustes (o 6 s).
@@ -308,6 +332,36 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun featuresOf(item: MediaItem): TrackFeatures? = MediaIds.trackId(item.mediaId)?.let { trackFeatures.get(it) }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == Intent.ACTION_MEDIA_BUTTON) openedByButton = true
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    /**
+     * ▶ con la app cerrada y al final no hay nada que retomar (las canciones guardadas ya no existen): Media3 solo muestra
+     * el aviso si algo suena, y Android cierra la app con un error si un servicio abierto así no lo muestra. Se muestra y
+     * se quita enseguida.
+     */
+    private fun closeWithoutPlaying() {
+        if (!openedByButton) return
+        openedByButton = false
+        val channel = NotificationChannelCompat.Builder(CLOSING_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName(getString(androidx.media3.session.R.string.default_notification_channel_name))
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(channel)
+        val notification = NotificationCompat.Builder(this, CLOSING_CHANNEL)
+            .setSmallIcon(androidx.media3.session.R.drawable.media3_notification_small_icon)
+            .build()
+        try {
+            ServiceCompat.startForeground(this, CLOSING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (e: IllegalStateException) {
+            // Android 12+: ya no se permite desde segundo plano; entonces tampoco se debía nada.
+            Log.i(TAG, "Sin aviso al cerrar: ${e.javaClass.simpleName}")
+        }
+        stopSelf()
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
@@ -392,7 +446,11 @@ class PlaybackService : MediaLibraryService() {
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             val last = lastSession
-            val loaded = last?.load() ?: throw UnsupportedOperationException("Nada que retomar")
+            val loaded = last?.load()
+            if (loaded == null) {
+                if (isForPlayback) closeWithoutPlaying()
+                throw UnsupportedOperationException("Nada que retomar")
+            }
             if (isForPlayback) last.applyModes(loaded, mediaSession.player)
             MediaSession.MediaItemsWithStartPosition(loaded.items, loaded.index, loaded.positionMs)
         }
@@ -447,6 +505,7 @@ class PlaybackService : MediaLibraryService() {
             }
             return scope.future {
                 val found = autoTree.search(query).map { it.toMediaItem(MediaIds.track(it.id)) }
+                if (searchResults.size >= MAX_SEARCHES) searchResults.clear()
                 searchResults[query] = found
                 session.notifySearchResultChanged(browser, query, found.size, params)
                 LibraryResult.ofVoid()
@@ -531,13 +590,16 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Una página de la lista para Media3 (página y tamaño que pide el navegador). */
-    private fun <T> List<T>.page(page: Int, pageSize: Int): List<T> {
-        val from = (page * pageSize).coerceAtMost(size)
-        return subList(from, (from + pageSize).coerceAtMost(size))
-    }
+    private fun <T> List<T>.page(page: Int, pageSize: Int): List<T> = drop((page.toLong() * pageSize).coerceIn(0, size.toLong()).toInt())
+        .take(pageSize.coerceAtLeast(0))
 
     private companion object {
         const val MS_PER_SECOND = 1000L
+        const val MAX_SEARCHES = 20
+
+        /** El canal que ya usa Media3 para el aviso de la música: no aparece otro en los ajustes del teléfono. */
+        const val CLOSING_CHANNEL = "default_channel_id"
+        const val CLOSING_ID = 20_940
 
         /** Clave de la API de navegadores de medios: Android Auto muestra la lupa. */
         const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"

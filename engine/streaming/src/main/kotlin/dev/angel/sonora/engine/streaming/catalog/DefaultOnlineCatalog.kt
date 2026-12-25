@@ -203,7 +203,7 @@ class DefaultOnlineCatalog @Inject constructor(
     private suspend fun tryProvider(provider: SourceProvider, call: suspend (SourceProvider) -> List<RemoteTrack>): List<RemoteTrack>? =
         try {
             val limit = provider.searchTimeout ?: if (provider.id == ProviderId.ARCHIVE) config.archiveTimeout else config.requestTimeout
-            withTimeout(limit) { scope.awaitDetached { call(provider) } }
+            withTimeout(limit) { scope.awaitDetached { call(provider).map { it.shortened() } } }
         } catch (e: CancellationException) {
             // withTimeout lanza una CancellationException propia: se trata como fallo de este proveedor.
             if (e !is kotlinx.coroutines.TimeoutCancellationException) throw e
@@ -215,6 +215,13 @@ class DefaultOnlineCatalog @Inject constructor(
             null
         }
 
+    /** Un servidor público puede mandar lo que quiera: un título de un millón de letras trababa la pantalla al mostrarlo. */
+    private fun RemoteTrack.shortened(): RemoteTrack = if (maxOf(title.length, artist.length, album.length) <= MAX_NAME) {
+        this
+    } else {
+        copy(title = title.take(MAX_NAME), artist = artist.take(MAX_NAME), album = album.take(MAX_NAME))
+    }
+
     private fun sourcesFor(current: StreamingSettings): Set<TrackSource> = providers
         .filter { it.isEnabled(current) }
         .mapNotNull { it.id.source }
@@ -225,6 +232,7 @@ class DefaultOnlineCatalog @Inject constructor(
         const val SEARCH_CACHE_TTL_MS = 10 * 60 * 1000L
         const val HEDGE_DELAY_MS = 1_200L
         const val SEARCH_HEDGE_MS = 3_000L
+        const val MAX_NAME = 500
         const val LOAD_FACTOR = 0.75f
     }
 }

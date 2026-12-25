@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.audio
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
@@ -17,7 +18,7 @@ import dev.angel.sonora.engine.rust.TagEdit
 import dev.angel.sonora.engine.rust.fingerprintFd
 import dev.angel.sonora.engine.rust.fingerprintPcm
 import dev.angel.sonora.engine.rust.writeTagsFd
-import java.io.FileNotFoundException
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,7 +38,7 @@ class NativeFingerprinter @Inject constructor(@ApplicationContext private val co
     override suspend fun fingerprint(track: Track): AcousticFingerprint = withContext(Dispatchers.Default) {
         unlock.ensure()
         val uri = track.uri.toUri()
-        val descriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: throw FileNotFoundException("no se pudo abrir")
+        val descriptor = context.openSong(uri, "r")
         val result = try {
             native { fingerprintFd(descriptor.detachFd(), NativeAudioAnalyzer.extensionFor(track.mimeType)) }
         } catch (e: IOException) {
@@ -61,10 +62,15 @@ class NativeFingerprinter @Inject constructor(@ApplicationContext private val co
 
     override suspend fun writeTags(track: Track, tags: TagSuggestion) = withContext(Dispatchers.IO) {
         unlock.ensure()
-        // "rw" sin truncar: lofty reescribe solo la cabecera de etiquetas.
-        val descriptor = context.contentResolver.openFileDescriptor(track.uri.toUri(), "rw")
-            ?: throw FileNotFoundException("no se pudo abrir para escribir")
-        native { writeTagsFd(descriptor.detachFd(), TagEdit(tags.title, tags.artist, tags.album)) }
+        val uri = track.uri.toUri()
+        editWithBackup(
+            backup = File.createTempFile("etiquetas", null, context.cacheDir),
+            read = { ParcelFileDescriptor.AutoCloseInputStream(context.openSong(uri, "r")) },
+            write = { ParcelFileDescriptor.AutoCloseOutputStream(context.openSong(uri, "rwt")) },
+        ) {
+            // "rw" sin truncar: el motor lo lee primero y luego lo vuelve a escribir con las etiquetas nuevas.
+            native { writeTagsFd(context.openSong(uri, "rw").detachFd(), TagEdit(tags.title, tags.artist, tags.album)) }
+        }
     }
 
     private inline fun <T> native(block: () -> T): T = try {

@@ -24,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,7 +80,7 @@ class SearchOrderTest {
     )
 
     @Test
-    fun `youtube music answers the search even where it failed to play before`() = runTest {
+    fun `youtube music answers the search even where it failed to play before`() = runBlocking {
         repeat(5) {
             health.recordFailure(ProviderId.NEWPIPE, 1_000, "403")
             health.recordSuccess(ProviderId.YTDLP, 200, null)
@@ -96,13 +95,20 @@ class SearchOrderTest {
     }
 
     @Test
-    fun `the public server answers only when youtube music fails`() = runTest {
+    fun `the public server answers only when youtube music fails`() = runBlocking {
         val newPipe = Provider(ProviderId.NEWPIPE, "musica").apply { searchFails = true }
         val publicServer = Provider(ProviderId.YTDLP, "videos")
 
         val found = catalog(newPipe, publicServer).searchIn(TrackSource.YOUTUBE, "canción")
 
         assertEquals(listOf("videos"), found?.map { it.sourceId })
+    }
+
+    @Test
+    fun `a huge title sent by a public server is cut`() = runBlocking {
+        val found = catalog(Provider(ProviderId.YTDLP, "a".repeat(1_000_000))).searchIn(TrackSource.YOUTUBE, "canción")
+
+        assertEquals(500, found?.single()?.title?.length)
     }
 
     /** Al escribir otra cosa o salir, lo ya encontrado se quedaba hasta que la fuente trabada soltara (13 s; 23/12/2026). */

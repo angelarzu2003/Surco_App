@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.download
 
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.model.ArtworkUrls
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -61,6 +62,7 @@ class OfflineCoverStore(
                 .distinctUntilChanged()
                 .debounce(SETTLE_MS)
                 .conflate()
+                .keepTrying(ErrorCode.DOWNLOAD_UPKEEP)
                 .collect { (urls, canFetch) -> sync(urls, canFetch) }
         }
         scope.launch {
@@ -72,6 +74,7 @@ class OfflineCoverStore(
                 .distinctUntilChanged()
                 .debounce(SETTLE_MS)
                 .conflate()
+                .keepTrying(ErrorCode.DOWNLOAD_UPKEEP)
                 .collect { (songs, canFetch) -> if (canFetch) missing.find(songs) }
         }
     }

@@ -5,6 +5,7 @@ import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.ErrorReason
 import dev.angel.sonora.core.domain.diagnostics.ExplainedError
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
@@ -37,14 +38,19 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -170,7 +176,7 @@ class StreamChain @Inject constructor(
     private fun watchDownloads() {
         if (!watchingDownloads.compareAndSet(false, true)) return
         scope.launch {
-            downloads.observeAll().collect { list ->
+            downloads.observeAll().keepTrying().collect { list ->
                 withDownload = list.filter { it.state == DownloadState.DONE }.mapTo(HashSet()) { it.track.uri }
             }
         }
@@ -191,14 +197,13 @@ class StreamChain @Inject constructor(
             startup.resolved(source, sourceId, StartupResolution(ready.provider, clock.nowMs() - startedAt, fromCache = true, cold = false))
             return ResolvedStream(ready).also { served[key] = it }
         }
-        // Una sola resolución a la vez por canción: la precarga y el reproductor no se pisan.
-        return locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)].withLock {
+        return oneAtATime(key, wait) {
             val track = remoteTracks.get(source, sourceId)
-            offline(track)?.let { return@withLock it.also { served[key] = it } }
+            offline(track)?.let { return@oneAtATime it.also { served[key] = it } }
             urlCache[key]?.takeIf { isFresh(it) }?.let { cached ->
                 val resolution = StartupResolution(cached.provider, clock.nowMs() - startedAt, fromCache = true, cold = false)
                 startup.resolved(source, sourceId, resolution)
-                return@withLock ResolvedStream(cached).also { served[key] = it }
+                return@oneAtATime ResolvedStream(cached).also { served[key] = it }
             }
             val candidates = candidatesFor(
                 track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0),
@@ -206,7 +211,10 @@ class StreamChain @Inject constructor(
                 skip = recentPlaybackFailures(key),
             )
             // El perfil de calidad elige entre lo que ofrece el plan que respondió (p. ej. FLAC u Opus).
-            val best = CandidateSelector.pick(candidates, settings.get().streamQuality, network.isMetered.value) ?: candidates.first()
+            // Si mientras tanto otra petición de esta canción ya entregó una dirección, esa manda: puede estar sonando.
+            val best = urlCache[key]?.takeIf { isFresh(it) }
+                ?: CandidateSelector.pick(candidates, settings.get().streamQuality, network.isMetered.value)
+                ?: candidates.first()
             urlCache[key] = best
             startup.resolved(
                 source,
@@ -217,12 +225,33 @@ class StreamChain @Inject constructor(
         }
     }
 
+    /**
+     * Una sola resolución a la vez por canción: la precarga y el reproductor no se pisan. La que se tocó
+     * ([Wait.PLAYING]) no le espera a la precarga más de [ResilienceConfig.resolveTimeout] (3 s) y luego se pide por su
+     * cuenta: la precarga va plan por plan con hasta 10 s cada uno, y con una conexión colgada la canción que tocabas
+     * tardaba 24 s en sonar (prueba del 24/12).
+     */
+    private suspend fun <T> oneAtATime(key: String, wait: Wait, block: suspend () -> T): T {
+        val lock = locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)]
+        if (wait != Wait.PLAYING) return lock.withLock { block() }
+        var locked = false
+        try {
+            withTimeoutOrNull(config.resolveTimeout) {
+                lock.lock()
+                locked = true
+            }
+            return block()
+        } finally {
+            if (locked) lock.unlock()
+        }
+    }
+
     override suspend fun resolveFor(source: TrackSource, sourceId: String, accept: (StreamCandidate) -> Boolean): ResolvedStream {
         val key = key(source, sourceId)
-        return locks[Math.floorMod(key.hashCode(), LOCK_STRIPES)].withLock {
+        return oneAtATime(key, Wait.PLAYING) {
             val track = remoteTracks.get(source, sourceId)
             val downloaded = offline(track)
-            if (downloaded != null && accept(downloaded.candidate)) return@withLock downloaded
+            if (downloaded != null && accept(downloaded.candidate)) return@oneAtATime downloaded
             val candidates = try {
                 resolveCandidates(
                     track?.toRemote() ?: RemoteTrack(source, sourceId, "", "", durationMs = 0),
@@ -230,11 +259,11 @@ class StreamChain @Inject constructor(
                 )
             } catch (e: IOException) {
                 // Sin red, lo descargado aunque el aparato quizá no lo entienda.
-                return@withLock downloaded ?: throw e
+                return@oneAtATime downloaded ?: throw e
             }
             val quality = settings.get().streamQuality
             val metered = network.isMetered.value
-            CandidateSelector.pick(candidates.filter(accept), quality, metered)?.let { return@withLock ResolvedStream(it) }
+            CandidateSelector.pick(candidates.filter(accept), quality, metered)?.let { return@oneAtATime ResolvedStream(it) }
             downloaded ?: ResolvedStream(CandidateSelector.pick(candidates, quality, metered) ?: candidates.first())
         }
     }
@@ -295,6 +324,7 @@ class StreamChain @Inject constructor(
      * por delante. Correr los respaldos en paralelo ya no da direcciones rechazadas: las de los planes B y C se comprueban
      * antes de entregarse ([StreamProbe]); y como se espera 3 s, a NewPipe (0,3–2 s) casi nunca se le compite.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun firstToAnswer(chain: List<ProviderId>, track: RemoteTrack, current: StreamingSettings): List<StreamCandidate>? =
         coroutineScope {
             val answers = Channel<List<StreamCandidate>>(Channel.UNLIMITED)
@@ -309,7 +339,12 @@ class StreamChain @Inject constructor(
             askNext()
             var winner: List<StreamCandidate>? = null
             while (running > 0 && winner == null) {
-                val answer = withTimeoutOrNull(config.resolveTimeout) { answers.receive() }
+                // select y no withTimeoutOrNull: ese puede perder la respuesta que llega justo al cumplirse el tiempo, y
+                // con la última perdida se quedaba esperando para siempre.
+                val answer = select {
+                    answers.onReceive { it }
+                    onTimeout(config.resolveTimeout) { null }
+                }
                 when {
                     // Nadie contestó a tiempo: se suma el siguiente plan y se sigue esperando a todos.
                     answer == null -> askNext()
@@ -527,6 +562,8 @@ class StreamChain @Inject constructor(
             val blameless = e is SongUnavailableException || (wait == Wait.AHEAD && isNetwork(e))
             if (!blameless) health.recordFailure(provider, clock.nowMs() - started, describe(e), network = isNetwork(e))
             null
+        } finally {
+            withContext(NonCancellable) { health.release(provider) }
         }
     }
 

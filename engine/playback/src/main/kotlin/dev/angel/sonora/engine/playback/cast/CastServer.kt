@@ -166,11 +166,12 @@ internal class CastServer(
     }
 
     private fun respond(out: OutputStream, method: String, entry: Entry, headers: Map<String, String>) {
+        val range = headers["range"]?.takeIf(::understood)
         when {
             method != "GET" && method != "HEAD" -> status(out, BAD_METHOD, "Method Not Allowed")
-            entry.converted != null -> streamConverted(out, entry.mime, entry.converted, method == "HEAD", headers["range"])
+            entry.converted != null -> streamConverted(out, entry.mime, entry.converted, method == "HEAD", range)
             entry.live != null -> streamLive(out, entry.mime, entry.live, method == "HEAD", headers[TIME_SEEK])
-            else -> stream(out, entry, method == "HEAD", headers["range"])
+            else -> stream(out, entry, method == "HEAD", range)
         }
     }
 
@@ -342,9 +343,17 @@ internal class CastServer(
 
         private const val SECONDS_PER_MINUTE = 60
 
+        private val RANGE = Regex("bytes=(\\d+)-(\\d*)")
+
+        /**
+         * Un pedido con inicio. "bytes=-500" (los últimos 500) se contestaba con los primeros: el que no se entiende se
+         * ignora y va el archivo entero, como permite HTTP.
+         */
+        fun understood(range: String): Boolean = RANGE.containsMatchIn(range)
+
         /** "bytes=100-" o "bytes=100-199" → (100, null) o (100, 199); sin Range, desde el inicio. */
         fun parseRange(range: String?): Pair<Long, Long?> {
-            val match = range?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) } ?: return 0L to null
+            val match = range?.let(RANGE::find) ?: return 0L to null
             val start = match.groupValues[1].toLongOrNull() ?: 0L
             return start to match.groupValues[2].toLongOrNull()
         }

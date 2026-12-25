@@ -2,12 +2,11 @@ package dev.angel.sonora.engine.recommender.ia
 
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.recommendation.IaKeyStatus
 import java.io.File
 import java.io.IOException
-import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
-import java.security.ProviderException
 import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.BadPaddingException
@@ -65,12 +64,12 @@ internal class IaKeyBroker(
     /** Pide las torres al portero ([url]) para la publicación [tag] (`ia-completo-v3`) si hace falta y se puede. */
     suspend fun fetch(version: String, url: String, tag: String): Fetch {
         notNow(version, tag)?.let { return it }
-        write(version, ATTEMPT, now().toString())
-        val chain = phoneChain() ?: return Fetch.Failed("no se pudo crear la llave del teléfono")
         return try {
+            write(version, ATTEMPT, now().toString())
+            val chain = phoneChain() ?: return Fetch.Failed("no se pudo crear la llave del teléfono")
             answer(version, portero.post(url, body(version, tag, chain)))
         } catch (e: IOException) {
-            Fetch.Failed("sin red o el portero no respondió (${e.javaClass.simpleName})")
+            Fetch.Failed("sin red, sin espacio o el portero no respondió (${e.javaClass.simpleName})")
         }
     }
 
@@ -88,18 +87,7 @@ internal class IaKeyBroker(
     }
 
     /** La constancia de la llave del teléfono; null si el Keystore no pudo crearla. */
-    private fun phoneChain(): List<ByteArray>? = try {
-        device.chain()
-    } catch (e: GeneralSecurityException) {
-        Faults.note(ErrorCode.IA_KEY, e)
-        null
-    } catch (e: ProviderException) {
-        Faults.note(ErrorCode.IA_KEY, e)
-        null
-    } catch (e: IllegalStateException) {
-        Faults.note(ErrorCode.IA_KEY, e)
-        null
-    }
+    private fun phoneChain(): List<ByteArray>? = nullOnFault(ErrorCode.IA_KEY) { device.chain() }
 
     private fun body(version: String, tag: String, chain: List<ByteArray>): String = buildJsonObject {
         put("version", version)
@@ -148,6 +136,13 @@ internal class IaKeyBroker(
             Faults.note(ErrorCode.IA_KEY, e)
             forget(version)
             null
+        } catch (
+            // El Keystore falla a ratos con errores suyos (ProviderException, IllegalStateException…): no se borra nada y la
+            // próxima vez se vuelve a intentar. Antes el error llegaba a Inicio y no se renovaba.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            Faults.note(ErrorCode.IA_KEY, e)
+            null
         }
     }
 
@@ -165,10 +160,11 @@ internal class IaKeyBroker(
             } finally {
                 key.fill(0)
             }
-        } catch (e: GeneralSecurityException) {
+        } catch (
+            // Datos que no son los de este teléfono o un Keystore que falla: en los dos casos no se guarda nada.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
             return Fetch.Failed("lo recibido no abre con la llave del teléfono (${e.javaClass.simpleName})")
-        } catch (e: IllegalArgumentException) {
-            return Fetch.Failed("lo recibido no sirve: ${e.message}")
         }
         bundle.towers.forEach { (name, data) -> writeBytes(towerFile(version, name), data) }
         write(version, KEY, BASE64.encodeToString(bundle.wrappedKey))

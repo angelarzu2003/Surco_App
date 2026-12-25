@@ -61,6 +61,19 @@ class ProviderHealth @Inject constructor(
         true
     }
 
+    /**
+     * El intento terminó: si era la prueba de un plan bloqueado y no se anotó nada (cambiaste de canción, la canción
+     * estaba borrada, una precarga lenta), se deja pasar otra. Sin esto la prueba quedaba "en curso" y el plan no volvía
+     * a usarse hasta cerrar la app.
+     */
+    suspend fun release(provider: ProviderId) {
+        mutex.withLock {
+            val circuit = circuits[provider]?.takeIf { it.trialInFlight } ?: return@withLock
+            circuits[provider] = circuit.copy(trialInFlight = false)
+            publish()
+        }
+    }
+
     suspend fun recordSuccess(provider: ProviderId, latencyMs: Long, quality: QualityLevel?) {
         mutex.withLock {
             circuits[provider] = Circuit()

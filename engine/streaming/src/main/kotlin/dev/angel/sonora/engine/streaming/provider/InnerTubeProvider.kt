@@ -8,6 +8,7 @@ import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.streaming.SourceProvider
 import dev.angel.sonora.engine.streaming.chain.SongUnavailableException
 import dev.angel.sonora.engine.streaming.net.ApiJson
+import dev.angel.sonora.engine.streaming.net.limitedText
 import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.net.youtubeExpiryMs
 import java.io.IOException
@@ -65,7 +66,7 @@ class InnerTubeProvider @Inject constructor(private val client: OkHttpClient, pr
             .post(body.toString().toRequestBody(JSON))
             .build()
         val player = client.newCall(request).read { response ->
-            response.takeIf { it.isSuccessful }?.let { ApiJson.decodeFromString(InnerTubePlayer.serializer(), it.body.string()) }
+            response.takeIf { it.isSuccessful }?.let { ApiJson.decodeFromString(InnerTubePlayer.serializer(), it.limitedText()) }
         }
         val status = player?.playabilityStatus
         if (player == null || status?.status != PLAYABLE) throw notPlayable(status)

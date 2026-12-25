@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.playback.cast
 
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Las páginas del navegador, servidas por [CastServer]: `/<código>/` es el reproductor para la tele y
@@ -11,16 +12,16 @@ import java.security.MessageDigest
 internal class WebCastSite(private val code: String, private val page: () -> ByteArray, private val renderer: BrowserRenderer) :
     CastServer.WebRoutes {
 
-    @Volatile
-    private var wrong = 0
+    /** Cada conexión se atiende en su hilo: con un número suelto, intentos a la vez contaban como uno. */
+    private val wrong = AtomicInteger()
 
     override fun handle(path: String, query: Map<String, String>): CastServer.WebPage? {
         val parts = path.trim('/').split('/')
         val first = parts.firstOrNull().orEmpty()
         if (first.isEmpty()) return CastServer.WebPage(HTML, HELP.toByteArray(Charsets.UTF_8))
-        if (wrong >= MAX_WRONG) return null
+        if (wrong.get() >= MAX_WRONG) return null
         if (!MessageDigest.isEqual(first.toByteArray(), code.toByteArray())) {
-            if (first.all(Char::isDigit)) wrong++
+            if (first.all(Char::isDigit)) wrong.incrementAndGet()
             return null
         }
         return when (parts.getOrNull(1)) {

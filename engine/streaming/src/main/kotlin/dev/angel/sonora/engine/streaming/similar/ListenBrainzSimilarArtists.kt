@@ -67,8 +67,9 @@ class ListenBrainzSimilarArtists @Inject constructor(
 
     /** MusicBrainz exige ≤ 1 consulta por segundo y un User-Agent que identifique la app. */
     private suspend fun askMusicBrainz(artist: String): String? = musicBrainzLock.withLock {
-        val wait = lastMusicBrainzMs + config.musicBrainzMinInterval.inWholeMilliseconds - clock.nowMs()
-        if (wait > 0) delay(wait)
+        // Nunca más que el intervalo: si alguien atrasa la hora del teléfono, la cuenta daba horas de espera.
+        val interval = config.musicBrainzMinInterval.inWholeMilliseconds
+        delay((lastMusicBrainzMs + interval - clock.nowMs()).coerceIn(0, interval))
         lastMusicBrainzMs = clock.nowMs()
         val url = "${config.musicBrainzApiUrl}/artist".toHttpUrl().newBuilder()
             .addQueryParameter("query", "artist:\"${artist.replace("\"", "")}\"")

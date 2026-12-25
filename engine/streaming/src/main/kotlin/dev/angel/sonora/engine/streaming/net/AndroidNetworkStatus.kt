@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.engine.streaming.di.StreamingScope
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
@@ -50,13 +51,17 @@ class AndroidNetworkStatus @Inject constructor(
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }.reachable(probe::reachable)
 
+    // Algunos Android 11 no dejan registrar el aviso de red (SecurityException) y sin reintentar la app se quedaba con lo
+    // que había al abrirla: "sin conexión" hasta cerrarla.
     override val canStream: StateFlow<Boolean> = combine(online, settings.flow) { connected, streaming ->
         connected &&
             !streaming.offlineMode
     }
+        .keepTrying()
         .stateIn(scope, SharingStarted.Eagerly, initialValue = linkNow().state == LinkState.CONFIRMED)
 
     override val downloadedOnly: StateFlow<Boolean> = settings.flow.map { it.offlineMode }
+        .keepTrying()
         .stateIn(scope, SharingStarted.Eagerly, initialValue = false)
 
     private val metered = callbackFlow {
@@ -68,7 +73,7 @@ class AndroidNetworkStatus @Inject constructor(
         trySend(manager.isActiveNetworkMetered)
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
-    }.distinctUntilChanged()
+    }.keepTrying().distinctUntilChanged()
 
     override val isMetered: StateFlow<Boolean> = metered.stateIn(scope, SharingStarted.Eagerly, manager.isActiveNetworkMetered)
 
@@ -80,7 +85,7 @@ class AndroidNetworkStatus @Inject constructor(
         }
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
-    }.distinctUntilChanged()
+    }.keepTrying().distinctUntilChanged()
 
     private fun linkNow(): Link {
         val network = manager.activeNetwork ?: return Link(LinkState.NONE)

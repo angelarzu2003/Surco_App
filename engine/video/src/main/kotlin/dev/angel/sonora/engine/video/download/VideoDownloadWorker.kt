@@ -84,6 +84,8 @@ class VideoDownloadWorker @AssistedInject constructor(
             }
             promote(JOINING)
             withContext(Dispatchers.IO) { VideoMuxer.mux(parts[0], parts[1], out, webm) }
+            // Ya están unidas: con ellas, guardar un video de 2 GB pedía 6 GB libres en vez de 4.
+            parts.forEach { it.delete() }
             val uri = withContext(Dispatchers.IO) { publish(out, webm) }
             notifyFinished(uri, webm)
             Result.success()
@@ -169,8 +171,13 @@ class VideoDownloadWorker @AssistedInject constructor(
         }
         @Suppress("DEPRECATION")
         val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), FOLDER).apply { mkdirs() }
-        val target = File(folder, name)
-        file.copyTo(target, overwrite = true)
+        val target = freeName(folder, name)
+        try {
+            file.copyTo(target)
+        } catch (e: IOException) {
+            target.delete()
+            throw e
+        }
         MediaScannerConnection.scanFile(applicationContext, arrayOf(target.path), arrayOf(mime), null)
         return null
     }
@@ -262,6 +269,15 @@ class VideoDownloadWorker @AssistedInject constructor(
         /** Sin caracteres que los sistemas de archivos no aceptan, ni de control, ni puntos al inicio (".." u ocultos). */
         fun safeName(title: String): String =
             title.replace(UNSAFE_NAME, " ").trim().trimStart('.').trim().take(MAX_NAME).ifBlank { "video" }
+
+        /** Otro video con el mismo título no se pisa: "nombre (1).mp4", como hace Android 10 y posteriores. */
+        fun freeName(folder: File, name: String): File {
+            val base = name.substringBeforeLast('.')
+            val extension = name.substringAfterLast('.')
+            return generateSequence(1) { it + 1 }.map { File(folder, "$base ($it).$extension") }
+                .let { others -> sequenceOf(File(folder, name)) + others }
+                .first { !it.exists() }
+        }
 
         private val UNSAFE_NAME = Regex("""[\\/:*?"<>|\u0000-\u001F\u007F]""")
 

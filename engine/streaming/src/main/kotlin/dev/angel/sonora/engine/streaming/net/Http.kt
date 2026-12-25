@@ -35,9 +35,21 @@ suspend fun OkHttpClient.get(url: HttpUrl, headers: Map<String, String> = emptyM
     val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
     return newCall(request).read {
         if (!it.isSuccessful) throw HttpStatusException(it.code, "HTTP ${it.code} en ${url.host}")
-        it.body.string()
+        it.limitedText()
     }
 }
+
+/**
+ * El texto de la respuesta, si cabe en [maxBytes]. Varias vienen de servidores de voluntarios: una sin fin llenaba la
+ * memoria y cerraba la app.
+ */
+fun Response.limitedText(maxBytes: Long = MAX_TEXT_BYTES): String {
+    if (body.source().request(maxBytes + 1)) throw IOException("Respuesta de más de $maxBytes bytes en ${request.url.host}")
+    return body.string()
+}
+
+/** Las más grandes que usa la app (una lista entera de YouTube Music) no llegan a la mitad. */
+private const val MAX_TEXT_BYTES = 16L * 1024 * 1024
 
 suspend fun <T> OkHttpClient.getJson(url: HttpUrl, strategy: DeserializationStrategy<T>, headers: Map<String, String> = emptyMap()): T =
     ApiJson.decodeFromString(strategy, get(url, headers))

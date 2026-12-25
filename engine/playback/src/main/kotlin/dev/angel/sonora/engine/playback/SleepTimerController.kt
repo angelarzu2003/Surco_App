@@ -58,20 +58,36 @@ internal class SleepTimerController(
         job = null
         player.pauseAtEndOfMediaItems = timer == SleepTimer.EndOfTrack
         current = timer
-        if (timer is SleepTimer.At) {
-            job = scope.launch {
-                delay((timer.endsAtMs - now() - FADE_MS).coerceAtLeast(0))
-                fadeOutAndPause()
-                set(null)
-            }
-        }
+        if (timer is SleepTimer.At) schedule(timer)
         onChanged(timer)
     }
 
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && current == SleepTimer.EndOfTrack) {
+    private fun schedule(timer: SleepTimer.At) {
+        job = scope.launch {
+            delay((timer.endsAtMs - now() - FADE_MS).coerceAtLeast(0))
+            fadeOutAndPause()
             set(null)
         }
+    }
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady) {
+            catchUp()
+        } else if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && current == SleepTimer.EndOfTrack) {
+            set(null)
+        }
+    }
+
+    /**
+     * Con la música en pausa el teléfono se duerme y la espera se detiene con él: al volver a sonar se ajusta a la hora de
+     * verdad y, si ya pasó, el temporizador se quita. Antes se apagaba la música cuando ya nadie se acordaba de él, a
+     * veces al otro día.
+     */
+    private fun catchUp() {
+        val timer = current as? SleepTimer.At ?: return
+        if (gain < 1f) return
+        job?.cancel()
+        if (now() >= timer.endsAtMs) set(null) else schedule(timer)
     }
 
     private suspend fun fadeOutAndPause() {

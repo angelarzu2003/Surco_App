@@ -11,6 +11,7 @@ import dev.angel.sonora.core.domain.model.TranslationResult
 import dev.angel.sonora.core.domain.model.TranslationResult.Reason
 import dev.angel.sonora.core.domain.repository.LyricsTranslator
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.engine.streaming.net.limitedText
 import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
@@ -84,7 +85,7 @@ class OnlineLyricsTranslator @Inject constructor(private val client: OkHttpClien
         val form = FormBody.Builder().apply { texts.forEach { add("q", it) } }.build()
         val request = Request.Builder().url(url).post(form).build()
         return client.newCall(request).execute().use { response ->
-            val body = response.body.string()
+            val body = response.limitedText()
             // La página "Sorry…" de Google llega como HTML (a veces con 200): no es una traducción.
             if (!response.isSuccessful || body.trimStart().startsWith("<")) throw IOException("Traductor: HTTP ${response.code}")
             read(body)

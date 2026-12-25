@@ -24,4 +24,10 @@ class VideoDescriptionTest {
     fun `apostrophes and numeric entities too`() {
         assertEquals("you'll be a programmer 🔗 it's", NewPipeVideoSource.plainText("you&apos;ll be a programmer &#128279; it&#x27;s"))
     }
+
+    @Test
+    fun `a number that is not a letter does not stop the video from opening`() {
+        assertEquals("a b c", NewPipeVideoSource.plainText("a&#9999999; b&#x7fffffff; c"))
+        assertEquals("&#99999999999;", NewPipeVideoSource.plainText("&#99999999999;"))
+    }
 }

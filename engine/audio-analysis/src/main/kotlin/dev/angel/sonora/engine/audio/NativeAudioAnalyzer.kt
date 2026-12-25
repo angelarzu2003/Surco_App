@@ -20,7 +20,6 @@ import dev.angel.sonora.engine.rust.analyzeFile
 import dev.angel.sonora.engine.rust.analyzePartialFile
 import dev.angel.sonora.engine.rust.analyzePcm
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
 import javax.inject.Inject
@@ -70,11 +69,7 @@ class NativeAudioAnalyzer @Inject constructor(
 
     /** Canción del teléfono: Rust recibe el descriptor (no se reabre por ruta: FUSE lo negaría). */
     private fun analyzeMediaStore(track: Track): AudioFeatures? = withPlatformFallback(
-        primary = {
-            val descriptor = context.contentResolver.openFileDescriptor(track.uri.toUri(), "r")
-                ?: throw FileNotFoundException("no se pudo abrir")
-            analyzeFd(descriptor.detachFd(), extensionFor(track.mimeType))
-        },
+        primary = { analyzeFd(context.openSong(track.uri.toUri(), "r").detachFd(), extensionFor(track.mimeType)) },
         fallback = { platform.decode(track.uri.toUri(), null, WINDOW_MS) },
     )
 

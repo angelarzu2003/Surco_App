@@ -80,13 +80,51 @@ class PlayEventRecorderTest {
         assertEquals(PlayEndReason.SKIPPED, awaitEvent().endReason)
     }
 
+    @Test
+    fun `the last song of the queue counts as complete, and playing it again is another listen`() {
+        val phone = TestPlayer(ids).apply { set(index = 1, playing = true) }
+        val recorder = PlayEventRecorder(phone, ApplicationProvider.getApplicationContext(), history, PlaybackConfig())
+        recorder.attach()
+        idle(Duration.ofSeconds(100))
+
+        phone.set(state = Player.STATE_ENDED)
+        idle(Duration.ZERO)
+        val first = awaitEvent()
+        assertEquals(TrackId(2), first.trackId)
+        assertEquals(PlayEndReason.COMPLETED, first.endReason)
+
+        phone.set(state = Player.STATE_READY)
+        idle(Duration.ofSeconds(40))
+        phone.set(index = 0)
+        idle(Duration.ZERO)
+        val second = awaitEvent(2)
+        assertEquals(TrackId(2), second.trackId)
+        assertEquals(PlayEndReason.SKIPPED, second.endReason)
+        assertTrue("solo lo de la segunda vez: ${second.listenedMs} ms", second.listenedMs in 39_000L..41_000L)
+    }
+
+    @Test
+    fun `a listen starts when it sounds, not when yesterday's queue comes back`() {
+        var clock = 1_000L
+        val phone = TestPlayer(ids)
+        val recorder = PlayEventRecorder(phone, ApplicationProvider.getApplicationContext(), history, PlaybackConfig(), { clock })
+        recorder.attach()
+        clock = 9_000_000L
+        phone.set(playing = true)
+        idle(Duration.ofSeconds(60))
+        clock = 9_060_000L
+        phone.set(index = 1)
+        idle(Duration.ZERO)
+        assertEquals(9_000_000L, awaitEvent().startedAtMs)
+    }
+
     private fun idle(duration: Duration) = shadowOf(Looper.getMainLooper()).idleFor(duration)
 
-    private fun awaitEvent(): PlayEvent = runBlocking {
+    private fun awaitEvent(number: Int = 1): PlayEvent = runBlocking {
         withTimeout(5_000) {
-            while (events.isEmpty()) delay(10)
+            while (events.size < number) delay(10)
         }
-        events.first()
+        events[number - 1]
     }
 
     /** Un reproductor mínimo: una cola fija, la canción actual y si suena. */
@@ -96,10 +134,12 @@ class PlayEventRecorderTest {
         }
         private var index = 0
         private var playing = false
+        private var state = Player.STATE_READY
 
-        fun set(index: Int = this.index, playing: Boolean = this.playing) {
+        fun set(index: Int = this.index, playing: Boolean = this.playing, state: Int = this.state) {
             this.index = index
             this.playing = playing
+            this.state = state
             invalidateState()
         }
 
@@ -108,7 +148,7 @@ class PlayEventRecorderTest {
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(index)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setPlaybackState(Player.STATE_READY)
+            .setPlaybackState(state)
             .build()
 
         override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> = Futures.immediateVoidFuture()

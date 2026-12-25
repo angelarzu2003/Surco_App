@@ -5,6 +5,10 @@ import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.engine.streaming.chain.OpenSourcePolicy
 import dev.angel.sonora.engine.streaming.chain.UrlPolicy
+import java.io.IOException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +45,18 @@ class PublicServerTrustTest {
         PublicInstances(OkHttpClient(), instances, OpenSourcePolicy)
         assertTrue(UrlPolicy.allows(ProviderId.YTDLP, "https://bueno.duckdns.org/a", StreamingSettings()))
         assertFalse(UrlPolicy.allows(ProviderId.YTDLP, "https://malo.duckdns.org/a", StreamingSettings()))
+    }
+
+    @Test
+    fun `a server that hangs rests, so the next song does not wait for it again`() = runBlocking {
+        val config = StreamingConfig(invidiousFallback = listOf("https://colgado.com", "https://bueno.com"))
+        val offline = OkHttpClient.Builder().addInterceptor { throw IOException("sin lista oficial") }.build()
+        val instances = PublicInstances(offline, config, OpenSourcePolicy).apply { hungAfterMs = 0 }
+        assertEquals("https://colgado.com", instances.use(PublicService.INVIDIOUS) { it })
+
+        withTimeoutOrNull(20) { instances.use(PublicService.INVIDIOUS) { awaitCancellation() } }
+
+        assertEquals("https://bueno.com", instances.use(PublicService.INVIDIOUS) { it })
     }
 
     @Test

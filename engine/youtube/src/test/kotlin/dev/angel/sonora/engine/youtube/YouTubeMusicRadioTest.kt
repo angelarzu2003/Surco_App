@@ -33,6 +33,13 @@ class YouTubeMusicRadioTest {
     }
 
     @Test
+    fun `an artist whose name looks like a joiner keeps it`() {
+        val radio = YouTubeMusicRadio.parse(json.replace("\"Maná\"", "\"X\""), seedId = "none")
+
+        assertEquals("X", radio.first().artist)
+    }
+
+    @Test
     fun `tribute and karaoke copies are left out even with an artist page`() {
         val tribute = json.replace("\"Rayando el Sol\"", "\"Rayando el Sol (Originally Performed By Maná) [Tribute Version]\"")
         val radio = YouTubeMusicRadio.parse(tribute, seedId = "none")

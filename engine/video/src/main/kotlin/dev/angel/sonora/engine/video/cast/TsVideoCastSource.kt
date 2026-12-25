@@ -35,27 +35,25 @@ import javax.inject.Singleton
 internal class TsVideoCastSource @Inject constructor(private val holder: VideoPlayerHolder) : VideoCastSource {
 
     override fun stream(video: CastVideo, startMs: Long, out: OutputStream) {
-        val picture = extractor(video.videoUrl, "video/")
-        val sound = extractor(video.audioUrl, "audio/")
+        // Lo abierto se suelta también si falla lo siguiente (se fue la red): cada intento dejaba un lector ocupado.
+        val picture = MediaExtractor()
+        val sound = MediaExtractor()
         try {
-            Remux(picture, sound, BufferedOutputStream(out, OUT_BUFFER)).run(startMs * US_PER_MS)
+            val image = open(picture, video.videoUrl, "video/")
+            Remux(image, open(sound, video.audioUrl, "audio/"), BufferedOutputStream(out, OUT_BUFFER)).run(startMs * US_PER_MS)
         } finally {
-            picture.extractor.release()
-            sound.extractor.release()
+            picture.release()
+            sound.release()
         }
     }
 
     private class Track(val extractor: MediaExtractor, val format: MediaFormat)
 
-    private fun extractor(url: String, kind: String): Track {
-        val extractor = MediaExtractor()
+    private fun open(extractor: MediaExtractor, url: String, kind: String): Track {
         extractor.setDataSource(RangeSource(holder.chunked, url))
         val index = (0 until extractor.trackCount).firstOrNull { i ->
             extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith(kind) == true
-        } ?: run {
-            extractor.release()
-            throw IOException("Sin pista $kind")
-        }
+        } ?: throw IOException("Sin pista $kind")
         extractor.selectTrack(index)
         return Track(extractor, extractor.getTrackFormat(index))
     }

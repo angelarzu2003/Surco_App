@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.youtube
 
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.engine.streaming.net.limitedText
 import dev.angel.sonora.engine.streaming.net.read
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
@@ -14,7 +15,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -40,7 +40,7 @@ class YouTubeMusicRadio @Inject constructor(private val client: OkHttpClient) {
             .build()
         val text = client.newCall(request).read { response ->
             if (!response.isSuccessful) throw IOException("YouTube Music respondió ${response.code}")
-            response.body.string()
+            response.limitedText()
         }
         return parse(text, videoId)
     }
@@ -114,7 +114,9 @@ class YouTubeMusicRadio @Inject constructor(private val client: OkHttpClient) {
             val artists = credits.filter { it.pageType == ARTIST_PAGE }.map { it.text.trim() }.filter { it.isNotEmpty() }
             if (title.isEmpty() || artists.isEmpty()) return null
             // Solo nombres: "Bad Bunny", " & ", "Jhay Cortez" → "Bad Bunny feat. Jhay Cortez" (como en el resto de la app).
-            val names = credits.map { it.text.trim() }.filter { it.isNotEmpty() && !JOINERS.matches(it) }
+            // Lo que enlaza a un artista es un nombre aunque parezca una unión: la banda "X" dejaba la radio sin nada.
+            val names = credits.filter { it.pageType == ARTIST_PAGE || !JOINERS.matches(it.text) }.map { it.text.trim() }
+                .filter { it.isNotEmpty() }
             val artist = names.first() + names.drop(1).takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = " feat. ").orEmpty()
             return RemoteTrack(
                 source = TrackSource.YOUTUBE,
@@ -136,7 +138,7 @@ class YouTubeMusicRadio @Inject constructor(private val client: OkHttpClient) {
 
         private fun thumbnail(item: JsonObject): String? = (item["thumbnail"] as? JsonObject)
             ?.get("thumbnails")?.let { it as? JsonArray }
-            ?.lastOrNull()?.jsonObject?.string("url")
+            ?.lastOrNull()?.let { it as? JsonObject }?.string("url")
 
         private class Run(val text: String, val pageType: String?)
 

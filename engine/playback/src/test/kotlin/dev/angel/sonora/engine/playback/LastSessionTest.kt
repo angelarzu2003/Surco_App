@@ -10,6 +10,7 @@ import dev.angel.sonora.core.testing.FakeLibraryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,8 +34,10 @@ class LastSessionTest {
 
     private fun session() = LastSession(context, FakeLibraryRepository())
 
+    private fun item(id: String) = MediaItem.Builder().setMediaId(id).setUri("file:///nada.mp3").build()
+
     private fun listenTo(id: String) {
-        player.setMediaItem(MediaItem.Builder().setMediaId(id).setUri("file:///nada.mp3").build())
+        player.setMediaItem(item(id))
         session().save(player)
         player.clearMediaItems()
     }
@@ -49,13 +52,26 @@ class LastSessionTest {
     }
 
     @Test
-    fun `emptying the queue forgets it`() {
+    fun `songs that can not be found for a while do not lose where you were`() = runBlocking {
         listenTo("track:1#x")
 
+        // La tarjeta SD todavía no se lee: la biblioteca no tiene ninguna de las guardadas.
         session().apply {
+            restoreInto(player)
             watch(player, scope)
             save(player)
         }
+
+        assertEquals(listOf("track:1#x"), session().read()?.ids)
+    }
+
+    @Test
+    fun `emptying the queue forgets it`() {
+        listenTo("track:1#x")
+        player.setMediaItem(item("track:1#x"))
+        session().watch(player, scope)
+
+        player.clearMediaItems()
         shadowOf(Looper.getMainLooper()).idle()
 
         assertNull(session().read())

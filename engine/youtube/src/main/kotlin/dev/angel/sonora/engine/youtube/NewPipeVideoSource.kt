@@ -272,7 +272,8 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
         private val HEX_ENTITY = Regex("&#[xX]([0-9a-fA-F]+);")
         private const val HEX = 16
 
-        private fun codePoint(code: Int): String = String(Character.toChars(code))
+        /** Un número que no es ninguna letra (`&#9999999;`, cualquiera lo puede escribir en su descripción) impedía abrir el video. */
+        private fun codePoint(code: Int): String = if (Character.isValidCodePoint(code)) String(Character.toChars(code)) else ""
 
         /** La misma dirección de subtítulos de YouTube pero pidiendo WebVTT (`fmt=vtt`). */
         fun asWebVtt(url: String): String =

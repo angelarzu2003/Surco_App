@@ -2,6 +2,7 @@ package dev.angel.sonora.engine.streaming.download
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.ProblemLog
@@ -36,7 +37,7 @@ class DownloadMover @Inject constructor(
     fun start() {
         if (job != null) return
         job = scope.launch {
-            settings.settings.map { it.downloadsShared }.distinctUntilChanged().collect { if (it) moveAll() }
+            settings.settings.map { it.downloadsShared }.distinctUntilChanged().keepTrying().collect { if (it) moveAll() }
         }
     }
 

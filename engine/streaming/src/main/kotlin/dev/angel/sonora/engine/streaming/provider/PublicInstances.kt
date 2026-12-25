@@ -46,6 +46,9 @@ class PublicInstances @Inject constructor(
     private val lastGood = ConcurrentHashMap<PublicService, String>()
     private val restingUntil = ConcurrentHashMap<String, Long>()
 
+    /** Las pruebas lo bajan para no esperar. */
+    internal var hungAfterMs = HUNG_AFTER_MS
+
     init {
         config.invidiousFallback.forEach(::trust)
     }
@@ -54,20 +57,28 @@ class PublicInstances @Inject constructor(
     suspend fun <T> use(service: PublicService, block: suspend (base: String) -> T): T {
         var lastError: Exception? = null
         for (base in candidates(service).take(MAX_TRIES)) {
+            val startedAt = System.nanoTime()
             try {
                 return block(base).also { lastGood[service] = base }
             } catch (e: CancellationException) {
+                // Al que no contesta lo corta la cadena a los pocos segundos: sin descansar, el mismo servidor colgado
+                // volvía a ser el primero (y a gastar esos segundos) en cada canción.
+                if ((System.nanoTime() - startedAt) / NANOS_PER_MS >= hungAfterMs) rest(service, base, HUNG_REST_MS)
                 throw e
             } catch (
                 // Caído, bloqueado por YouTube o con una respuesta rara: que descanse y se prueba el siguiente.
                 @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
                 lastError = e
-                restingUntil[base] = System.currentTimeMillis() + REST_MS
-                lastGood.remove(service, base)
+                rest(service, base, REST_MS)
             }
         }
         throw IOException("Ningún servidor público de ${service.name.lowercase()} respondió", lastError)
+    }
+
+    private fun rest(service: PublicService, base: String, forMs: Long) {
+        restingUntil[base] = System.currentTimeMillis() + forMs
+        lastGood.remove(service, base)
     }
 
     private suspend fun candidates(service: PublicService): List<String> {
@@ -110,6 +121,11 @@ class PublicInstances @Inject constructor(
         private const val MAX_TRIES = 3
         private const val MAX_LISTED = 12
         private const val REST_MS = 30L * 60 * 1000
+
+        /** Colgado: pudo ser la red del teléfono, así que descansa menos. */
+        private const val HUNG_AFTER_MS = 2_000L
+        private const val HUNG_REST_MS = 5L * 60 * 1000
+        private const val NANOS_PER_MS = 1_000_000L
         private const val LIST_TTL_MS = 6L * 60 * 60 * 1000
         private const val RETRY_LIST_MS = 5L * 60 * 1000
 

@@ -12,6 +12,7 @@ import dev.angel.sonora.core.domain.model.TranslationResult
 import dev.angel.sonora.core.domain.model.TranslationResult.Reason
 import dev.angel.sonora.core.domain.repository.LyricsRomanizer
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
+import dev.angel.sonora.engine.streaming.net.limitedText
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -67,7 +68,7 @@ class OnlineLyricsRomanizer @Inject constructor(private val client: OkHttpClient
             val request = Request.Builder().url("$endpoint&sl=$language&tl=en&dt=rm").post(form).build()
             try {
                 return client.newCall(request).execute().use { response ->
-                    val body = response.body.string()
+                    val body = response.limitedText()
                     if (!response.isSuccessful || body.trimStart().startsWith("<")) throw IOException("Romanizar: HTTP ${response.code}")
                     parse(body, lines.size)
                 }

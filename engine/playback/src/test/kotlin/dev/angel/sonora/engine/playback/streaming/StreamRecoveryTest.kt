@@ -103,6 +103,63 @@ class StreamRecoveryTest {
         NoSourceLeft
 
     @Test
+    fun `of several songs in a row that will not open only the first is told`() {
+        val songs = (1..3).map { MediaItem.Builder().setMediaId("$it").setUri("content://media/$it").build() }
+        val local = LocalPlayer(songs)
+        val told = mutableListOf<String>()
+        val recovery = StreamRecovery(
+            player = local,
+            resolver = resolver,
+            network = network,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            playbackConfig = PlaybackConfig(),
+            resilienceConfig = ResilienceConfig(),
+            preloader = preloader,
+            onSkipped = { item, _ -> told += item.mediaId },
+        )
+        val missing = PlaybackException("no está", null, PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND)
+
+        recovery.onPlayerError(missing)
+        recovery.onPlayerError(missing)
+        assertEquals("pasó dos", 2, local.index)
+        assertEquals(listOf("1"), told)
+
+        // La tercera sonó; más tarde otra no abre: es una racha nueva (y la última ya no tiene siguiente).
+        recovery.onPlaybackStateChanged(Player.STATE_READY)
+        local.index = 1
+        recovery.onPlayerError(missing)
+        assertEquals(listOf("1", "2"), told)
+        recovery.onPlayerError(missing)
+        assertEquals(listOf("1", "2"), told)
+    }
+
+    /** Canciones del teléfono: solo recuerda en cuál va. */
+    private class LocalPlayer(private val items: List<MediaItem>) : SimpleBasePlayer(Looper.getMainLooper()) {
+        var index = 0
+            set(value) {
+                field = value
+                invalidateState()
+            }
+
+        override fun getState(): State = State.Builder()
+            .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
+            .setPlaylist(items.map { MediaItemData.Builder(it.mediaId).setMediaItem(it).build() })
+            .setCurrentMediaItemIndex(index)
+            .setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlaybackState(Player.STATE_IDLE)
+            .build()
+
+        override fun handlePrepare(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+        override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+            index = mediaItemIndex
+            return Futures.immediateVoidFuture()
+        }
+    }
+
+    @Test
     fun `without network nothing is asked`() {
         network.canStream.value = false
 
