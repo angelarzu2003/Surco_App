@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.LyricsScript
 import dev.angel.sonora.core.domain.model.TranslationResult
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 /** "Ver cómo se pronuncia" (la letra en letras latinas); encendido, sigue con la siguiente canción. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class LyricsRomanizationViewModel @Inject constructor(private val romanizer: LyricsRomanizer) : ViewModel() {
+class LyricsRomanizationViewModel @Inject constructor(private val romanizer: LyricsRomanizer) : ViewModel(screenScope()) {
 
     private val enabled = MutableStateFlow(false)
     private val lyrics = MutableStateFlow<Lyrics?>(null)

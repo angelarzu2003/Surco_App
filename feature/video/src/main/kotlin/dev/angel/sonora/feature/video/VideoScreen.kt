@@ -39,6 +39,7 @@ import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
 import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.core.ui.format.formatDuration
+import dev.angel.sonora.core.ui.glass.LightBarIcons
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.engine.video.VideoPlaybackService
 import dev.angel.sonora.engine.video.download.DownloadOption
@@ -78,6 +79,7 @@ internal fun VideoScreen(
     var cameFromList by rememberSaveable { mutableStateOf(false) }
     val opened = state.opened != null
     val fullscreen = opened && (landscape || verticalFullscreen)
+    if (opened) LightBarIcons(navigation = fullscreen)
 
     LaunchedEffect(fullscreen) { onSystemBarsHidden(fullscreen) }
     LaunchedEffect(state.opened) { verticalFullscreen = false }

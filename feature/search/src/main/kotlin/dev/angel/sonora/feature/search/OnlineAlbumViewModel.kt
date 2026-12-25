@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.Track
@@ -17,6 +19,7 @@ import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +28,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 sealed interface OnlineAlbumState {
     data object Loading : OnlineAlbumState
@@ -47,7 +53,7 @@ class OnlineAlbumViewModel @Inject constructor(
     private val catalog: OnlineCatalog,
     private val playlists: PlaylistRepository,
     private val downloader: Downloader,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     /** Lo que ya se sabe desde la búsqueda: la cabecera aparece al instante mientras llegan las canciones. */
     val album = OnlineAlbum(
@@ -63,7 +69,11 @@ class OnlineAlbumViewModel @Inject constructor(
     /** La lista de Sonora de este álbum, si ya se guardó. */
     val savedPlaylist: StateFlow<PlaylistId?> = playlists.observePlaylists()
         .map { all -> all.firstOrNull { it.sourceUrl == album.url }?.id }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** De a uno: tocar dos veces seguidas "Guardar" (o "Guardar" y "Descargar") creaba la lista dos veces. */
+    private val saving = Mutex()
 
     private val _message = MutableStateFlow<AlbumMessage?>(null)
     val message: StateFlow<AlbumMessage?> = _message.asStateFlow()
@@ -103,13 +113,12 @@ class OnlineAlbumViewModel @Inject constructor(
         val detail = (state.value as? OnlineAlbumState.Loaded)?.detail ?: return
         viewModelScope.launch {
             _message.value = try {
-                val tracks = catalog.save(detail.tracks)
-                if (playlists.observePlaylists().first().none { it.sourceUrl == album.url }) {
-                    val id = playlists.create(detail.album.title.ifBlank { album.title }, detail.album.artist)
-                    playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
-                    playlists.setSource(id, album.url)
+                // Termina aunque salgas del álbum: a medias quedaba una lista vacía o no empezaba ninguna descarga.
+                withContext(NonCancellable) {
+                    val tracks = catalog.save(detail.tracks)
+                    saving.withLock { savePlaylist(detail, tracks) }
+                    if (download) downloader.enqueue(tracks)
                 }
-                if (download) downloader.enqueue(tracks)
                 if (download) AlbumMessage.DOWNLOADING else AlbumMessage.SAVED
             } catch (e: CancellationException) {
                 throw e
@@ -120,6 +129,13 @@ class OnlineAlbumViewModel @Inject constructor(
                 AlbumMessage.FAILED
             }
         }
+    }
+
+    private suspend fun savePlaylist(detail: OnlineAlbumDetail, tracks: List<Track>) {
+        if (playlists.observePlaylists().first().any { it.sourceUrl == album.url }) return
+        val id = playlists.create(detail.album.title.ifBlank { album.title }, detail.album.artist)
+        playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
+        playlists.setSource(id, album.url)
     }
 
     fun onMessageShown() {

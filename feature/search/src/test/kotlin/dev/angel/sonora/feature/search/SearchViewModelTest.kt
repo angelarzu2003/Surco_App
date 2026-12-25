@@ -75,6 +75,13 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a huge pasted text is cut instead of being searched whole`() = runTest {
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
+        viewModel.onQueryChange("la ".repeat(100_000))
+        assertEquals(300, viewModel.query.value.length)
+    }
+
+    @Test
     fun `online search waits longer, groups by source and reports sources that failed`() = runTest(main.dispatcher) {
         catalog.failing = setOf(TrackSource.JAMENDO)
         val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())

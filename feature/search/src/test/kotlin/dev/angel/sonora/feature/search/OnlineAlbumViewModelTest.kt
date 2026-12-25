@@ -1,16 +1,21 @@
 package dev.angel.sonora.feature.search
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.testing.FakeOnlineBrowser
 import dev.angel.sonora.core.testing.FakeOnlineCatalog
 import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -33,7 +38,16 @@ class OnlineAlbumViewModelTest {
         )
     }
     private val catalog = FakeOnlineCatalog()
-    private val playlists = FakePlaylistRepository()
+    private val memory = FakePlaylistRepository()
+
+    /** Mientras no se complete, crear la lista espera (la base está ocupada). */
+    private var creating: CompletableDeferred<Unit>? = null
+    private val playlists = object : PlaylistRepository by memory {
+        override suspend fun create(name: String, description: String): PlaylistId {
+            creating?.await()
+            return memory.create(name, description)
+        }
+    }
     private val downloaded = mutableListOf<Track>()
     private val downloader = object : Downloader {
         override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) {
@@ -66,6 +80,30 @@ class OnlineAlbumViewModelTest {
         assertEquals(url, lists.single().sourceUrl)
         assertTrue(downloaded.isEmpty())
         assertEquals(AlbumMessage.SAVED, model.message.value)
+    }
+
+    @Test
+    fun `two quick taps save one playlist and the download still goes ahead`() = runTest {
+        creating = CompletableDeferred()
+        val model = viewModel()
+        model.save()
+        model.download()
+        creating?.complete(Unit)
+
+        assertEquals(listOf("Nectar"), playlists.observePlaylists().first().map { it.name })
+        assertEquals(listOf("Ew", "Gimme Love"), downloaded.map { it.title })
+    }
+
+    @Test
+    fun `leaving the album right after tapping download still saves and downloads it`() = runTest {
+        creating = CompletableDeferred()
+        val model = viewModel()
+        model.download()
+        model.viewModelScope.cancel()
+        creating?.complete(Unit)
+
+        assertEquals(listOf("Nectar"), playlists.observePlaylists().first().map { it.name })
+        assertEquals(listOf("Ew", "Gimme Love"), downloaded.map { it.title })
     }
 
     @Test

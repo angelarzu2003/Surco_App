@@ -227,4 +227,33 @@ class FullPlayerTest {
         compose.onNodeWithText("Mover al principio").performClick()
         assertEquals(listOf(2 to 0), moves)
     }
+
+    @Test
+    fun `swiping the song that plays in the queue does not start it over, and tapping still does`() {
+        val queue = PlaybackState(
+            queue = (1..3).map { QueueItem("k$it", TrackId(it.toLong()), "Canción $it", "Artista", null, 1_000) },
+            currentIndex = 0,
+        )
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            SonoraTheme {
+                QueueList(
+                    state = queue,
+                    onPlay = { calls += "suena $it" },
+                    onMove = { _, _ -> },
+                    onRemove = { calls += "quita $it" },
+                    queue = queueTracks,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Canción 1").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals("la que suena no se quita ni vuelve a empezar", emptyList<String>(), calls)
+
+        compose.onNodeWithText("Canción 2").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Canción 1").performClick()
+        assertEquals(listOf("quita 1", "suena 0"), calls)
+    }
 }

@@ -16,14 +16,18 @@ class LyricsRomanizationViewModelTest {
     val main = MainDispatcherRule()
 
     private val asked = mutableListOf<List<String>>()
-    private val viewModel = LyricsRomanizationViewModel(
-        object : LyricsRomanizer {
-            override suspend fun romanize(lines: List<String>): TranslationResult {
-                asked += lines
-                return TranslationResult.Done("ja", lines.map { "r:$it" })
-            }
-        },
-    )
+
+    /** Se crea dentro de la prueba: antes todavía no hay hilo principal. */
+    private val viewModel by lazy {
+        LyricsRomanizationViewModel(
+            object : LyricsRomanizer {
+                override suspend fun romanize(lines: List<String>): TranslationResult {
+                    asked += lines
+                    return TranslationResult.Done("ja", lines.map { "r:$it" })
+                }
+            },
+        )
+    }
 
     @Test
     fun `asks for nothing until it is turned on`() = runTest {

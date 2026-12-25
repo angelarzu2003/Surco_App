@@ -49,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,7 +80,9 @@ import dev.angel.sonora.core.ui.R as UiR
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.format.artistOrUnknown
+import dev.angel.sonora.core.ui.glass.LightBarIcons
 import dev.angel.sonora.core.ui.glass.LiquidButton
+import dev.angel.sonora.core.ui.glass.LocalBackdrop
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.feature.home.R
 import java.text.NumberFormat
@@ -94,6 +97,7 @@ import kotlinx.coroutines.delay
 fun YearStoryRoute(onBack: () -> Unit, viewModel: YearStoryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recap = state.recap
+    LightBarIcons()
     Box(Modifier.fillMaxSize().background(StoryPage.FINAL.bottom)) {
         when {
             state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = INK)
@@ -392,11 +396,14 @@ private fun Breathing(modifier: Modifier = Modifier, content: @Composable () -> 
     ) { content() }
 }
 
+/** Un velo fijo, como el de [Fact]: con el tema claro, el vidrio de la app quedaba blanco y su letra blanca no se leía (24/12). */
 @Composable
 private fun StoryButton(text: String, icon: Boolean = false, onClick: () -> Unit) {
-    LiquidButton(onClick = onClick, tint = INK.copy(alpha = BUTTON_TINT_ALPHA)) {
-        if (icon) Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-        Text(text)
+    CompositionLocalProvider(LocalBackdrop provides null) {
+        LiquidButton(onClick = onClick, tint = INK.copy(alpha = BUTTON_TINT_ALPHA)) {
+            if (icon) Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+            Text(text)
+        }
     }
 }
 

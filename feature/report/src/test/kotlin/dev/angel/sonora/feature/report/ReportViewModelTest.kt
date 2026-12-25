@@ -30,6 +30,7 @@ import dev.angel.sonora.core.testing.MainDispatcherRule
 import java.io.IOException
 import java.net.UnknownHostException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -67,8 +68,9 @@ class ReportViewModelTest {
         override fun audio() = audio
     }
 
+    private var statuses: Flow<List<ProviderStatus>> = flowOf(emptyList())
     private val providers = object : ProviderDiagnostics {
-        override fun observe(): Flow<List<ProviderStatus>> = flowOf(emptyList())
+        override fun observe(): Flow<List<ProviderStatus>> = statuses
     }
 
     private val names = ReportNames(
@@ -142,6 +144,8 @@ class ReportViewModelTest {
         assertEquals(2, problem.getInt("veces"))
 
         // Abrir el correo no es mandarlo: si se cierra ahí, el cierre se vuelve a ofrecer.
+        assertNull("las gracias esperan a que el correo se abra", model.state.value.sent)
+        model.opened(mail)
         assertEquals(mail, model.state.value.sent)
         assertEquals(0, crashes.discards)
         assertEquals("IllegalStateException: se rompió", viewModel().state.value.crash)
@@ -163,6 +167,17 @@ class ReportViewModelTest {
         for (part in listOf("No suena", "GRAVE  REP-01·R01", ErrorCode.PLAY_SONG.what, "Base de datos: bien", "pantalla 12 min")) {
             assertTrue("falta $part", summary.contains(part))
         }
+    }
+
+    @Test
+    fun `with the database out of reach the report still goes, and says what could not be read`() = runTest {
+        // Con el teléfono lleno "Enviar reporte" no hacía nada ni decía por qué: justo cuando más hace falta avisar.
+        statuses = flow { throw IOException("sin espacio") }
+
+        val technical = viewModel().technical()
+
+        assertEquals("no se pudo leer: java.io.IOException", technical.getString("planes"))
+        assertTrue(technical.getJSONObject("estadoTelefono").has("memoriaLibreMb"))
     }
 
     @Test

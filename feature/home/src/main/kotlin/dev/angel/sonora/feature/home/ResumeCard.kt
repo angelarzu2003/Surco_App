@@ -153,6 +153,8 @@ private fun ResumeButton(fraction: Float, onClick: () -> Unit) {
     val press = rememberPressProgress(interaction)
     // Sin vidrio (Modo Eco) no va el velo del tema: en Rosa y Claro taparía el ▶ blanco; la tarjeta siempre es oscura.
     val tint = if (LocalBackdrop.current == null) Color.Transparent else Color.Unspecified
+    // El vidrio de los temas claros ya es blanquecino: con otro velo blanco encima, el ▶ blanco casi no se distinguía.
+    val veil = if (LocalBackdrop.current == null || GlassDefaults.isDark()) BUTTON_FILL else 0f
     Box(Modifier.size(RING), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             drawSurcoProgress(fraction, RING_STROKE.toPx(), track = Color.White.copy(alpha = RING_TRACK), color = Color.White)
@@ -161,7 +163,7 @@ private fun ResumeButton(fraction: Float, onClick: () -> Unit) {
             Modifier
                 .size(BUTTON)
                 .interactionStates(interaction, CircleShape)
-                .liquidGlass(CircleShape, GlassWeight.Control, tint, Color.White.copy(alpha = BUTTON_FILL), press)
+                .liquidGlass(CircleShape, GlassWeight.Control, tint, Color.White.copy(alpha = veil), press)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {

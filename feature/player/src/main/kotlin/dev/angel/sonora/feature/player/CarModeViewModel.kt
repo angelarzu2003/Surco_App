@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -24,7 +25,7 @@ class CarModeViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val recommender: Recommender,
     private val library: LibraryRepository,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val state: StateFlow<PlaybackState> = controller.state
 

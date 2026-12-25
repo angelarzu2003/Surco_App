@@ -44,6 +44,7 @@
     <string name="report_save_copy">Save a copy to Downloads</string>
     <string name="report_copy_saved">Copy saved to Downloads</string>
     <string name="report_copy_failed">Could not save the copy</string>
+    <string name="report_not_ready">Couldn\'t prepare the report. Check that your phone has free space</string>
     <string name="report_mail_problem">Problem</string>
     <string name="report_mail_where">Where</string>
     <string name="report_mail_before">Before it went through</string>

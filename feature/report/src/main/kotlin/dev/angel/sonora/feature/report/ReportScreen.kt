@@ -51,8 +51,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -69,9 +70,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.launchOrTell
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SonoraTextField
 import dev.angel.sonora.core.ui.glass.GlassCard
@@ -100,8 +104,9 @@ fun ReportRoute(onBack: () -> Unit, viewModel: ReportViewModel = hiltViewModel()
     val sendWith = stringResource(ReportR.string.report_send_with)
     val saved = stringResource(ReportR.string.report_copy_saved)
     val failed = stringResource(ReportR.string.report_copy_failed)
+    val notReady = stringResource(ReportR.string.report_not_ready)
     val messenger = LocalMessenger.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val done = {
         viewModel.finish()
         onBack()
@@ -113,11 +118,18 @@ fun ReportRoute(onBack: () -> Unit, viewModel: ReportViewModel = hiltViewModel()
         }
     }
     BackHandler(onBack = goBack)
-    val open: (ReportMail) -> Unit = { mail ->
-        scope.launch { openMail(context, withContext(Dispatchers.IO) { ReportSender.intent(context, mail) }, sendWith) }
+    val open: suspend (ReportMail) -> Unit = { mail ->
+        // Con el teléfono lleno no se puede armar el archivo: se dice, en vez de cerrar la app justo al avisar de un problema.
+        val email = withContext(Dispatchers.IO) { nullOnFault(ErrorCode.PHONE_LOW_SPACE) { ReportSender.intent(context, mail) } }
+        if (email == null) {
+            messenger.show(notReady)
+        } else {
+            openMail(context, email, sendWith)
+            viewModel.opened(mail)
+        }
     }
     val actions = SentActions(
-        openAgain = open,
+        openAgain = { mail -> scope.launch { open(mail) } },
         saveCopy = { mail ->
             scope.launch {
                 val copied = withContext(Dispatchers.IO) {
@@ -128,7 +140,18 @@ fun ReportRoute(onBack: () -> Unit, viewModel: ReportViewModel = hiltViewModel()
         },
         done = done,
     )
-    ReportScreen(state, viewModel, actions, onBack = goBack, onSend = { scope.launch { open(viewModel.mail(names)) } })
+    // Prepararlo tarda un momento: tocar dos veces abría dos correos.
+    var sending by remember { mutableStateOf(false) }
+    val send: () -> Unit = {
+        if (!sending) {
+            sending = true
+            scope.launch {
+                val mail = nullOnFault(ErrorCode.PHONE_LOW_SPACE) { viewModel.mail(names) }
+                if (mail == null) messenger.show(notReady) else open(mail)
+            }.invokeOnCompletion { sending = false }
+        }
+    }
+    ReportScreen(state, viewModel, actions, onBack = goBack, onSend = send)
 }
 
 /** Lo que se puede hacer cuando el correo ya se abrió. */

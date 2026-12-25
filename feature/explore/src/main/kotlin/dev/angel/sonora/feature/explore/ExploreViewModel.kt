@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongFilter
@@ -45,7 +46,7 @@ class ExploreViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val catalog: OnlineCatalog,
     private val network: NetworkStatus,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val genre: ExploreGenre? = savedState.get<String>(ARG_GENRE)?.let { name ->
         ExploreGenre.entries.firstOrNull { it.name == name }

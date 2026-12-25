@@ -29,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -56,6 +55,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AnalysisProgress
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.model.TasteSummary
@@ -86,6 +87,7 @@ import dev.angel.sonora.feature.settings.R as SettingsR
 import java.text.DecimalFormat
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +96,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class YourDataUiState(val summary: TasteSummary? = null, val historyPaused: Boolean = false)
 
@@ -112,9 +115,10 @@ class YourDataViewModel @Inject constructor(
     private val searches: SearchHistoryRepository,
     private val backup: LibraryBackup,
     private val autoBackup: AutoBackupControl,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val autoBackupFolder: StateFlow<String?> = settings.settings.map { it.autoBackupFolder }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** [folder]: URI de árbol con permiso ya guardado; null la apaga. */
@@ -130,6 +134,7 @@ class YourDataViewModel @Inject constructor(
 
     /** La última "copia ahora" falló: se avisa junto al botón en vez de quedarse callada. */
     val autoBackupFailed: StateFlow<Boolean> = autoBackup.lastRunFailed
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** Resultado de exportar o importar la copia de Me gusta y listas (null: nada que avisar). */
@@ -151,7 +156,8 @@ class YourDataViewModel @Inject constructor(
     private fun runBackup(exported: Boolean, block: suspend () -> BackupSummary) {
         viewModelScope.launch {
             _backupResult.value = try {
-                BackupResult.Ok(exported, block())
+                // Termina aunque salgas de la pantalla: a medias quedaban listas sin crear o una copia incompleta.
+                BackupResult.Ok(exported, withContext(NonCancellable) { block() })
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -167,6 +173,7 @@ class YourDataViewModel @Inject constructor(
         recommender.observeSummary(),
         settings.settings.map { it.recommendations.historyPaused },
     ) { summary, paused -> YourDataUiState(summary, paused) }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), YourDataUiState())
 
     fun setHistoryPaused(paused: Boolean) {
@@ -175,10 +182,19 @@ class YourDataViewModel @Inject constructor(
 
     fun analyzeNow() = scheduler.runNow(retryFailed = true)
 
+    /**
+     * Se borra todo aunque salgas de la pantalla. Las búsquedas van primero: lo otro termina rehaciendo las recomendaciones,
+     * que tarda, y al salir antes de eso las búsquedas seguían guardadas.
+     */
     fun forgetMe() {
         viewModelScope.launch {
-            recommender.forgetMe()
-            searches.clearSearches()
+            withContext(NonCancellable) {
+                try {
+                    searches.clearSearches()
+                } finally {
+                    recommender.forgetMe()
+                }
+            }
         }
     }
 

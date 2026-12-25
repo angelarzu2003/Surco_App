@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
-import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
@@ -21,10 +23,9 @@ import dev.angel.sonora.core.domain.repository.PlaylistCoverStore
 import dev.angel.sonora.core.domain.repository.PlaylistLinkImporter
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
-import java.io.IOException
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** "Sugerir canciones" (mejora 5.3 de la IA): buscando, sin datos suficientes o las sugerencias con las ya agregadas. */
 sealed interface SuggestionsState {
@@ -59,7 +61,7 @@ class PlaylistDetailViewModel @Inject constructor(
     private val linkImporter: PlaylistLinkImporter,
     private val recommender: Recommender,
     iaModels: IaModels,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     /** "Sugerir canciones" solo con la IA de recomendaciones elegida (sin ella no hay de dónde sacarlas). */
     val canSuggest: StateFlow<Boolean> = iaModels.state.map { it.algorithm != RecommendationAlgorithm.CURRENT }
@@ -75,17 +77,9 @@ class PlaylistDetailViewModel @Inject constructor(
         suggesting?.cancel()
         _suggestions.value = SuggestionsState.Loading
         suggesting = viewModelScope.launch {
-            val playlist = repository.observePlaylist(id).first()
-            val tracks = repository.getEntries(id).map { it.track }
-            val mix = try {
-                recommender.playlistSuggestions(playlist?.name.orEmpty(), tracks)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") e: Exception,
-            ) {
-                Faults.note(ErrorCode.PLAYLIST_SUGGESTIONS, e)
-                null
+            val mix = nullOnFault(ErrorCode.PLAYLIST_SUGGESTIONS) {
+                val playlist = repository.observePlaylist(id).first()
+                recommender.playlistSuggestions(playlist?.name.orEmpty(), repository.getEntries(id).map { it.track })
             }
             _suggestions.value = if (mix == null || mix.items.isEmpty()) SuggestionsState.NotEnough else SuggestionsState.Ready(mix)
         }
@@ -110,38 +104,22 @@ class PlaylistDetailViewModel @Inject constructor(
     val uiState: StateFlow<PlaylistDetailUiState> =
         combine(repository.observePlaylist(id), repository.observeEntries(id)) { playlist, entries ->
             PlaylistDetailUiState(loading = false, playlist = playlist, entries = entries)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PlaylistDetailUiState())
+        }.keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PlaylistDetailUiState())
 
     /** Deja una sola vez cada canción (la primera); devuelve cuántas repetidas quitó. */
     suspend fun removeDuplicates(): Int {
         val entries = repository.getEntries(id)
         val repeated = entries.groupBy { it.track.id }.values.flatMap { it.drop(1) }
-        repeated.forEach { repository.removeEntry(id, it.entryId) }
+        withContext(NonCancellable) { repeated.forEach { repository.removeEntry(id, it.entryId) } }
         return repeated.size
     }
 
     /** Vuelve a leer la lista de YouTube Music o Spotify y agrega las nuevas; null si no se pudo leer. */
-    suspend fun refreshFromLink(): Int? = try {
-        linkImporter.refresh(id)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (
-        @Suppress("TooGenericExceptionCaught") e: Exception,
-    ) {
-        Faults.note(ErrorCode.PLAYLIST_REFRESH, e)
-        null
-    }
+    suspend fun refreshFromLink(): Int? = nullOnFault(ErrorCode.PLAYLIST_REFRESH) { linkImporter.refresh(id) }
 
     /** Escribe la lista en el archivo elegido; null si falló. */
-    suspend fun export(format: PlaylistFormat, uri: String): Int? = try {
-        transfer.export(id, format, uri)
-    } catch (e: IOException) {
-        Faults.note(ErrorCode.PLAYLIST_EXPORT, e)
-        null
-    } catch (e: SecurityException) {
-        Faults.note(ErrorCode.PLAYLIST_EXPORT, e)
-        null
-    }
+    suspend fun export(format: PlaylistFormat, uri: String): Int? =
+        nullOnFault(ErrorCode.PLAYLIST_EXPORT) { transfer.export(id, format, uri) }
 
     fun move(entryId: Long, toIndex: Int) {
         viewModelScope.launch { repository.moveEntry(id, entryId, toIndex) }
@@ -152,11 +130,11 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch { repository.update(id, name, description) }
     }
 
-    /** Devuelve false si la imagen no se pudo leer. */
-    suspend fun changeCover(sourceUri: String): Boolean {
-        val stored = coverStore.import(id, sourceUri) ?: return false
+    /** Devuelve false si la imagen no se pudo leer. Termina aunque salgas: la anterior ya se borró y quedaba sin ninguna. */
+    suspend fun changeCover(sourceUri: String): Boolean = withContext(NonCancellable) {
+        val stored = coverStore.import(id, sourceUri) ?: return@withContext false
         repository.setCover(id, stored)
-        return true
+        true
     }
 
     fun removeCover() {

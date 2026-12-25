@@ -7,7 +7,9 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
-import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistSummary
 import dev.angel.sonora.core.domain.model.FolderSummary
@@ -26,10 +28,10 @@ import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
 import dev.angel.sonora.core.domain.repository.PlaylistRepository
 import dev.angel.sonora.core.domain.repository.PlaylistTransfer
-import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class LibraryTab { SONGS, PLAYLISTS, ALBUMS, ARTISTS, GENRES, FOLDERS }
 
@@ -51,7 +54,7 @@ class LibraryViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
     private val transfer: PlaylistTransfer,
     private val scanner: LibraryScanner,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val tab: StateFlow<LibraryTab> = savedState.getStateFlow(KEY_TAB, LibraryTab.SONGS)
     val sort: StateFlow<TrackSort> = savedState.getStateFlow(KEY_SORT, TrackSort.TITLE)
@@ -136,19 +139,12 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { onCreated(playlistRepository.create(name, description)) }
     }
 
-    /** Lista desde un M3U o CSV elegido en el selector del sistema; null si no se pudo leer. */
-    suspend fun importPlaylist(uri: String, defaultName: String): PlaylistImportResult? = try {
-        transfer.import(uri, defaultName)
-    } catch (e: IOException) {
-        Faults.note(ErrorCode.PLAYLIST_IMPORT, e)
-        null
-    } catch (e: SecurityException) {
-        Faults.note(ErrorCode.PLAYLIST_IMPORT, e)
-        null
-    }
+    /** Lista desde un M3U o CSV elegido en el selector del sistema; null si no se pudo leer. Termina aunque salgas de aquí. */
+    suspend fun importPlaylist(uri: String, defaultName: String): PlaylistImportResult? =
+        nullOnFault(ErrorCode.PLAYLIST_IMPORT) { withContext(NonCancellable) { transfer.import(uri, defaultName) } }
 
     private fun <T> Flow<List<T>>.asState(): StateFlow<List<T>?> =
-        stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+        keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private companion object {
         const val KEY_TAB = "tab"
@@ -182,7 +178,7 @@ class PlaylistPicker(
     suspend fun deleteSelected(): List<PlaylistSnapshot> {
         val ids = _selection.value
         _selection.value = emptySet()
-        return ids.mapNotNull { repository.delete(it) }
+        return withContext(NonCancellable) { ids.mapNotNull { repository.delete(it) } }
     }
 
     fun restore(snapshots: List<PlaylistSnapshot>) {

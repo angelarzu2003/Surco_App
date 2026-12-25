@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.SupportSummary
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.ServiceHealth
 import dev.angel.sonora.core.domain.repository.AppNotes
 import dev.angel.sonora.core.domain.repository.Diagnostics
@@ -27,10 +29,11 @@ class ServiceStatusViewModel @Inject constructor(
     private val problems: ProblemLog,
     private val notes: AppNotes,
     private val selfCheck: SelfCheck,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** null mientras carga. */
     val services: StateFlow<List<ServiceHealth.Service>?> = diagnostics.observe()
         .map(ServiceHealth::services)
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** El registro de diagnóstico (Ajustes → Acerca de → Estado del servicio). */

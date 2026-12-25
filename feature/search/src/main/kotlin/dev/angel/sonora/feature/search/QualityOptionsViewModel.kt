@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.streaming.FlacWatch
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
@@ -51,7 +52,7 @@ class QualityOptionsViewModel @Inject constructor(
     private val finder: QualityOptionsFinder,
     private val network: NetworkStatus,
     private val watch: FlacWatch,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val title: String = savedState[ARG_TITLE] ?: ""
     private val artist: String = savedState[ARG_ARTIST] ?: ""

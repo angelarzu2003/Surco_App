@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.FolderSelection
@@ -48,7 +50,7 @@ class SettingsViewModel @Inject constructor(
     private val artworkFixer: ArtworkFixer,
     private val updates: UpdateNotice,
     private val lyricsCache: LyricsCache,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     /** Versión nueva publicada: tarjeta arriba de Ajustes. */
     val update: StateFlow<AppUpdate?> = updates.available
@@ -65,6 +67,7 @@ class SettingsViewModel @Inject constructor(
         library.observeTrackCount(),
         scanner.availableFolders,
     ) { settings, scan, count, folders -> SettingsUiState(settings, scan, count, folders) }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
     fun setPerformanceMode(mode: PerformanceMode) {

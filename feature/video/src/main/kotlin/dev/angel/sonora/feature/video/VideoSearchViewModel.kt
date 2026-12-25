@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.VideoPage
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.WatchedVideo
@@ -35,13 +37,14 @@ data class VideoSearchState(
 
 /** Buscar videos por nombre (página por página) y el historial "Seguir viendo". */
 @HiltViewModel
-class VideoSearchViewModel @Inject constructor(private val source: VideoSource, private val history: VideoHistory) : ViewModel() {
+class VideoSearchViewModel @Inject constructor(private val source: VideoSource, private val history: VideoHistory) :
+    ViewModel(screenScope()) {
 
     private val _state = MutableStateFlow(VideoSearchState())
     val state: StateFlow<VideoSearchState> = _state.asStateFlow()
 
     val watched: StateFlow<List<WatchedVideo>> =
-        history.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+        history.observe().keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     private var lastPage: VideoPage? = null
     private var searchJob: Job? = null
@@ -83,7 +86,8 @@ class VideoSearchViewModel @Inject constructor(private val source: VideoSource, 
                 current.copy(
                     loadingMore = false,
                     results = (current.results + page?.items.orEmpty()).distinctBy { it.id },
-                    hasMore = page?.next != null,
+                    // Si falló (se fue la red un momento) sigue habiendo más: al volver a bajar se pide otra vez.
+                    hasMore = page == null || page.next != null,
                 )
             }
         }

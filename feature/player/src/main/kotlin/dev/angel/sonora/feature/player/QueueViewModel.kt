@@ -3,6 +3,10 @@ package dev.angel.sonora.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.playback.PlaybackController
@@ -47,7 +51,7 @@ class QueueViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val library: LibraryRepository,
     private val discovery: GenreDiscovery,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val _filter = MutableStateFlow(QueueFilter.ALL)
     val filter: StateFlow<QueueFilter> = _filter.asStateFlow()
@@ -61,6 +65,7 @@ class QueueViewModel @Inject constructor(
             val played = library.playedAmong(ids)
             QueueTracks(tracks, tracks.filter { isKnown(it, played) }.mapTo(HashSet()) { it.id })
         }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), QueueTracks())
 
     /** null = todas; si no, las que pasan el filtro. */
@@ -117,7 +122,8 @@ class QueueViewModel @Inject constructor(
             var attempts = 0
             var exhausted = false
             while (fresh.isEmpty() && attempts < MAX_EMPTY_PAGES) {
-                val page = discovery.page(seeds, list.page++, list.popular)
+                // Sin poder leer la base no hay más que dar: antes la lista se quedaba cargando.
+                val page = nullOnFault(ErrorCode.RECO_EXPLORE) { discovery.page(seeds, list.page++, list.popular) }.orEmpty()
                 if (page.isEmpty()) {
                     exhausted = true
                     break

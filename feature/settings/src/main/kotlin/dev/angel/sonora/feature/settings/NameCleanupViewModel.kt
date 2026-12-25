@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.SongNames
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
@@ -12,6 +13,7 @@ import dev.angel.sonora.core.domain.recommendation.SongIdentity
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.TrackEditor
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Un nombre corregido que se propone: el de ahora y el que se encontró en internet. */
 data class NameProposal(
@@ -54,7 +57,7 @@ class NameCleanupViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val identities: SongIdentities,
     private val editor: TrackEditor,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val _state = MutableStateFlow(NameCleanupState())
     val state: StateFlow<NameCleanupState> = _state.asStateFlow()
@@ -99,7 +102,8 @@ class NameCleanupViewModel @Inject constructor(
     fun apply() {
         val chosen = state.value.proposals.filter { it.selected }
         viewModelScope.launch {
-            chosen.forEach { editor.rename(it.track, it.title, it.artist, it.track.album) }
+            // Las elegidas cambian todas aunque salgas de la pantalla.
+            withContext(NonCancellable) { chosen.forEach { editor.rename(it.track, it.title, it.artist, it.track.album) } }
             _state.update { it.copy(applied = chosen.size, proposals = it.proposals - chosen.toSet()) }
         }
     }

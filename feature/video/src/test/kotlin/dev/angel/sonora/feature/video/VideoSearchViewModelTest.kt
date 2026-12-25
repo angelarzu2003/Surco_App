@@ -170,6 +170,12 @@ class VideoSearchViewModelTest {
         val state = model.state.value
         assertEquals(listOf("a"), state.results.map { it.id })
         assertFalse(state.loadingMore)
+
+        source.failing = false
+        model.loadMore()
+
+        assertTrue("al volver la red se puede pedir otra vez", state.hasMore)
+        assertEquals(listOf("a", "b"), model.state.value.results.map { it.id })
     }
 
     @Test

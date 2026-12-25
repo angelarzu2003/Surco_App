@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -53,7 +52,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +76,7 @@ import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.launchOrTell
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.CollectionRow
@@ -125,7 +124,7 @@ fun LibraryRoute(
     val grid by viewModel.gridView.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     val messenger = LocalMessenger.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val importedText = stringResource(LibraryR.string.playlist_imported)
     val importFailedText = stringResource(LibraryR.string.playlist_import_failed)
     val importedName = stringResource(LibraryR.string.playlist_imported_default_name)
@@ -552,9 +551,10 @@ private fun SongsTab(
     onSort: (TrackSort) -> Unit,
     onToggleSelection: (TrackId) -> Unit,
 ) {
-    if (songs.itemCount == 0 && songs.loadState.refresh is LoadState.Loading) return Loading()
+    RetryWhileFailing(songs)
+    if (songs.itemCount == 0 && songs.loadState.refresh !is LoadState.NotLoading) return Loading()
     val actions = LocalTrackActions.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val selecting = selection.isNotEmpty()
     val listState = rememberLazyListState()
     val letter: ((Int) -> String?)? = if (sort == TrackSort.TITLE) {

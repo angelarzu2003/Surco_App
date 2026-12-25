@@ -17,6 +17,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.diagnostics.backgroundScope
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AudioKind
 import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
@@ -114,7 +117,7 @@ class VideoViewModel @Inject constructor(
     private val downloads: VideoDownloads,
     private val holder: VideoPlayerHolder,
     private val cast: CastController,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     /** Aparatos de la red para "Transmitir" y el video que se está transmitiendo (si hay). */
     val castDevices: StateFlow<CastStatus> = cast.status
@@ -197,7 +200,7 @@ class VideoViewModel @Inject constructor(
     init {
         player.addListener(errors)
         viewModelScope.launch {
-            settings.settings.map { it.videoBackgroundAudio }.distinctUntilChanged().collect { enabled ->
+            settings.settings.map { it.videoBackgroundAudio }.distinctUntilChanged().keepTrying().collect { enabled ->
                 _state.update { it.copy(backgroundAudio = enabled) }
             }
         }
@@ -226,7 +229,8 @@ class VideoViewModel @Inject constructor(
             val options = withContext(Dispatchers.Default) { VideoQualities.options(details.streams, decoders::canPlay) }
             val chosen = preferredHeight?.let { VideoQualities.closest(options, it) } ?: VideoQualities.auto(options, autoHeight(context))
             // En vivo no hay "seguir donde lo dejaste": siempre se entra a lo que se transmite ahora.
-            val resume = history.position(id)?.takeIf { details.durationMs > 0 && it < details.durationMs }
+            val resume = nullOnFault(ErrorCode.VIDEO_PROGRESS) { history.position(id) }
+                ?.takeIf { details.durationMs > 0 && it < details.durationMs }
             _state.update {
                 it.copy(
                     details = details,

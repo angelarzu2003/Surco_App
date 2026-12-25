@@ -30,6 +30,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.R
@@ -50,11 +52,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class VisualizerViewModel @Inject constructor(private val settings: SettingsRepository, private val spectrum: AudioSpectrum) : ViewModel() {
+class VisualizerViewModel @Inject constructor(private val settings: SettingsRepository, private val spectrum: AudioSpectrum) :
+    ViewModel(screenScope()) {
 
     private val permission = MutableStateFlow(spectrum.permissionGranted)
 
     val enabled: StateFlow<Boolean> = combine(settings.settings.map { it.visualizer }, permission) { on, granted -> on && granted }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** null con el visualizador apagado. */

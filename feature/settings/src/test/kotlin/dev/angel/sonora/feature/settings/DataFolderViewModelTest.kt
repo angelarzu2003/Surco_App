@@ -1,8 +1,11 @@
 package dev.angel.sonora.feature.settings
 
+import androidx.lifecycle.viewModelScope
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeUserDataFolder
 import dev.angel.sonora.core.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,6 +40,17 @@ class DataFolderViewModelTest {
 
         assertEquals(0, folder.clearedPrevious)
         assertEquals(FolderNotice.SAVE_FAILED, viewModel.notice.value)
+    }
+
+    @Test
+    fun `leaving the screen does not leave the history in the older copies`() {
+        val slow = CompletableDeferred<Unit>()
+        folder.slow = slow
+        viewModel.setHistoryInFolder(false)
+        viewModel.viewModelScope.cancel()
+        slow.complete(Unit)
+
+        assertEquals(1, folder.clearedPrevious)
     }
 
     @Test

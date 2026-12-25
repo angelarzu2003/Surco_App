@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.angel.sonora.core.domain.model.Lyrics
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.SonoraSheet
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -70,7 +70,7 @@ internal fun LyricsCardSheet(lyrics: Lyrics, startAt: Int, song: LyricsCardSong,
     var chosen by remember(lyrics) { mutableStateOf(setOf(first)) }
     val layer = rememberGraphicsLayer()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val chooser = stringResource(R.string.lyrics_card_share)
     SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(

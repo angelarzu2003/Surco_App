@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.downloads
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.DownloadStorage
 import dev.angel.sonora.core.domain.model.Playlist
@@ -60,12 +62,12 @@ class OfflineViewModel @Inject constructor(
     library: LibraryRepository,
     playlists: PlaylistRepository,
     videos: DownloadedVideos,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     /** Videos descargados; null si los videos están apagados en Ajustes y no hay ninguno. */
     val videos: StateFlow<Int?> = combine(videos.observe(), settings.settings.map { it.hiddenVideos }) { list, enabled ->
         list.size.takeIf { enabled || it > 0 }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    }.flowOn(Dispatchers.Default).keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /**
      * Todo se arma fuera del hilo de la pantalla: al abrir la pestaña se leen todas las descargas (dos veces: también
@@ -93,7 +95,7 @@ class OfflineViewModel @Inject constructor(
             likedCount = liked,
             playlists = lists,
         )
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineUiState())
+    }.flowOn(Dispatchers.Default).keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineUiState())
 
     /**
      * Vuelve a pedir todas las que fallaron. YouTube rechaza canciones por ratos (HTTP 403) y las que descargaste a mano

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -331,11 +333,13 @@ internal fun QueueRows(
                         dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                     }
                 }
+                val playing = index == state.currentIndex
                 SwipeToDismissBox(
                     state = dismissState,
+                    modifier = if (playing) Modifier.ignoreSideSwipes() else Modifier,
                     enableDismissFromStartToEnd = false,
                     // La canción que suena no se puede quitar deslizando.
-                    gesturesEnabled = index != state.currentIndex,
+                    gesturesEnabled = !playing,
                     backgroundContent = {
                         if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
                             Box(
@@ -439,6 +443,9 @@ internal fun QueueRows(
         }
     }
 }
+
+/** Deslizar de lado no hace nada. Sin esto contaba como un toque: la canción que suena volvía a empezar. */
+private fun Modifier.ignoreSideSwipes(): Modifier = pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }
 
 @Composable
 private fun QueueRow(

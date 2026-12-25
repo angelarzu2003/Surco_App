@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.playback.PlaybackController
@@ -18,7 +19,7 @@ data class ResumeSong(val title: String, val artist: String, val artworkUri: Str
 
 /** La canción que se quedó en pausa, para la tarjeta "Sigue donde te quedaste" de Inicio. */
 @HiltViewModel
-class ResumeViewModel @Inject constructor(private val playback: PlaybackController) : ViewModel() {
+class ResumeViewModel @Inject constructor(private val playback: PlaybackController) : ViewModel(screenScope()) {
 
     /** Al día aunque Inicio no se vea: al volver se decide con ella si sale la tarjeta. */
     val song: StateFlow<ResumeSong?> = playback.state.map(::songOf)

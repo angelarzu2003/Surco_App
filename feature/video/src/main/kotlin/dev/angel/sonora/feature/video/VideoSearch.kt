@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.domain.model.WatchedVideo
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.copiedText
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SectionHeader
@@ -138,10 +139,12 @@ internal fun VideoSearch(
 @Composable
 private fun Results(state: VideoSearchState, onOpen: (String) -> Unit, onLoadMore: () -> Unit) {
     val list = rememberLazyListState()
-    val nearEnd by remember {
+    // Se cuenta sin la fila de "cargando": al aparecer y quitarse cambiaba la cuenta, y sin conexión se pedía la página
+    // siguiente una y otra vez.
+    val nearEnd by remember(state.results.size) {
         derivedStateOf {
             val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= list.layoutInfo.totalItemsCount - LOAD_MORE_AHEAD
+            last >= state.results.size - LOAD_MORE_AHEAD
         }
     }
     LaunchedEffect(nearEnd, state.hasMore, state.results.size) {
@@ -181,11 +184,5 @@ private fun History(watched: List<WatchedVideo>, onOpen: (String) -> Unit, onRem
 
 private const val LOAD_MORE_AHEAD = 4
 
-private fun clipboardText(context: Context): String? = context.getSystemService(ClipboardManager::class.java)
-    ?.primaryClip
-    ?.takeIf { it.itemCount > 0 }
-    ?.getItemAt(0)
-    ?.coerceToText(context)
-    ?.toString()
-    ?.trim()
-    ?.takeIf { it.isNotEmpty() }
+private fun clipboardText(context: Context): String? =
+    context.getSystemService(ClipboardManager::class.java)?.copiedText()?.trim()?.takeIf { it.isNotEmpty() }

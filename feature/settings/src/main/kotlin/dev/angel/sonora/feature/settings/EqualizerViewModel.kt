@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
 import dev.angel.sonora.core.domain.model.EqPreset
 import dev.angel.sonora.core.domain.repository.SettingsRepository
@@ -15,8 +17,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class EqualizerViewModel @Inject constructor(private val settings: SettingsRepository) : ViewModel() {
+class EqualizerViewModel @Inject constructor(private val settings: SettingsRepository) : ViewModel(screenScope()) {
     val audio: StateFlow<AudioEffectsSettings> = settings.settings.map { it.audio }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AudioEffectsSettings())
 
     fun setEnabled(enabled: Boolean) = update { it.copy(equalizerEnabled = enabled) }

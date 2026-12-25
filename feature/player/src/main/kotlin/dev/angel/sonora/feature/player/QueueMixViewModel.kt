@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.MixOrder
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.recommendation.TrackFeaturesStore
@@ -20,9 +22,10 @@ class QueueMixViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val features: TrackFeaturesStore,
     settings: SettingsRepository,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val automix: StateFlow<Boolean> = settings.settings.map { it.automix }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     fun orderForMix() {

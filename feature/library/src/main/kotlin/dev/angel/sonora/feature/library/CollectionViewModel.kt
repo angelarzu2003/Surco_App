@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AlbumSummary
 import dev.angel.sonora.core.domain.model.ArtistMatch
 import dev.angel.sonora.core.domain.model.FolderSummary
@@ -18,6 +21,7 @@ import dev.angel.sonora.core.domain.streaming.OnlineCatalog
 import dev.angel.sonora.core.ui.flight.CoverKey
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +33,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class CollectionUiState(
     val loading: Boolean = true,
@@ -71,7 +76,7 @@ class CollectionViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val catalog: OnlineCatalog,
     private val downloader: Downloader,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val type: CollectionType = savedState.get<String>(CollectionArgs.TYPE)
         ?.let { name -> CollectionType.entries.firstOrNull { it.name == name } }
@@ -117,7 +122,7 @@ class CollectionViewModel @Inject constructor(
                 artworkUri = tracks.firstNotNullOfOrNull { it.artworkUri },
                 tracks = tracks,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(type = type))
+        }.keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(type = type))
 
     /** Álbumes del artista: primero los de tu biblioteca y después los que se encuentran en línea. */
     val albums: StateFlow<List<ArtistAlbum>> = if (type != CollectionType.ARTIST || value.isBlank()) {
@@ -175,27 +180,31 @@ class CollectionViewModel @Inject constructor(
     fun downloadAllAlbums() {
         if (_downloadAll.value == DownloadAllState.Preparing) return
         _downloadAll.value = DownloadAllState.Preparing
+        // Las descargas quedan pedidas aunque salgas del artista enseguida.
         viewModelScope.launch {
-            val fromLibrary = uiState.value.tracks.filter { it.isRemote && !it.downloaded }
-            val online = albums.value.flatMap { it.onlineTracks }
-            val saved = try {
-                if (online.isEmpty()) emptyList() else catalog.save(online)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") e: Exception,
-            ) {
-                Faults.note(ErrorCode.SEARCH_ALBUM, e)
-                emptyList()
-            }
-            val pending = (fromLibrary + saved.filter { it.isRemote && !it.downloaded }).distinctBy { it.id }
-            if (pending.isEmpty()) {
-                _downloadAll.value = DownloadAllState.NothingToDo
-                return@launch
-            }
-            downloader.enqueue(pending)
-            _downloadAll.value = DownloadAllState.Queued(pending.size)
+            val queued = nullOnFault(ErrorCode.DOWNLOAD_UPKEEP) { withContext(NonCancellable) { queueAllAlbums() } }
+            // Si no se pudieron pedir (el teléfono lleno), el botón vuelve a servir en vez de quedarse preparando.
+            _downloadAll.value = queued ?: DownloadAllState.Idle
         }
+    }
+
+    private suspend fun queueAllAlbums(): DownloadAllState {
+        val fromLibrary = uiState.value.tracks.filter { it.isRemote && !it.downloaded }
+        val online = albums.value.flatMap { it.onlineTracks }
+        val saved = try {
+            if (online.isEmpty()) emptyList() else catalog.save(online)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            Faults.note(ErrorCode.SEARCH_ALBUM, e)
+            emptyList()
+        }
+        val pending = (fromLibrary + saved.filter { it.isRemote && !it.downloaded }).distinctBy { it.id }
+        if (pending.isEmpty()) return DownloadAllState.NothingToDo
+        downloader.enqueue(pending)
+        return DownloadAllState.Queued(pending.size)
     }
 
     /** Solo "Me gusta" tiene un orden propio que el usuario puede cambiar (las demás se ordenan solas). */

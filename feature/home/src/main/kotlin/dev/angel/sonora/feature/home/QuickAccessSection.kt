@@ -99,6 +99,7 @@ private fun FeaturedCell(list: DiscoveryList, onPlay: (DiscoveryList, String) ->
     // ▶ refracta el collage que tiene detrás, no el fondo de la app.
     val backdrop = rememberLayerBackdrop()
     val liveGlass = GlassDefaults.liveGlass()
+    val darkGlass = liveGlass && GlassDefaults.isDark()
     Column(Modifier.width(BIG).clip(RoundedCornerShape(Dimens.CardCorner)).clickable { onPlay(list, title) }) {
         Box {
             CollageArtwork(
@@ -115,8 +116,9 @@ private fun FeaturedCell(list: DiscoveryList, onPlay: (DiscoveryList, String) ->
                     onClick = { onPlay(list, title) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).clearAndSetSemantics {},
                     size = FEATURED_PLAY,
-                    // Sin vidrio (Modo Eco) el botón es del color del tema: en Rosa y Claro, blanco no se vería.
-                    tint = Color.White.takeIf { liveGlass },
+                    // En Rosa y Claro el vidrio es blanquecino, y sin él (Modo Eco) el botón es del color del tema: ahí va
+                    // el del tema, porque blanco no se vería sobre una portada clara.
+                    tint = Color.White.takeIf { darkGlass },
                 )
             }
         }

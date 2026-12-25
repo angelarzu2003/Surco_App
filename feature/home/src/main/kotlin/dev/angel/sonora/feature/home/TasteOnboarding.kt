@@ -38,6 +38,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.TasteSeed
 import dev.angel.sonora.core.domain.recommendation.Recommender
@@ -73,7 +75,8 @@ data class OnboardingUiState(
 
 /** Arranque en frío (plan): elegir 3–5 artistas y géneros favoritos. */
 @HiltViewModel
-class TasteOnboardingViewModel @Inject constructor(library: LibraryRepository, private val recommender: Recommender) : ViewModel() {
+class TasteOnboardingViewModel @Inject constructor(library: LibraryRepository, private val recommender: Recommender) :
+    ViewModel(screenScope()) {
 
     private val typed = MutableStateFlow<List<String>>(emptyList())
     private val artists = MutableStateFlow<Set<String>>(emptySet())
@@ -101,7 +104,7 @@ class TasteOnboardingViewModel @Inject constructor(library: LibraryRepository, p
 
     val uiState: StateFlow<OnboardingUiState> = combine(libraryArtists, typed, artists, genres) { suggested, typed, selected, genres ->
         OnboardingUiState((typed + suggested).distinctBy { it.lowercase() }, selected, genres)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OnboardingUiState())
+    }.keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OnboardingUiState())
 
     fun toggleArtist(name: String) {
         artists.value = if (name in artists.value) artists.value - name else artists.value + name

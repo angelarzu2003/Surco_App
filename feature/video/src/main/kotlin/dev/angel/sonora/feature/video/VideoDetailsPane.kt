@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +64,15 @@ import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.video.R as VideoR
+
+/** Sin YouTube ni navegador no hay con qué abrirlo, y Compose lo lanza como error: que no cierre la app. */
+private fun UriHandler.openYouTube(id: String) {
+    try {
+        openUri("https://www.youtube.com/watch?v=$id")
+    } catch (_: IllegalArgumentException) {
+        // No hay nada que abrir.
+    }
+}
 
 /** Debajo del video: título, canal, botones, descripción, capítulos y videos relacionados. */
 @Composable
@@ -94,7 +104,7 @@ internal fun VideoDetailsPane(state: VideoUiState, actions: DetailsActions) {
                         )
                     }
                 }
-                ActionsRow(state, actions, onOpenYouTube = { id -> uriHandler.openUri("https://www.youtube.com/watch?v=$id") })
+                ActionsRow(state, actions, onOpenYouTube = uriHandler::openYouTube)
                 details?.description?.takeIf { it.isNotBlank() }?.let { Description(it) }
             }
         }

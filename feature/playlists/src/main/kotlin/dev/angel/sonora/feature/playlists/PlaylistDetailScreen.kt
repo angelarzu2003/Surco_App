@@ -1,6 +1,5 @@
 package dev.angel.sonora.feature.playlists
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +81,7 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.MenuAction
 import dev.angel.sonora.core.ui.actions.launchOrTell
 import dev.angel.sonora.core.ui.actions.moveActions
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.FastScrollbar
 import dev.angel.sonora.core.ui.component.PlayShuffleButtons
@@ -115,7 +114,7 @@ fun PlaylistDetailRoute(onBack: () -> Unit, viewModel: PlaylistDetailViewModel =
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val actions = LocalTrackActions.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var editing by rememberSaveable { mutableStateOf(false) }
 
     val removedText = stringResource(PlaylistsR.string.playlist_entry_removed)
@@ -203,7 +202,7 @@ private fun PlaylistMenu(state: PlaylistDetailUiState, canSuggest: Boolean, view
 
     val messenger = LocalMessenger.current
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val context = LocalContext.current
     val work = remember(viewModel, messenger, resources) { PlaylistWork(viewModel, messenger, resources, scope) }
     // Un selector por formato: el tipo del archivo se fija al crear el contrato.

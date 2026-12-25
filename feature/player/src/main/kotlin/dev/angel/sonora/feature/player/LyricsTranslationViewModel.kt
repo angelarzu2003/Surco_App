@@ -3,6 +3,7 @@ package dev.angel.sonora.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.TranslationResult
 import dev.angel.sonora.core.domain.repository.LyricsTranslator
@@ -37,7 +38,7 @@ sealed interface TranslationUi {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class LyricsTranslationViewModel @Inject constructor(private val translator: LyricsTranslator) : ViewModel() {
+class LyricsTranslationViewModel @Inject constructor(private val translator: LyricsTranslator) : ViewModel(screenScope()) {
 
     private val enabled = MutableStateFlow(false)
     private val lyrics = MutableStateFlow<Lyrics?>(null)

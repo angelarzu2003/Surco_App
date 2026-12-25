@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.SongFilter
 import dev.angel.sonora.core.domain.model.TrackSource
@@ -46,7 +47,7 @@ class OnlineArtistViewModel @Inject constructor(
     private val browser: OnlineBrowser,
     private val catalog: OnlineCatalog,
     private val similar: SimilarArtistsSource,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val name: String = savedState.get<String>(ARG_NAME).orEmpty()
     val artworkUrl: String? = savedState.get<String>(ARG_ARTWORK)?.takeIf { it.isNotBlank() }

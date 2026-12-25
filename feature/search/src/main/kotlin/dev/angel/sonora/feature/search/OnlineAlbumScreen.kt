@@ -40,7 +40,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -59,6 +58,7 @@ import dev.angel.sonora.core.domain.streaming.OnlineAlbum
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.RemoteTrackRow
 import dev.angel.sonora.core.ui.component.SkeletonTrackRow
@@ -78,7 +78,7 @@ fun OnlineAlbumRoute(onBack: () -> Unit, viewModel: OnlineAlbumViewModel = hiltV
     val saved by viewModel.savedPlaylist.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val actions = LocalTrackActions.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val messenger = LocalMessenger.current
     val resources = LocalResources.current
     LaunchedEffect(message) {

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.domain.diagnostics.SupportSummary
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.repository.AppNotes
@@ -64,7 +65,7 @@ class ReportViewModel @Inject constructor(
     private val selfCheck: SelfCheck,
     private val log: Diagnostics,
     private val collector: ReportCollector,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val trail = ReportTrail.recent()
     private val _state = MutableStateFlow(initialState())
@@ -132,10 +133,11 @@ class ReportViewModel @Inject constructor(
             android = Build.VERSION.RELEASE,
         )
         val mail = if (state.includeTechnical) withTechnical(draft, names.labels) else plain(draft, names.labels)
-        val ready = mail.copy(screenshot = state.screenshot, marks = state.marks)
-        _state.update { it.copy(sent = ready) }
-        return ready
+        return mail.copy(screenshot = state.screenshot, marks = state.marks)
     }
+
+    /** El correo se abrió. Hasta aquí se dan las gracias: con el teléfono lleno, el archivo puede no llegar a prepararse. */
+    fun opened(mail: ReportMail) = _state.update { it.copy(sent = mail) }
 
     /** Sin datos técnicos: solo lo que contó la persona (y el cierre, que ella vio que va adjunto). */
     private fun plain(draft: ReportDraft, labels: ReportLabels): ReportMail {

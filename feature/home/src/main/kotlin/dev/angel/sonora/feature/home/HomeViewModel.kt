@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.HomeRecommendations
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.MixKind
@@ -79,7 +81,7 @@ class HomeViewModel @Inject constructor(
     private val preloader: AudioPreloader,
     private val settings: SettingsRepository,
     private val iaModels: IaModels,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val size = config.homeSectionSize
     private val mood = MutableStateFlow<MoodState?>(null)
@@ -92,6 +94,7 @@ class HomeViewModel @Inject constructor(
 
     /** Los idiomas que agregaste a mano (los marcados en "+ Idioma"). */
     val chosenLanguages: StateFlow<Set<String>> = settings.settings.map { it.recommendations.languages.toSet() }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
     /** Todos los idiomas del modelo, para "+ Idioma" (null mientras se leen). */
@@ -171,6 +174,7 @@ class HomeViewModel @Inject constructor(
     }.filterNotNull()
         .map { it.second }
         .onEach { prefetchFirst(it) }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
     fun rescan() {

@@ -26,14 +26,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
-import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.folders.rememberFilesAccessRequest
 import dev.angel.sonora.core.ui.glass.GlassCard
-import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,22 +43,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Lo que se avisa abajo de la pantalla después de guardar o de quitar el historial. */
 enum class FolderNotice { SAVED, SAVE_FAILED, HISTORY_REMOVED }
 
 /** "Carpeta Surco" en Tus datos (ADR 0029): el permiso, dónde van las descargas y guardar ya. */
 @HiltViewModel
-class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder, private val settings: SettingsRepository) : ViewModel() {
+class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder, private val settings: SettingsRepository) :
+    ViewModel(screenScope()) {
 
     /** El permiso se da fuera de la app: se vuelve a mirar al regresar. */
     private val _hasAccess = MutableStateFlow(folder.hasAccess)
     val hasAccess: StateFlow<Boolean> = _hasAccess.asStateFlow()
 
     val downloadsInFolder: StateFlow<Boolean> = settings.settings.map { it.downloadsShared }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     val historyInFolder: StateFlow<Boolean> = settings.settings.map { it.historyInDataFolder }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
 
     /** El nombre real de la carpeta ("Surco" o "Surco Exp"): los textos lo muestran tal cual. */
@@ -76,36 +82,32 @@ class DataFolderViewModel @Inject constructor(private val folder: UserDataFolder
 
     /**
      * Al dejar fuera el historial se guarda ya sin él y se borran las copias de `anteriores/`, que todavía lo tenían:
-     * si no, apagarlo no quitaba nada de lo ya escrito.
+     * si no, apagarlo no quitaba nada de lo ya escrito. Termina aunque salgas de la pantalla, por lo mismo.
      */
     fun setHistoryInFolder(enabled: Boolean) {
         viewModelScope.launch {
-            settings.setHistoryInDataFolder(enabled)
-            if (enabled) return@launch
-            // Sin espacio o sin permiso las copias se quedan (aún hacen falta) y se avisa; el próximo guardado ya sale
-            // sin historial. Si salió bien también se dice: apagarlo borra cosas y no se veía ningún cambio.
-            _notice.value = if (saveFolder()) {
-                folder.clearPrevious()
-                FolderNotice.HISTORY_REMOVED
-            } else {
-                FolderNotice.SAVE_FAILED
+            withContext(NonCancellable) {
+                settings.setHistoryInDataFolder(enabled)
+                if (!enabled) _notice.value = removeHistory()
             }
         }
+    }
+
+    /**
+     * Sin espacio o sin permiso las copias se quedan (aún hacen falta) y se avisa; el próximo guardado ya sale sin
+     * historial. Si salió bien también se dice: apagarlo borra cosas y no se veía ningún cambio.
+     */
+    private suspend fun removeHistory(): FolderNotice {
+        if (!saveFolder()) return FolderNotice.SAVE_FAILED
+        folder.clearPrevious()
+        return FolderNotice.HISTORY_REMOVED
     }
 
     fun saveNow() {
         viewModelScope.launch { _notice.value = if (saveFolder()) FolderNotice.SAVED else FolderNotice.SAVE_FAILED }
     }
 
-    private suspend fun saveFolder(): Boolean = try {
-        folder.save()
-        true
-    } catch (
-        e: IOException,
-    ) {
-        Faults.note(ErrorCode.DATA_SAVE, e)
-        false
-    }
+    private suspend fun saveFolder(): Boolean = nullOnFault(ErrorCode.DATA_SAVE) { folder.save() } != null
 
     fun onNoticeShown() {
         _notice.value = null

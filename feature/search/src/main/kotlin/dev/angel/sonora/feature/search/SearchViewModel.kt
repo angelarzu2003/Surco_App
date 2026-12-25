@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.SongFilter
@@ -64,7 +66,7 @@ class SearchViewModel @Inject constructor(
     browser: OnlineBrowser,
     private val history: SearchHistoryRepository,
     private val preloader: AudioPreloader,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val query: StateFlow<String> = savedState.getStateFlow(KEY_QUERY, "")
     val filter: StateFlow<SearchFilter> = savedState.getStateFlow(KEY_FILTER, SearchFilter.ALL)
@@ -73,6 +75,7 @@ class SearchViewModel @Inject constructor(
     val results: StateFlow<SearchResults> = query
         .debounce(DEBOUNCE_MS)
         .mapLatest { text -> library.search(text).withoutShortAudio() }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
     /** Cada "Reintentar" vuelve a preguntar a los catálogos con el mismo texto. */
@@ -151,6 +154,7 @@ class SearchViewModel @Inject constructor(
 
     /** Búsquedas recientes (se muestran con el campo vacío). */
     val recent: StateFlow<List<String>> = history.recentSearches
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     /** Al escribir: primero lo que ya buscaste que empieza igual y luego lo que sugiere YouTube Music. */
@@ -214,7 +218,7 @@ class SearchViewModel @Inject constructor(
     }
 
     fun onQueryChange(value: String) {
-        savedState[KEY_QUERY] = value
+        savedState[KEY_QUERY] = value.take(MAX_QUERY)
     }
 
     /** Se guarda la búsqueda al confirmarla (teclado) o al usar uno de sus resultados. */
@@ -268,6 +272,9 @@ class SearchViewModel @Inject constructor(
         /** Como mucho la primera fuente que contesta y la que quede arriba al final: pocos datos aunque cambie el orden. */
         const val MAX_PRELOADED_SOURCES = 2
         const val MIN_ONLINE_QUERY = 2
+
+        /** Pegar la letra entera de una canción no es una búsqueda: ningún servicio la acepta. */
+        const val MAX_QUERY = 300
         const val SUGGEST_DEBOUNCE_MS = 120L
         const val MAX_PAST_SUGGESTIONS = 3
         const val STOP_TIMEOUT_MS = 5_000L

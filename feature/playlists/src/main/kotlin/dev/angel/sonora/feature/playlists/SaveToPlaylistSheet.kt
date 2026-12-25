@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +35,7 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.PlaylistDialog
@@ -55,7 +55,7 @@ fun SaveToPlaylistSheet(tracks: List<Track>, onDismiss: () -> Unit, viewModel: S
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val messenger = LocalMessenger.current
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var creating by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingDuplicates?>(null) }
     val trackIds = remember(tracks) { tracks.map { it.id } }
@@ -123,8 +123,7 @@ fun SaveToPlaylistSheet(tracks: List<Track>, onDismiss: () -> Unit, viewModel: S
             onConfirm = { name, description ->
                 creating = false
                 scope.launch {
-                    val id = viewModel.create(name, description)
-                    viewModel.add(id, trackIds, allowDuplicates = true)
+                    viewModel.create(name, description, trackIds)
                     announce(trackIds.size, name.trim())
                     onDismiss()
                 }

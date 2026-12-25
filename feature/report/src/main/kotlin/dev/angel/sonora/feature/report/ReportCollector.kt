@@ -80,7 +80,20 @@ class ReportCollector @Inject constructor(
         json.section("estadoTelefono") { ReportTechnical.phone(context) }
         json.put("registroEncendido", log.enabled.value)
         appSections(json, all, now)
-        val plans = providers.observe().first().map { status ->
+        json.section("planes") { plans() }
+        // Lo que la app resolvió sola sin avisar (una copia que no se guardó, un respaldo dañado), con su código.
+        val failures = problems.counts().map { count ->
+            JSONObject().put("codigo", count.code).put("que", count.what.what).put("porque", count.reason.what)
+                .put("veces", count.times).put("haceSeg", (now - count.lastMs) / MS_PER_S).put("version", count.version)
+        }
+        json.put("problemas", JSONArray(failures))
+        startTimes()?.let { json.put("arranques", it) }
+        return json.toString(2)
+    }
+
+    /** Cómo le ha ido a cada fuente en las últimas 24 horas. */
+    private suspend fun plans() = JSONArray(
+        providers.observe().first().map { status ->
             JSONObject()
                 .put("plan", status.provider.name)
                 .put("activo", status.enabled)
@@ -88,16 +101,8 @@ class ReportCollector @Inject constructor(
                 .put("exitos24h", status.successes24h)
                 .put("fallos24h", status.failures24h)
                 .put("ultimoError", status.lastError)
-        }
-        // Lo que la app resolvió sola sin avisar (una copia que no se guardó, un respaldo dañado), con su código.
-        val failures = problems.counts().map { count ->
-            JSONObject().put("codigo", count.code).put("que", count.what.what).put("porque", count.reason.what)
-                .put("veces", count.times).put("haceSeg", (now - count.lastMs) / MS_PER_S).put("version", count.version)
-        }
-        json.put("planes", JSONArray(plans)).put("problemas", JSONArray(failures))
-        startTimes()?.let { json.put("arranques", it) }
-        return json.toString(2)
-    }
+        },
+    )
 
     /** El resto de la app (ver ReportApp): pantalla, biblioteca, descargas, transmisión, recomendaciones y permisos. */
     private suspend fun appSections(json: JSONObject, all: AppSettings, now: Long) {

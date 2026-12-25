@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AudioRoute
 import dev.angel.sonora.core.domain.model.Authenticity
 import dev.angel.sonora.core.domain.model.Feedback
@@ -55,7 +57,7 @@ class PlayerViewModel @Inject constructor(
     private val lyricsRepository: LyricsRepository,
     private val features: TrackFeaturesStore,
     private val cast: CastController,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     val state: StateFlow<PlaybackState> = controller.state
     val progress: Flow<PlaybackProgress> = controller.progress
@@ -65,6 +67,7 @@ class PlayerViewModel @Inject constructor(
     /** La canción actual con sus datos de archivo (para el indicador de calidad). */
     val currentTrack: StateFlow<Track?> = currentId
         .flatMapLatest { id -> id?.let(library::observeTrack) ?: flowOf(null) }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /**
@@ -93,6 +96,7 @@ class PlayerViewModel @Inject constructor(
                 }
             }
         }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val route: StateFlow<AudioRoute> = routeMonitor.route
@@ -153,6 +157,7 @@ class PlayerViewModel @Inject constructor(
 
     val feedback: StateFlow<Feedback?> = currentId
         .flatMapLatest { id -> id?.let(library::observeFeedback) ?: flowOf(null) }
+        .keepTrying()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun toggleLike() = toggle(Feedback.LIKE)

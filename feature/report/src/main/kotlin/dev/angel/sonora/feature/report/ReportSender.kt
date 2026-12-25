@@ -84,9 +84,11 @@ internal object ReportSender {
     /** La captura es una ayuda: si ya no se puede leer (se borró, permiso vencido), el reporte sale sin ella. */
     private fun screenshotFile(context: Context, source: Uri, marks: List<Offset>, out: File): File? = try {
         markedScreenshot(context, source, marks, out)
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
+    } catch (
+        // La imagen la presta otra app (la galería, la nube…) y puede fallar de muchas formas.
+        @Suppress("TooGenericExceptionCaught") _: Exception,
+    ) {
+        out.delete()
         null
     }
 
@@ -123,7 +125,8 @@ internal object ReportSender {
     private fun markedScreenshot(context: Context, source: Uri, marks: List<Offset>, out: File): File? {
         val original = decode(context, source) ?: return null
         val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(original.width, original.height))
-        val bitmap = original.scale((original.width * scale).toInt(), (original.height * scale).toInt(), true)
+        // Una captura larguísima y muy angosta daría 0 de ancho.
+        val bitmap = original.scale((original.width * scale).toInt().coerceAtLeast(1), (original.height * scale).toInt().coerceAtLeast(1))
             .copy(Bitmap.Config.ARGB_8888, true)
         val side = minOf(bitmap.width, bitmap.height)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -133,7 +136,8 @@ internal object ReportSender {
         }
         val canvas = Canvas(bitmap)
         marks.forEach { canvas.drawCircle(it.x * bitmap.width, it.y * bitmap.height, side * MARK_RADIUS_SHARE, paint) }
-        out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+        // Con el teléfono lleno no lanza nada: solo dice que no pudo.
+        if (!out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }) throw IOException("Captura incompleta")
         return out
     }
 

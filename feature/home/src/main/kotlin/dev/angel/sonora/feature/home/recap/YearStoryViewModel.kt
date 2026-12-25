@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Recap
 import dev.angel.sonora.core.domain.model.RecapPeriod
 import dev.angel.sonora.core.domain.repository.RecapRepository
@@ -18,7 +20,7 @@ data class YearStoryState(val year: Int, val loading: Boolean = true, val recap:
 
 /** "Tu año en Surco": el resumen del año, contado por páginas (ver [YearStoryRoute]). */
 @HiltViewModel
-class YearStoryViewModel @Inject constructor(savedState: SavedStateHandle, private val recaps: RecapRepository) : ViewModel() {
+class YearStoryViewModel @Inject constructor(savedState: SavedStateHandle, private val recaps: RecapRepository) : ViewModel(screenScope()) {
 
     private val year: Int = savedState.get<Int>(YEAR_ARG) ?: YearStory.yearFor(LocalDate.now())
 
@@ -27,7 +29,7 @@ class YearStoryViewModel @Inject constructor(savedState: SavedStateHandle, priva
 
     init {
         viewModelScope.launch {
-            _state.value = YearStoryState(year, loading = false, recap = recaps.recap(RecapPeriod(year)))
+            _state.value = YearStoryState(year, loading = false, recap = keepTrying { recaps.recap(RecapPeriod(year)) })
         }
     }
 

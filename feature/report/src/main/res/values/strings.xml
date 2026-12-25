@@ -44,6 +44,7 @@
     <string name="report_save_copy">Guardar una copia en Descargas</string>
     <string name="report_copy_saved">Copia guardada en Descargas</string>
     <string name="report_copy_failed">No se pudo guardar la copia</string>
+    <string name="report_not_ready">No se pudo preparar el aviso. Revisa que el teléfono tenga espacio libre</string>
     <string name="report_mail_problem">Problema</string>
     <string name="report_mail_where">Dónde</string>
     <string name="report_mail_before">Antes pasó por</string>

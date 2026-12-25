@@ -3,6 +3,9 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.repository.ExportImportState
 import dev.angel.sonora.core.domain.repository.ServiceExportImporter
 import dev.angel.sonora.core.domain.repository.SongPreview
@@ -18,7 +21,7 @@ import kotlinx.coroutines.launch
  * [previews]: el contenido de cada lista que se abrió (por su índice); null mientras carga.
  */
 @HiltViewModel
-class ServiceImportViewModel @Inject constructor(private val importer: ServiceExportImporter) : ViewModel() {
+class ServiceImportViewModel @Inject constructor(private val importer: ServiceExportImporter) : ViewModel(screenScope()) {
     val state: StateFlow<ExportImportState> = importer.state
 
     private val _previews = MutableStateFlow<Map<Int, List<SongPreview?>?>>(emptyMap())
@@ -34,7 +37,8 @@ class ServiceImportViewModel @Inject constructor(private val importer: ServiceEx
         if (index in _previews.value) return
         _previews.update { it + (index to null) }
         viewModelScope.launch {
-            val songs = importer.preview(index)
+            // Si falla se ve vacía: sin esto se quedaba cargando para siempre.
+            val songs = nullOnFault(ErrorCode.PLAYLIST_IMPORT) { importer.preview(index) }.orEmpty()
             _previews.update { it + (index to songs) }
         }
     }

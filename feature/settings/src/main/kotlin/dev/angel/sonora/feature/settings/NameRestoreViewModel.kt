@@ -3,16 +3,19 @@ package dev.angel.sonora.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.recommendation.SongIdentities
 import dev.angel.sonora.core.domain.repository.OriginalNames
 import dev.angel.sonora.core.domain.repository.TrackEditor
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class NameRestoreState(
     val loading: Boolean = true,
@@ -30,7 +33,7 @@ class NameRestoreViewModel @Inject constructor(
     private val names: OriginalNames,
     private val identities: SongIdentities,
     private val editor: TrackEditor,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
 
     private val _state = MutableStateFlow(NameRestoreState())
     val state: StateFlow<NameRestoreState> = _state.asStateFlow()
@@ -60,7 +63,8 @@ class NameRestoreViewModel @Inject constructor(
         if (chosen.isEmpty() || state.value.restoring) return
         _state.update { it.copy(restoring = true) }
         viewModelScope.launch {
-            chosen.forEach { editor.rename(it.track, it.title, it.artist, it.album) }
+            // Las elegidas cambian todas aunque salgas de la pantalla.
+            withContext(NonCancellable) { chosen.forEach { editor.rename(it.track, it.title, it.artist, it.album) } }
             val done = chosen.mapTo(HashSet()) { it.track.id }
             _state.update { state ->
                 state.copy(restoring = false, restored = done.size, proposals = state.proposals.filterNot { it.track.id in done })

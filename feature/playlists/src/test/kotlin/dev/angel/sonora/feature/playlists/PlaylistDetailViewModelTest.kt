@@ -10,8 +10,10 @@ import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakePlaylistTransfer
 import dev.angel.sonora.core.testing.FakeRecommender
 import dev.angel.sonora.core.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +54,18 @@ class PlaylistDetailViewModelTest {
         covers.importResult = null
         assertFalse(viewModel.changeCover("content://picker/broken"))
         assertFalse(id in repository.covers)
+    }
+
+    @Test
+    fun `leaving the screen while the new cover is saved does not leave the list without one`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        covers.slow = slow
+        val screen = launch { viewModel.changeCover("content://picker/42") }
+        runCurrent()
+        screen.cancel()
+        slow.complete(Unit)
+        screen.join()
+        assertEquals("file:///covers/1.jpg", repository.covers[id])
     }
 
     @Test

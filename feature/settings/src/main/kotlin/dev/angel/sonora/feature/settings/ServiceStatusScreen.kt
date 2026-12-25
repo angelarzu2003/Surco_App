@@ -27,7 +27,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -35,8 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.angel.sonora.core.domain.diagnostics.ErrorCode
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.SectionHeader
 import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.format.sourceLabel
@@ -59,7 +61,7 @@ fun ServiceStatusRoute(onBack: () -> Unit, onReport: () -> Unit, viewModel: Serv
     val services by viewModel.services.collectAsStateWithLifecycle()
     val logEnabled by viewModel.logEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val messenger = LocalMessenger.current
     val emptyLog = stringResource(SettingsR.string.diagnostics_empty)
     val savedLog = stringResource(SettingsR.string.diagnostics_saved)
@@ -136,7 +138,12 @@ fun ServiceStatusRoute(onBack: () -> Unit, onReport: () -> Unit, viewModel: Serv
                         supportingContent = { Text(stringResource(SettingsR.string.diagnostics_share_desc)) },
                         leadingContent = { Icon(Icons.Rounded.Share, contentDescription = null) },
                         colors = transparent,
-                        modifier = Modifier.clickable { withLog { context.startActivity(DiagnosticsLogActions.share(context, it)) } },
+                        modifier = Modifier.clickable {
+                            withLog { text ->
+                                val send = nullOnFault(ErrorCode.PHONE_LOW_SPACE) { DiagnosticsLogActions.share(context, text) }
+                                if (send == null) messenger.show(failedLog) else context.startActivity(send)
+                            }
+                        },
                     )
                     ListItem(
                         headlineContent = { Text(stringResource(SettingsR.string.diagnostics_save)) },

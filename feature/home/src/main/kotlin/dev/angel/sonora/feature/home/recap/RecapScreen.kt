@@ -29,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,11 +45,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.Recap
 import dev.angel.sonora.core.domain.model.RecapPeriod
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.actions.rememberSafeScope
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.PrimaryButton
 import dev.angel.sonora.core.ui.component.SkeletonLines
 import dev.angel.sonora.core.ui.glass.GlassCard
-import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
 import dev.angel.sonora.core.ui.glass.SonoraTopBar
@@ -124,7 +123,7 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, o
         if (recap != null && recap.period.isYear && !recap.isEmpty) {
             item(key = "year_story") {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    LiquidButton(onClick = { onOpenYear(recap.period.year) }, tint = MaterialTheme.colorScheme.primary) {
+                    PrimaryButton(onClick = { onOpenYear(recap.period.year) }) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                         Text(stringResource(HomeR.string.year_story_open))
                     }
@@ -154,7 +153,7 @@ private fun RecapContent(state: RecapUiState, onSelect: (RecapPeriod) -> Unit, o
 @Composable
 internal fun ShareableRecap(recap: Recap, modifier: Modifier = Modifier, buttonInView: Boolean = false) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val layer = rememberGraphicsLayer()
     val chooserTitle = stringResource(HomeR.string.recap_share)
     Column(

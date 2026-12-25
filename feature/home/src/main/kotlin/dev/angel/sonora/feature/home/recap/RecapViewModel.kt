@@ -3,6 +3,8 @@ package dev.angel.sonora.feature.home.recap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.Recap
 import dev.angel.sonora.core.domain.model.RecapPeriod
 import dev.angel.sonora.core.domain.repository.RecapRepository
@@ -22,7 +24,7 @@ data class RecapUiState(
 )
 
 @HiltViewModel
-class RecapViewModel @Inject constructor(private val recaps: RecapRepository) : ViewModel() {
+class RecapViewModel @Inject constructor(private val recaps: RecapRepository) : ViewModel(screenScope()) {
 
     private val _state = MutableStateFlow(RecapUiState())
     val state: StateFlow<RecapUiState> = _state.asStateFlow()
@@ -30,7 +32,7 @@ class RecapViewModel @Inject constructor(private val recaps: RecapRepository) : 
 
     init {
         viewModelScope.launch {
-            val periods = recaps.periods()
+            val periods = keepTrying { recaps.periods() }
             _state.update { it.copy(periods = periods) }
             // Empieza por el mes más reciente con escuchas.
             periods.firstOrNull()?.let(::select) ?: _state.update { it.copy(loading = false) }
@@ -42,7 +44,7 @@ class RecapViewModel @Inject constructor(private val recaps: RecapRepository) : 
         _state.update { it.copy(selected = period, loading = true) }
         loading?.cancel()
         loading = viewModelScope.launch {
-            val recap = recaps.recap(period)
+            val recap = keepTrying { recaps.recap(period) }
             _state.update { it.copy(recap = recap, loading = false) }
         }
     }
