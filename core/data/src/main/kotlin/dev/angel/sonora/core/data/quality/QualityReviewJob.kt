@@ -69,7 +69,8 @@ class JobQualityReviewWork @Inject constructor(@ApplicationContext private val c
             .build()
 
     internal companion object {
-        const val JOB_ID = 4_202
+        /** Fuera de [WORK_MANAGER_JOB_IDS]. */
+        const val JOB_ID = 1_000_000
 
         /** Si las páginas dejan de contestar: 10 minutos, luego 20, 30… */
         val REST = 10.minutes

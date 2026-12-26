@@ -20,6 +20,12 @@ import kotlinx.coroutines.flow.map
 /** Cómo va el trabajo de fondo: [WAITING] todavía no empieza; [RESTING] ya empezó y espera para seguir. */
 enum class WorkPhase { STOPPED, WAITING, RUNNING, RESTING }
 
+/**
+ * Los números de trabajo que reparte WorkManager (las descargas y lo demás), uno nuevo cada vez. Los trabajos propios usan
+ * otros: Android guarda uno solo por número, y sin esto, tras miles de descargas, una le quitaba el suyo a la búsqueda.
+ */
+val WORK_MANAGER_JOB_IDS = 0..999_999
+
 /** La búsqueda de "Mejorar calidad" como trabajo de Android. */
 interface QualityReviewWork {
     val phase: Flow<WorkPhase>

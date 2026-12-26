@@ -47,6 +47,8 @@ teléfono está en MP3 de 128 kbps, y «Opciones de calidad» solo busca una mej
      normal no puede empezar mientras el teléfono duerme. En el emulador (Android 16, 25/12), dormido, bastaron 5 segundos sin
      red para que se quedara parado. Una transferencia sí puede volver a empezar dormido y no gasta el cupo de trabajos de
      Android 16. Android solo la acepta con la app a la vista; si no, corre como trabajo normal.
+   - **Su número de trabajo queda fuera de los de WorkManager** (`WORK_MANAGER_JOB_IDS`): Android guarda un solo trabajo por
+     número, y cada descarga gasta uno nuevo.
    - **Si se va la red, espera un minuto** antes de dejarlo para después, y la canción que se estaba buscando no gasta uno de
      sus 3 intentos.
 8. `findBetter` es una búsqueda aparte de «Opciones de calidad»: solo ofrece versiones de la misma grabación y de un nivel

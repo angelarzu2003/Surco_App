@@ -17,10 +17,12 @@ import dev.angel.sonora.core.testing.FakeQualityImprover
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -148,6 +150,20 @@ class ImproveQualityViewModelTest {
 
         viewModel.toggleAll()
         assertNull(state { it.selected.isEmpty() }.spaceProblem)
+    }
+
+    @Test
+    fun `it does not wait for Android to work out the free space`() {
+        val slow = object : DownloadSpace {
+            override suspend fun storage(): DownloadStorage = awaitCancellation()
+
+            override fun observe(): Flow<DownloadStorage> = flow { emit(storage()) }
+        }
+        improver.songs.value = listOf(song(1, FLAC))
+
+        val state = ImproveQualityViewModel(improver, downloader, settings, network, slow).state
+
+        assertEquals(1, runBlocking { withTimeout(WAIT_MS) { state.filterNotNull().first { it.selected.isNotEmpty() } } }.selected.size)
     }
 
     @Test

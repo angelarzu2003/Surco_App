@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -57,5 +58,10 @@ class JobQualityReviewWorkTest {
         JobQualityReviewWork(context).schedule(wifiOnly = true)
 
         assertEquals(WorkPhase.RESTING, JobQualityReviewWork(context).phase.first())
+    }
+
+    @Test
+    fun `no download can ever take its number`() {
+        assertFalse(JobQualityReviewWork.JOB_ID in WORK_MANAGER_JOB_IDS)
     }
 }

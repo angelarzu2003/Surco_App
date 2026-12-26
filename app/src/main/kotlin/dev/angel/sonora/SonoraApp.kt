@@ -11,6 +11,7 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.allowRgb565
 import dagger.hilt.android.HiltAndroidApp
+import dev.angel.sonora.core.data.quality.WORK_MANAGER_JOB_IDS
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.Diagnostics
@@ -106,6 +107,7 @@ class SonoraApp :
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
+            .setJobSchedulerJobIdRange(WORK_MANAGER_JOB_IDS.first, WORK_MANAGER_JOB_IDS.last)
             // Con la memoria del teléfono llena WorkManager no puede abrir su base: sin esto cerraba la app a los segundos
             // de abrirla. Lo pendiente se retoma al volver a abrir Surco con espacio.
             .setInitializationExceptionHandler { Faults.note(ErrorCode.PHONE_LOW_SPACE, it) }

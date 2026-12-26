@@ -1605,6 +1605,11 @@ Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y s
   emulador; **en el Vivo todavía no se ha visto**). Desde Android 14 ahora es una transferencia pedida por el usuario
   (`QualityReviewJob`), que sí puede volver a empezar dormido. Además, una petición menos a YouTube por canción, una canción cada
   6 s en vez de cada 13, y las que ya están en Alta van a la vez que las demás. ADR 0045, punto 7.
+- **Su trabajo y las descargas ya no comparten números** (26/12, lo avisó Lint). La búsqueda usaba el 4202 y WorkManager reparte los
+  suyos desde el 0, uno por descarga: al llegar ahí, Android dejaba solo uno de los dos y el otro se quedaba parado. Ahora
+  WorkManager tiene su rango (`WORK_MANAGER_JOB_IDS`) y la búsqueda un número fuera de él.
+- **La pantalla de «Mejorar calidad» ya no espera el espacio libre** para mostrarse: calcularlo le toma a Android unos 2 segundos
+  en el emulador. Ese dato llega después; solo sirve para avisar si lo elegido no va a caber.
 - **Opciones de calidad** dice cómo va la versión pedida (`VersionDownload`): en espera, bajando, descargada o si falló.
 - **La búsqueda en FLAC no estaba rota** (revisada el 25/12 a pedido del dueño): hay redes Wi‑Fi que no dejan abrir la página, y ahí
   falla siempre. Con datos móviles o en otra red funciona igual que el 23/12. Ahora el mensaje distingue «no está» de «tu Wi‑Fi
