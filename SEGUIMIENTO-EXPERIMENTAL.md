@@ -1593,6 +1593,11 @@ Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y s
   no tiene. Los Sony traen LDAC apagado de fábrica; se enciende en su app (Sound Connect).
 - **Mejorar calidad** (Ajustes → Biblioteca; `core/data/.../quality` y `ImproveQuality*` en `feature/downloads`): analiza toda la
   música y deja elegir de cuáles bajar una versión mejor y hasta qué calidad. Base de datos 16 (`quality_checks`).
+- **«Mejorar calidad», más rápida** (pedido del dueño, 25/12: «cuando estoy fuera del app está muy muy lento»). Con el teléfono
+  dormido, cualquier interrupción la dejaba parada: bastaban 5 segundos sin red y no volvía hasta despertarlo (reproducido en el
+  emulador; **en el Vivo todavía no se ha visto**). Desde Android 14 ahora es una transferencia pedida por el usuario
+  (`QualityReviewJob`), que sí puede volver a empezar dormido. Además, una petición menos a YouTube por canción, una canción cada
+  6 s en vez de cada 13, y las que ya están en Alta van a la vez que las demás. ADR 0045, punto 7.
 - **Opciones de calidad** dice cómo va la versión pedida (`VersionDownload`): en espera, bajando, descargada o si falló.
 - **La búsqueda en FLAC no estaba rota** (revisada el 25/12 a pedido del dueño): hay redes Wi‑Fi que no dejan abrir la página, y ahí
   falla siempre. Con datos móviles o en otra red funciona igual que el 23/12. Ahora el mensaje distingue «no está» de «tu Wi‑Fi

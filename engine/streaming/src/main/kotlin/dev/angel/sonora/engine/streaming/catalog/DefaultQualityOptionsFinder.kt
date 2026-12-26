@@ -188,18 +188,25 @@ class DefaultQualityOptionsFinder @Inject constructor(
         return TrackMatcher.sameRecording(name, plain, SAME_RECORDING_MS)
     }
 
-    /** Un plan tras otro hasta tener el Opus, lo mejor que hay en YouTube; yt-dlp, que es lento, al final. */
+    /**
+     * Un plan tras otro hasta tener el Opus, lo mejor que hay en YouTube. "YouTube directo" solo tiene AAC: preguntarle
+     * siempre gastaba en cada canción una de las peticiones que YouTube admite por hora. yt-dlp, que es lento, al final.
+     */
     private suspend fun formatsUntilOpus(match: RemoteTrack, plans: List<SourceProvider>, current: StreamingSettings): BetterVersions {
         val formats = mutableListOf<StreamCandidate>()
         var failed = false
-        for (plan in plans.sortedBy { it.id == ProviderId.YTDLP }) {
-            if (formats.any { it.codec == AudioCodec.OPUS }) break
+        for (plan in plans.sortedBy { LAST_FOR_OPUS.indexOf(it.id) }) {
+            if (!canAdd(plan, formats)) continue
             val found = attempt(searchLimit(plan)) { plan.resolve(match) }
             // La canción está: si no dio ningún audio, también es que falló.
             if (found.isNullOrEmpty()) failed = true else formats += found
         }
         return BetterVersions(optionsFor(match, formats, current), complete = !failed || formats.any { it.codec == AudioCodec.OPUS })
     }
+
+    /** Si [plan] puede dar algo mejor que lo que ya hay: el Opus o, "YouTube directo", algún audio cuando no hay ninguno. */
+    private fun canAdd(plan: SourceProvider, formats: List<StreamCandidate>): Boolean =
+        if (plan.id == ProviderId.INNERTUBE) formats.isEmpty() else formats.none { it.codec == AudioCodec.OPUS }
 
     /**
      * Si la canción está en una versión oficial (YouTube Music o una cuenta verificada), no se ofrece la copia de una
@@ -409,6 +416,9 @@ class DefaultQualityOptionsFinder @Inject constructor(
         const val NO_ARTIST = "artista desconocido"
         val SOURCES_FOR_BETTER = setOf(TrackSource.YOUTUBE, TrackSource.AUDIUS, TrackSource.JAMENDO, TrackSource.ARCHIVE)
         val LOSSLESS_SOURCES = setOf(TrackSource.JAMENDO, TrackSource.ARCHIVE)
+
+        /** Los demás (-1) van antes, en su orden de siempre. */
+        val LAST_FOR_OPUS = listOf(ProviderId.INNERTUBE, ProviderId.YTDLP)
         const val SEARCH_LIMIT = 8
         const val MAX_BETTER_QUERIES = 2
         const val MAX_QUERIES = 3

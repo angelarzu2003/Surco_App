@@ -188,7 +188,20 @@ class BetterVersionsTest {
         val better = finder(newPipe, direct, slow).findBetter(song, QualityLevel.LOW)
 
         assertEquals(QualityLevel.HIGH, better.options.first().candidate.quality)
-        assertEquals(0, slow.resolves)
+        assertEquals(listOf(1, 0, 0), listOf(newPipe, direct, slow).map { it.resolves })
+    }
+
+    @Test
+    fun `the plan that only has AAC is not asked when another one already gave it`() = runTest {
+        val direct = Source(ProviderId.INNERTUBE, canSearch = false, formats = listOf(format(AAC, 129)))
+        val newPipe = Source(ProviderId.NEWPIPE, formats = listOf(format(AAC, 129)))
+        val slow = Source(ProviderId.YTDLP, formats = listOf(format(AAC, 129)))
+
+        val better = finder(newPipe, direct, slow).findBetter(song, QualityLevel.LOW)
+
+        assertEquals(listOf(QualityLevel.STANDARD), better.options.map { it.candidate.quality })
+        assertTrue(better.complete)
+        assertEquals(listOf(1, 0, 1), listOf(newPipe, direct, slow).map { it.resolves })
     }
 
     private fun finder(vararg sources: Source): DefaultQualityOptionsFinder {

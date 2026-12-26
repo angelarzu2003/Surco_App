@@ -32,12 +32,23 @@ teléfono está en MP3 de 128 kbps, y «Opciones de calidad» solo busca una mej
 
 ### «Mejorar calidad»
 
-6. Recorre toda la música del teléfono de una en una, empezando por la que peor suena, y guarda lo que encuentra de cada
-   canción (tabla `quality_checks`, base 16). Se puede cortar en cualquier momento y sigue donde iba.
-7. Es un trabajo de WorkManager en primer plano (`dataSync`) y respeta «Descargar solo con Wi-Fi». Va despacio a propósito:
-   a quien no inicia sesión YouTube le admite unas 300 canciones por hora y, si se pasan, bloquea la conexión un rato y deja
-   de sonar la música en línea. Con 10 s de pausa (1 s para las que ya están en Alta, por las que no se pregunta en YouTube)
-   salen unas 260 por hora. Con 3 canciones seguidas a medias, descansa 10 minutos en vez de insistir.
+6. Recorre toda la música del teléfono, empezando por la que peor suena, y guarda lo que encuentra de cada canción (tabla
+   `quality_checks`, base 16). Se puede cortar en cualquier momento y sigue donde iba. Las que ya están en Alta van por su
+   lado, a la vez que las demás: por ellas no se pregunta en YouTube.
+7. Respeta «Descargar solo con Wi-Fi» y va despacio a propósito: a quien no inicia sesión YouTube le admite unas 1000
+   peticiones de reproductor por hora y, si se pasan, bloquea la conexión un rato y deja de sonar la música en línea. Empieza
+   una canción cada 6 s (1 s las que ya están en Alta): unas 600 por hora. Con 3 canciones seguidas a medias, descansa 10
+   minutos en vez de insistir. Al principio eran unas 260 canciones y 520 peticiones de reproductor por hora, porque cada una
+   pedía también el de «YouTube directo», que solo tiene AAC; ahora se le pregunta solo si los demás no dieron nada. Las
+   búsquedas por nombre sí suben a la par de las canciones.
+   - **Desde Android 14 es una transferencia pedida por el usuario** (`JobQualityReviewWork`, `QualityReviewJob`); antes, un
+     trabajo de WorkManager en primer plano (`dataSync`). Ese seguía con el teléfono dormido (aunque Android anotara que lo
+     detuvo, `device_idle`), pero si se interrumpía ya no volvía: un descanso o un corte de red lo terminaban, y un trabajo
+     normal no puede empezar mientras el teléfono duerme. En el emulador (Android 16, 25/12), dormido, bastaron 5 segundos sin
+     red para que se quedara parado. Una transferencia sí puede volver a empezar dormido y no gasta el cupo de trabajos de
+     Android 16. Android solo la acepta con la app a la vista; si no, corre como trabajo normal.
+   - **Si se va la red, espera un minuto** antes de dejarlo para después, y la canción que se estaba buscando no gasta uno de
+     sus 3 intentos.
 8. `findBetter` es una búsqueda aparte de «Opciones de calidad»: solo ofrece versiones de la misma grabación y de un nivel
    superior. **La búsqueda en FLAC (ADR 0036) queda fuera**: es una página de terceros protegida contra robots, y cientos de
    preguntas seguidas harían que dejara de contestar para todo. Sigue disponible canción por canción.

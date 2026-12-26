@@ -13,24 +13,42 @@ import dev.angel.sonora.core.domain.streaming.BetterVersions
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import dev.angel.sonora.core.domain.streaming.canImprove
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Por dónde va: [done] de [total] ya se buscaron y ahora le toca a [current]. */
 data class QualityProgress(val done: Int, val total: Int, val current: Track)
 
+/** Un turno cada [interval], contado desde que empezó el anterior: lo que tarde en contestar ya es parte de la espera. */
+internal class Pace(private val interval: Duration, private val time: TimeSource = TimeSource.Monotonic) {
+    private var last: TimeMark? = null
+
+    suspend fun next() {
+        last?.let { delay(interval - it.elapsedNow()) }
+        last = time.markNow()
+    }
+}
+
 /**
- * El recorrido de "Mejorar calidad": de una en una y con pausas, empezando por las que peor suenan. Cada respuesta se guarda
- * enseguida, así que se puede cortar en cualquier momento (salir de la app, quedarse sin Wi-Fi, pausar) y seguir donde iba.
+ * El recorrido de "Mejorar calidad": con pausas y empezando por las que peor suenan. Cada respuesta se guarda enseguida, así
+ * que se puede cortar en cualquier momento (salir de la app, quedarse sin Wi-Fi, pausar) y seguir donde iba.
  */
 @Singleton
 class QualityAnalysis @Inject constructor(
@@ -68,33 +86,60 @@ class QualityAnalysis @Inject constructor(
 
     private suspend fun songs() = dao.songs().map { it.toSong() }.withoutLeftovers()
 
-    private suspend fun reviewPending(onProgress: suspend (QualityProgress) -> Unit): Boolean {
+    /**
+     * Las que ya están en Alta solo se buscan sin pérdida, en páginas que no se cansan tan pronto: van por su lado, a su
+     * paso, en vez de esperar turno detrás de las que sí se preguntan en YouTube.
+     */
+    private suspend fun reviewPending(onProgress: suspend (QualityProgress) -> Unit): Boolean = coroutineScope {
         val all = songs().filter { it.level.canImprove }
-        val queue = ArrayDeque(all.filter { !it.reviewed }.sortedWith(NEXT_FIRST))
+        val pending = all.filter { !it.reviewed }.sortedWith(NEXT_FIRST)
+        val answered = AtomicInteger(all.size - pending.size)
+        val (high, lower) = pending.partition { it.level == QualityLevel.HIGH }
+        val lines = listOf(lower to config.qualityLookupInterval, high to config.losslessLookupInterval).map { (songs, interval) ->
+            async {
+                reviewInOrder(songs, Pace(interval), answered) {
+                    _current.value = it
+                    onProgress(QualityProgress(answered.get(), all.size, it))
+                }
+            }
+        }
+        lines.awaitAll().all { it }
+    }
+
+    private suspend fun reviewInOrder(
+        songs: List<QualitySong>,
+        pace: Pace,
+        answered: AtomicInteger,
+        onSong: suspend (Track) -> Unit,
+    ): Boolean {
+        val queue = ArrayDeque(songs)
         var unanswered = 0
         while (queue.isNotEmpty()) {
-            if (!network.canStream.value) return false
+            pace.next()
+            if (!online()) return false
             val song = queue.removeFirst()
-            _current.value = song.track
-            onProgress(QualityProgress(all.size - queue.size - 1, all.size, song.track))
+            onSong(song.track)
             val after = review(song)
-            if (!after.reviewed) queue.addLast(after)
+            if (after.reviewed) answered.incrementAndGet() else queue.addLast(after)
             unanswered = if (after.silences == 0) 0 else unanswered + 1
             // Las que ya habían fallado dicen menos de las páginas: puede ser que solo ellas no se dejen abrir.
             if (unanswered >= (if (song.silences == 0) MAX_UNANSWERED else MAX_REPEATED)) return false
-            if (queue.isNotEmpty()) delay(pauseAfter(song))
         }
         return true
     }
 
-    /** Las que ya están en Alta solo se buscan sin pérdida, y eso se pregunta a páginas que no se cansan tan pronto. */
-    private fun pauseAfter(song: QualitySong): Duration =
-        if (song.level == QualityLevel.HIGH) config.losslessLookupInterval else config.qualityLookupInterval
+    /**
+     * Un corte breve de la red bastaba para dejarlo y descansar 10 minutos, luego 20, luego 30: se le da un momento para
+     * volver.
+     */
+    private suspend fun online(): Boolean = withTimeoutOrNull(config.qualityReconnectWait) { network.canStream.first { it } } == true
 
     /** Lo que se encuentra a medias ya se puede elegir, y más tarde se vuelve a preguntar por si hay algo mejor. */
     private suspend fun review(song: QualitySong): QualitySong {
         val found = nullOnFault(ErrorCode.LIBRARY_BETTER_VERSION) { finder.get().findBetter(song.track, song.level) }
             ?: BetterVersions(complete = false)
+        // Se fue la red a la mitad: no es que las páginas no contesten, y no gasta uno de sus intentos.
+        if (!found.complete && found.options.isEmpty() && !network.canStream.value) return song
         val check = QualityCheckEntity(
             trackId = song.track.id.value,
             level = song.level.name,

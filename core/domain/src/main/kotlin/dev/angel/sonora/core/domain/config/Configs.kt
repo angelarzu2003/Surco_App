@@ -145,12 +145,15 @@ data class StreamingConfig(
     /** Pausa entre canciones para no pasar los límites de esos catálogos. */
     val artworkLookupInterval: Duration = 250.milliseconds,
     /**
-     * "Mejorar calidad": pausa entre canciones. A quien no inicia sesión YouTube le admite unas 300 por hora (wiki de yt-dlp);
-     * si se pasan, bloquea la conexión un rato y deja de sonar la música en línea. Cada una tarda además unos 3 segundos.
+     * "Mejorar calidad": de que empieza una canción a que empieza la siguiente. A quien no inicia sesión YouTube le admite
+     * unas 1000 peticiones de reproductor por hora (wiki de yt-dlp); si se pasan, bloquea la conexión un rato y deja de sonar
+     * la música en línea. Con una por canción son unas 600, y queda lugar para lo que se esté escuchando.
      */
-    val qualityLookupInterval: Duration = 10.seconds,
-    /** Lo mismo con las que ya están en calidad Alta: por ellas no se pregunta en YouTube. */
+    val qualityLookupInterval: Duration = 6.seconds,
+    /** Lo mismo con las que ya están en calidad Alta: por ellas no se pregunta en YouTube y van por su lado. */
     val losslessLookupInterval: Duration = 1.seconds,
+    /** Lo que se espera a que vuelva la red antes de dejar la búsqueda para más tarde. */
+    val qualityReconnectWait: Duration = 1.minutes,
 )
 
 /** Motor de recomendación (sección "Motor de recomendación" del plan). */

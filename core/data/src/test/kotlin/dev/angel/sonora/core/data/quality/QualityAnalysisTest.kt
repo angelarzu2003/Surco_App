@@ -2,7 +2,13 @@ package dev.angel.sonora.core.data.quality
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.QualityLevel
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,17 +21,67 @@ class QualityAnalysisTest : QualityDatabaseTest() {
 
     @Test
     fun `the worst sounding songs go first and the lossless ones are left alone`() = runTest {
-        seed(mp3("1", 320, "Alta"), entity("2", title = "Sin pérdida"), mp3("3", 128, "Baja"), mp3("4", 192, "Estándar"))
+        seed(entity("2", title = "Sin pérdida"), mp3("3", 128, "Baja"), mp3("4", 192, "Estándar"))
         val progress = mutableListOf<Triple<Int, Int, String>>()
 
         assertTrue(analysis.run { progress += Triple(it.done, it.total, it.current.title) })
 
-        assertEquals(
-            listOf("Baja" to QualityLevel.LOW, "Estándar" to QualityLevel.STANDARD, "Alta" to QualityLevel.HIGH),
-            finder.asked,
-        )
-        assertEquals(listOf(Triple(0, 3, "Baja"), Triple(1, 3, "Estándar"), Triple(2, 3, "Alta")), progress)
+        assertEquals(listOf("Baja" to QualityLevel.LOW, "Estándar" to QualityLevel.STANDARD), finder.asked)
+        assertEquals(listOf(Triple(0, 2, "Baja"), Triple(1, 2, "Estándar")), progress)
         assertNull(analysis.current.value)
+    }
+
+    @Test
+    fun `the high quality ones do not wait for the others, nor stop when YouTube does not answer`() = runTest {
+        val lower = (1..5).map { mp3("$it", 128, "Baja $it") }
+        val high = (6..9).map { mp3("$it", 320, "Alta $it") }
+        seed(*(lower + high).toTypedArray())
+        lower.forEach { finder.answers[it.title] = null }
+
+        assertFalse("faltan las de YouTube", analysis.run())
+
+        val asked = finder.asked.map { it.first }
+        assertEquals(high.map { it.title }, asked.filter { it.startsWith("Alta") })
+        assertEquals("tres sin respuesta y descansa", 3, asked.count { it.startsWith("Baja") })
+    }
+
+    @Test
+    fun `a cut in the network does not use up the tries of a song`() = runTest {
+        seed(mp3("1", 128, "A"), mp3("2", 128, "B"))
+        finder.answers["A"] = null
+        finder.onAsk = { network.canStream.value = false }
+
+        assertFalse(analysis.run())
+        assertNull("como si no se hubiera buscado", dao.songs().first { it.track.title == "A" }.check)
+        assertEquals(listOf("A"), finder.asked.map { it.first })
+    }
+
+    @Test
+    fun `a network that comes back in a moment does not stop it`() = runTest {
+        seed(mp3("1", 128, "A"), mp3("2", 128, "B"))
+        finder.onAsk = { title ->
+            if (title == "A") {
+                network.canStream.value = false
+                backgroundScope.launch(Dispatchers.IO) {
+                    delay(50)
+                    network.canStream.value = true
+                }
+            }
+        }
+
+        assertTrue(analysis.run())
+        assertEquals(listOf("A", "B"), finder.asked.map { it.first })
+    }
+
+    @Test
+    fun `each turn counts from the start of the one before`() = runTest {
+        val pace = Pace(6.seconds, testTimeSource)
+        val starts = listOf(2.seconds, 9.seconds, 1.seconds).map { answer ->
+            pace.next()
+            currentTime.also { delay(answer) }
+        }
+
+        assertEquals(listOf(0L, 6_000L, 15_000L), starts)
     }
 
     @Test
@@ -49,7 +105,7 @@ class QualityAnalysisTest : QualityDatabaseTest() {
 
         analysis.run()
 
-        assertEquals(listOf("Ligera" to QualityLevel.LOW, "Pesada" to QualityLevel.HIGH), finder.asked)
+        assertEquals(setOf("Ligera" to QualityLevel.LOW, "Pesada" to QualityLevel.HIGH), finder.asked.toSet())
     }
 
     @Test

@@ -30,6 +30,7 @@ interface QualityReviewWork {
     fun cancel()
 }
 
+/** Para Android 13 o anterior; desde el 14, [JobQualityReviewWork]. */
 class WorkManagerQualityReviewWork @Inject constructor(@ApplicationContext private val context: Context) : QualityReviewWork {
     private val works: WorkManager get() = WorkManager.getInstance(context)
 
@@ -49,11 +50,11 @@ class WorkManagerQualityReviewWork @Inject constructor(@ApplicationContext priva
         works.cancelUniqueWork(WORK_NAME)
     }
 
-    private companion object {
+    internal companion object {
         const val WORK_NAME = "improve-quality"
 
         /** Si las páginas dejan de contestar: 10 minutos, luego 20, 30… */
-        const val REST_MINUTES = 10L
+        private const val REST_MINUTES = 10L
     }
 }
 

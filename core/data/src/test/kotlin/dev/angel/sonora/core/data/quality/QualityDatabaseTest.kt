@@ -21,7 +21,9 @@ import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
 import dev.angel.sonora.core.testing.FakeDownloader
 import dev.angel.sonora.core.testing.FakeNetworkStatus
+import java.util.Collections
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 
 /** Lo común de las pruebas de "Mejorar calidad": una biblioteca real en memoria y un buscador que contesta lo que se le diga. */
@@ -81,19 +83,27 @@ abstract class QualityDatabaseTest : DatabaseTest() {
         val halfway = mutableSetOf<String>()
 
         /** Las canciones por las que se preguntó, en orden, con la calidad que había que mejorar. */
-        val asked = mutableListOf<Pair<String, QualityLevel>>()
+        val asked: MutableList<Pair<String, QualityLevel>> = Collections.synchronizedList(mutableListOf())
+
+        /** Lo que pasa mientras se busca cada una. */
+        var onAsk: (title: String) -> Unit = {}
 
         override suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption> = emptyList()
         override suspend fun findFlac(title: String, artist: String, durationMs: Long): List<QualityOption> = emptyList()
 
         override suspend fun findBetter(track: Track, than: QualityLevel): BetterVersions {
             asked += track.title to than
+            onAsk(track.title)
             val found = if (track.title in answers) answers[track.title] else emptyList()
             return BetterVersions(found.orEmpty(), complete = found != null && track.title !in halfway)
         }
     }
 
     private companion object {
-        val NO_PAUSES = StreamingConfig(qualityLookupInterval = Duration.ZERO, losslessLookupInterval = Duration.ZERO)
+        val NO_PAUSES = StreamingConfig(
+            qualityLookupInterval = Duration.ZERO,
+            losslessLookupInterval = Duration.ZERO,
+            qualityReconnectWait = 300.milliseconds,
+        )
     }
 }
