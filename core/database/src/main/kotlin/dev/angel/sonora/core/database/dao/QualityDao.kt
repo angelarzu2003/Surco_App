@@ -35,7 +35,13 @@ interface QualityDao {
     suspend fun save(check: QualityCheckEntity) {
         val now = song(check.trackId) ?: return
         val asked = now.check?.takeIf { it.newTrackId != null && it.level == check.level }
-        upsert(if (asked == null) check else check.copy(newTrackId = asked.newTrackId, moved = asked.moved))
+        upsert(
+            if (asked == null) {
+                check
+            } else {
+                check.copy(newTrackId = asked.newTrackId, moved = asked.moved, autoDelete = asked.autoDelete)
+            },
+        )
     }
 
     /** Se pidió bajar [newTrackId] para reemplazarla (null: ya no). */
@@ -62,23 +68,44 @@ interface QualityDao {
 
     /**
      * La canción nueva (la de [check]) toma el lugar de [old] en las listas, los "Me gusta" y el historial, con su mismo
-     * nombre y álbum. La de antes solo queda marcada: su archivo es del usuario y no se toca.
+     * nombre y álbum. El archivo de antes queda por borrar ([observeReplaced]).
      */
     @Transaction
     suspend fun replace(old: Long, check: QualityCheckEntity) {
         val before = track(old) ?: return
         val after = track(check.trackId) ?: return
-        rememberRemoved(old)
-        leaveSharedLists(old, after.id)
-        moveLists(old, after.id)
-        copyFeedback(old, after.id)
-        forgetFeedback(old)
-        moveHistory(old, after.id)
+        handOver(old, after.id)
         // Sin artista, el nombre del archivo no dice mucho: se queda el que trae la nueva.
         if (before.artist.isNotEmpty()) update(after.named(before))
         upsert(check)
+        followMoved(old, after.id)
         markMoved(old)
     }
+
+    /** Las listas, los "Me gusta", el historial y la letra de [old] pasan a [new]. */
+    @Transaction
+    suspend fun handOver(old: Long, new: Long) {
+        rememberRemoved(old)
+        leaveSharedLists(old, new)
+        moveLists(old, new)
+        copyFeedback(old, new)
+        forgetFeedback(old)
+        moveHistory(old, new)
+        copyLyrics(old, new)
+        copyLyricsOffset(old, new)
+    }
+
+    /** Las que ya tienen otra en su lugar y cuyo archivo se borra solo. */
+    @Query("SELECT * FROM quality_checks WHERE moved = 1 AND autoDelete = 1")
+    fun observeReplaced(): Flow<List<QualityCheckEntity>>
+
+    /** Android quiere que el usuario acepte borrar su archivo: queda en sus manos. */
+    @Query("UPDATE quality_checks SET autoDelete = 0 WHERE trackId = :old")
+    suspend fun leaveToUser(old: Long)
+
+    /** Ya no queda nada de ella en el teléfono: si se vuelve a descargar, es una canción más. */
+    @Query("DELETE FROM quality_checks WHERE trackId = :trackId")
+    suspend fun forget(trackId: Long)
 
     @Query("SELECT * FROM tracks WHERE id = :id")
     suspend fun track(id: Long): TrackEntity?
@@ -89,8 +116,12 @@ interface QualityDao {
     @Update
     suspend fun update(track: TrackEntity)
 
-    @Query("UPDATE quality_checks SET moved = 1 WHERE trackId = :old")
+    @Query("UPDATE quality_checks SET moved = 1, autoDelete = 1 WHERE trackId = :old")
     suspend fun markMoved(old: Long)
+
+    /** [new] mejoró a una que ya había mejorado a otra: la primera también es la de antes de [new]. */
+    @Query("UPDATE quality_checks SET newTrackId = :new WHERE newTrackId = :old AND moved = 1")
+    suspend fun followMoved(old: Long, new: Long)
 
     /** Ponerse al día con el enlace de una lista importada no debe traer de nuevo la versión de antes. */
     @Query(
@@ -124,6 +155,17 @@ interface QualityDao {
 
     @Query("UPDATE play_events SET trackId = :new WHERE trackId = :old")
     suspend fun moveHistory(old: Long, new: Long)
+
+    /** Es la misma grabación: la letra guardada sirve igual, sin internet… */
+    @Query(
+        "INSERT OR IGNORE INTO lyrics (trackId, synced, plain, instrumental, found, source, fetchedAt) " +
+            "SELECT :new, synced, plain, instrumental, found, source, fetchedAt FROM lyrics WHERE trackId = :old",
+    )
+    suspend fun copyLyrics(old: Long, new: Long)
+
+    /** …y con el tiempo que le puso el usuario. */
+    @Query("INSERT OR IGNORE INTO lyrics_offsets (trackId, offsetMs) SELECT :new, offsetMs FROM lyrics_offsets WHERE trackId = :old")
+    suspend fun copyLyricsOffset(old: Long, new: Long)
 }
 
 /** Con el nombre y el lugar (álbum, número, género) que la canción tenía en la biblioteca. */

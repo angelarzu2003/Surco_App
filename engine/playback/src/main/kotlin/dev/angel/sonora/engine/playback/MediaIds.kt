@@ -34,6 +34,12 @@ internal object MediaIds {
         return "${track(id)}$INSTANCE_SEPARATOR$mark${UUID.randomUUID()}"
     }
 
+    /** Lo que distingue a esta entrada de la cola, aunque su canción cambie de versión. */
+    fun instance(mediaId: String): String = mediaId.substringAfter(INSTANCE_SEPARATOR, mediaId)
+
+    /** La misma entrada de la cola (su lugar y quién la puso) con la canción [id]. */
+    fun withTrack(mediaId: String, id: TrackId): String = "${track(id)}$INSTANCE_SEPARATOR${instance(mediaId)}"
+
     fun origin(mediaId: String): PlayOrigin =
         if (mediaId.substringAfter(INSTANCE_SEPARATOR, "").startsWith(RECOMMENDED_MARK)) PlayOrigin.RECOMMENDATION else PlayOrigin.MANUAL
 

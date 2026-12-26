@@ -121,7 +121,7 @@ class StreamingMediaSource @Inject constructor(
         val plain = DefaultDataSource.Factory(context, cached)
         // Descargas cifradas (opción de Ajustes): se descifran al leer; el resto va directo.
         val routed = DataSource.Factory { RoutingDataSource(plain.createDataSource(), EncryptedFileDataSource(cipher)) }
-        return ResolvingDataSource.Factory(routed, ::resolve)
+        return DataSource.Factory { ResolvingDataSource(routed.createDataSource(), SameFileResolver(::resolve)) }
     }
 
     private fun resolve(dataSpec: DataSpec): DataSpec {

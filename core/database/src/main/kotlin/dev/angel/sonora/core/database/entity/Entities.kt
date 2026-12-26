@@ -238,6 +238,7 @@ data class LyricsOffsetEntity(@PrimaryKey val trackId: Long, val offsetMs: Long)
  * - [silent]: cuántas veces seguidas se quedó a medias porque alguna página no contestó; 0 = contestaron las que importan.
  * - [newTrackId]: la versión que se pidió bajar (puede ser la misma canción, en otro formato).
  * - [moved]: la nueva ya tomó su lugar en las listas; esta es la de antes y sigue en el teléfono hasta que se borre.
+ * - [autoDelete]: con [moved], su archivo se borra solo en cuanto se pueda. false: hace falta que lo borre el usuario.
  */
 @Entity(
     tableName = "quality_checks",
@@ -258,6 +259,7 @@ data class QualityCheckEntity(
     val silent: Int = 0,
     val newTrackId: Long? = null,
     val moved: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val autoDelete: Boolean = false,
 )
 
 /** Una canción con su archivo descargado (si es una descarga) y lo que se sabe de sus versiones. */

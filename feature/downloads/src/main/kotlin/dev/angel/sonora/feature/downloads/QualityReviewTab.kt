@@ -294,7 +294,7 @@ private fun DownloadedOnlyNote(modifier: Modifier = Modifier) {
     )
 }
 
-/** Los archivos que ya se cambiaron por uno mejor: nunca se borran solos. */
+/** Los archivos que ya se cambiaron por uno mejor y no se borraron solos: casi siempre porque Android quiere que se acepte. */
 @Composable
 internal fun LeftoversNote(leftovers: List<Track>, onRemoveDownloads: (List<Track>) -> Unit, modifier: Modifier = Modifier) {
     val actions = LocalTrackActions.current

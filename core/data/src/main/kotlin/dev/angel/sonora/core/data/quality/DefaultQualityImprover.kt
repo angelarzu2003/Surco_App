@@ -47,6 +47,7 @@ class DefaultQualityImprover @Inject constructor(
     private val dao: QualityDao,
     private val work: QualityReviewWork,
     private val swapper: VersionSwapper,
+    private val replaced: ReplacedFiles,
     private val settings: SettingsRepository,
     analysis: QualityAnalysis,
     network: NetworkStatus,
@@ -96,7 +97,9 @@ class DefaultQualityImprover @Inject constructor(
         }.distinctUntilChanged().flowOn(io)
 
     override val leftovers: Flow<List<Track>> =
-        library.map { songs -> songs.leftovers().map { it.track } }.distinctUntilChanged().flowOn(io)
+        library.map { songs -> songs.leftovers().filter { it.check?.autoDelete == false }.map { it.track } }
+            .distinctUntilChanged()
+            .flowOn(io)
 
     override suspend fun analyze(again: Boolean) {
         if (again) {
@@ -118,6 +121,7 @@ class DefaultQualityImprover @Inject constructor(
         if (watching != null) return
         watching = scope.launch(io) {
             launch { swapper.watch() }
+            launch { replaced.watch() }
             // Con otra regla de Wi-Fi, lo que estaba esperando empieza (o espera) según la nueva.
             wifiOnly.drop(1).keepTrying(ErrorCode.LIBRARY_BETTER_VERSION).collect { only ->
                 if (work.phase.first() != WorkPhase.STOPPED) work.schedule(only)

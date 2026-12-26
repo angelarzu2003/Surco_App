@@ -26,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   momento ([onAddressRejected]).
  * - Si se fue la red, espera en la misma canción y el mismo segundo y sigue sola al volver (3.0, bloque 1). Antes
  *   saltaba canciones que tampoco podían cargar y se quedaba parada aunque la red volviera.
+ * - Si la canción cambió de archivo mientras sonaba (terminó de bajar), abre el nuevo en el mismo segundo.
  * - Si un archivo local no se puede leer o ya no hay más planes, pasa a la siguiente canción.
  * - Al cambiar de canción o de cola, resuelve por adelantado las siguientes.
  */
@@ -71,6 +72,12 @@ internal class StreamRecovery(
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        if (RejectedAddressPolicy.fileChanged(error)) {
+            val position = player.currentPosition
+            player.prepare()
+            player.seekTo(position)
+            return
+        }
         val item = player.currentMediaItem
         val remote = item?.remoteKey()
         val offline = !network.canStream.value && error.isRecoverable()

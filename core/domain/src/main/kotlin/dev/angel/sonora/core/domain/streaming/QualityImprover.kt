@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * "Mejorar calidad": busca, canción por canción, una versión mejor que la que hay en el teléfono, y cuando se baja la pone
- * en su lugar. El archivo de antes no se toca: queda en [leftovers] por si se quiere borrar.
+ * en su lugar y borra el archivo de antes (el usuario eligió la canción y la pantalla se lo dice).
  */
 interface QualityImprover {
     val review: Flow<QualityReview>
@@ -15,7 +15,10 @@ interface QualityImprover {
     /** Las que tienen una versión mejor, también mientras se baja. */
     val songs: Flow<List<ImprovableSong>>
 
-    /** Las versiones de antes de las que ya cambiaron; siguen en el teléfono hasta que se borren. */
+    /**
+     * Las versiones de antes que no se borraron solas: Android quiere que lo acepte el usuario, la nueva no dura lo mismo, o
+     * se cambiaron cuando la app todavía no las borraba.
+     */
     val leftovers: Flow<List<Track>>
 
     /** Empieza la búsqueda o la sigue donde iba. Con [again] también repite las que no tenían nada mejor o se quedaron a medias. */
@@ -26,11 +29,11 @@ interface QualityImprover {
 
     /**
      * Baja la versión elegida de cada canción. Al terminar cada una, sus listas, su "Me gusta" y su historial pasan a la
-     * versión nueva. Sigue aunque se salga de la pantalla.
+     * versión nueva, y su archivo de antes se borra. Sigue aunque se salga de la pantalla.
      */
     fun improve(choices: Map<TrackId, QualityOption>)
 
-    /** Cambia de versión las canciones conforme terminan de bajar; se llama una vez, al abrir la app. */
+    /** Cambia de versión las canciones conforme terminan de bajar y borra las de antes; se llama una vez, al abrir la app. */
     fun start()
 
     companion object {

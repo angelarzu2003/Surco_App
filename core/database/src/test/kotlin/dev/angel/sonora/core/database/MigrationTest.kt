@@ -139,6 +139,24 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `v16 to latest does not delete on its own what was replaced when the app still kept it`() {
+        helper.createDatabase(path, 16).use { db ->
+            insertLibrary(db)
+            db.execSQL(
+                "INSERT INTO quality_checks (trackId, level, checkedAt, versions, silent, newTrackId, moved) " +
+                    "VALUES (1, 'LOW', 0, NULL, 0, 2, 1)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(path, SonoraDatabase.VERSION, true, *sonoraMigrations(context)).use { db ->
+            db.query("SELECT moved, autoDelete FROM quality_checks").use {
+                it.moveToFirst()
+                assertEquals(listOf(1, 0), listOf(it.getInt(0), it.getInt(1)))
+            }
+        }
+    }
+
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun insertLibrary(db: SupportSQLiteDatabase) {

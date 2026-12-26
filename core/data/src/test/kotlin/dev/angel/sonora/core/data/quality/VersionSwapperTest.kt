@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.data.quality
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.database.entity.LyricsEntity
+import dev.angel.sonora.core.database.entity.LyricsOffsetEntity
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.core.domain.model.PlayEndReason
 import dev.angel.sonora.core.domain.model.PlayEvent
@@ -42,6 +44,21 @@ class VersionSwapperTest : QualityDatabaseTest() {
         assertEquals("conserva su nombre y su álbum", listOf("Mi nombre", "Artista", "Álbum"), listOf(now.title, now.artist, now.album))
         assertEquals("la de antes sigue en el teléfono", listOf(old.id), leftovers())
         assertEquals(listOf(new), library.observeMostPlayed(5).first().map { it.id })
+    }
+
+    @Test
+    fun `the lyrics go along, with the timing the user gave them`() = swapping {
+        val old = seed(mp3("1", 128, "Una")).single()
+        val lyrics = LyricsEntity(old.id.value, "[00:01.00]Hola", null, instrumental = false, found = true, source = "x", fetchedAt = 1)
+        db.streamingDao().upsertLyrics(lyrics)
+        db.streamingDao().upsertLyricsOffset(LyricsOffsetEntity(old.id.value, 500))
+        val new = improve(old, opus("Una"))
+
+        finishDownload(new)
+        moved(old)
+
+        assertEquals(lyrics.copy(trackId = new.value), db.streamingDao().getLyrics(new.value))
+        assertEquals(500L, db.streamingDao().observeLyricsOffset(new.value).first())
     }
 
     @Test

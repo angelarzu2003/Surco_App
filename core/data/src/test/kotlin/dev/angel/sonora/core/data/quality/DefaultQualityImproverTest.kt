@@ -1,8 +1,10 @@
 package dev.angel.sonora.core.data.quality
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.angel.sonora.core.data.library.PhoneDeletion
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.QualityLevel
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.streaming.ImprovableSong
 import dev.angel.sonora.core.domain.streaming.ReviewStatus
@@ -30,7 +32,7 @@ class DefaultQualityImproverTest : QualityDatabaseTest() {
     private val work = FakeWork()
     private val settings = FakeSettingsRepository()
     private val improver by lazy {
-        DefaultQualityImprover(dao, work, swapper, settings, analysis, network, downloads, downloader, Dispatchers.IO, scope)
+        DefaultQualityImprover(dao, work, swapper, replaced, settings, analysis, network, downloads, downloader, Dispatchers.IO, scope)
     }
 
     @After
@@ -75,19 +77,36 @@ class DefaultQualityImproverTest : QualityDatabaseTest() {
     }
 
     @Test
-    fun `once it finishes the new one is not offered and the old one is left over`() = runTest {
-        val old = seed(mp3("1", 128, "Una")).single()
-        finder.answers["Una"] = listOf(opus("Una"))
-        analysis.run()
-        improver.start()
-        improver.improve(mapOf(old.id to improver.songs.first { it.isNotEmpty() }.single().best()))
+    fun `once it finishes the new one is not offered, and an old one Android asks about is left over`() = runTest {
+        phoneAnswer = PhoneDeletion.ASKS
+        val old = improving()
 
-        finishDownload(awaitVersionOf(old.id))
+        arrives(awaitVersionOf(old.id))
 
         assertEquals(listOf(old.id), improver.leftovers.first { it.isNotEmpty() }.map { it.id })
         assertEquals(emptyList<ImprovableSong>(), improver.songs.first { it.isEmpty() })
         val review = improver.review.first { it.levels == mapOf(QualityLevel.HIGH to 1) }
         assertEquals("cuenta una sola vez, ya mejorada", 1, review.songs)
+    }
+
+    @Test
+    fun `without a good new file the old one is not offered to be deleted`() = runTest {
+        phoneAnswer = PhoneDeletion.ASKS
+
+        finishDownload(awaitVersionOf(improving().id))
+
+        notes.first { it.isNotEmpty() }
+        assertEquals(emptyList<Track>(), improver.leftovers.first())
+    }
+
+    /** Una canción cuya versión mejor se acaba de pedir. */
+    private suspend fun improving(): Track {
+        val old = seed(mp3("1", 128, "Una")).single()
+        finder.answers["Una"] = listOf(opus("Una"))
+        analysis.run()
+        improver.start()
+        improver.improve(mapOf(old.id to improver.songs.first { it.isNotEmpty() }.single().best()))
+        return old
     }
 
     @Test

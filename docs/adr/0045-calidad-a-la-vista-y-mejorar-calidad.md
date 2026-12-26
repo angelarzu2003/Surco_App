@@ -33,8 +33,8 @@ teléfono está en MP3 de 128 kbps, y «Opciones de calidad» solo busca una mej
 ### «Mejorar calidad»
 
 6. Recorre toda la música del teléfono, empezando por la que peor suena, y guarda lo que encuentra de cada canción (tabla
-   `quality_checks`, base 16). Se puede cortar en cualquier momento y sigue donde iba. Las que ya están en Alta van por su
-   lado, a la vez que las demás: por ellas no se pregunta en YouTube.
+   `quality_checks`, base 16; la 17 agrega `autoDelete`). Se puede cortar en cualquier momento y sigue donde iba. Las que ya
+   están en Alta van por su lado, a la vez que las demás: por ellas no se pregunta en YouTube.
 7. Respeta «Descargar solo con Wi-Fi» y va despacio a propósito: a quien no inicia sesión YouTube le admite unas 1000
    peticiones de reproductor por hora y, si se pasan, bloquea la conexión un rato y deja de sonar la música en línea. Empieza
    una canción cada 6 s (1 s las que ya están en Alta): unas 600 por hora. Con 3 canciones seguidas a medias, descansa 10
@@ -55,8 +55,22 @@ teléfono está en MP3 de 128 kbps, y «Opciones de calidad» solo busca una mej
    Una respuesta puede quedar **a medias** (`BetterVersions.complete`): si el plan bueno falló, lo que dé el de respaldo se
    ofrece, pero se vuelve a preguntar más tarde, hasta 3 veces. Con una en Alta ya no se insiste.
 9. Nada cambia hasta que el usuario elige. Llegan todas palomeadas y en la calidad más alta que se encontró.
-10. Cuando una descarga termina, sus listas, su Me gusta y su historial pasan a la versión nueva. **El archivo de antes nunca
-    se borra solo**: sale aparte, con un botón para borrarlo.
+10. **La versión nueva reemplaza a la de antes** (pedido del dueño, 25/12: «quiero que con lo de mejorar calidad, se elimine
+    las canciones anteriores»). Al principio el archivo de antes se quedaba y había que borrarlo a mano, y mientras tanto cada
+    canción salía dos veces en la biblioteca. Cuando una descarga termina:
+    - Sus listas, su Me gusta, su historial y su letra pasan a la nueva (`QualityDao.replace`), y también su lugar en la cola
+      (`PlayQueue`, `LiveQueue`). La canción que está puesta no se toca: espera a que se pase a otra, y 30 s más por el fundido.
+      Con el reproductor apagado se cambia la cola guardada, sin encenderlo. La portada es la de la versión nueva.
+    - `ReplacedFiles` borra el archivo de antes. No se puede deshacer, así que primero lee el archivo nuevo: tiene que estar en
+      el teléfono, abrirse, durar lo mismo (±8 s) y ser de mejor nivel. Si algo no cuadra, el de antes se queda, no se ofrece
+      borrarlo (puede ser el único bueno) y se vuelve a mirar al abrir la app.
+    - Si la nueva es la misma canción en otro formato, su archivo cambia mientras suena. Al adelantarla, el reproductor leía la
+      mitad del nuevo, la daba por dañada y pasaba a la siguiente; ahora la abre desde el principio y sigue en el mismo segundo
+      (`SameFileResolver`).
+    - Los archivos del teléfono se borran sin preguntar solo con «Acceso a todos los archivos» o si están en una carpeta
+      elegida (`ContentPhoneFiles`). Sin eso, Android exige que lo acepte el usuario: salen juntos en una tarjeta con un botón,
+      y Android pregunta una sola vez. Antes de borrar se compara el tamaño, porque Android puede volver a numerar sus canciones.
+    - Lo que se cambió cuando la app prometía no borrarlo (`autoDelete` = 0) sigue en esa tarjeta: no se borra solo.
 11. Las descargas que se recuperan de la carpeta de Surco no siempre saben su formato: antes de contar o buscar, se lee de su
     propio archivo (`MissingFormats`).
 

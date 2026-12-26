@@ -48,7 +48,7 @@ internal fun QualityRow.toSong(): QualitySong {
 private fun Track.realQuality(): QualityLevel = quality.takeIf { it != QualityLevel.UNKNOWN }
     ?: copy(bitrateKbps = QualityClassifier.estimateBitrateKbps(sizeBytes, durationMs)).quality
 
-/** Las versiones de antes: la nueva ya está en su lugar y sigue descargada. */
+/** Las versiones de antes, borradas o no: la nueva ya está en su lugar y sigue descargada. */
 internal fun List<QualitySong>.leftovers(): List<QualitySong> {
     val here = mapTo(HashSet()) { it.track.id.value }
     return filter { it.check?.moved == true && it.check.newTrackId in here }

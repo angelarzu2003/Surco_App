@@ -11,6 +11,7 @@ internal class ShuffleMemory(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** [order]: el lugar de cada entrada de la cola ([MediaIds.instance]). */
     fun save(enabled: Boolean, order: Map<String, Int>) = prefs.edit {
         putBoolean(KEY_ENABLED, enabled)
         if (enabled) putString(KEY_ORDER, encode(order)) else remove(KEY_ORDER)
@@ -30,7 +31,8 @@ internal class ShuffleMemory(context: Context) {
 
         fun encode(order: Map<String, Int>): String = order.entries.sortedBy { it.value }.take(MAX_ITEMS).joinToString(SEPARATOR) { it.key }
 
+        /** Hasta la 3.0.1 se guardaba el id entero, con su canción. */
         fun decode(saved: String?): Map<String, Int> =
-            saved.orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.mapIndexed { index, id -> id to index }.toMap()
+            saved.orEmpty().split(SEPARATOR).filter { it.isNotBlank() }.mapIndexed { index, id -> MediaIds.instance(id) to index }.toMap()
     }
 }

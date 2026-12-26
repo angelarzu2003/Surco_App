@@ -50,6 +50,7 @@ import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.playback.AudioInsights
 import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
+import dev.angel.sonora.core.domain.playback.PlayQueue
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.playback.PlaybackInsights
 import dev.angel.sonora.core.domain.playback.SkippedSong
@@ -86,6 +87,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -239,6 +241,17 @@ class FakePlaybackController : PlaybackController {
     override fun setSleepTimer(timer: SleepTimer?) {
         calls += "setSleepTimer($timer)"
         mutableState.value = mutableState.value.copy(sleepTimer = timer)
+    }
+}
+
+/** Apunta los cambios de versión que se le piden; el de la canción puesta ([current]) espera a que se pase a otra. */
+class FakePlayQueue : PlayQueue {
+    val current = MutableStateFlow<TrackId?>(null)
+    val replaced = MutableStateFlow<Map<TrackId, TrackId>>(emptyMap())
+
+    override suspend fun replace(old: TrackId, new: Track) {
+        current.first { it != old }
+        replaced.update { it + (old to new.id) }
     }
 }
 
@@ -445,6 +458,7 @@ class FakeDownloader : Downloader {
 
     /** Cada canción pedida, con el formato elegido (o null). */
     val enqueued = mutableListOf<Pair<Track, StreamCandidate?>>()
+    val removed = MutableStateFlow<List<TrackId>>(emptyList())
 
     override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) {
         enqueued += tracks.map { it to preferred }
@@ -452,6 +466,7 @@ class FakeDownloader : Downloader {
 
     override suspend fun remove(track: Track) {
         enqueued.removeAll { it.first == track }
+        removed.update { it + track.id }
     }
 }
 

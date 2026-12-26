@@ -107,7 +107,7 @@
     <string name="improve_highest_inline">la más alta</string>
     <string name="improve_change">elegir otra calidad</string>
     <string name="improve_from_to">de %1$s a %2$s</string>
-    <string name="improve_note">Al terminar, sus Me gusta, listas e historial pasan a la versión nueva. El archivo de antes no se borra.</string>
+    <string name="improve_note">La versión nueva reemplaza a la que tienes: toma su lugar en tus Me gusta, listas e historial, y el archivo de antes se borra.</string>
     <string name="improve_note_kbps">Con los mismos kbps, Opus suena mejor que AAC, y AAC mejor que MP3: por eso un número más chico puede ser una mejora.</string>
     <string name="improve_download" tools:ignore="PluralsCandidate">Descargar %1$d · %2$s</string>
     <string name="improve_download_more" tools:ignore="PluralsCandidate">Descargar %1$d · más de %2$s</string>

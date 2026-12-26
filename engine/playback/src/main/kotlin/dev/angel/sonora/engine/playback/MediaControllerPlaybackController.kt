@@ -68,6 +68,8 @@ class MediaControllerPlaybackController @Inject constructor(
 
     /** Aleatorio propio: se baraja lo que viene después de la canción actual y se puede volver al orden original. */
     private var shuffleEnabled = false
+
+    /** Por entrada ([MediaIds.instance]) y no por canción: la de una entrada puede cambiar por una versión mejor ([LiveQueue]). */
     private var originalOrder: Map<String, Int> = emptyMap()
     private var sleepTimer: SleepTimer? = null
     private val seedSource = SecureRandom()
@@ -174,7 +176,7 @@ class MediaControllerPlaybackController @Inject constructor(
             // En la sesión (no solo aquí): si la app se cierra y vuelve mientras suena, sigue diciendo de dónde viene.
             c.playlistMetadata = MediaMetadata.Builder().setTitle(from).build()
             shuffleEnabled = shuffle
-            originalOrder = items.mapIndexed { i, item -> item.mediaId to i }.toMap()
+            originalOrder = items.mapIndexed { i, item -> MediaIds.instance(item.mediaId) to i }.toMap()
             shuffleMemory.save(shuffleEnabled, originalOrder)
             if (shuffle) {
                 c.setMediaItems(freshShuffle(items), 0, 0)
@@ -255,14 +257,14 @@ class MediaControllerPlaybackController @Inject constructor(
         val current = c.currentMediaItemIndex
         val upcoming = (current + 1 until c.mediaItemCount).map { c.getMediaItemAt(it) }
         if (shuffleEnabled) {
-            originalOrder = (0 until c.mediaItemCount).associate { c.getMediaItemAt(it).mediaId to it }
+            originalOrder = (0 until c.mediaItemCount).associate { MediaIds.instance(c.getMediaItemAt(it).mediaId) to it }
         }
         shuffleMemory.save(shuffleEnabled, originalOrder)
         if (upcoming.size > 1) {
             val reordered = if (shuffleEnabled) {
                 freshShuffle(upcoming)
             } else {
-                upcoming.sortedBy { originalOrder[it.mediaId] ?: Int.MAX_VALUE }
+                upcoming.sortedBy { originalOrder[MediaIds.instance(it.mediaId)] ?: Int.MAX_VALUE }
             }
             c.replaceMediaItems(current + 1, c.mediaItemCount, reordered)
         }

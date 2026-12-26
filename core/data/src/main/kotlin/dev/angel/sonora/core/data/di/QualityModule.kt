@@ -6,6 +6,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.angel.sonora.core.data.library.ContentPhoneFiles
+import dev.angel.sonora.core.data.library.PhoneFiles
 import dev.angel.sonora.core.data.quality.DefaultQualityImprover
 import dev.angel.sonora.core.data.quality.JobQualityReviewWork
 import dev.angel.sonora.core.data.quality.QualityReviewWork
@@ -19,6 +21,9 @@ import javax.inject.Provider
 abstract class QualityModule {
     @Binds
     abstract fun bindQualityImprover(impl: DefaultQualityImprover): QualityImprover
+
+    @Binds
+    abstract fun bindPhoneFiles(impl: ContentPhoneFiles): PhoneFiles
 
     companion object {
         /** Antes de Android 14 no existen las transferencias pedidas por el usuario. */

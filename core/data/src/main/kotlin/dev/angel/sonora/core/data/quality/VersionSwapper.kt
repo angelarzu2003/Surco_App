@@ -13,7 +13,7 @@ import dev.angel.sonora.core.domain.streaming.QualityOption
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Pide la versión elegida y, cuando su archivo está completo, la pone en el lugar de la de antes. */
+/** Pide la versión elegida y, cuando su archivo está completo, la pone en el lugar de la de antes ([ReplacedFiles] la borra). */
 @Singleton
 class VersionSwapper @Inject constructor(
     private val dao: QualityDao,

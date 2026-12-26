@@ -8,6 +8,7 @@ import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
 import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -57,6 +58,15 @@ interface PlaybackController {
 
     /** null lo cancela. Lo maneja el servicio: sigue corriendo aunque se cierre la app. */
     fun setSleepTimer(timer: SleepTimer?)
+}
+
+/** La cola por dentro, para cambiar el archivo de una canción sin que haga falta abrir la app ni el reproductor. */
+interface PlayQueue {
+    /**
+     * [new] toma el lugar de [old] en la cola, también en la guardada si el reproductor está apagado (no lo enciende).
+     * Vuelve cuando el archivo de [old] ya no hace falta: si es la canción puesta, no se toca y se espera a que pase otra.
+     */
+    suspend fun replace(old: TrackId, new: Track)
 }
 
 /** Salida de audio actual (altavoz, cable, USB, Bluetooth con su codec). La implementación vive en :engine:playback. */

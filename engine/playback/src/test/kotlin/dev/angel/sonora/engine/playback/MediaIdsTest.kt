@@ -1,5 +1,6 @@
 package dev.angel.sonora.engine.playback
 
+import dev.angel.sonora.core.domain.model.PlayOrigin
 import dev.angel.sonora.core.domain.model.TrackId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -15,6 +16,16 @@ class MediaIdsTest {
         assertNotEquals(a, b)
         assertEquals(TrackId(42), MediaIds.trackId(a))
         assertEquals(TrackId(42), MediaIds.trackId(b))
+    }
+
+    @Test
+    fun `an entry of the queue keeps its place and who put it when its song changes`() {
+        val recommended = MediaIds.queueInstance(TrackId(42), PlayOrigin.RECOMMENDATION)
+        val changed = MediaIds.withTrack(recommended, TrackId(7))
+        assertEquals(TrackId(7), MediaIds.trackId(changed))
+        assertEquals(PlayOrigin.RECOMMENDATION, MediaIds.origin(changed))
+        assertEquals(MediaIds.instance(recommended), MediaIds.instance(changed))
+        assertEquals("sin entrada propia", TrackId(7), MediaIds.trackId(MediaIds.withTrack("track:42", TrackId(7))))
     }
 
     @Test

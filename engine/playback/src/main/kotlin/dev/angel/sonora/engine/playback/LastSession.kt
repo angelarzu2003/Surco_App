@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -19,7 +20,12 @@ import kotlinx.coroutines.launch
  * Se guardan los ids de la cola tal cual ("track:42#r-…"), así se conserva qué puso el recomendador. Las canciones que
  * ya no existen (borradas del teléfono) se saltan.
  */
-internal class LastSession(context: Context, private val library: LibraryRepository) {
+internal class LastSession(
+    context: Context,
+    private val library: LibraryRepository,
+    /** Con qué id se guarda cada entrada de la cola (ver [LiveQueue.toSave]). */
+    private val toSave: (mediaId: String) -> String = { it },
+) {
 
     data class Saved(
         val ids: List<String>,
@@ -46,7 +52,7 @@ internal class LastSession(context: Context, private val library: LibraryReposit
             return
         }
         used = true
-        val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+        val ids = (0 until player.mediaItemCount).map { toSave(player.getMediaItemAt(it).mediaId) }
         val (kept, index) = window(ids, player.currentMediaItemIndex)
         prefs.edit {
             putString(KEY_IDS, kept.joinToString(SEPARATOR))
@@ -130,6 +136,14 @@ internal class LastSession(context: Context, private val library: LibraryReposit
         /** Hay una cola guardada que se puede retomar. */
         fun exists(context: Context): Boolean =
             !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_IDS, null).isNullOrBlank()
+
+        /** [new] toma el lugar de [old] en la cola guardada, en el mismo segundo. */
+        fun replace(context: Context, old: TrackId, new: TrackId) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val saved = prefs.getString(KEY_IDS, null)?.split(SEPARATOR) ?: return
+            val ids = saved.map { if (MediaIds.trackId(it) == old) MediaIds.withTrack(it, new) else it }
+            if (ids != saved) prefs.edit { putString(KEY_IDS, ids.joinToString(SEPARATOR)) }
+        }
 
         internal const val PREFS = "ultima_sesion"
         internal const val KEY_IDS = "ids"

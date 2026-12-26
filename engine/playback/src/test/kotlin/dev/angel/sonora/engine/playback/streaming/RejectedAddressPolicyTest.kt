@@ -46,6 +46,11 @@ class RejectedAddressPolicyTest {
         assertEquals(C.TIME_UNSET, retryDelay(NothingLeft()))
     }
 
+    @Test
+    fun `a song whose file changed is not read any further`() {
+        assertEquals(C.TIME_UNSET, retryDelay(SongFileChanged()))
+    }
+
     private class NothingLeft :
         IOException("Ningún plan"),
         NoSourceLeft

@@ -72,7 +72,7 @@ class SonoraApp :
         downloadMover.start()
         // Las portadas de lo descargado se guardan con la canción.
         offlineCovers.start()
-        // "Mejorar calidad": cada canción cambia a su versión nueva en cuanto termina de bajar.
+        // "Mejorar calidad": cada canción cambia a su versión nueva en cuanto termina de bajar, y la de antes se borra.
         qualityImprover.start()
         // La preparación de YouTube ya no va aquí: Android también crea el proceso para la revisión diaria de versiones,
         // el widget o el aviso de "recién actualizada", y se bajaba el reproductor de YouTube sin que nadie abriera la

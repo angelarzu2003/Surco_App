@@ -98,6 +98,16 @@ class StreamRecoveryTest {
         assertEquals(1, player.prepares)
     }
 
+    @Test
+    fun `a song that got a new file is opened again, even without network and without blaming anyone`() {
+        network.canStream.value = false
+
+        recovery.onPlayerError(PlaybackException("otro archivo", SongFileChanged(), PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
+
+        assertEquals(1, player.prepares)
+        assertEquals(emptyList<String?>(), reported)
+    }
+
     private class NothingLeft :
         IOException("Ningún plan"),
         NoSourceLeft

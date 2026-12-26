@@ -1592,7 +1592,14 @@ Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y s
   (`CodecAsks`): máxima, sin cortes o lo que decida Android. **Falta probarlo en un teléfono con audífonos LDAC**: el emulador
   no tiene. Los Sony traen LDAC apagado de fábrica; se enciende en su app (Sound Connect).
 - **Mejorar calidad** (Ajustes → Biblioteca; `core/data/.../quality` y `ImproveQuality*` en `feature/downloads`): analiza toda la
-  música y deja elegir de cuáles bajar una versión mejor y hasta qué calidad. Base de datos 16 (`quality_checks`).
+  música y deja elegir de cuáles bajar una versión mejor y hasta qué calidad. Base de datos 17 (`quality_checks`).
+- **La versión nueva reemplaza a la de antes** (pedido del dueño, 25/12): al terminar de bajar toma su lugar en las listas, los Me
+  gusta, el historial y la cola, y el archivo de antes se borra solo (`ReplacedFiles`). Solo si la nueva se abre y dura lo
+  mismo; si no cuadra, la de antes se queda y no se ofrece borrarla. Si está puesta, espera a que se pase a otra. Los archivos
+  del teléfono piden «Acceso a todos los archivos»; sin él, Android pregunta una vez por todos desde la tarjeta «Borrar los de
+  antes». ADR 0045, punto 10. Probado en el emulador (Android 16); **falta en el Vivo**.
+- **Adelantar una canción cuyo archivo acaba de cambiar** (terminó de bajar, o en otra calidad): el reproductor la daba por
+  dañada y pasaba a la siguiente. Ahora abre el archivo nuevo y sigue en el mismo segundo (`SameFileResolver`).
 - **«Mejorar calidad», más rápida** (pedido del dueño, 25/12: «cuando estoy fuera del app está muy muy lento»). Con el teléfono
   dormido, cualquier interrupción la dejaba parada: bastaban 5 segundos sin red y no volvía hasta despertarlo (reproducido en el
   emulador; **en el Vivo todavía no se ha visto**). Desde Android 14 ahora es una transferencia pedida por el usuario

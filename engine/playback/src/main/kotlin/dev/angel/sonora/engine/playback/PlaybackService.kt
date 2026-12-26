@@ -125,6 +125,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var skippedSongs: SkippedSongs
 
+    @Inject lateinit var liveQueue: LiveQueue
+
     /** Resultados de las últimas búsquedas (Android Auto pide la búsqueda y luego sus páginas). */
     private val searchResults = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
 
@@ -232,13 +234,19 @@ class PlaybackService : MediaLibraryService() {
             ),
         )
         startSleepTimer(built, player, fader)
-        // Donde te quedaste: la cola vuelve en pausa al abrir la app (ver LastSession).
-        val last = LastSession(this, libraryRepository)
+        restoreLastSession(player)
+    }
+
+    /** Donde te quedaste: la cola vuelve en pausa al abrir la app. */
+    private fun restoreLastSession(player: ExoPlayer) {
+        liveQueue.starting()
+        val last = LastSession(this, libraryRepository, liveQueue::toSave)
         lastSession = last
         scope.launch {
             // Aunque no se pueda leer la cola de antes, la de ahora sí se guarda.
             nullOnFault(ErrorCode.APP_BACKGROUND_TASK) { last.restoreInto(player) }
             last.watch(player, scope)
+            liveQueue.started(player)
         }
     }
 
@@ -400,6 +408,7 @@ class PlaybackService : MediaLibraryService() {
         }
         session = null
         scope.cancel()
+        liveQueue.stopped()
         super.onDestroy()
     }
 

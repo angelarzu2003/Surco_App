@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.quality
 import androidx.core.net.toUri
 import dev.angel.sonora.core.data.library.AudioDocument
 import dev.angel.sonora.core.data.library.AudioTagReader
+import dev.angel.sonora.core.data.library.AudioTags
 import dev.angel.sonora.core.database.dao.QualityDao
 import dev.angel.sonora.core.database.entity.DownloadEntity
 import dev.angel.sonora.core.database.entity.QualityRow
@@ -14,6 +15,7 @@ import dev.angel.sonora.core.domain.model.QualityClassifier
 import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.security.DownloadCipher
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -36,7 +38,8 @@ class MissingFormats @Inject constructor(
         dao.songs().forEach { row ->
             val file = row.download ?: return@forEach
             val path = file.path ?: return@forEach
-            if (file.formatUnknown(row) && !path.endsWith(ENCRYPTED) && seen.add(path)) {
+            // Las cifradas solo las abre el reproductor, y al bajarlas se guardó su formato.
+            if (file.formatUnknown(row) && !DownloadCipher.isEncrypted(path) && seen.add(path)) {
                 nullOnFault(ErrorCode.LIBRARY_TAGS) { read(row, file, path) }
             }
         }
@@ -48,8 +51,7 @@ class MissingFormats @Inject constructor(
     private fun DownloadEntity.isLossless() = AudioCodec.fromMimeType(mimeType).isLossless
 
     private suspend fun read(row: QualityRow, file: DownloadEntity, path: String) {
-        val uri = File(path).toUri().toString()
-        val read = tags.read(AudioDocument(uri, File(path).name, file.mimeType, file.downloadedBytes, modifiedMs = 0, folder = null))
+        val read = tags.readFile(path, file.mimeType)
         val durationMs = row.track.durationMs.takeIf { it > 0 } ?: read.durationMs
         downloads.markDone(
             TrackId(file.trackId),
@@ -65,9 +67,9 @@ class MissingFormats @Inject constructor(
         )
         if (row.track.durationMs <= 0 && durationMs > 0) dao.saveDuration(file.trackId, durationMs)
     }
+}
 
-    private companion object {
-        /** Las descargas cifradas: solo las abre el reproductor, y al bajarlas se guardó su formato. */
-        const val ENCRYPTED = ".senc"
-    }
+/** Lo que dice de sí mismo un archivo descargado. */
+internal fun AudioTagReader.readFile(path: String, mimeType: String?): AudioTags = File(path).let {
+    read(AudioDocument(it.toUri().toString(), it.name, mimeType, it.length(), modifiedMs = 0, folder = null))
 }

@@ -7,8 +7,13 @@ class ShuffleMemoryTest {
 
     @Test
     fun `the original order survives being saved`() {
-        val order = mapOf("track:3#c" to 2, "track:1#a" to 0, "track:2#b" to 1)
+        val order = mapOf("c" to 2, "a" to 0, "b" to 1)
         assertEquals(order, ShuffleMemory.decode(ShuffleMemory.encode(order)))
+    }
+
+    @Test
+    fun `an order saved by an older version is still understood`() {
+        assertEquals(mapOf("a" to 0, "r-b" to 1), ShuffleMemory.decode("track:1#a\ntrack:2#r-b"))
     }
 
     @Test
