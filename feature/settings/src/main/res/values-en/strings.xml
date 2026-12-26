@@ -120,7 +120,7 @@
     <string name="settings_download_limit">Download limit</string>
     <string name="settings_download_limit_none">No limit (always keeps free space)</string>
     <string name="settings_whats_new">New in Surco</string>
-    <string name="settings_whats_new_desc">See the tour again</string>
+    <string name="settings_whats_new_desc">Take the tour of the app</string>
     <string name="settings_offload">Battery saver while listening</string>
     <string name="settings_offload_desc">Saves battery with the screen off (if your phone supports it)</string>
     <string name="settings_offload_blocked">On hold: turn off the equalizer and normalization to use it</string>

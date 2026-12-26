@@ -121,7 +121,7 @@
     <string name="settings_download_limit">Límite de descargas</string>
     <string name="settings_download_limit_none">Sin límite (siempre deja espacio libre)</string>
     <string name="settings_whats_new">Lo nuevo en Surco</string>
-    <string name="settings_whats_new_desc">Vuelve a ver el recorrido</string>
+    <string name="settings_whats_new_desc">Mira el recorrido por la app</string>
     <string name="settings_offload">Ahorro de batería al escuchar</string>
     <string name="settings_offload_desc">Ahorra batería con la pantalla apagada (si tu teléfono lo admite)</string>
     <string name="settings_offload_blocked">En pausa: apaga el ecualizador y la normalización para usarlo</string>

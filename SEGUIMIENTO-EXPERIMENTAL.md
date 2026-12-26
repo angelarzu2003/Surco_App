@@ -1537,7 +1537,8 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
 **Mosaico de cambios (pedido del dueño, 23/12; eligió la propuesta 3 de 5).** Cambia el cuadro de texto de "Versión nueva":
 
 - **Al abrir la versión nueva por primera vez** (pedido del dueño, 23/12): primero el mosaico (`TourPhase.CHANGES`) y, con
-  "Continuar", la ✕ o Atrás, las 5 páginas y el paseo. Una sola vez por `EDITION`.
+  "Continuar", la ✕ o Atrás, las 5 páginas y el paseo. Una sola vez por `EDITION`. Desde la 3.0.2, las páginas y el paseo
+  solo le siguen a quien instala desde cero.
 - **También sale:** en el aviso de versión nueva (`UpdateScreen`, con "Actualizar", "Más tarde", la descarga y la oferta de IA) y
   en Ajustes → Acerca de → Versión (`InstalledChangesScreen`). La tarjeta "Actualización pendiente" también lo abre.
 - **El aviso lo dibuja la versión instalada:** al pasar de la 2.0.110 a la 3.0.0 todavía sale el cuadro de antes. El mosaico se
@@ -1598,6 +1599,9 @@ Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y s
   no deja abrirla». Los archivos de FLAC no se tocaron.
 - **Ajustes** ya no tiene «Letras» (siempre se usan todas las fuentes) ni licencias (van en `licencias-de-terceros.txt`, dentro
   de la app, y el aviso de privacidad las menciona). Al agregar una biblioteca hay que sumarla ahí.
+- **El recorrido ya no sale al actualizar** (pedido del dueño, 25/12): quien actualiza ve solo el mosaico de cambios y entra a la
+  app. Las 5 páginas y el paseo quedan para quien instala desde cero o borra los datos (`WhatsNewViewModel.newcomer`: todavía no
+  contesta lo de la primera vez, `restoreOffered`). A mano siguen en Ajustes → Lo nuevo en Surco.
 - **YouTube bloquea ratos a una red** que pregunta mucho («confirma que no eres un bot», 403 en YouTube Music). No se rodea: el
   análisis descansa y sigue solo, y en las pruebas conviene hacer pocas búsquedas.
 - **Probado en el emulador (25/12):** la etiqueta y el cuadro con Hi-Res, sin pérdida y Opus, en claro y oscuro; analizar, pausar y

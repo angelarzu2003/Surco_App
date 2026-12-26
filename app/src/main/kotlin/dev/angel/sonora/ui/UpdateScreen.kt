@@ -73,16 +73,16 @@ internal fun UpdateScreen(
     }
 }
 
-/** Los cambios de la versión que ya se tiene: desde Ajustes o la primera vez que se abre ([opensTour]: al cerrarlos sigue el recorrido). */
+/** Los cambios de la versión que ya se tiene: desde Ajustes, o solos al abrirla por primera vez ([opening]: con «Continuar» abajo). */
 @Composable
-internal fun InstalledChangesScreen(onClose: () -> Unit, opensTour: Boolean = false) {
+internal fun InstalledChangesScreen(onClose: () -> Unit, opening: Boolean = false) {
     val context = LocalContext.current
     val changes = remember { InstalledNotes.read(context) }
     BackHandler(onBack = onClose)
     val next: @Composable () -> Unit = {
         WhitePill(stringResource(R.string.changes_continue), withTouch(action = onClose), Modifier.fillMaxWidth())
     }
-    ChangesMosaic(InstalledNotes.version, stringResource(R.string.changes_installed), changes, onClose, footer = next.takeIf { opensTour })
+    ChangesMosaic(InstalledNotes.version, stringResource(R.string.changes_installed), changes, onClose, footer = next.takeIf { opening })
 }
 
 /** Uno al lado del otro, o apilados ([stacked]) si no caben: tres botones, o la letra muy grande. */
