@@ -51,10 +51,12 @@ class HeadphonesStore(context: Context) {
         .put("codec", c.kind.name)
         .put("hz", c.sampleRateHz ?: 0)
         .put("bits", c.bitsPerSample ?: 0)
+        .put("kbps", c.fixedKbps ?: 0)
 
     private fun readCodec(o: JSONObject): BluetoothCodec? {
         val kind = BluetoothCodecKind.entries.firstOrNull { it.name == o.optString("codec") } ?: return null
-        return BluetoothCodec(kind, o.optInt("hz").takeIf { it > 0 }, o.optInt("bits").takeIf { it > 0 })
+        fun number(name: String) = o.optInt(name).takeIf { it > 0 }
+        return BluetoothCodec(kind, number("hz"), number("bits"), number("kbps"))
     }
 
     companion object {

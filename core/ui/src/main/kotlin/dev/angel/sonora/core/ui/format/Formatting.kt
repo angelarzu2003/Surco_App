@@ -4,12 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.angel.sonora.core.domain.model.AppError
-import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.Playlist
-import dev.angel.sonora.core.domain.model.QualityClassifier
-import dev.angel.sonora.core.domain.model.QualityLevel
-import dev.angel.sonora.core.domain.model.StreamFormat
-import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.ui.R
 import java.text.DecimalFormat
 
@@ -52,45 +47,6 @@ fun playlistSubtitle(playlist: Playlist): String = if (playlist.sourceUrl !=
     stringResource(R.string.playlist_online, songCount(playlist.trackCount))
 } else {
     songCount(playlist.trackCount)
-}
-
-@Composable
-fun qualityLevelLabel(level: QualityLevel): String? = when (level) {
-    QualityLevel.HI_RES -> stringResource(R.string.quality_hi_res)
-    QualityLevel.LOSSLESS -> stringResource(R.string.quality_lossless)
-    QualityLevel.HIGH -> stringResource(R.string.quality_high)
-    QualityLevel.STANDARD -> stringResource(R.string.quality_standard)
-    QualityLevel.LOW -> stringResource(R.string.quality_low)
-    QualityLevel.UNKNOWN -> null
-}
-
-/**
- * Texto de calidad bajo el artista, p. ej. "FLAC · 24-bit / 96 kHz · Hi-Res".
- * Usa primero los datos del archivo y completa con lo que reporta el reproductor.
- */
-@Composable
-fun qualityDescription(track: Track?, format: StreamFormat?): String? {
-    val codec = track?.codec?.takeIf { it != AudioCodec.OTHER } ?: AudioCodec.fromMimeType(format?.mimeType)
-    val sampleRate = track?.sampleRateHz ?: format?.sampleRateHz
-    val bitDepth = track?.bitDepth
-    val bitrate = track?.bitrateKbps ?: format?.bitrateKbps
-    val level = QualityClassifier.classify(codec, bitDepth, sampleRate, bitrate)
-
-    val parts = buildList {
-        if (codec.displayName.isNotEmpty()) add(codec.displayName)
-        when {
-            codec.isLossless && bitDepth != null && sampleRate != null ->
-                add(stringResource(R.string.quality_bits_rate, bitDepth, formatKhz(sampleRate)))
-
-            codec.isLossless && sampleRate != null ->
-                add(stringResource(R.string.quality_rate, formatKhz(sampleRate)))
-
-            !codec.isLossless && bitrate != null ->
-                add(stringResource(R.string.quality_kbps, bitrate))
-        }
-        qualityLevelLabel(level)?.let(::add)
-    }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(SEPARATOR)
 }
 
 @Composable

@@ -225,6 +225,8 @@ data class AudioEffectsSettings(
      * usa sin ecualizador ni normalización, que no funcionan sobre audio descargado al chip.
      */
     val batteryOffload: Boolean = false,
+    /** Qué pedirles a los audífonos Bluetooth vinculados cada vez que se conectan. */
+    val bluetoothQuality: BluetoothQuality = BluetoothQuality.MAX,
 ) {
     val offloadActive: Boolean get() = batteryOffload && !equalizerEnabled && !normalizeVolume
 }

@@ -67,6 +67,7 @@ data class StoredAudio(
     val normalizeVolume: Boolean = true,
     val bitPerfectUsb: Boolean = false,
     val batteryOffload: Boolean = false,
+    val bluetoothQuality: String = "MAX",
 )
 
 @Serializable

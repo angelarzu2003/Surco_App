@@ -89,7 +89,23 @@ data class AudioRoute(
     val bitPerfect: Boolean = false,
     /** Los audífonos Bluetooth conectados, con lo que se sabe de su códec (null si la salida no es Bluetooth). */
     val headphones: Headphones? = null,
+    /** Van por LE Audio (el Bluetooth nuevo): su códec es LC3 y ahí no existe LDAC. */
+    val leAudio: Boolean = false,
+    val link: HeadphonesLink = HeadphonesLink.NONE,
+    /** A qué frecuencia mezcla Android el sonido para esta salida; null si no se sabe. */
+    val mixerRateHz: Int? = null,
 )
+
+/**
+ * Vincular los audífonos con Surco: Android lo pregunta una vez y a cambio la app puede leer su códec cuando quiera y
+ * pedirles el mejor.
+ */
+enum class HeadphonesLink {
+    /** No hay audífonos Bluetooth, falta el permiso o este Android no lo ofrece. */
+    NONE,
+    AVAILABLE,
+    LINKED,
+}
 
 /** Señal implícita para el recomendador (tabla PlayEvent del plan). */
 data class PlayEvent(

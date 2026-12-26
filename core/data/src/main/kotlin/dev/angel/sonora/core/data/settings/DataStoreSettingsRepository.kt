@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.IoDispatcher
 import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.model.AudioEffectsSettings
+import dev.angel.sonora.core.domain.model.BluetoothQuality
 import dev.angel.sonora.core.domain.model.EqBands
 import dev.angel.sonora.core.domain.model.EqPreset
 import dev.angel.sonora.core.domain.model.PerformanceMode
@@ -244,6 +245,7 @@ internal fun StoredAudio.toDomain(): AudioEffectsSettings {
         normalizeVolume = normalizeVolume,
         bitPerfectUsb = bitPerfectUsb,
         batteryOffload = batteryOffload,
+        bluetoothQuality = BluetoothQuality.entries.firstOrNull { it.name == bluetoothQuality } ?: BluetoothQuality.MAX,
     )
 }
 
@@ -255,6 +257,7 @@ internal fun AudioEffectsSettings.toStored() = StoredAudio(
     normalizeVolume = normalizeVolume,
     bitPerfectUsb = bitPerfectUsb,
     batteryOffload = batteryOffload,
+    bluetoothQuality = bluetoothQuality.name,
 )
 
 internal fun StoredStreaming.toDomain(): StreamingSettings {

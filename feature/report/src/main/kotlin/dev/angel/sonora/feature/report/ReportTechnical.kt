@@ -44,6 +44,9 @@ internal object ReportTechnical {
             .put("salidaPor", route.output.name)
             // El códec Bluetooth en uso, sin el nombre de los audífonos (puede llevar el de la persona).
             .put("codecBluetooth", route.headphones?.let { it.inUse?.let(::codec) ?: "desconocido" })
+            .put("codecsQuePuede", route.headphones?.capabilities?.takeIf { it.isNotEmpty() }?.joinToString { it.kind.displayName })
+            .put("audifonosVinculados", route.link.takeIf { route.headphones != null }?.name)
+            .put("mezclaHz", route.mixerRateHz)
             .put("bitPerfect", route.bitPerfect)
             .put("volumenPorciento", volume)
             .put("muestreoTelefonoHz", manager?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE))
@@ -61,6 +64,7 @@ internal object ReportTechnical {
             .put("ahorroBateriaOffload", audio.batteryOffload)
             .put("offloadActivo", audio.offloadActive)
             .put("bitPerfectUsb", audio.bitPerfectUsb)
+            .put("calidadBluetooth", audio.bluetoothQuality.name)
             .put("fundidoSeg", settings.crossfadeSeconds)
             .put("automix", settings.automix)
             .put("saltarSilencios", settings.skipSilence)
@@ -138,6 +142,7 @@ internal object ReportTechnical {
         codec.kind.displayName,
         codec.sampleRateHz?.let { "$it Hz" },
         codec.bitsPerSample?.let { "$it bits" },
+        codec.fixedKbps?.let { "$it kbps" },
     ).joinToString(" · ")
 
     private fun round(value: Float): Double = String.format(Locale.ROOT, "%.1f", value).toDouble()

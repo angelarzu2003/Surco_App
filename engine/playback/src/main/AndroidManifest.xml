@@ -8,8 +8,12 @@
     <!-- Visualizador: Android lo exige para leer el audio de la sesión; se pide al encenderlo y no se graba nada. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Solo para leer el codec Bluetooth activo (LDAC, LHDC…) en la hoja de calidad; se pide al tocar "Detectar". -->
+    <!-- Solo para el códec de los audífonos (LDAC, AAC…) en "Calidad de audio" y "Tus audífonos"; se pide desde ahí. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Vincular los audífonos (CompanionLink) exige declararlo; los teléfonos sin ello siguen instalando la app. -->
+    <uses-feature
+        android:name="android.software.companion_device_setup"
+        android:required="false" />
     <!-- Permiso normal (sin diálogo): lo exige el mezclador bit-perfect por USB de Android 14+. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Transmitir a la Xbox o la TV (DLNA): buscar aparatos en tu Wi-Fi y mantenerla activa mientras suena allá. -->

@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -85,7 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -100,6 +102,7 @@ import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.Lyrics
 import dev.angel.sonora.core.domain.model.PlaybackProgress
 import dev.angel.sonora.core.domain.model.PlaybackState
+import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.RepeatMode
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.playback.CastStatus
@@ -133,6 +136,8 @@ fun FullPlayer(
     onOpenArtist: (String) -> Unit = {},
     /** Opciones de calidad de lo que suena (las mismas del menú ⋮ de la canción), sin salir del reproductor. */
     onQualityOptions: ((Track) -> Unit)? = null,
+    /** Tocar la calidad debajo de la línea de avance: el cuadro "Calidad de audio". */
+    onQuality: () -> Unit = {},
     visualizer: VisualizerViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
     mixer: QueueMixViewModel = hiltViewModel(),
@@ -223,6 +228,7 @@ fun FullPlayer(
                         onOpenTimer = { timerOpen = true },
                         onOpenSpeed = { speedOpen = true },
                         onOpenArtist = onOpenArtist,
+                        onQuality = onQuality,
                         queueInline = queueInline,
                     )
                 }
@@ -365,7 +371,7 @@ private fun PlayerBackdrop(artworkUri: String?, tint: Color, background: Color, 
     }
 }
 
-/** Título, calidad, barra de progreso, controles y botón de la cola (igual en vertical y horizontal). */
+/** Título, línea de avance con la calidad, controles y botón de la cola (igual en vertical y horizontal). */
 @Composable
 private fun PlayerDetails(
     state: PlaybackState,
@@ -378,6 +384,7 @@ private fun PlayerDetails(
     onOpenTimer: () -> Unit,
     onOpenSpeed: () -> Unit,
     onOpenArtist: (String) -> Unit,
+    onQuality: () -> Unit,
     /** En vertical la lista se abre con la rayita de abajo: no hace falta el botón de la cola. */
     queueInline: Boolean = false,
 ) {
@@ -420,7 +427,6 @@ private fun PlayerDetails(
             track?.takeIf { it.isRemote }?.let { DownloadButton(it) }
             FeedbackButtons(feedback, withTouch(HapticFeedbackType.Confirm, viewModel::toggleLike), viewModel::toggleDislike)
         }
-        // La calidad está en los ⋮ de cada canción; aquí solo los errores.
         state.error?.let { error ->
             Text(
                 text = errorMessage(error),
@@ -431,8 +437,8 @@ private fun PlayerDetails(
         }
         Spacer(Modifier.height(16.dp))
 
-        SeekBar(viewModel.progress, onSeek = viewModel::seekTo)
-        Spacer(Modifier.height(8.dp))
+        SeekBar(viewModel.progress, track?.quality ?: QualityLevel.UNKNOWN, onSeek = viewModel::seekTo, onQuality = onQuality)
+        Spacer(Modifier.height(6.dp))
 
         Controls(
             isPlaying = state.showsPause,
@@ -523,7 +529,7 @@ private fun FeedbackButtons(feedback: Feedback?, onLike: () -> Unit, onDislike: 
 }
 
 @Composable
-private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit) {
+private fun SeekBar(progressFlow: Flow<PlaybackProgress>, quality: QualityLevel, onSeek: (Long) -> Unit, onQuality: () -> Unit) {
     val progress by progressFlow.collectAsStateWithLifecycle(PlaybackProgress())
     // Mientras se arrastra se muestra la posición del dedo, no la del reproductor.
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -539,11 +545,14 @@ private fun SeekBar(progressFlow: Flow<PlaybackProgress>, onSeek: (Long) -> Unit
         },
         label = seekLabel,
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        val style = MaterialTheme.typography.labelSmall
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(formatDuration((fraction * progress.durationMs).toLong()), style = style, color = color)
-        Text(formatDuration(progress.durationMs), style = style, color = color)
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).heightIn(min = PILL_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        val style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatDuration((fraction * progress.durationMs).toLong()), style = style, maxLines = 1, modifier = Modifier.weight(1f))
+        // Al cambiar de canción la calidad se sabe un momento después: aparece sin salto (en Modo Eco, de una vez).
+        Crossfade(quality, animationSpec = if (LocalEcoMode.current) snap() else tween(ICON_ANIMATION_MS), label = "calidad") {
+            QualityPill(it, onClick = onQuality)
+        }
+        Text(formatDuration(progress.durationMs), style = style, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.weight(1f))
     }
 }
 

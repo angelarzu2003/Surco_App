@@ -1,5 +1,8 @@
 package dev.angel.sonora.core.domain.playback
 
+import dev.angel.sonora.core.domain.model.SentAudio
+import kotlinx.coroutines.flow.StateFlow
+
 /**
  * Cómo está sonando por dentro, para "Reportar un problema" (pedido del dueño, 20/12: el reporte SR-W2KGT2 de un
  * Xiaomi con interferencia no decía con qué se decodificaba ni cómo salía el audio, y no sirvió). Solo en memoria,
@@ -7,6 +10,9 @@ package dev.angel.sonora.core.domain.playback
  */
 interface PlaybackInsights {
     fun audio(): AudioInsights
+
+    /** Cómo sale ahora la canción de la app, para "Calidad de audio"; null si todavía no suena nada. */
+    val sent: StateFlow<SentAudio?>
 }
 
 /** Lo de ahora mismo, más las últimas canciones que sonaron (la primera es la actual). */

@@ -32,23 +32,31 @@ fun Context.hasLocalNetworkAccess(): Boolean = Build.VERSION.SDK_INT < LOCAL_NET
 @Composable
 fun rememberLocalNetworkAccess(onReady: () -> Unit): () -> Unit {
     val context = LocalContext.current
-    val activity = LocalActivity.current
     val ready by rememberUpdatedState(onReady)
+    val ask = rememberPermissionRequest(LOCAL_NETWORK_PERMISSION) { ready() }
+    return { if (context.hasLocalNetworkAccess()) ready() else ask() }
+}
+
+/**
+ * Pide [permission]; si ya se negó para siempre, Android no vuelve a preguntar y se abren los ajustes de la app.
+ * [onAnswer] corre cuando el usuario contesta, dijera lo que dijera.
+ */
+@Composable
+internal fun rememberPermissionRequest(permission: String, onAnswer: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val answered by rememberUpdatedState(onAnswer)
     var asked by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         asked = true
-        ready()
+        answered()
     }
     return {
-        when {
-            context.hasLocalNetworkAccess() -> ready()
-
-            asked && activity?.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION) == false -> {
-                val settings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                context.startActivity(settings)
-            }
-
-            else -> launcher.launch(LOCAL_NETWORK_PERMISSION)
+        if (asked && activity?.shouldShowRequestPermissionRationale(permission) == false) {
+            val settings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            context.startActivity(settings)
+        } else {
+            launcher.launch(permission)
         }
     }
 }

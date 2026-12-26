@@ -61,6 +61,7 @@ class FullPlayerTest {
     fun `shows the song, opens the quality options of what plays and reacts to the controls`() {
         var collapsed = false
         var qualityOf: TrackId? = null
+        var qualityOpened = 0
         val viewModel =
             PlayerViewModel(
                 controller,
@@ -81,16 +82,20 @@ class FullPlayerTest {
                     mixer = mixer,
                     queueTracks = queueTracks,
                     onQualityOptions = { qualityOf = it.id },
+                    onQuality = { qualityOpened++ },
                 )
             }
         }
 
         compose.onNodeWithText("Marea alta").assertIsDisplayed()
         compose.onNodeWithText("Faros").assertIsDisplayed()
-        // Desde 2.0.67 la calidad no va bajo el artista: está en el botón de arriba (2.0.88) y en los ⋮ de la canción.
+        // Desde 2.0.67 los datos del archivo no van bajo el artista. 3.0.2: debajo de la línea solo el nivel, y tocarlo
+        // abre el cuadro con todo; las opciones de calidad siguen en el botón de arriba (2.0.88).
         compose.onNodeWithText("FLAC · 24-bit / 96 kHz · Hi-Res").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Calidad de audio: Hi-Res").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Opciones de calidad").assertIsDisplayed().performClick()
         compose.waitForIdle()
+        assertEquals(1, qualityOpened)
         assertEquals(tracks[0].id, qualityOf)
 
         // Pantalla pequeña por defecto de Robolectric (320×470 dp): los controles deben verse igual.

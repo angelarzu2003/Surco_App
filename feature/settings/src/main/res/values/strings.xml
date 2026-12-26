@@ -202,15 +202,17 @@
     <string name="headphones_unknown">Android todavía no dijo qué códec usan. Desconéctalos y vuelve a conectarlos con Surco abierta, y aquí aparece.</string>
     <string name="headphones_unknown_short">Calidad todavía sin leer</string>
     <string name="headphones_max">Máximo: %s</string>
-    <string name="headphones_below_best">Están usando menos de lo que pueden. Para usar %s, actívalo en los ajustes de Bluetooth de tus audífonos (Calidad de audio HD) o en Opciones de desarrollador → Códec de audio Bluetooth.</string>
-    <string name="headphones_permission">Permitir</string>
-    <string name="headphones_permission_desc">Para leer la calidad de tus audífonos, Android pide el permiso Dispositivos cercanos. Surco solo lo usa para eso.</string>
     <string name="headphones_explain">La música en línea llega a unos 110–160 kbps (Opus): cualquier códec Bluetooth la deja pasar completa. LDAC o aptX HD se notan con tus canciones sin pérdida (FLAC). Con mala señal, Android puede bajar la calidad del Bluetooth un momento.</string>
     <string name="headphones_phone_codecs">Tu teléfono soporta: %s</string>
+    <string name="headphones_quality">Calidad al conectarlos</string>
+    <string name="headphones_quality_max">Máxima</string>
+    <string name="headphones_quality_max_desc">LDAC siempre a 990 kbps. En la calle o con muchos aparatos cerca puede cortarse.</string>
+    <string name="headphones_quality_steady">Sin cortes</string>
+    <string name="headphones_quality_steady_desc">LDAC que baja un poco cuando la señal es mala.</string>
+    <string name="headphones_quality_system">La que elija Android</string>
+    <string name="headphones_quality_system_desc">Surco no les pide nada.</string>
+    <string name="headphones_unlink">Desvincular</string>
     <string name="headphones_seen">Audífonos que ya conectaste</string>
-    <string name="headphones_resolution" tools:ignore="PluralsCandidate">%1$d bits / %2$s kHz</string>
-    <string name="headphones_khz">%s kHz</string>
-    <string name="headphones_up_to_kbps">hasta %d kbps</string>
     <string name="service_import">Importar de otra app</string>
     <string name="service_import_desc">Trae tus listas y Me gusta de Pandora, YouTube Music, Spotify, Apple Music, Deezer y otras</string>
     <string name="service_import_intro">Toca una app para ver cómo sacar tus listas. Si ya tienes el archivo, elígelo.</string>

@@ -31,7 +31,13 @@ enum class BluetoothCodecKind(val displayName: String, val maxKbps: Int?, val ra
 }
 
 /** Un códec con la mejor frecuencia y bits que se negoció (el que se usa) o que se puede negociar (lo que soportan). */
-data class BluetoothCodec(val kind: BluetoothCodecKind, val sampleRateHz: Int? = null, val bitsPerSample: Int? = null) {
+data class BluetoothCodec(
+    val kind: BluetoothCodecKind,
+    val sampleRateHz: Int? = null,
+    val bitsPerSample: Int? = null,
+    /** Los kbps que manda siempre (LDAC con calidad fija); null si se adapta a la señal o no se sabe. */
+    val fixedKbps: Int? = null,
+) {
     companion object {
         /** El que suena mejor: códec, luego bits y frecuencia. */
         val BETTER: Comparator<BluetoothCodec> = compareBy<BluetoothCodec> { it.kind.rank }
@@ -64,6 +70,20 @@ data class Headphones(
 
     /** Ya se sabe algo de su calidad (Android avisó al menos una vez). */
     val known: Boolean get() = inUse != null || capabilities.isNotEmpty()
+
+    /**
+     * Son unos Sony que traen LDAC y no lo están ofreciendo: en Sound Connect viene elegida la conexión estable, que lo
+     * apaga, y ninguna app puede encenderlo desde el teléfono.
+     */
+    val shouldHaveLdac: Boolean
+        get() = known && best?.kind != BluetoothCodecKind.LDAC && name?.let(SONY_WITH_LDAC::containsMatchIn) == true
+
+    private companion object {
+        val SONY_WITH_LDAC = Regex(
+            "WH-1000XM[2-9]|WF-1000XM[4-9]|WI-1000XM2|WH-CH720N|WH-ULT900N|ULT WEAR|LinkBuds (S|Fit)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+    }
 }
 
 /** Lee los indicadores de `BluetoothCodecConfig` (cada bit es una frecuencia o una profundidad). */
@@ -77,9 +97,13 @@ object BluetoothCodecFlags {
 
     fun maxBitsPerSample(mask: Int): Int? = BITS.filter { (flag, _) -> mask and flag != 0 }.maxOfOrNull { it.second }
 
-    /** Un `BluetoothCodecConfig` en números: null si el códec no se conoce. */
-    fun codec(type: Int, sampleRateMask: Int, bitsMask: Int): BluetoothCodec? =
-        BluetoothCodecKind.fromAndroidType(type)?.let { BluetoothCodec(it, maxSampleRate(sampleRateMask), maxBitsPerSample(bitsMask)) }
+    /** Un `BluetoothCodecConfig` en números: null si el códec no se conoce. [detail]: su ajuste propio (kbps en LDAC). */
+    fun codec(type: Int, sampleRateMask: Int, bitsMask: Int, detail: Long = 0): BluetoothCodec? {
+        val kind = BluetoothCodecKind.fromAndroidType(type) ?: return null
+        val rate = maxSampleRate(sampleRateMask)
+        val kbps = if (kind == BluetoothCodecKind.LDAC) LdacQuality.kbps(detail, rate) else null
+        return BluetoothCodec(kind, rate, maxBitsPerSample(bitsMask), kbps)
+    }
 
     /** Los que soportan, uno por códec (el de mejores bits y frecuencia) y el mejor primero. */
     fun capabilities(codecs: List<BluetoothCodec>): List<BluetoothCodec> =

@@ -21,7 +21,7 @@ class HeadphonesStoreTest {
         id = id,
         name = name,
         inUse = BluetoothCodec(BluetoothCodecKind.AAC, 44_100, 16),
-        capabilities = listOf(BluetoothCodec(BluetoothCodecKind.LDAC, 96_000, 24), BluetoothCodec(BluetoothCodecKind.AAC, 44_100, 16)),
+        capabilities = listOf(BluetoothCodec(BluetoothCodecKind.LDAC, 96_000, 24, 990), BluetoothCodec(BluetoothCodecKind.AAC, 44_100, 16)),
         seenAtMs = seen,
     )
 

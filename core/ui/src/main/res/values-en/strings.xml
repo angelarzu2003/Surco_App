@@ -71,6 +71,20 @@
     <string name="quality_kbps">%d kbps</string>
     <string name="quality_bits_rate">%1$d-bit / %2$s kHz</string>
     <string name="quality_rate">%s kHz</string>
+    <string name="quality_up_to_kbps">up to %d kbps</string>
+
+    <!-- Audífonos Bluetooth: los mismos consejos en "Calidad de audio" y en Ajustes → "Tus audífonos". -->
+    <string name="headphones_permission">Allow</string>
+    <string name="headphones_permission_desc">To know the quality your headphones play at, Android asks for the Nearby devices permission. Surco only uses it for that.</string>
+    <string name="headphones_link">Link</string>
+    <string name="headphones_link_desc">Link your headphones with Surco: every time they connect, it will ask them for their best quality. Android asks you only once.</string>
+    <string name="headphones_link_searching">Looking for them…</string>
+    <string name="headphones_link_failed">They couldn\'t be linked. Check that they\'re still connected and try again.</string>
+    <string name="headphones_below_best">Your headphones can use %1$s and are on %2$s now. If they don\'t switch on their own, turn it on in your phone\'s Bluetooth settings, in your headphones\' details.</string>
+    <string name="headphones_use">Use %s</string>
+    <string name="headphones_ldac_off">Your Sony headphones have LDAC, but it comes turned off. In their app, Sound Connect, open Bluetooth connection quality and prioritize sound quality.</string>
+    <string name="headphones_le_audio">They\'re on LE Audio, which has no LDAC. To use it, change the headphones\' connection to Classic Audio in Sound Connect.</string>
+    <string name="headphones_all_good">Your headphones are using the best they can.</string>
 
     <!-- Settings -->
 
@@ -113,7 +127,7 @@
     <string name="downloaded_only_notice">\"Downloaded only\" is on: Surco is not looking for music online.</string>
     <string name="downloaded_only_turn_off">Listen online</string>
     <string name="downloaded_only_unavailable">\"Downloaded only\" is on and this song is not downloaded</string>
-    <string name="action_playing_quality">Now playing quality</string>
+    <string name="action_playing_quality">Audio quality</string>
     <string name="action_quality_options">Quality options</string>
     <string name="action_share">Share</string>
     <string name="share_song">Share song</string>

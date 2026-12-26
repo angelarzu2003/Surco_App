@@ -34,8 +34,8 @@ internal class AudioEffectsController(
     /** Sonoridad medida por el motor de audio para canciones sin etiqueta ReplayGain. */
     private val loudnessOf: suspend (TrackId) -> Float?,
     private val scope: CoroutineScope,
-    /** Cada vez que cambia: si el efecto suena y la normalización de la canción (null si está apagada), para el reporte. */
-    private val onState: (active: Boolean, normalizationDb: Float?) -> Unit = { _, _ -> },
+    /** Cada vez que cambia: si el efecto suena, la normalización de la canción (null si está apagada) y si va el ecualizador. */
+    private val onState: (active: Boolean, normalizationDb: Float?, equalizer: Boolean) -> Unit = { _, _, _ -> },
 ) : Player.Listener {
 
     private var settings = AudioEffectsSettings()
@@ -97,7 +97,7 @@ internal class AudioEffectsController(
         val normalization = if (normalizing) normalizationDb ?: 0f else 0f
         val inputGain = normalization + if (eq) settings.preampDb else 0f
         val needed = eq || inputGain != 0f
-        onState(needed && dp != null, normalization.takeIf { normalizing })
+        onState(needed && dp != null, normalization.takeIf { normalizing }, eq)
         if (dp == null) return
         runCatching {
             if (needed) {

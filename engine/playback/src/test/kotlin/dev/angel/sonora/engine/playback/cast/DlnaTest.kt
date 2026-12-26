@@ -304,8 +304,15 @@ class DlnaTest {
                     } catch (_: IOException) {
                         break
                     }
-                    // El cliente puede cortar antes de leerlo todo (justo lo que se prueba): no es una falla.
-                    client.use { runCatching { it.getOutputStream().write(bytes) } }
+                    // El cliente puede cortar antes de leerlo todo (justo lo que se prueba): no es una falla. La petición se lee
+                    // al final: al cerrar con algo sin leer, Windows corta la conexión y a veces la respuesta no llega.
+                    client.use {
+                        runCatching {
+                            it.getOutputStream().write(bytes)
+                            it.shutdownOutput()
+                            it.getInputStream().readBytes()
+                        }
+                    }
                 }
             }
         }

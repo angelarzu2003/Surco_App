@@ -225,6 +225,7 @@ fun SonoraAppUi(
                     viewModel = playerViewModel,
                     onOpenArtist = links::onlineArtist,
                     onQualityOptions = links::qualityOptions,
+                    onQuality = { sheets.playingQuality = true },
                     sheet = playerSheet,
                 )
             }

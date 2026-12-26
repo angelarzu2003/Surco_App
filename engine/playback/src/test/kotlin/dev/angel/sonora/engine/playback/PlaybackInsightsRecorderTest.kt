@@ -33,6 +33,14 @@ class PlaybackInsightsRecorderTest {
     }
 
     @Test
+    fun `the bits that arrive whole, a float carries 24`() {
+        assertEquals(16, PlaybackInsightsRecorder.bits(C.ENCODING_PCM_16BIT))
+        assertEquals(24, PlaybackInsightsRecorder.bits(C.ENCODING_PCM_FLOAT))
+        assertEquals(32, PlaybackInsightsRecorder.bits(C.ENCODING_PCM_32BIT))
+        assertEquals("comprimida al chip", null, PlaybackInsightsRecorder.bits(C.ENCODING_OPUS))
+    }
+
+    @Test
     fun `formats are described in words the report can be read with`() {
         val opus = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_OPUS).setSampleRate(48_000).setChannelCount(2)
             .setAverageBitrate(160_000).build()

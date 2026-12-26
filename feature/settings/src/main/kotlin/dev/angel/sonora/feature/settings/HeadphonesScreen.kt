@@ -1,15 +1,11 @@
 package dev.angel.sonora.feature.settings
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Headphones
@@ -19,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,16 +24,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.core.domain.model.AudioRoute
-import dev.angel.sonora.core.domain.model.BluetoothCodec
+import dev.angel.sonora.core.domain.model.BluetoothQuality
 import dev.angel.sonora.core.domain.model.Headphones
+import dev.angel.sonora.core.domain.model.HeadphonesAdvice
+import dev.angel.sonora.core.domain.model.HeadphonesLink
 import dev.angel.sonora.core.ui.R
+import dev.angel.sonora.core.ui.component.HeadphonesAdviceNote
 import dev.angel.sonora.core.ui.component.SectionHeader
+import dev.angel.sonora.core.ui.component.rememberHeadphonesAccess
+import dev.angel.sonora.core.ui.format.bluetoothCodecText
 import dev.angel.sonora.core.ui.glass.GlassCard
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
@@ -54,7 +57,8 @@ fun HeadphonesRoute(onBack: () -> Unit, viewModel: HeadphonesViewModel = hiltVie
         viewModel.refresh()
         onPauseOrDispose {}
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
+    val quality by viewModel.quality.collectAsStateWithLifecycle()
+    val access = rememberHeadphonesAccess(onAnswer = viewModel::refresh, prepareLink = viewModel::prepareLink)
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     val connected = known.firstOrNull { it.connected }
     val others = known.filterNot { it.connected }
@@ -94,14 +98,22 @@ fun HeadphonesRoute(onBack: () -> Unit, viewModel: HeadphonesViewModel = hiltVie
                             colors = transparent,
                         )
                     }
-                    if (route.codecsNeedPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Hint(stringResource(SettingsR.string.headphones_permission_desc))
-                        TextButton(
-                            onClick = { permission.launch(Manifest.permission.BLUETOOTH_CONNECT) },
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        ) { Text(stringResource(SettingsR.string.headphones_permission)) }
-                    }
                 }
+            }
+            HeadphonesAdvice.of(route, lossless = true)?.let { advice ->
+                item(key = "advice") {
+                    HeadphonesAdviceNote(
+                        advice,
+                        route,
+                        access,
+                        onUseBest = viewModel::useBestCodec,
+                        modifier = Modifier.padding(horizontal = Dimens.ScreenPadding).padding(top = 12.dp),
+                    )
+                }
+            }
+            if (route.link == HeadphonesLink.LINKED) {
+                item { SectionHeader(stringResource(SettingsR.string.headphones_quality)) }
+                item(key = "quality") { QualityChoice(quality, onChoose = viewModel::setQuality, onUnlink = viewModel::unlink) }
             }
             item(key = "explain") { Hint(stringResource(SettingsR.string.headphones_explain)) }
             if (route.supportedCodecs.isNotEmpty()) {
@@ -118,7 +130,7 @@ fun HeadphonesRoute(onBack: () -> Unit, viewModel: HeadphonesViewModel = hiltVie
                                 headlineContent = { Text(headphones.name ?: stringResource(SettingsR.string.headphones_bluetooth)) },
                                 supportingContent = {
                                     Text(
-                                        headphones.best?.let { stringResource(SettingsR.string.headphones_max, codecText(it)) }
+                                        headphones.best?.let { stringResource(SettingsR.string.headphones_max, bluetoothCodecText(it)) }
                                             ?: stringResource(SettingsR.string.headphones_unknown_short),
                                     )
                                 },
@@ -129,6 +141,30 @@ fun HeadphonesRoute(onBack: () -> Unit, viewModel: HeadphonesViewModel = hiltVie
                     }
                 }
             }
+        }
+    }
+}
+
+/** Qué pedirles a los audífonos vinculados en cada conexión. */
+@Composable
+private fun QualityChoice(selected: BluetoothQuality, onChoose: (BluetoothQuality) -> Unit, onUnlink: () -> Unit) {
+    GlassCard {
+        BluetoothQuality.entries.forEach { quality ->
+            val (title, description) = when (quality) {
+                BluetoothQuality.MAX -> SettingsR.string.headphones_quality_max to SettingsR.string.headphones_quality_max_desc
+                BluetoothQuality.STEADY -> SettingsR.string.headphones_quality_steady to SettingsR.string.headphones_quality_steady_desc
+                BluetoothQuality.SYSTEM -> SettingsR.string.headphones_quality_system to SettingsR.string.headphones_quality_system_desc
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(title)) },
+                supportingContent = { Text(stringResource(description)) },
+                leadingContent = { RadioButton(selected = quality == selected, onClick = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.selectable(selected = quality == selected, role = Role.RadioButton) { onChoose(quality) },
+            )
+        }
+        TextButton(onClick = onUnlink, modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(stringResource(SettingsR.string.headphones_unlink))
         }
     }
 }
@@ -146,16 +182,14 @@ private fun HeadphonesDetails(headphones: Headphones, route: AudioRoute) {
     val inUse = headphones.inUse
     val best = headphones.best
     if (inUse == null && best == null) {
-        Hint(stringResource(SettingsR.string.headphones_unknown))
+        // Vinculándolos se sabe al momento; donde Android no lo ofrece, hay que volver a conectarlos.
+        if (route.link == HeadphonesLink.NONE && !route.codecsNeedPermission) Hint(stringResource(SettingsR.string.headphones_unknown))
         return
     }
-    inUse?.let { InfoRow(stringResource(SettingsR.string.headphones_in_use), codecText(it)) }
-    best?.let { InfoRow(stringResource(SettingsR.string.headphones_best), codecText(it)) }
+    inUse?.let { InfoRow(stringResource(SettingsR.string.headphones_in_use), bluetoothCodecText(it)) }
+    best?.let { InfoRow(stringResource(SettingsR.string.headphones_best), bluetoothCodecText(it.copy(fixedKbps = null))) }
     val also = headphones.capabilities.filterNot { it.kind == best?.kind }
     if (also.isNotEmpty()) InfoRow(stringResource(SettingsR.string.headphones_also), also.joinToString { it.kind.displayName })
-    if (headphones.belowBest && best != null) {
-        Hint(stringResource(SettingsR.string.headphones_below_best, best.kind.displayName))
-    }
 }
 
 @Composable
@@ -175,29 +209,4 @@ private fun Hint(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 8.dp),
     )
-}
-
-/** "LDAC · 24 bits / 96 kHz · hasta 990 kbps" (lo que se sepa). */
-@Composable
-internal fun codecText(codec: BluetoothCodec): String {
-    val parts = buildList {
-        add(codec.kind.displayName)
-        val bits = codec.bitsPerSample
-        val rate = codec.sampleRateHz
-        if (bits != null && rate != null) {
-            add(stringResource(SettingsR.string.headphones_resolution, bits, formatKhz(rate)))
-        } else if (rate != null) {
-            add(stringResource(SettingsR.string.headphones_khz, formatKhz(rate)))
-        }
-        codec.kind.maxKbps?.let { add(stringResource(SettingsR.string.headphones_up_to_kbps, it)) }
-    }
-    return parts.joinToString(" · ")
-}
-
-private const val HZ_PER_KHZ = 1000.0
-
-/** 44100 → "44.1"; 96000 → "96". */
-internal fun formatKhz(hz: Int): String {
-    val khz = hz / HZ_PER_KHZ
-    return if (khz % 1.0 == 0.0) khz.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, khz)
 }

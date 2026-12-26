@@ -6,7 +6,6 @@ import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.ProviderStatus
 import dev.angel.sonora.core.domain.playback.AudioInsights
 import dev.angel.sonora.core.domain.playback.CastDevice
-import dev.angel.sonora.core.domain.playback.PlaybackInsights
 import dev.angel.sonora.core.domain.playback.PlayedInsight
 import dev.angel.sonora.core.domain.repository.CrashLog
 import dev.angel.sonora.core.domain.streaming.ProviderDiagnostics
@@ -20,6 +19,7 @@ import dev.angel.sonora.core.testing.FakeIaModels
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLibraryScanner
 import dev.angel.sonora.core.testing.FakePlaybackController
+import dev.angel.sonora.core.testing.FakePlaybackInsights
 import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakeProblemLog
 import dev.angel.sonora.core.testing.FakeSelfCheck
@@ -63,10 +63,7 @@ class ReportViewModelTest {
     private val cast = FakeCastController()
     private val problems = FakeProblemLog()
     private val startups = FakeStartupLog()
-    private var audio = AudioInsights()
-    private val insights = object : PlaybackInsights {
-        override fun audio() = audio
-    }
+    private val insights = FakePlaybackInsights()
 
     private var statuses: Flow<List<ProviderStatus>> = flowOf(emptyList())
     private val providers = object : ProviderDiagnostics {
@@ -206,7 +203,7 @@ class ReportViewModelTest {
 
     @Test
     fun `the report says how the audio is decoded and comes out, and the recent songs without names when the song is left out`() = runTest {
-        audio = AudioInsights(
+        insights.audio = AudioInsights(
             decoder = "c2.mtk.opus.decoder",
             input = "audio/opus · 48000 Hz · 2 canales",
             output = "PCM 16 bits · 48000 Hz · 2 canales",

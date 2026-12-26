@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.testing
 
+import android.content.IntentSender
 import androidx.paging.PagingData
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.ErrorReason
@@ -36,6 +37,7 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.model.SentAudio
 import dev.angel.sonora.core.domain.model.SleepTimer
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.ThemeMode
@@ -44,9 +46,11 @@ import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSort
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.playback.AudioInsights
 import dev.angel.sonora.core.domain.playback.AudioRouteMonitor
 import dev.angel.sonora.core.domain.playback.AudioSpectrum
 import dev.angel.sonora.core.domain.playback.PlaybackController
+import dev.angel.sonora.core.domain.playback.PlaybackInsights
 import dev.angel.sonora.core.domain.playback.SkippedSong
 import dev.angel.sonora.core.domain.repository.AppNotes
 import dev.angel.sonora.core.domain.repository.ArtworkFixState
@@ -465,9 +469,31 @@ class FakeAudioRouteMonitor(initial: AudioRoute = AudioRoute(output = AudioOutpu
     override val knownHeadphones = MutableStateFlow<List<dev.angel.sonora.core.domain.model.Headphones>>(emptyList())
     var refreshes = 0
 
+    /** "vincular", "desvincular" y "pedir códec", en el orden en que se pidieron. */
+    val calls = mutableListOf<String>()
+
     override fun refresh() {
         refreshes++
     }
+
+    override suspend fun linkHeadphones(): IntentSender? {
+        calls += "vincular"
+        return null
+    }
+
+    override fun unlinkHeadphones() {
+        calls += "desvincular"
+    }
+
+    override fun askBestCodec() {
+        calls += "pedir códec"
+    }
+}
+
+class FakePlaybackInsights(initial: SentAudio? = null) : PlaybackInsights {
+    var audio = AudioInsights()
+    override val sent = MutableStateFlow(initial)
+    override fun audio() = audio
 }
 
 class FakeLyricsRepository(var lyrics: Lyrics? = null) : LyricsRepository {

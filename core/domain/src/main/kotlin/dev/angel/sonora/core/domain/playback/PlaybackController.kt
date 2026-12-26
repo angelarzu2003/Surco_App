@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.domain.playback
 
+import android.content.IntentSender
 import dev.angel.sonora.core.domain.model.AudioRoute
 import dev.angel.sonora.core.domain.model.Headphones
 import dev.angel.sonora.core.domain.model.PlayOrigin
@@ -67,6 +68,18 @@ interface AudioRouteMonitor {
 
     /** Vuelve a leer la ruta (p. ej. tras conceder el permiso de Bluetooth). */
     fun refresh()
+
+    /**
+     * Prepara la pregunta de Android para vincular los audífonos conectados; la pantalla la muestra. null si Android no
+     * la ofrece o los audífonos ya no están.
+     */
+    suspend fun linkHeadphones(): IntentSender?
+
+    /** Android olvida el vínculo: Surco deja de leer y de pedir su códec. */
+    fun unlinkHeadphones()
+
+    /** Vuelve a pedir el mejor códec (al conectarlos ya se pide solo, una vez). */
+    fun askBestCodec()
 }
 
 /** Espectro de lo que suena, para el visualizador: bandas de 0 a 1, de graves a agudos. */

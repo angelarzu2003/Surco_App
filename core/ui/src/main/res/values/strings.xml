@@ -72,6 +72,20 @@
     <string name="quality_kbps">%d kbps</string>
     <string name="quality_bits_rate">%1$d-bit / %2$s kHz</string>
     <string name="quality_rate">%s kHz</string>
+    <string name="quality_up_to_kbps">hasta %d kbps</string>
+
+    <!-- Audífonos Bluetooth: los mismos consejos en "Calidad de audio" y en Ajustes → "Tus audífonos". -->
+    <string name="headphones_permission">Permitir</string>
+    <string name="headphones_permission_desc">Para saber con qué calidad suenan tus audífonos, Android pide el permiso Dispositivos cercanos. Surco solo lo usa para eso.</string>
+    <string name="headphones_link">Vincular</string>
+    <string name="headphones_link_desc">Vincula tus audífonos con Surco: cada vez que se conecten les pedirá su mejor calidad. Android lo pregunta una sola vez.</string>
+    <string name="headphones_link_searching">Buscándolos…</string>
+    <string name="headphones_link_failed">No se pudieron vincular. Revisa que sigan conectados e inténtalo de nuevo.</string>
+    <string name="headphones_below_best">Tus audífonos pueden usar %1$s y ahora van con %2$s. Si no cambian solos, actívalo en el Bluetooth de tu teléfono, en los detalles de tus audífonos.</string>
+    <string name="headphones_use">Usar %s</string>
+    <string name="headphones_ldac_off">Tus Sony tienen LDAC, pero viene apagado. En su app, Sound Connect, abre Calidad de la conexión Bluetooth y dale prioridad a la calidad del sonido.</string>
+    <string name="headphones_le_audio">Van por LE Audio, que no tiene LDAC. Para usarlo, cambia en Sound Connect la conexión de los audífonos a Classic Audio.</string>
+    <string name="headphones_all_good">Tus audífonos están usando lo mejor que pueden.</string>
 
     <!-- Ajustes -->
 
@@ -114,7 +128,7 @@
     <string name="downloaded_only_notice">\"Solo descargadas\" está encendido: Surco no busca música en internet.</string>
     <string name="downloaded_only_turn_off">Escuchar en línea</string>
     <string name="downloaded_only_unavailable">\"Solo descargadas\" está encendido y esta canción no está descargada</string>
-    <string name="action_playing_quality">Calidad de lo que suena</string>
+    <string name="action_playing_quality">Calidad de audio</string>
     <string name="action_quality_options">Opciones de calidad</string>
     <string name="action_share">Compartir</string>
     <string name="share_song">Compartir canción</string>

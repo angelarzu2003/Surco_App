@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.SentAudio
 import dev.angel.sonora.core.domain.playback.AudioInsights
 import dev.angel.sonora.core.domain.playback.PlaybackInsights
 import dev.angel.sonora.core.domain.playback.PlayedInsight
@@ -17,6 +18,10 @@ import dev.angel.sonora.core.domain.repository.Diagnostics
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Anota cómo suena cada canción por dentro: qué decodificador del teléfono la abrió, qué formato le entró y cuál salió
@@ -37,11 +42,18 @@ class PlaybackInsightsRecorder @Inject constructor(private val diagnostics: Diag
     private var loggedDecoder: String? = null
     private var loggedOutput: String? = null
     private var loggedEffects: String? = null
+    private var equalizer = false
+    private var volumeLeveled = false
+    private val _sent = MutableStateFlow<SentAudio?>(null)
+    override val sent: StateFlow<SentAudio?> = _sent.asStateFlow()
 
     override fun audio(): AudioInsights = synchronized(lock) { now.copy(recent = listOfNotNull(song) + past) }
 
     /** Lo pone el controlador de efectos cada vez que cambia: si suena el efecto y cuánto sube o baja la canción. */
-    fun effects(active: Boolean, normalizationDb: Float?) {
+    fun effects(active: Boolean, normalizationDb: Float?, equalizer: Boolean = false) {
+        this.equalizer = active && equalizer
+        volumeLeveled = active && normalizationDb != null && normalizationDb != 0f
+        _sent.update { it?.copy(equalizer = this.equalizer, volumeLeveled = volumeLeveled) }
         val text = "efectos ${if (active) "encendidos" else "apagados"}, normalización ${normalizationDb?.let(::db) ?: "apagada"}"
         val changed = synchronized(lock) {
             now = now.copy(effectsActive = active, normalizationDb = normalizationDb)
@@ -93,6 +105,13 @@ class PlaybackInsightsRecorder @Inject constructor(private val diagnostics: Diag
     }
 
     override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+        _sent.value = SentAudio(
+            sampleRateHz = audioTrackConfig.sampleRate,
+            bitsPerSample = bits(audioTrackConfig.encoding),
+            compressed = audioTrackConfig.offload,
+            equalizer = equalizer,
+            volumeLeveled = volumeLeveled,
+        )
         val output = describe(audioTrackConfig)
         val changed = synchronized(lock) {
             now = now.copy(output = output)
@@ -187,6 +206,16 @@ class PlaybackInsightsRecorder @Inject constructor(private val diagnostics: Diag
             C.ENCODING_AAC_LC -> "AAC comprimido"
             C.ENCODING_MP3 -> "MP3 comprimido"
             else -> "codificación $value"
+        }
+
+        /** Los bits de cada muestra que llegan enteros; null si va comprimida. La coma flotante de 32 lleva exactos 24. */
+        @Suppress("MagicNumber")
+        fun bits(encoding: Int): Int? = when (encoding) {
+            C.ENCODING_PCM_8BIT -> 8
+            C.ENCODING_PCM_16BIT -> 16
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_FLOAT -> 24
+            C.ENCODING_PCM_32BIT -> 32
+            else -> null
         }
 
         fun db(value: Float): String = String.format(Locale.ROOT, "%+.1f dB", value)

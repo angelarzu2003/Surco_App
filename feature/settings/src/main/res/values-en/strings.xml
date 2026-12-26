@@ -201,15 +201,17 @@
     <string name="headphones_unknown">Android hasn\'t said which codec they use yet. Disconnect and reconnect them with Surco open, and it shows up here.</string>
     <string name="headphones_unknown_short">Quality not read yet</string>
     <string name="headphones_max">Best: %s</string>
-    <string name="headphones_below_best">They\'re using less than they can. To use %s, turn it on in your headphones\' Bluetooth settings (HD audio) or in Developer options → Bluetooth audio codec.</string>
-    <string name="headphones_permission">Allow</string>
-    <string name="headphones_permission_desc">To read your headphones\' quality, Android asks for the Nearby devices permission. Surco only uses it for that.</string>
     <string name="headphones_explain">Online music arrives at about 110–160 kbps (Opus): any Bluetooth codec carries all of it. LDAC or aptX HD make a difference with your lossless songs (FLAC). With a weak signal, Android may lower the Bluetooth quality for a moment.</string>
     <string name="headphones_phone_codecs">Your phone supports: %s</string>
+    <string name="headphones_quality">Quality when they connect</string>
+    <string name="headphones_quality_max">Maximum</string>
+    <string name="headphones_quality_max_desc">LDAC always at 990 kbps. Outdoors or near many devices it may cut out.</string>
+    <string name="headphones_quality_steady">No cuts</string>
+    <string name="headphones_quality_steady_desc">LDAC that drops a little when the signal is weak.</string>
+    <string name="headphones_quality_system">Whatever Android picks</string>
+    <string name="headphones_quality_system_desc">Surco doesn\'t ask them for anything.</string>
+    <string name="headphones_unlink">Unlink</string>
     <string name="headphones_seen">Headphones you\'ve connected</string>
-    <string name="headphones_resolution" tools:ignore="PluralsCandidate">%1$d bits / %2$s kHz</string>
-    <string name="headphones_khz">%s kHz</string>
-    <string name="headphones_up_to_kbps">up to %d kbps</string>
     <string name="service_import">Import from another app</string>
     <string name="service_import_desc">Bring your playlists and likes from Pandora, YouTube Music, Spotify, Apple Music, Deezer and more</string>
     <string name="service_import_intro">Tap an app to see how to get your playlists out. If you already have the file, choose it.</string>
