@@ -7,17 +7,24 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.diagnostics.screenScope
+import dev.angel.sonora.core.domain.repository.DownloadStore
+import dev.angel.sonora.core.domain.streaming.Downloader
 import dev.angel.sonora.core.domain.streaming.FlacWatch
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
+import dev.angel.sonora.core.domain.streaming.VersionDownload
 import dev.angel.sonora.core.domain.streaming.WatchedSong
+import dev.angel.sonora.core.domain.streaming.versionDownloads
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -31,6 +38,8 @@ data class QualityOptionsUiState(
     /** Ya hay opciones, pero otras fuentes todavía no responden. */
     val searching: Boolean = false,
     val flacSearchStatus: FlacSearchStatus = FlacSearchStatus.NOT_SEARCHED,
+    /** La búsqueda en FLAC falló en una red Wi-Fi: hay proveedores de internet que bloquean esa página. */
+    val flacFailedOnWifi: Boolean = false,
     /** Se pidió un aviso si la canción sale en FLAC. */
     val watchingFlac: Boolean = false,
 ) {
@@ -52,6 +61,8 @@ class QualityOptionsViewModel @Inject constructor(
     private val finder: QualityOptionsFinder,
     private val network: NetworkStatus,
     private val watch: FlacWatch,
+    downloads: DownloadStore,
+    downloader: Downloader,
 ) : ViewModel(screenScope()) {
 
     private val title: String = savedState[ARG_TITLE] ?: ""
@@ -60,6 +71,12 @@ class QualityOptionsViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(QualityOptionsUiState(title, artist))
     val state: StateFlow<QualityOptionsUiState> = _state.asStateFlow()
+
+    /** De las opciones en pantalla, las que ya están en el teléfono, las que bajan y las que no se lograron. */
+    val versions: StateFlow<Map<QualityOption, VersionDownload>> =
+        combine(_state, downloads.observeAll(), downloader.formatRequests) { state, all, requests ->
+            versionDownloads(state.flacOptions + state.options.orEmpty(), all, requests)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
 
     private val song = WatchedSong(title, artist, durationMs)
 
@@ -124,7 +141,7 @@ class QualityOptionsViewModel @Inject constructor(
 
                     else -> FlacSearchStatus.NOT_FOUND
                 }
-                it.copy(flacSearchStatus = status)
+                it.copy(flacSearchStatus = status, flacFailedOnWifi = failed && !network.isMetered.value)
             }
             // Ya salió: no hace falta el aviso.
             if (_state.value.flacSearchStatus == FlacSearchStatus.FOUND && _state.value.watchingFlac) watchFlac(false)
@@ -141,5 +158,6 @@ class QualityOptionsViewModel @Inject constructor(
         const val ARG_TITLE = "title"
         const val ARG_ARTIST = "artist"
         const val ARG_DURATION = "duration"
+        private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

@@ -3,5 +3,18 @@
     <string name="artwork_channel">Carátulas</string>
     <string name="artwork_notification_title">Buscando carátulas</string>
     <string name="artwork_notification_progress" tools:ignore="PluralsCandidate">%1$d de %2$d canciones</string>
-    <string name="artwork_notification_song">%1$d de %2$d · %3$s</string>
+    <string name="notification_song_progress">%1$d de %2$d · %3$s</string>
+
+    <!-- Mejorar calidad -->
+    <string name="quality_channel">Mejorar calidad</string>
+    <string name="quality_notification_title">Buscando versiones mejores</string>
+    <string name="quality_result_channel">Versiones mejores encontradas</string>
+    <plurals name="quality_found_title">
+        <item quantity="one">%d canción tiene una versión mejor</item>
+        <item quantity="many">%d canciones tienen una versión mejor</item>
+        <item quantity="other">%d canciones tienen una versión mejor</item>
+    </plurals>
+    <string name="quality_found_text">Toca para elegir cuáles descargar</string>
+    <string name="quality_nothing_title">Se terminó de buscar</string>
+    <string name="quality_nothing_text">Por ahora no hay versiones mejores que las tuyas</string>
 </resources>

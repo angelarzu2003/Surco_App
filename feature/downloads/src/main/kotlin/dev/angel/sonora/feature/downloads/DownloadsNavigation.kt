@@ -1,9 +1,10 @@
 package dev.angel.sonora.feature.downloads
 
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import dev.angel.sonora.core.ui.navigation.screen
 
-/** "Sin conexión" (la pestaña) y "Descargadas" (su lista). */
+/** "Sin conexión" (la pestaña), "Descargadas" (su lista) y "Mejorar calidad" (se abre desde Ajustes). */
 fun NavGraphBuilder.downloadsScreen(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -17,4 +18,9 @@ fun NavGraphBuilder.downloadsScreen(
     screen(DOWNLOADED_LIST_ROUTE) {
         DownloadsRoute(onBack)
     }
+    screen(IMPROVE_QUALITY_ROUTE) {
+        ImproveQualityRoute(onBack)
+    }
 }
+
+fun NavController.navigateToImproveQuality() = navigate(IMPROVE_QUALITY_ROUTE) { launchSingleTop = true }

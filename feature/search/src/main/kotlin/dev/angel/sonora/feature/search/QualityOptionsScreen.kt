@@ -53,10 +53,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.QualityOption
+import dev.angel.sonora.core.domain.streaming.VersionDownload
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
+import dev.angel.sonora.core.ui.component.VersionDownloadStatus
 import dev.angel.sonora.core.ui.format.formatKhz
 import dev.angel.sonora.core.ui.format.formatMegabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
@@ -71,13 +73,14 @@ import dev.angel.sonora.feature.search.R as SearchR
 
 /**
  * "Buscar canción y opciones de calidad" del plan: todas las versiones encontradas, la mejor arriba y resaltada,
- * cada una con DESCARGAR y su peso en letra chica. Tocar una fila reproduce una vista previa, excepto FLAC propio:
- * tocarlo inicia su descarga.
+ * cada una con DESCARGAR (y luego cómo va) y su peso en letra chica. Tocar una fila reproduce una vista previa, excepto FLAC
+ * propio: tocarlo inicia su descarga.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val versions by viewModel.versions.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -154,18 +157,23 @@ fun QualityOptionsRoute(onBack: () -> Unit, viewModel: QualityOptionsViewModel =
                             }
                         }
                         itemsIndexed(options, key = { index, o -> "$index-${o.candidate.url}" }) { index, option ->
-                            OptionRow(option, best = index == 0)
+                            OptionRow(option, versions[option], best = index == 0)
                         }
                     }
                 }
-                FlacSearchFooter(state, viewModel::searchFlac, viewModel::watchFlac)
+                FlacSearchFooter(state, versions, viewModel::searchFlac, viewModel::watchFlac)
             }
         }
     }
 }
 
 @Composable
-private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit, onWatch: (Boolean) -> Unit) {
+private fun FlacSearchFooter(
+    state: QualityOptionsUiState,
+    versions: Map<QualityOption, VersionDownload>,
+    onSearch: () -> Unit,
+    onWatch: (Boolean) -> Unit,
+) {
     val status = state.flacSearchStatus
     Column(
         modifier = Modifier
@@ -176,11 +184,14 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (status) {
-            FlacSearchStatus.NOT_FOUND -> NoFlacOptions(state, onWatch)
+            FlacSearchStatus.NOT_FOUND -> NoFlacOptions(state, versions[state.bestOnline], onWatch)
 
             FlacSearchStatus.FAILED -> Text(
-                stringResource(SearchR.string.options_flac_failed),
+                stringResource(
+                    if (state.flacFailedOnWifi) SearchR.string.options_flac_failed_wifi else SearchR.string.options_flac_failed,
+                ),
                 color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
             )
 
             else -> Unit
@@ -211,9 +222,9 @@ private fun FlacSearchFooter(state: QualityOptionsUiState, onSearch: () -> Unit,
     }
 }
 
-/** Sin FLAC: bajar lo mejor que sí hay y, si se quiere, un aviso para cuando salga. */
+/** Sin FLAC: bajar lo mejor que sí hay ([version]: cómo va) y, si se quiere, un aviso para cuando salga. */
 @Composable
-private fun NoFlacOptions(state: QualityOptionsUiState, onWatch: (Boolean) -> Unit) {
+private fun NoFlacOptions(state: QualityOptionsUiState, version: VersionDownload?, onWatch: (Boolean) -> Unit) {
     val actions = LocalTrackActions.current
     val context = LocalContext.current
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -229,10 +240,12 @@ private fun NoFlacOptions(state: QualityOptionsUiState, onWatch: (Boolean) -> Un
         textAlign = TextAlign.Center,
     )
     best?.remote?.let { remote ->
-        LiquidButton(onClick = { actions.downloadOption(remote, best.candidate) }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.Download, contentDescription = null)
-            Text(stringResource(SearchR.string.options_flac_download_best, format.orEmpty()))
-        }
+        DownloadButton(
+            version = version,
+            label = stringResource(SearchR.string.options_flac_download_best, format.orEmpty()),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { actions.downloadOption(remote, best.candidate) },
+        )
     }
     LiquidButton(
         onClick = {
@@ -251,10 +264,25 @@ private fun NoFlacOptions(state: QualityOptionsUiState, onWatch: (Boolean) -> Un
     }
 }
 
+/** El botón de bajar o, si ya se pidió, cómo va. Si no se logró, se dice y se puede pedir otra vez. */
 @Composable
-private fun OptionRow(option: QualityOption, best: Boolean) {
+private fun DownloadButton(version: VersionDownload?, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    if (version != null) VersionDownloadStatus(version, modifier)
+    if (version == null || version == VersionDownload.Failed) {
+        LiquidButton(onClick = onClick, modifier = modifier) {
+            Icon(Icons.Rounded.Download, contentDescription = null)
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(option: QualityOption, version: VersionDownload?, best: Boolean) {
     val actions = LocalTrackActions.current
     val candidate = option.candidate
+    // Un FLAC de internet no se puede escuchar antes de bajarlo: tocar la fila lo descarga (una sola vez) y luego lo toca.
+    val onlyDownloads = option.remote?.source == TrackSource.OWNED_FLAC && version != VersionDownload.Done
+    val requested = version != null && version != VersionDownload.Failed
     val shape = RoundedCornerShape(Dimens.GlassCorner / 2)
     val tint = MaterialTheme.colorScheme.onBackground
     Row(
@@ -267,13 +295,9 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
                 if (best) MaterialTheme.colorScheme.primary.copy(alpha = BEST_BORDER_ALPHA) else tint.copy(alpha = BORDER_ALPHA),
                 shape,
             )
-            .clickable(enabled = option.remote != null, role = Role.Button) {
+            .clickable(enabled = option.remote != null && !(onlyDownloads && requested), role = Role.Button) {
                 option.remote?.let { remote ->
-                    if (remote.source == TrackSource.OWNED_FLAC) {
-                        actions.downloadOption(remote, candidate)
-                    } else {
-                        actions.playRemote(listOf(remote))
-                    }
+                    if (onlyDownloads) actions.downloadOption(remote, candidate) else actions.playRemote(listOf(remote))
                 }
             }
             .padding(16.dp),
@@ -312,9 +336,8 @@ private fun OptionRow(option: QualityOption, best: Boolean) {
         val remote = option.remote
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (remote != null) {
-                LiquidButton(onClick = { actions.downloadOption(remote, candidate) }) {
-                    Icon(Icons.Rounded.Download, contentDescription = null)
-                    Text(stringResource(R.string.action_download).uppercase(), style = MaterialTheme.typography.labelLarge)
+                DownloadButton(version, stringResource(R.string.action_download).uppercase()) {
+                    actions.downloadOption(remote, candidate)
                 }
             }
             option.sizeBytes?.let { bytes ->

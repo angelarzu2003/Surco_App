@@ -131,6 +131,7 @@ class MigrationTest {
             assertEquals(1, db.count("feedback"))
             assertEquals(2, db.count("play_events"))
             assertEquals(1, db.count("quick_access_pins"))
+            assertEquals("la de \"Mejorar calidad\" empieza vacía", 0, db.count("quality_checks"))
             val indices = db.query("PRAGMA index_list(play_events)").use { c ->
                 buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) }
             }

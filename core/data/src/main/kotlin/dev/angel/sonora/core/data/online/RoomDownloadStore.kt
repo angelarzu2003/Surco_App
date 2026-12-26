@@ -40,12 +40,7 @@ class RoomDownloadStore @Inject constructor(private val dao: StreamingDao, @IoDi
 
     override suspend fun get(id: TrackId): Download? = withContext(io) { dao.getDownload(id.value)?.toDomain(progress.value) }
 
-    override suspend fun file(id: TrackId): DownloadedFile? = withContext(io) {
-        val row = dao.getDownload(id.value)?.download ?: return@withContext null
-        val path = row.path
-        if (row.state != DownloadEntity.DONE || path == null) return@withContext null
-        DownloadedFile(path, row.mimeType, row.downloadedBytes, row.bitrateKbps, row.sampleRateHz, row.bitDepth)
-    }
+    override suspend fun file(id: TrackId): DownloadedFile? = withContext(io) { dao.getDownload(id.value)?.download?.file }
 
     override suspend fun markQueued(ids: List<TrackId>) = withContext(io) {
         val now = System.currentTimeMillis()
@@ -110,6 +105,11 @@ class RoomDownloadStore @Inject constructor(private val dao: StreamingDao, @IoDi
     }
 }
 
+/** null si la descarga no está completa. */
+private val DownloadEntity.file: DownloadedFile?
+    get() = path?.takeIf { state == DownloadEntity.DONE }
+        ?.let { DownloadedFile(it, mimeType, downloadedBytes, bitrateKbps, sampleRateHz, bitDepth) }
+
 private fun DownloadWithTrack.toDomain(progress: Map<Long, Long>) = Download(
     // La pantalla de descargas no muestra "Me gusta"; se evita otra consulta por fila.
     track = track.toDomain(liked = false, downloaded = download.state == DownloadEntity.DONE),
@@ -119,4 +119,5 @@ private fun DownloadWithTrack.toDomain(progress: Map<Long, Long>) = Download(
     provider = download.provider?.let(ProviderId::fromKey),
     createdAtMs = download.createdAt,
     error = download.error,
+    file = download.file,
 )

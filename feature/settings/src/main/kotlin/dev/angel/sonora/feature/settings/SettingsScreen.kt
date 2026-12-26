@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -94,6 +95,7 @@ fun SettingsRoute(
     onOpenHeadphones: () -> Unit,
     onOpenYourData: () -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenImproveQuality: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenReport: () -> Unit,
     onOpenIa: () -> Unit,
@@ -164,7 +166,7 @@ fun SettingsRoute(
 
             item { SectionHeader(stringResource(SettingsR.string.settings_library)) }
             item(key = LIBRARY_KEY) {
-                GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
+                GlassCard { LibrarySettings(state, viewModel, onOpenFolders, onOpenImproveQuality) }
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
@@ -366,7 +368,12 @@ private fun AboutSettings(
 }
 
 @Composable
-private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel, onOpenFolders: () -> Unit) {
+private fun LibrarySettings(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    onOpenFolders: () -> Unit,
+    onOpenImproveQuality: () -> Unit,
+) {
     val scanning = state.scanState is ScanState.Scanning
     ListItem(
         headlineContent = { Text(stringResource(R.string.action_rescan)) },
@@ -390,6 +397,13 @@ private fun LibrarySettings(state: SettingsUiState, viewModel: SettingsViewModel
         modifier = Modifier.clickable(enabled = !scanning, onClick = viewModel::rescan),
     )
     FindArtworkRow(viewModel)
+    ListItem(
+        headlineContent = { Text(stringResource(SettingsR.string.settings_improve_quality)) },
+        supportingContent = { Text(stringResource(SettingsR.string.settings_improve_quality_desc)) },
+        trailingContent = { Icon(Icons.Rounded.HighQuality, contentDescription = null) },
+        colors = TransparentItem,
+        modifier = Modifier.clickable(onClick = onOpenImproveQuality),
+    )
     var duplicates by rememberSaveable { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(stringResource(SettingsR.string.duplicates_title)) },

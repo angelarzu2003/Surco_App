@@ -146,6 +146,8 @@
     <string name="backup_exported" tools:ignore="PluralsCandidate">Backup saved: %1$d likes and %2$d playlists</string>
     <string name="settings_reorder_locked">Lock playlist order</string>
     <string name="settings_reorder_locked_desc">No dragging songs; move them from their ⋮ menu</string>
+    <string name="settings_improve_quality">Improve quality</string>
+    <string name="settings_improve_quality_desc">Finds a better version of each song, and you choose which to download</string>
     <string name="duplicates_title">Duplicate songs</string>
     <string name="duplicates_desc">Files that are on the phone more than once</string>
     <string name="duplicates_none">No duplicate songs.</string>

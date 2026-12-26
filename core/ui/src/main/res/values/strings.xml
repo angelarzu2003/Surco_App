@@ -118,6 +118,10 @@
     <string name="download_started">Descargando “%s”</string>
     <string name="download_removed">Descarga eliminada</string>
     <string name="download_format_kept">No se pudo bajar “%s” en ese formato. Sigue el que ya tenías.</string>
+    <string name="version_waiting">En espera</string>
+    <string name="version_progress">%d %%</string>
+    <string name="version_done">Descargada</string>
+    <string name="version_failed">No se pudo descargar</string>
     <string name="action_download_now">Descargar ahora</string>
     <string name="action_cancel_download">Cancelar descarga</string>
     <string name="action_find_artwork">Buscar carátula</string>

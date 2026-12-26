@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.streaming.provider
 
 import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.QualityClassifier
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
@@ -119,13 +120,16 @@ class YtDlpProvider @Inject constructor(
             .map { format ->
                 // Con local=true la dirección puede venir relativa al servidor.
                 val absolute = if (format.url.startsWith("http")) format.url else base + format.url
+                val size = format.clen.toLongOrNull()?.takeIf { it > 0 }
+                val peakKbps = format.bitrate.toIntOrNull()?.div(BITS_PER_KBIT)?.takeIf { it > 0 }
                 StreamCandidate(
                     provider = id,
                     url = absolute,
                     mimeType = format.type,
-                    bitrateKbps = format.bitrate.toIntOrNull()?.div(BITS_PER_KBIT)?.takeIf { it > 0 },
+                    // El servidor dice el máximo que alcanza; los demás planes, el promedio (147 y 129 en el mismo archivo).
+                    bitrateKbps = listOfNotNull(QualityClassifier.estimateBitrateKbps(size, track.durationMs), peakKbps).minOrNull(),
                     sampleRateHz = format.audioSampleRate?.takeIf { it > 0 },
-                    sizeBytes = format.clen.toLongOrNull()?.takeIf { it > 0 },
+                    sizeBytes = size,
                     expiresAtMs = youtubeExpiryMs(absolute),
                 )
             }

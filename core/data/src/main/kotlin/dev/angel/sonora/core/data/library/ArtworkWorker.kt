@@ -77,7 +77,7 @@ class ArtworkWorker @AssistedInject constructor(
                 when {
                     total == 0 -> null
                     current.isBlank() -> context.getString(R.string.artwork_notification_progress, done, total)
-                    else -> context.getString(R.string.artwork_notification_song, done, total, current)
+                    else -> context.getString(R.string.notification_song_progress, done, total, current)
                 },
             )
             .setProgress(total, done, total == 0)

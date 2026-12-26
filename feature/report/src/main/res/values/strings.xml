@@ -65,6 +65,7 @@
     <string name="screen_explore">Explorar</string>
     <string name="screen_offline">Sin conexión</string>
     <string name="screen_downloaded">Descargadas</string>
+    <string name="screen_improve_quality">Mejorar calidad</string>
     <string name="screen_settings">Ajustes</string>
     <string name="screen_folders">Carpetas de música</string>
     <string name="screen_player">Reproductor</string>

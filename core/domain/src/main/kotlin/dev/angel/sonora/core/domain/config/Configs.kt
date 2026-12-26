@@ -144,6 +144,13 @@ data class StreamingConfig(
     val youtubeOembedUrl: String = "https://www.youtube.com/oembed",
     /** Pausa entre canciones para no pasar los límites de esos catálogos. */
     val artworkLookupInterval: Duration = 250.milliseconds,
+    /**
+     * "Mejorar calidad": pausa entre canciones. A quien no inicia sesión YouTube le admite unas 300 por hora (wiki de yt-dlp);
+     * si se pasan, bloquea la conexión un rato y deja de sonar la música en línea. Cada una tarda además unos 3 segundos.
+     */
+    val qualityLookupInterval: Duration = 10.seconds,
+    /** Lo mismo con las que ya están en calidad Alta: por ellas no se pregunta en YouTube. */
+    val losslessLookupInterval: Duration = 1.seconds,
 )
 
 /** Motor de recomendación (sección "Motor de recomendación" del plan). */

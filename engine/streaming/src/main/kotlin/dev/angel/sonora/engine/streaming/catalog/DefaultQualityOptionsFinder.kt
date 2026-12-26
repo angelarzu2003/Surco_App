@@ -7,11 +7,14 @@ import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.CandidateSelector
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.QualityClassifier
+import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LibraryRepository
+import dev.angel.sonora.core.domain.streaming.BetterVersions
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
@@ -119,6 +122,83 @@ class DefaultQualityOptionsFinder @Inject constructor(
             if (options.isNotEmpty()) emit(sortOptions(found))
         }
         if (found.isEmpty() && failed) throw IOException("FLAC resolution failed")
+    }
+
+    /**
+     * Más exigente que [find], porque aquí nadie mira la versión antes de bajarla: mismo título, artista y duración, sin
+     * conciertos ni copias de cuentas sin verificar. El catálogo FLAC va canción por canción, con su botón.
+     */
+    override suspend fun findBetter(track: Track, than: QualityLevel): BetterVersions {
+        if (!network.canStream.value) return BetterVersions(complete = false)
+        val (source, id) = RemoteTrack.parseUri(track.uri) ?: (TrackSource.LOCAL to "")
+        val song = RemoteTrack(source, id, track.title, track.artist, durationMs = track.durationMs)
+        // Sin artista no se puede saber si es la misma; a veces lo dice el título ("Shakira - Hips Don't Lie").
+        val inTitle = TrackMatcher.namedInTitle(song.copy(artist = song.artist.ifBlank { NO_ARTIST }))
+        val names = listOfNotNull(song.takeIf { it.artist.isNotBlank() }, inTitle)
+        if (names.isEmpty()) return BetterVersions()
+        val current = settings.get()
+        // De una que ya está en Alta solo interesa la sin pérdida, y YouTube y Audius no la tienen.
+        val asked = if (than > QualityLevel.HIGH) SOURCES_FOR_BETTER else LOSSLESS_SOURCES
+        val plans = plansPerSource(current).filterKeys { it in asked }.values
+        val answers = coroutineScope { plans.map { async { sameRecordingIn(it, names, current) } }.awaitAll() }
+        val better = sortOptions(answers.flatMap { it.options }.filter { it.candidate.quality < than })
+            .distinctBy { it.candidate.quality }
+        // Con una en Alta ya no vale la pena volver por lo que tuviera la fuente que falló.
+        val enough = better.any { it.candidate.quality <= QualityLevel.HIGH }
+        return BetterVersions(better.map { withSize(it) }, complete = enough || answers.all { it.complete })
+    }
+
+    /** Los formatos de la misma grabación en una fuente; a medias si alguno de sus [plans] falló y puede haber más. */
+    private suspend fun sameRecordingIn(
+        plans: List<SourceProvider>,
+        names: List<RemoteTrack>,
+        current: StreamingSettings,
+    ): BetterVersions {
+        // Una descargada de esta fuente ya se sabe cuál es: no se busca.
+        val known = names.first().takeIf { it.source == plans.first().id.source }
+        val (match, sure) = if (known == null) findRecording(plans.filter { it.canSearch }, names) else known to true
+        return if (match == null) BetterVersions(complete = sure) else formatsUntilOpus(match, plans, current)
+    }
+
+    /** La grabación según el primer buscador que conteste, y si es seguro: lo que no halla el de respaldo quizá sí esté. */
+    private suspend fun findRecording(searchers: List<SourceProvider>, names: List<RemoteTrack>): Pair<RemoteTrack?, Boolean> {
+        searchers.forEachIndexed { index, searcher ->
+            val found = attempt(searchLimit(searcher)) { recordingIn(searcher, names) }
+            if (found != null) return found.firstOrNull() to (index == 0)
+        }
+        return null to searchers.isEmpty()
+    }
+
+    /** La grabación (una o ninguna) en el catálogo de [searcher], con dos búsquedas como mucho. */
+    private suspend fun recordingIn(searcher: SourceProvider, names: List<RemoteTrack>): List<RemoteTrack> {
+        val searches = names.flatMap { name -> queriesFor(name).take(MAX_BETTER_QUERIES / names.size).map { name to it } }
+        for ((name, query) in searches) {
+            val match = searcher.search(query, SEARCH_LIMIT)
+                .filter { it.official != false && sameRecording(name, it) }
+                .minByOrNull { lengthGap(name, it) }
+            if (match != null) return listOf(match)
+        }
+        return emptyList()
+    }
+
+    /** Los videos suelen llamarse "Artista - Título" y estar en el canal "ArtistaVEVO": se compara sin esos adornos. */
+    private fun sameRecording(name: RemoteTrack, found: RemoteTrack): Boolean {
+        val title = if (TrackMatcher.sameTitle(name, found)) name.title else found.title
+        val plain = found.copy(title = title, artist = TrackMatcher.channelArtist(found.artist))
+        return TrackMatcher.sameRecording(name, plain, SAME_RECORDING_MS)
+    }
+
+    /** Un plan tras otro hasta tener el Opus, lo mejor que hay en YouTube; yt-dlp, que es lento, al final. */
+    private suspend fun formatsUntilOpus(match: RemoteTrack, plans: List<SourceProvider>, current: StreamingSettings): BetterVersions {
+        val formats = mutableListOf<StreamCandidate>()
+        var failed = false
+        for (plan in plans.sortedBy { it.id == ProviderId.YTDLP }) {
+            if (formats.any { it.codec == AudioCodec.OPUS }) break
+            val found = attempt(searchLimit(plan)) { plan.resolve(match) }
+            // La canción está: si no dio ningún audio, también es que falló.
+            if (found.isNullOrEmpty()) failed = true else formats += found
+        }
+        return BetterVersions(optionsFor(match, formats, current), complete = !failed || formats.any { it.codec == AudioCodec.OPUS })
     }
 
     /**
@@ -321,7 +401,16 @@ class DefaultQualityOptionsFinder @Inject constructor(
     private companion object {
         // Otra subida de la misma grabación puede traer un par de segundos de silencio de más.
         val TOLERANCE_MS = 5.seconds.inWholeMilliseconds
+
+        /** Lo que se baja solo tiene que durar casi lo mismo (lo que tolera el Plan D al cambiar de fuente). */
+        val SAME_RECORDING_MS = 3.seconds.inWholeMilliseconds
+
+        /** Ningún artista se llama así: el del título siempre es otro. */
+        const val NO_ARTIST = "artista desconocido"
+        val SOURCES_FOR_BETTER = setOf(TrackSource.YOUTUBE, TrackSource.AUDIUS, TrackSource.JAMENDO, TrackSource.ARCHIVE)
+        val LOSSLESS_SOURCES = setOf(TrackSource.JAMENDO, TrackSource.ARCHIVE)
         const val SEARCH_LIMIT = 8
+        const val MAX_BETTER_QUERIES = 2
         const val MAX_QUERIES = 3
         const val MATCHES_PER_SOURCE = 2
         const val BYTES_PER_KBIT = 125L

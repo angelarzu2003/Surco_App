@@ -1,19 +1,27 @@
 package dev.angel.sonora.feature.search
 
 import androidx.lifecycle.SavedStateHandle
+import dev.angel.sonora.core.domain.model.Download
+import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.streaming.FlacWatch
+import dev.angel.sonora.core.domain.streaming.FormatRequest
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOption
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
+import dev.angel.sonora.core.domain.streaming.VersionDownload
 import dev.angel.sonora.core.domain.streaming.WatchedSong
+import dev.angel.sonora.core.testing.FakeDownloadStore
+import dev.angel.sonora.core.testing.FakeDownloader
 import dev.angel.sonora.core.testing.MainDispatcherRule
+import dev.angel.sonora.core.testing.testTrack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -32,6 +40,8 @@ class QualityOptionsViewModelTest {
         override val canStream = MutableStateFlow(true)
         override val isMetered = MutableStateFlow(false)
     }
+    private val downloads = FakeDownloadStore()
+    private val downloader = FakeDownloader()
 
     private val watch = object : FlacWatch {
         val songs = mutableSetOf<WatchedSong>()
@@ -152,6 +162,40 @@ class QualityOptionsViewModelTest {
         assertEquals(FlacSearchStatus.FAILED, viewModel.state.value.flacSearchStatus)
     }
 
+    @Test
+    fun `a failed FLAC lookup on WiFi suggests mobile data, and on mobile data it does not`() = runTest(main.dispatcher) {
+        val viewModel = viewModel(FakeQualityOptionsFinder(emptyList(), emptyList(), failFlacSearch = true))
+        advanceUntilIdle()
+        viewModel.searchFlac()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.flacFailedOnWifi)
+
+        network.isMetered.value = true
+        viewModel.searchFlac()
+        advanceUntilIdle()
+        assertEquals(FlacSearchStatus.FAILED, viewModel.state.value.flacSearchStatus)
+        assertEquals(false, viewModel.state.value.flacFailedOnWifi)
+    }
+
+    @Test
+    fun `each version says how its download is going`() = runTest(main.dispatcher) {
+        val flac = option(ProviderId.OWNED_FLAC, "audio/flac")
+        val regular = option(ProviderId.NEWPIPE, "audio/webm; codecs=\"opus\"")
+        val viewModel = viewModel(FakeQualityOptionsFinder(listOf(regular), listOf(flac)))
+        backgroundScope.launch { viewModel.versions.collect {} }
+        advanceUntilIdle()
+        viewModel.searchFlac()
+        advanceUntilIdle()
+        assertEquals(emptyMap<QualityOption, VersionDownload>(), viewModel.versions.value)
+
+        val song = testTrack(7).copy(source = TrackSource.OWNED_FLAC, uri = flac.remote!!.uri)
+        downloads.all.value = listOf(Download(song, DownloadState.QUEUED, 0, null, provider = null, createdAtMs = 0))
+        downloader.formatRequests.value = listOf(FormatRequest(song.id, "audio/flac", bitrateKbps = null, bitDepth = null))
+        advanceUntilIdle()
+
+        assertEquals(mapOf(flac to VersionDownload.Waiting), viewModel.versions.value)
+    }
+
     private fun viewModel(finder: QualityOptionsFinder) = QualityOptionsViewModel(
         SavedStateHandle(
             mapOf(
@@ -163,6 +207,8 @@ class QualityOptionsViewModelTest {
         finder,
         network,
         watch,
+        downloads,
+        downloader,
     )
 
     private fun option(provider: ProviderId, mimeType: String): QualityOption {

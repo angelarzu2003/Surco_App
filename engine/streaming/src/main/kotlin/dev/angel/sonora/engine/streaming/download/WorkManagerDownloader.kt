@@ -14,10 +14,12 @@ import dev.angel.sonora.core.domain.model.DownloadState
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.DownloadActivity
 import dev.angel.sonora.core.domain.streaming.Downloader
+import dev.angel.sonora.core.domain.streaming.FormatRequest
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -41,6 +43,9 @@ class WorkManagerDownloader @Inject constructor(
 
     override val activity: Flow<DownloadActivity>
         get() = workManager.getWorkInfosByTagFlow(TAG).map(::downloadActivity).distinctUntilChanged()
+
+    override val formatRequests: Flow<List<FormatRequest>>
+        get() = workManager.getWorkInfosByTagFlow(TAG).map(::formatRequests).distinctUntilChanged()
 
     override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) = enqueue(tracks, preferred, automatic = false)
 
@@ -145,3 +150,19 @@ internal fun downloadActivity(works: List<WorkInfo>): DownloadActivity {
         needsCharger = waiting.isNotEmpty() && waiting.all { it.requiresCharging() },
     )
 }
+
+/** Los que ya bajaron no salen: su formato está en la lista de descargas. */
+internal fun formatRequests(works: List<WorkInfo>): List<FormatRequest> = works
+    .filter { it.state != WorkInfo.State.SUCCEEDED && it.state != WorkInfo.State.CANCELLED }
+    .mapNotNull { work ->
+        val order = DownloadOrder.fromTags(work.tags) ?: return@mapNotNull null
+        val mime = order.mime ?: return@mapNotNull null
+        FormatRequest(
+            trackId = TrackId(order.trackId),
+            mimeType = mime,
+            bitrateKbps = order.kbps.takeIf { it > 0 },
+            bitDepth = order.bits.takeIf { it > 0 },
+            running = work.state == WorkInfo.State.RUNNING,
+            failed = work.state == WorkInfo.State.FAILED,
+        )
+    }

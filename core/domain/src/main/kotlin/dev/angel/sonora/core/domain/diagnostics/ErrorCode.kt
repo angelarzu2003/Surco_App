@@ -105,6 +105,7 @@ enum class ErrorCode(val code: String, val what: String, val seen: String, val s
     LIBRARY_IDENTITY("BIB-08", "No se pudo guardar el nombre real de tus archivos", "Las recomendaciones conocen menos tu música"),
     LIBRARY_ANALYSIS("BIB-09", "No se pudo analizar el sonido de una canción", "Esa canción cuenta menos en las mezclas"),
     LIBRARY_SAVE_ONLINE("BIB-10", "No se pudo anotar una canción en línea", "Aviso de que no se pudo abrir la canción"),
+    LIBRARY_BETTER_VERSION("BIB-11", "Falló \"Mejorar calidad\" con una canción", "Esa canción se queda con el archivo que tenía"),
 
     // Listas
     PLAYLIST_REFRESH("LIS-01", "No se pudo poner al día una lista enlazada", "No aparecen las canciones nuevas"),

@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
+import dev.angel.sonora.core.database.dao.QualityDao
 import dev.angel.sonora.core.database.dao.QuickAccessDao
 import dev.angel.sonora.core.database.dao.RecapDao
 import dev.angel.sonora.core.database.dao.RecommenderDao
@@ -23,6 +24,7 @@ import dev.angel.sonora.core.database.entity.PlaylistEntity
 import dev.angel.sonora.core.database.entity.PlaylistRemovedEntity
 import dev.angel.sonora.core.database.entity.PlaylistTrackEntity
 import dev.angel.sonora.core.database.entity.ProviderEventEntity
+import dev.angel.sonora.core.database.entity.QualityCheckEntity
 import dev.angel.sonora.core.database.entity.QuickAccessPinEntity
 import dev.angel.sonora.core.database.entity.ServedRecommendationEntity
 import dev.angel.sonora.core.database.entity.TasteClusterEntity
@@ -54,6 +56,7 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         ArtworkOverrideEntity::class,
         VideoHistoryEntity::class,
         QuickAccessPinEntity::class,
+        QualityCheckEntity::class,
     ],
     version = SonoraDatabase.VERSION,
     exportSchema = true,
@@ -61,8 +64,9 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
     // de "Me gusta"), v8 (nombre original de las canciones reconocidas), v9 (enlace de las listas importadas) y v10
     // (historial de videos) solo agregan tablas o columnas opcionales, así que Room genera las migraciones. La 12 es
     // igual a la 10 y salta la 11, que usó otra rama; esas y la 11 están en sonoraMigrations(). La 13 agrega los
-    // fijados de Acceso rápido, la 14 cambia el índice de play_events por (trackId, startedAt) y la 15 agrega en qué
-    // tarjeta SD está cada canción, lo que se quitó de las listas enlazadas y el ajuste de la letra: Room genera las tres.
+    // fijados de Acceso rápido, la 14 cambia el índice de play_events por (trackId, startedAt), la 15 agrega en qué
+    // tarjeta SD está cada canción, lo que se quitó de las listas enlazadas y el ajuste de la letra, y la 16, lo que
+    // "Mejorar calidad" encontró de cada canción: Room genera las cuatro.
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -76,6 +80,7 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 abstract class SonoraDatabase : RoomDatabase() {
@@ -87,9 +92,10 @@ abstract class SonoraDatabase : RoomDatabase() {
     abstract fun recapDao(): RecapDao
     abstract fun videoHistoryDao(): VideoHistoryDao
     abstract fun quickAccessDao(): QuickAccessDao
+    abstract fun qualityDao(): QualityDao
 
     companion object {
         const val NAME = "sonora.db"
-        const val VERSION = 15
+        const val VERSION = 16
     }
 }

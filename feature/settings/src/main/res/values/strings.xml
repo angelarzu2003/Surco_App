@@ -147,6 +147,8 @@
     <string name="backup_exported" tools:ignore="PluralsCandidate">Copia guardada: %1$d Me gusta y %2$d listas</string>
     <string name="settings_reorder_locked">Bloquear el orden de las listas</string>
     <string name="settings_reorder_locked_desc">Sin arrastrar canciones; muévelas desde su menú ⋮</string>
+    <string name="settings_improve_quality">Mejorar calidad</string>
+    <string name="settings_improve_quality_desc">Busca una versión mejor de cada canción y elige cuáles bajar</string>
     <string name="duplicates_title">Canciones repetidas</string>
     <string name="duplicates_desc">Archivos que están más de una vez en el teléfono</string>
     <string name="duplicates_none">No hay canciones repetidas.</string>

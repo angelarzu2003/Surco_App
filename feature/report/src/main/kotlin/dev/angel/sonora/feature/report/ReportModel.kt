@@ -29,6 +29,7 @@ enum class Screen(val prefix: String) {
     EXPLORE("explore"),
     OFFLINE("downloads"),
     DOWNLOADED("downloads/list"),
+    IMPROVE_QUALITY("downloads/quality"),
     SETTINGS("settings"),
     FOLDERS("settings/folders"),
     PLAYER("player"),

@@ -15,6 +15,7 @@ import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.cipher.RawKeyMigration
 import dev.angel.sonora.core.database.cipher.UnreadableDatabase
 import dev.angel.sonora.core.database.dao.PlaylistDao
+import dev.angel.sonora.core.database.dao.QualityDao
 import dev.angel.sonora.core.database.dao.QuickAccessDao
 import dev.angel.sonora.core.database.dao.RecapDao
 import dev.angel.sonora.core.database.dao.RecommenderDao
@@ -107,4 +108,7 @@ object DatabaseModule {
 
     @Provides
     fun provideVideoHistoryDao(db: SonoraDatabase): VideoHistoryDao = db.videoHistoryDao()
+
+    @Provides
+    fun provideQualityDao(db: SonoraDatabase): QualityDao = db.qualityDao()
 }

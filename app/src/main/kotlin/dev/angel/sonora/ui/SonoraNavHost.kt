@@ -22,6 +22,7 @@ import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.feature.downloads.DOWNLOADED_LIST_ROUTE
 import dev.angel.sonora.feature.downloads.downloadsScreen
+import dev.angel.sonora.feature.downloads.navigateToImproveQuality
 import dev.angel.sonora.feature.explore.exploreScreens
 import dev.angel.sonora.feature.explore.navigateToGenre
 import dev.angel.sonora.feature.home.HOME_ROUTE
@@ -134,6 +135,7 @@ internal fun SonoraNavHost(
             onOpenYourData = navController::navigateToYourData,
             onChangeTaste = navController::navigateToTasteOnboarding,
             onOpenFolders = navController::navigateToFoldersSettings,
+            onOpenImproveQuality = navController::navigateToImproveQuality,
             onOpenPrivacy = navController::navigateToPrivacy,
             onOpenReport = navController::navigateToReport,
             onOpenIa = navController::navigateToIaAlgorithm,

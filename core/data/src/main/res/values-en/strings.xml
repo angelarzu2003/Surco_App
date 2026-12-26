@@ -3,5 +3,17 @@
     <string name="artwork_channel">Artwork</string>
     <string name="artwork_notification_title">Finding artwork</string>
     <string name="artwork_notification_progress" tools:ignore="PluralsCandidate">%1$d of %2$d songs</string>
-    <string name="artwork_notification_song">%1$d of %2$d · %3$s</string>
+    <string name="notification_song_progress">%1$d of %2$d · %3$s</string>
+
+    <!-- Improve quality -->
+    <string name="quality_channel">Improve quality</string>
+    <string name="quality_notification_title">Looking for better versions</string>
+    <string name="quality_result_channel">Better versions found</string>
+    <plurals name="quality_found_title">
+        <item quantity="one">%d song has a better version</item>
+        <item quantity="other">%d songs have a better version</item>
+    </plurals>
+    <string name="quality_found_text">Tap to choose which ones to download</string>
+    <string name="quality_nothing_title">The search is done</string>
+    <string name="quality_nothing_text">For now there are no better versions than yours</string>
 </resources>

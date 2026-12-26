@@ -46,6 +46,102 @@
         <item quantity="many">%d no se pudieron bajar (las ves en Descargadas)</item>
         <item quantity="other">%d no se pudieron bajar (las ves en Descargadas)</item>
     </plurals>
+
+    <!-- Mejorar calidad -->
+    <string name="improve_title">Mejorar calidad</string>
+    <string name="improve_tab_review">Analizar</string>
+    <string name="improve_tab_choose">Elegir</string>
+    <string name="improve_tab_choose_count" tools:ignore="PluralsCandidate">Elegir (%d)</string>
+    <string name="improve_no_music_title">Todavía no hay canciones</string>
+    <string name="improve_no_music_text">Cuando tengas música en el teléfono, aquí se busca una versión mejor de cada canción.</string>
+    <string name="improve_music">Tu música: %s</string>
+    <string name="improve_level_unknown">Sin datos</string>
+    <string name="improve_done_of" tools:ignore="PluralsCandidate">%1$d de %2$d</string>
+    <string name="improve_nothing_title">No hay nada que mejorar</string>
+    <string name="improve_nothing_text">Tu música ya está sin pérdida.</string>
+    <string name="improve_idle_title">Busca una versión mejor de cada canción</string>
+    <plurals name="improve_idle_text">
+        <item quantity="one">Se busca %d canción, la única que no está sin pérdida. No cambia nada hasta que tú elijas.</item>
+        <item quantity="many">Se buscan de una en una las %d que no están sin pérdida, también con la pantalla apagada. No cambia nada hasta que tú elijas.</item>
+        <item quantity="other">Se buscan de una en una las %d que no están sin pérdida, también con la pantalla apagada. No cambia nada hasta que tú elijas.</item>
+    </plurals>
+    <string name="improve_searching">Buscando «%s»</string>
+    <string name="improve_starting">Empezando…</string>
+    <string name="improve_slow">Va despacio para que las páginas no dejen de contestar. Puedes salir: sigue solo y te avisa al terminar.</string>
+    <plurals name="improve_found">
+        <item quantity="one">Ya hay %d canción con mejor versión</item>
+        <item quantity="many">Ya hay %d canciones con mejor versión</item>
+        <item quantity="other">Ya hay %d canciones con mejor versión</item>
+    </plurals>
+    <string name="improve_wifi_title">Esperando el Wi‑Fi</string>
+    <string name="improve_wifi_text">Sigue solo en cuanto haya. Para usar también tus datos, apaga «Descargar solo con Wi‑Fi» en Ajustes.</string>
+    <string name="improve_offline_title">Sin internet</string>
+    <string name="improve_offline_text">Sigue solo en cuanto vuelva la conexión.</string>
+    <string name="improve_resting_title">Descansando un rato</string>
+    <string name="improve_resting_text">Las páginas dejaron de contestar. Sigue solo en unos minutos; lo que ya se buscó está guardado.</string>
+    <string name="improve_paused_title">En pausa</string>
+    <plurals name="improve_paused_text">
+        <item quantity="one">Falta %d canción. Lo que ya se buscó está guardado.</item>
+        <item quantity="many">Faltan %d canciones. Lo que ya se buscó está guardado.</item>
+        <item quantity="other">Faltan %d canciones. Lo que ya se buscó está guardado.</item>
+    </plurals>
+    <plurals name="improve_done_found">
+        <item quantity="one">%d canción tiene una versión mejor</item>
+        <item quantity="many">%d canciones tienen una versión mejor</item>
+        <item quantity="other">%d canciones tienen una versión mejor</item>
+    </plurals>
+    <string name="improve_done_none">Por ahora no hay versiones mejores que las tuyas</string>
+    <string name="improve_done_flac">El FLAC de música comercial se busca canción por canción: ⋮ → Opciones de calidad → Buscar en FLAC.</string>
+    <string name="improve_analyze">Analizar mi música</string>
+    <string name="improve_pause">Pausar</string>
+    <string name="improve_resume">Seguir</string>
+    <string name="improve_again">Otra vez</string>
+    <plurals name="improve_see">
+        <item quantity="one">Ver la canción</item>
+        <item quantity="many">Ver las %d</item>
+        <item quantity="other">Ver las %d</item>
+    </plurals>
+    <string name="improve_all">Todas</string>
+    <string name="improve_limit">Calidad: %s</string>
+    <string name="improve_highest">La más alta</string>
+    <string name="improve_highest_inline">la más alta</string>
+    <string name="improve_change">elegir otra calidad</string>
+    <string name="improve_from_to">de %1$s a %2$s</string>
+    <string name="improve_note">Al terminar, sus Me gusta, listas e historial pasan a la versión nueva. El archivo de antes no se borra.</string>
+    <string name="improve_note_kbps">Con los mismos kbps, Opus suena mejor que AAC, y AAC mejor que MP3: por eso un número más chico puede ser una mejora.</string>
+    <string name="improve_download" tools:ignore="PluralsCandidate">Descargar %1$d · %2$s</string>
+    <string name="improve_download_more" tools:ignore="PluralsCandidate">Descargar %1$d · más de %2$s</string>
+    <string name="improve_download_count" tools:ignore="PluralsCandidate">Descargar %d</string>
+    <string name="improve_no_space">No caben todas en el teléfono: se bajan las que quepan.</string>
+    <string name="improve_over_limit">Pasan del límite de descargas que pusiste en Ajustes: se bajan las que quepan.</string>
+    <plurals name="improve_started">
+        <item quantity="one">Bajando %d canción. Puedes salir: sigue sola.</item>
+        <item quantity="many">Bajando %d canciones. Puedes salir: siguen solas.</item>
+        <item quantity="other">Bajando %d canciones. Puedes salir: siguen solas.</item>
+    </plurals>
+    <plurals name="improve_started_wifi">
+        <item quantity="one">%d canción en espera: se baja sola cuando haya Wi‑Fi.</item>
+        <item quantity="many">%d canciones en espera: se bajan solas cuando haya Wi‑Fi.</item>
+        <item quantity="other">%d canciones en espera: se bajan solas cuando haya Wi‑Fi.</item>
+    </plurals>
+    <string name="improve_empty_title">Todavía no hay canciones para elegir</string>
+    <string name="improve_empty_text">Primero analiza tu música: aquí salen las que tienen una versión mejor.</string>
+    <string name="improve_go_analyze">Ir a Analizar</string>
+    <string name="improve_none_title">Nada más por elegir</string>
+    <string name="improve_none_text">Por ahora no hay versiones mejores que las que tienes.</string>
+    <plurals name="improve_leftovers">
+        <item quantity="one">%1$d canción ya mejoró. Su archivo de antes sigue en tu teléfono (%2$s).</item>
+        <item quantity="many">%1$d canciones ya mejoraron. Sus archivos de antes siguen en tu teléfono (%2$s).</item>
+        <item quantity="other">%1$d canciones ya mejoraron. Sus archivos de antes siguen en tu teléfono (%2$s).</item>
+    </plurals>
+    <string name="improve_leftovers_delete">Borrar los de antes</string>
+    <plurals name="improve_leftovers_title">
+        <item quantity="one">¿Borrar %d archivo de antes?</item>
+        <item quantity="many">¿Borrar %d archivos de antes?</item>
+        <item quantity="other">¿Borrar %d archivos de antes?</item>
+    </plurals>
+    <string name="improve_leftovers_message">Tus listas, Me gusta e historial ya usan la versión nueva. No se puede deshacer.</string>
+
     <string name="offline_videos">Videos descargados</string>
     <plurals name="offline_videos_count">
         <item quantity="one">%d video</item>

@@ -278,10 +278,31 @@ class ProvidersTest {
 
         val candidate = provider.resolve(remote(TrackSource.YOUTUBE, "imCd-m32oAs")).single()
         assertEquals("$base/videoplayback?expire=1792900000&itag=251", candidate.url) // por el servidor, no directo
-        assertEquals(160, candidate.bitrateKbps)
+        assertEquals("con una duración que no cuadra, el que dice el servidor", 160, candidate.bitrateKbps)
         assertEquals(1_792_900_000_000, candidate.expiresAtMs)
         server.takeRequest() // la lista
         assertEquals("true", server.takeRequest().url.queryParameter("local"))
+    }
+
+    @Test
+    fun `public servers announce the peak bitrate and the average is used`() = runTest {
+        settings.current.value = AppSettings(streaming = StreamingSettings(ytDlpUrl = ""))
+        val base = server.url("/").toString().trimEnd('/')
+        val publicConfig = config.copy(invidiousInstancesUrl = "$base/instances", invidiousFallback = listOf(base))
+        server.enqueue(MockResponse.Builder().code(404).build())
+        json(
+            """
+            {"adaptiveFormats":[
+              {"url":"/a","type":"audio/webm; codecs=\"opus\"","bitrate":"147000","clen":"2163146","audioSampleRate":48000}
+            ]}
+            """.trimIndent(),
+        )
+        val provider =
+            YtDlpProvider(client, CurrentSettings(settings, integrity), settings, PublicInstances(client, publicConfig, OpenSourcePolicy))
+
+        val song = remote(TrackSource.YOUTUBE, "KfOS8-WEneg").copy(durationMs = 134_000)
+
+        assertEquals(129, provider.resolve(song).single().bitrateKbps)
     }
 
     @Test

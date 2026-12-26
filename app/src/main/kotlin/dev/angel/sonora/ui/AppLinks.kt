@@ -12,11 +12,13 @@ import dev.angel.sonora.core.domain.model.SharedMusic
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.core.domain.streaming.OnlineArtist
+import dev.angel.sonora.core.domain.streaming.QualityImprover
 import dev.angel.sonora.core.domain.streaming.WatchedSong
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
+import dev.angel.sonora.feature.downloads.navigateToImproveQuality
 import dev.angel.sonora.feature.library.CollectionType
 import dev.angel.sonora.feature.library.navigateToAlbum
 import dev.angel.sonora.feature.library.navigateToArtist
@@ -46,13 +48,15 @@ internal class AppLinks(private val navController: NavHostController, private va
 
     fun qualityOptions(song: WatchedSong) = open { navigateToQualityOptions(song) }
 
+    fun improveQuality() = open { navigateToImproveQuality() }
+
     private inline fun open(navigate: NavHostController.() -> Unit) {
         collapsePlayer()
         navController.navigate()
     }
 }
 
-/** Lo que llega de otra app (o del aviso de "ya está en FLAC"): una canción suena, un video se ve y una lista se importa. */
+/** Lo que llega de otra app (o de un aviso de Surco): una canción suena, un video se ve y una lista se importa. */
 @Composable
 internal fun SharedTextHandler(sharedText: String?, sheets: AppSheets, links: AppLinks, onHandled: () -> Unit) {
     val context = LocalContext.current
@@ -71,6 +75,9 @@ internal fun SharedTextHandler(sharedText: String?, sheets: AppSheets, links: Ap
             ?.takeIf { videosEnabled && "list=" !in sharedText && MUSIC_HOST !in sharedText }
         val inFlac = WatchedSong.parse(sharedText)
         when {
+            // Los avisos de "Mejorar calidad".
+            sharedText == QualityImprover.LINK -> links.improveQuality()
+
             // El aviso de "ya está en FLAC".
             inFlac != null -> links.qualityOptions(inFlac)
 

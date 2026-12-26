@@ -39,6 +39,7 @@ import dev.angel.sonora.core.domain.model.ScanState
 import dev.angel.sonora.core.domain.model.SearchResults
 import dev.angel.sonora.core.domain.model.SentAudio
 import dev.angel.sonora.core.domain.model.SleepTimer
+import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.model.Track
@@ -71,8 +72,15 @@ import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
 import dev.angel.sonora.core.domain.repository.SelfCheck
 import dev.angel.sonora.core.domain.repository.SettingsRepository
+import dev.angel.sonora.core.domain.streaming.Downloader
+import dev.angel.sonora.core.domain.streaming.FormatRequest
+import dev.angel.sonora.core.domain.streaming.ImprovableSong
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.OnlineCatalog
+import dev.angel.sonora.core.domain.streaming.QualityImprover
+import dev.angel.sonora.core.domain.streaming.QualityOption
+import dev.angel.sonora.core.domain.streaming.QualityReview
+import dev.angel.sonora.core.domain.streaming.ReviewStatus
 import dev.angel.sonora.core.domain.streaming.StreamResolver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -402,6 +410,48 @@ class FakeDownloadStore : DownloadStore {
     override suspend fun delete(id: TrackId) {
         files -= id
         states.update { it - id }
+    }
+}
+
+/** "Mejorar calidad" que solo apunta lo que se le pide; las pruebas cambian lo que se ve. */
+class FakeQualityImprover : QualityImprover {
+    override val review = MutableStateFlow(QualityReview(emptyMap(), total = 0, reviewed = 0, ReviewStatus.STOPPED))
+    override val songs = MutableStateFlow<List<ImprovableSong>>(emptyList())
+    override val leftovers = MutableStateFlow<List<Track>>(emptyList())
+
+    /** Cada vez que se pidió buscar; true si fue otra vez desde el principio. */
+    val analyses = mutableListOf<Boolean>()
+    var pauses = 0
+    val improved = mutableMapOf<TrackId, QualityOption>()
+
+    override suspend fun analyze(again: Boolean) {
+        analyses += again
+    }
+
+    override suspend fun pause() {
+        pauses++
+    }
+
+    override fun improve(choices: Map<TrackId, QualityOption>) {
+        improved += choices
+    }
+
+    override fun start() = Unit
+}
+
+/** Una cola que solo apunta lo que se le pide; [formatRequests] lo cambian las pruebas. */
+class FakeDownloader : Downloader {
+    override val formatRequests = MutableStateFlow<List<FormatRequest>>(emptyList())
+
+    /** Cada canción pedida, con el formato elegido (o null). */
+    val enqueued = mutableListOf<Pair<Track, StreamCandidate?>>()
+
+    override suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate?) {
+        enqueued += tracks.map { it to preferred }
+    }
+
+    override suspend fun remove(track: Track) {
+        enqueued.removeAll { it.first == track }
     }
 }
 

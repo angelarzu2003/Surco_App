@@ -15,6 +15,7 @@ import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.UserDataFolder
+import dev.angel.sonora.core.domain.streaming.QualityImprover
 import dev.angel.sonora.core.ui.component.ArtworkSizeInterceptor
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.crash.AppDiagnostics
@@ -44,6 +45,8 @@ class SonoraApp :
 
     @Inject lateinit var offlineCovers: OfflineCoverStore
 
+    @Inject lateinit var qualityImprover: QualityImprover
+
     @Inject lateinit var diagnostics: Diagnostics
 
     @Inject lateinit var sessionNotes: SessionNotes
@@ -69,6 +72,8 @@ class SonoraApp :
         downloadMover.start()
         // Las portadas de lo descargado se guardan con la canción.
         offlineCovers.start()
+        // "Mejorar calidad": cada canción cambia a su versión nueva en cuanto termina de bajar.
+        qualityImprover.start()
         // La preparación de YouTube ya no va aquí: Android también crea el proceso para la revisión diaria de versiones,
         // el widget o el aviso de "recién actualizada", y se bajaba el reproductor de YouTube sin que nadie abriera la
         // app (incluso con datos móviles). Ahora la hace MainViewModel al entrar.

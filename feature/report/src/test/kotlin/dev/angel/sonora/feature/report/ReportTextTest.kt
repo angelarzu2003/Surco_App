@@ -15,6 +15,7 @@ class ReportTextTest {
         assertEquals(Screen.FOLDERS, Screen.of("settings/folders"))
         assertEquals(Screen.SETTINGS, Screen.of("settings"))
         assertEquals(Screen.DOWNLOADED, Screen.of("downloads/list"))
+        assertEquals(Screen.IMPROVE_QUALITY, Screen.of("downloads/quality"))
         assertEquals(Screen.OFFLINE, Screen.of("downloads"))
         assertEquals(Screen.COLLECTION, Screen.of("collection/{type}?value={value}"))
         assertEquals(Screen.ONLINE_ALBUM, Screen.of("online-album?url={url}"))

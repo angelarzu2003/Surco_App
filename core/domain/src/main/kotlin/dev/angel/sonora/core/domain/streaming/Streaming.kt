@@ -6,6 +6,7 @@ import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.model.ProviderStatus
+import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.ResolvedStream
 import dev.angel.sonora.core.domain.model.StreamCandidate
@@ -177,7 +178,18 @@ interface QualityOptionsFinder {
     /** Lo mismo que [findFlac], pero cada archivo se entrega en cuanto está listo: abrir cada uno tarda unos 9 s. */
     fun findFlacProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> =
         flow { emit(findFlac(title, artist, durationMs)) }
+
+    /** Para "Mejorar calidad": las versiones de [track] mejores que [than]. */
+    suspend fun findBetter(track: Track, than: QualityLevel): BetterVersions = BetterVersions()
 }
+
+/** Lo que se encontró para "Mejorar calidad". */
+data class BetterVersions(
+    /** Una por calidad, de mejor a peor. */
+    val options: List<QualityOption> = emptyList(),
+    /** false si alguna fuente falló y podría haber algo mejor que esto: hay que volver a preguntar. */
+    val complete: Boolean = true,
+)
 
 /** Espacio de las descargas: lo que ocupan, el límite elegido y lo que queda libre en el teléfono. */
 interface DownloadSpace {
@@ -196,6 +208,9 @@ interface Downloader {
 
     /** Canciones (su título) cuyo cambio de formato no se logró: siguen con el archivo que ya tenían. */
     val formatFailures: Flow<String> get() = emptyFlow()
+
+    /** Los formatos elegidos que esperan, bajan o no se lograron (ver [versionDownloads]). */
+    val formatRequests: Flow<List<FormatRequest>> get() = flowOf(emptyList())
 
     /** [preferred]: el formato que se eligió en "opciones de calidad"; si ya no está, se usa el perfil de descarga. */
     suspend fun enqueue(tracks: List<Track>, preferred: StreamCandidate? = null)

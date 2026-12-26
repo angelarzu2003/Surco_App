@@ -131,6 +131,7 @@ No preocupan **R01** y **R02** sueltos (sin internet o red lenta) ni **R19** (la
 | `BIB-08` | No se pudo guardar el nombre real de tus archivos | Las recomendaciones conocen menos tu música |
 | `BIB-09` | No se pudo analizar el sonido de una canción | Esa canción cuenta menos en las mezclas |
 | `BIB-10` | No se pudo anotar una canción en línea | Aviso de que no se pudo abrir la canción |
+| `BIB-11` | Falló "Mejorar calidad" con una canción | Esa canción se queda con el archivo que tenía |
 
 ### LIS · Listas
 

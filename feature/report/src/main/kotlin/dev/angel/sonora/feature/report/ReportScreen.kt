@@ -437,6 +437,7 @@ private fun screenName(screen: Screen): String = stringResource(
         Screen.EXPLORE -> ReportR.string.screen_explore
         Screen.OFFLINE -> ReportR.string.screen_offline
         Screen.DOWNLOADED -> ReportR.string.screen_downloaded
+        Screen.IMPROVE_QUALITY -> ReportR.string.screen_improve_quality
         Screen.SETTINGS -> ReportR.string.screen_settings
         Screen.FOLDERS -> ReportR.string.screen_folders
         Screen.PLAYER -> ReportR.string.screen_player

@@ -232,6 +232,41 @@ data class LyricsEntity(
 )
 data class LyricsOffsetEntity(@PrimaryKey val trackId: Long, val offsetMs: Long)
 
+/**
+ * Lo que "Mejorar calidad" encontró para una canción. Vale mientras su archivo siga siendo de la misma calidad ([level]).
+ * - [versions]: las mejores que la suya, en JSON y sin la dirección del audio, que caduca; null = no hay ninguna.
+ * - [silent]: cuántas veces seguidas se quedó a medias porque alguna página no contestó; 0 = contestaron las que importan.
+ * - [newTrackId]: la versión que se pidió bajar (puede ser la misma canción, en otro formato).
+ * - [moved]: la nueva ya tomó su lugar en las listas; esta es la de antes y sigue en el teléfono hasta que se borre.
+ */
+@Entity(
+    tableName = "quality_checks",
+    foreignKeys = [
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["trackId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class QualityCheckEntity(
+    @PrimaryKey val trackId: Long,
+    val level: String,
+    val checkedAt: Long,
+    val versions: String?,
+    val silent: Int = 0,
+    val newTrackId: Long? = null,
+    val moved: Boolean = false,
+)
+
+/** Una canción con su archivo descargado (si es una descarga) y lo que se sabe de sus versiones. */
+data class QualityRow(
+    @Embedded val track: TrackEntity,
+    @Relation(parentColumn = "id", entityColumn = "trackId") val download: DownloadEntity?,
+    @Relation(parentColumn = "id", entityColumn = "trackId") val check: QualityCheckEntity?,
+)
+
 /** Un intento de resolver audio con un proveedor; se guardan las últimas 24 h. */
 @Entity(tableName = "provider_events", indices = [Index(value = ["provider", "at"])])
 data class ProviderEventEntity(

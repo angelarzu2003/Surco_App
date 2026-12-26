@@ -41,6 +41,93 @@
         <item quantity="one">%d could not be downloaded (see Downloaded)</item>
         <item quantity="other">%d could not be downloaded (see Downloaded)</item>
     </plurals>
+
+    <!-- Improve quality -->
+    <string name="improve_title">Improve quality</string>
+    <string name="improve_tab_review">Analyze</string>
+    <string name="improve_tab_choose">Choose</string>
+    <string name="improve_tab_choose_count" tools:ignore="PluralsCandidate">Choose (%d)</string>
+    <string name="improve_no_music_title">No songs yet</string>
+    <string name="improve_no_music_text">Once you have music on your phone, this is where a better version of each song is found.</string>
+    <string name="improve_music">Your music: %s</string>
+    <string name="improve_level_unknown">No data</string>
+    <string name="improve_done_of" tools:ignore="PluralsCandidate">%1$d of %2$d</string>
+    <string name="improve_nothing_title">There is nothing to improve</string>
+    <string name="improve_nothing_text">Your music is already lossless.</string>
+    <string name="improve_idle_title">Find a better version of each song</string>
+    <plurals name="improve_idle_text">
+        <item quantity="one">%d song is searched, the only one that is not lossless. Nothing changes until you choose.</item>
+        <item quantity="other">The %d that are not lossless are searched one by one, even with the screen off. Nothing changes until you choose.</item>
+    </plurals>
+    <string name="improve_searching">Searching “%s”</string>
+    <string name="improve_starting">Starting…</string>
+    <string name="improve_slow">It goes slowly so the sites do not stop answering. You can leave: it carries on by itself and lets you know when it is done.</string>
+    <plurals name="improve_found">
+        <item quantity="one">%d song with a better version so far</item>
+        <item quantity="other">%d songs with a better version so far</item>
+    </plurals>
+    <string name="improve_wifi_title">Waiting for Wi‑Fi</string>
+    <string name="improve_wifi_text">It carries on as soon as there is one. To use your mobile data too, turn off “Download on Wi‑Fi only” in Settings.</string>
+    <string name="improve_offline_title">No internet</string>
+    <string name="improve_offline_text">It carries on as soon as the connection is back.</string>
+    <string name="improve_resting_title">Resting for a while</string>
+    <string name="improve_resting_text">The sites stopped answering. It carries on by itself in a few minutes; what was already searched is saved.</string>
+    <string name="improve_paused_title">Paused</string>
+    <plurals name="improve_paused_text">
+        <item quantity="one">%d song left. What was already searched is saved.</item>
+        <item quantity="other">%d songs left. What was already searched is saved.</item>
+    </plurals>
+    <plurals name="improve_done_found">
+        <item quantity="one">%d song has a better version</item>
+        <item quantity="other">%d songs have a better version</item>
+    </plurals>
+    <string name="improve_done_none">For now there are no better versions than yours</string>
+    <string name="improve_done_flac">FLAC of commercial music is searched song by song: ⋮ → Quality options → Search FLAC.</string>
+    <string name="improve_analyze">Analyze my music</string>
+    <string name="improve_pause">Pause</string>
+    <string name="improve_resume">Resume</string>
+    <string name="improve_again">Again</string>
+    <plurals name="improve_see">
+        <item quantity="one">See the song</item>
+        <item quantity="other">See all %d</item>
+    </plurals>
+    <string name="improve_all">All</string>
+    <string name="improve_limit">Quality: %s</string>
+    <string name="improve_highest">The highest</string>
+    <string name="improve_highest_inline">the highest</string>
+    <string name="improve_change">choose another quality</string>
+    <string name="improve_from_to">from %1$s to %2$s</string>
+    <string name="improve_note">When it is done, its likes, playlists and history move to the new version. The previous file is not deleted.</string>
+    <string name="improve_note_kbps">At the same kbps, Opus sounds better than AAC, and AAC better than MP3: that is why a lower number can be an improvement.</string>
+    <string name="improve_download" tools:ignore="PluralsCandidate">Download %1$d · %2$s</string>
+    <string name="improve_download_more" tools:ignore="PluralsCandidate">Download %1$d · more than %2$s</string>
+    <string name="improve_download_count" tools:ignore="PluralsCandidate">Download %d</string>
+    <string name="improve_no_space">They do not all fit on the phone: the ones that fit are downloaded.</string>
+    <string name="improve_over_limit">They go over the download limit you set in Settings: the ones that fit are downloaded.</string>
+    <plurals name="improve_started">
+        <item quantity="one">Downloading %d song. You can leave: it carries on by itself.</item>
+        <item quantity="other">Downloading %d songs. You can leave: they carry on by themselves.</item>
+    </plurals>
+    <plurals name="improve_started_wifi">
+        <item quantity="one">%d song waiting: it downloads by itself once there is Wi‑Fi.</item>
+        <item quantity="other">%d songs waiting: they download by themselves once there is Wi‑Fi.</item>
+    </plurals>
+    <string name="improve_empty_title">No songs to choose from yet</string>
+    <string name="improve_empty_text">Analyze your music first: the ones with a better version show up here.</string>
+    <string name="improve_go_analyze">Go to Analyze</string>
+    <string name="improve_none_title">Nothing left to choose</string>
+    <string name="improve_none_text">For now there are no better versions than the ones you have.</string>
+    <plurals name="improve_leftovers">
+        <item quantity="one">%1$d song is better now. Its previous file is still on your phone (%2$s).</item>
+        <item quantity="other">%1$d songs are better now. Their previous files are still on your phone (%2$s).</item>
+    </plurals>
+    <string name="improve_leftovers_delete">Delete the previous ones</string>
+    <plurals name="improve_leftovers_title">
+        <item quantity="one">Delete %d previous file?</item>
+        <item quantity="other">Delete %d previous files?</item>
+    </plurals>
+    <string name="improve_leftovers_message">Your playlists, likes and history already use the new version. This cannot be undone.</string>
+
     <string name="offline_videos">Downloaded videos</string>
     <plurals name="offline_videos_count">
         <item quantity="one">%d video</item>

@@ -139,6 +139,8 @@ data class Download(
     val createdAtMs: Long,
     /** Motivo del último fallo ("HTTP 403", "Tiempo agotado"…), sin URLs. */
     val error: String? = null,
+    /** El archivo, con su formato; null si todavía no está completo. */
+    val file: DownloadedFile? = null,
 ) {
     val progress: Float?
         get() = totalBytes?.takeIf { it > 0 }?.let { (downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
