@@ -48,7 +48,6 @@ import dev.angel.sonora.feature.settings.navigateToEqualizer
 import dev.angel.sonora.feature.settings.navigateToFoldersSettings
 import dev.angel.sonora.feature.settings.navigateToHeadphones
 import dev.angel.sonora.feature.settings.navigateToIaAlgorithm
-import dev.angel.sonora.feature.settings.navigateToLicenses
 import dev.angel.sonora.feature.settings.navigateToPrivacy
 import dev.angel.sonora.feature.settings.navigateToServiceStatus
 import dev.angel.sonora.feature.settings.navigateToYourData
@@ -133,7 +132,6 @@ internal fun SonoraNavHost(
             onOpenEqualizer = navController::navigateToEqualizer,
             onOpenHeadphones = navController::navigateToHeadphones,
             onOpenYourData = navController::navigateToYourData,
-            onOpenLicenses = navController::navigateToLicenses,
             onChangeTaste = navController::navigateToTasteOnboarding,
             onOpenFolders = navController::navigateToFoldersSettings,
             onOpenPrivacy = navController::navigateToPrivacy,

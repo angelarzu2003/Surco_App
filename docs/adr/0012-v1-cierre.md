@@ -57,7 +57,8 @@ para firmar y abrir el proyecto en Android Studio, y un extra pedido: temas past
   usa sola para la verificación de firma y el bloqueo del motor; `-Psonora.certSha256` sigue funcionando.
 - El motor Rust se compila por variante: solo release lleva la huella (debug se firma con otra llave y quedaría
   bloqueado), cada una con su carpeta de cargo para no recompilar al alternar.
-- Ajustes → Acerca de → Licencias de código abierto (NewPipe Extractor es GPL-3.0).
+- Ajustes → Acerca de → Licencias de código abierto (NewPipe Extractor es GPL-3.0). Desde la 3.0.2 ya no hay pantalla: la
+  lista va dentro de la app (`licencias-de-terceros.txt`) y el aviso de privacidad la menciona.
 
 ## Verificación
 Pruebas nuevas: historial de búsqueda (cifrado y pausa), sugerencias, formatos M3U/CSV y emparejamiento, espacio de

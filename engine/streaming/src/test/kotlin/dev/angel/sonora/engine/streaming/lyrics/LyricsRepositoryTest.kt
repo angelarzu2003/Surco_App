@@ -7,7 +7,6 @@ import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
 import dev.angel.sonora.core.domain.repository.LyricsCache
 import dev.angel.sonora.core.testing.FakeNetworkStatus
-import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.testTrack
 import dev.angel.sonora.engine.streaming.chain.Clock
 import java.io.IOException
@@ -25,9 +24,6 @@ class LyricsRepositoryTest {
         override suspend fun put(id: TrackId, lyrics: CachedLyrics) {
             entries[id] = lyrics
         }
-        override suspend fun forgetMissing() {
-            entries.values.removeAll { !it.found }
-        }
     }
     private var fileText: String? = null
     private val embedded = object : EmbeddedLyricsSource {
@@ -35,14 +31,11 @@ class LyricsRepositoryTest {
     }
     private val track = testTrack(1)
 
-    private val settings = FakeSettingsRepository()
-
     private fun repository(vararg providers: OnlineLyricsProvider) = ChainedLyricsRepository(
         cache,
         FakeNetworkStatus(online = providers.isNotEmpty()),
         Clock { NOW },
         embedded,
-        settings,
         providers.toSet(),
     )
 
@@ -96,9 +89,9 @@ class LyricsRepositoryTest {
     }
 
     @Test
-    fun `a source turned off in settings is not asked`() = runTest {
-        settings.setLyricsSources(listOf(LyricsSource.LRCLIB))
-        assertEquals(LyricsSource.LRCLIB, repository(plainLrcLib, syncedPlus).get(track)?.source)
+    fun `the open database is asked first, whatever the order they come in`() = runTest {
+        val linesPlus = provider(LyricsSource.LYRICS_PLUS) { FoundLyrics("[00:01.00]De la otra", null) }
+        assertEquals(LyricsSource.LRCLIB, repository(linesPlus, linesLrcLib).get(track)?.source)
     }
 
     @Test

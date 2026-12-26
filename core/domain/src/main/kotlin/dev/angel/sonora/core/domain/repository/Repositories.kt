@@ -14,7 +14,6 @@ import dev.angel.sonora.core.domain.model.FolderSummary
 import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.ImportedPlay
 import dev.angel.sonora.core.domain.model.Lyrics
-import dev.angel.sonora.core.domain.model.LyricsSource
 import dev.angel.sonora.core.domain.model.MusicFolder
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.PlayEvent
@@ -185,7 +184,6 @@ interface SettingsRepository {
     suspend fun setReorderLocked(locked: Boolean)
     suspend fun setHiddenVideos(enabled: Boolean)
     suspend fun setSkipSponsors(enabled: Boolean)
-    suspend fun setLyricsSources(sources: List<LyricsSource>)
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)
     suspend fun setRestoreOffered()
@@ -240,9 +238,6 @@ interface DownloadStore {
 interface LyricsCache {
     suspend fun get(id: TrackId): CachedLyrics?
     suspend fun put(id: TrackId, lyrics: CachedLyrics)
-
-    /** Olvida los "sin letra" recordados: al sumar una fuente de letras, se le pregunta sin esperar la semana. */
-    suspend fun forgetMissing()
 }
 
 /** Cuánto se adelanta (+) o se atrasa (−) la letra de cada canción, en ms: 0 si no se ajustó. */

@@ -41,7 +41,7 @@ enum class LyricsSource(val key: String) {
     ;
 
     companion object {
-        /** Las de internet, en el orden en que se prueban si no se cambia en Ajustes. */
+        /** Las de internet, en el orden en que se prueban. */
         val ONLINE = listOf(LRCLIB, LYRICS_PLUS)
 
         fun fromKey(key: String): LyricsSource = entries.firstOrNull { it.key == key } ?: LRCLIB

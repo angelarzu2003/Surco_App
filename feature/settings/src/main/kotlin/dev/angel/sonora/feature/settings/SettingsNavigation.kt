@@ -8,7 +8,6 @@ const val SETTINGS_ROUTE = "settings"
 private const val SERVICE_STATUS_ROUTE = "settings/service-status"
 private const val EQUALIZER_ROUTE = "settings/equalizer"
 private const val YOUR_DATA_ROUTE = "settings/your-data"
-private const val LICENSES_ROUTE = "settings/licenses"
 private const val FOLDERS_ROUTE = "settings/folders"
 private const val PRIVACY_ROUTE = "settings/privacy"
 private const val HEADPHONES_ROUTE = "settings/headphones"
@@ -20,7 +19,6 @@ fun NavGraphBuilder.settingsScreens(
     onOpenEqualizer: () -> Unit,
     onOpenHeadphones: () -> Unit,
     onOpenYourData: () -> Unit,
-    onOpenLicenses: () -> Unit,
     onChangeTaste: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
@@ -37,7 +35,6 @@ fun NavGraphBuilder.settingsScreens(
             onOpenEqualizer,
             onOpenHeadphones,
             onOpenYourData,
-            onOpenLicenses,
             onOpenFolders,
             onOpenPrivacy,
             onOpenReport,
@@ -48,7 +45,6 @@ fun NavGraphBuilder.settingsScreens(
     }
     screen(IA_ROUTE) { IaAlgorithmRoute(onBack) }
     screen(FOLDERS_ROUTE) { FoldersSettingsRoute(onBack) }
-    screen(LICENSES_ROUTE) { LicensesRoute(onBack) }
     screen(PRIVACY_ROUTE) { PrivacyRoute(onBack) }
     screen(SERVICE_STATUS_ROUTE) { ServiceStatusRoute(onBack, onOpenReport) }
     screen(EQUALIZER_ROUTE) { EqualizerRoute(onBack) }
@@ -65,8 +61,6 @@ fun NavController.navigateToServiceStatus() = navigate(SERVICE_STATUS_ROUTE) { l
 fun NavController.navigateToYourData() = navigate(YOUR_DATA_ROUTE) { launchSingleTop = true }
 
 fun NavController.navigateToFoldersSettings() = navigate(FOLDERS_ROUTE) { launchSingleTop = true }
-
-fun NavController.navigateToLicenses() = navigate(LICENSES_ROUTE) { launchSingleTop = true }
 
 fun NavController.navigateToPrivacy() = navigate(PRIVACY_ROUTE) { launchSingleTop = true }
 

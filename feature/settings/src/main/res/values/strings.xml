@@ -122,9 +122,6 @@
     <string name="settings_download_limit_none">Sin límite (siempre deja espacio libre)</string>
     <string name="settings_whats_new">Lo nuevo en Surco</string>
     <string name="settings_whats_new_desc">Vuelve a ver el recorrido</string>
-    <string name="settings_licenses">Licencias de código abierto</string>
-    <string name="settings_licenses_desc">Bibliotecas y datos que hacen posible a Surco</string>
-    <string name="licenses_note">Surco es de uso personal. Incluye NewPipe Extractor (GPL-3.0): su código fuente está en el enlace de abajo, y el de Surco en este proyecto.</string>
     <string name="settings_offload">Ahorro de batería al escuchar</string>
     <string name="settings_offload_desc">Ahorra batería con la pantalla apagada (si tu teléfono lo admite)</string>
     <string name="settings_offload_blocked">En pausa: apaga el ecualizador y la normalización para usarlo</string>
@@ -377,10 +374,4 @@
         <item quantity="many">Listo: se restauraron %1$d canciones.</item>
         <item quantity="other">Listo: se restauraron %1$d canciones.</item>
     </plurals>
-    <string name="settings_lyrics">Letras</string>
-    <string name="settings_lyrics_lrclib">LRCLIB</string>
-    <string name="settings_lyrics_lrclib_desc">Base abierta de letras</string>
-    <string name="settings_lyrics_plus">LyricsPlus</string>
-    <string name="settings_lyrics_plus_desc">Servicio de la comunidad que junta varias fuentes; suele traer el tiempo de cada palabra. Recibe título, artista y duración</string>
-    <string name="lyrics_source_up">Probar antes</string>
 </resources>

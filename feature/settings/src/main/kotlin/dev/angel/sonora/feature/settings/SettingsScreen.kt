@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.GridView
@@ -94,7 +93,6 @@ fun SettingsRoute(
     onOpenEqualizer: () -> Unit,
     onOpenHeadphones: () -> Unit,
     onOpenYourData: () -> Unit,
-    onOpenLicenses: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenReport: () -> Unit,
@@ -169,17 +167,12 @@ fun SettingsRoute(
                 GlassCard { LibrarySettings(state, viewModel, onOpenFolders) }
             }
 
-            item { SectionHeader(stringResource(SettingsR.string.settings_lyrics)) }
-            item(key = "lyrics") {
-                GlassCard { LyricsSettings(state.settings.lyricsSources, viewModel::setLyricsSources) }
-            }
-
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
             item(key = VIDEOS_KEY) { VideoSettings(state.settings, viewModel) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
             item(key = "about") {
-                AboutSettings(version, onOpenChanges, onOpenWhatsNew, onOpenLicenses, onOpenPrivacy, onOpenServiceStatus, onOpenReport)
+                AboutSettings(version, onOpenChanges, onOpenWhatsNew, onOpenPrivacy, onOpenServiceStatus, onOpenReport)
             }
         }
     }
@@ -331,7 +324,6 @@ private fun AboutSettings(
     version: String,
     onOpenChanges: (() -> Unit)?,
     onOpenWhatsNew: () -> Unit,
-    onOpenLicenses: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenServiceStatus: () -> Unit,
     onOpenReport: () -> Unit,
@@ -348,12 +340,6 @@ private fun AboutSettings(
             description = stringResource(SettingsR.string.settings_whats_new_desc),
             icon = Icons.Rounded.AutoAwesome,
             onClick = onOpenWhatsNew,
-        )
-        LinkRow(
-            title = stringResource(SettingsR.string.settings_licenses),
-            description = stringResource(SettingsR.string.settings_licenses_desc),
-            icon = Icons.Rounded.Description,
-            onClick = onOpenLicenses,
         )
         // Al final de Ajustes, como en las apps de siempre.
         LinkRow(

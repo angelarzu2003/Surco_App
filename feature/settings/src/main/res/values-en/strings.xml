@@ -121,9 +121,6 @@
     <string name="settings_download_limit_none">No limit (always keeps free space)</string>
     <string name="settings_whats_new">New in Surco</string>
     <string name="settings_whats_new_desc">See the tour again</string>
-    <string name="settings_licenses">Open source licenses</string>
-    <string name="settings_licenses_desc">Libraries and data that make Surco possible</string>
-    <string name="licenses_note">Surco is for personal use. It includes NewPipe Extractor (GPL-3.0): its source code is at the link below, and Surco\'s is in this project.</string>
     <string name="settings_offload">Battery saver while listening</string>
     <string name="settings_offload_desc">Saves battery with the screen off (if your phone supports it)</string>
     <string name="settings_offload_blocked">On hold: turn off the equalizer and normalization to use it</string>
@@ -368,10 +365,4 @@
         <item quantity="one">Done: %1$d song restored.</item>
         <item quantity="other">Done: %1$d songs restored.</item>
     </plurals>
-    <string name="settings_lyrics">Lyrics</string>
-    <string name="settings_lyrics_lrclib">LRCLIB</string>
-    <string name="settings_lyrics_lrclib_desc">Open lyrics database</string>
-    <string name="settings_lyrics_plus">LyricsPlus</string>
-    <string name="settings_lyrics_plus_desc">Community service that gathers several sources; usually has per-word timing. Receives title, artist and duration</string>
-    <string name="lyrics_source_up">Try earlier</string>
 </resources>

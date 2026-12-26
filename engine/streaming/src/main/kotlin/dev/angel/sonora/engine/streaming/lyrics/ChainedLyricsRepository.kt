@@ -10,7 +10,6 @@ import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.EmbeddedLyricsSource
 import dev.angel.sonora.core.domain.repository.LyricsCache
 import dev.angel.sonora.core.domain.repository.LyricsRepository
-import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.engine.streaming.chain.Clock
 import javax.inject.Inject
@@ -18,11 +17,10 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * La letra del archivo y, si no trae, la de las fuentes en línea en el orden de Ajustes. Gana la que trae el tiempo de
+ * La letra del archivo y, si no trae, la de las fuentes en línea en el orden de [ORDER]. Gana la que trae el tiempo de
  * cada palabra (el resaltado avanza con la voz); si no hay, la primera con tiempos por línea y, al final, la de solo
  * texto. Se guarda en Room para verla sin red; si no hay letra se recuerda un día para no preguntar cada vez que suena
  * (antes, una semana: una letra recién subida tardaba en aparecer). "Buscar de nuevo" ([refresh]) pregunta en ese momento.
@@ -33,11 +31,9 @@ class ChainedLyricsRepository @Inject constructor(
     private val network: NetworkStatus,
     private val clock: Clock,
     private val embedded: EmbeddedLyricsSource,
-    private val settings: SettingsRepository,
     providers: Set<@JvmSuppressWildcards OnlineLyricsProvider>,
 ) : LyricsRepository {
-
-    private val providers = providers.associateBy { it.source }
+    private val providers = providers.sortedBy { ORDER.indexOf(it.source) }
 
     override suspend fun get(track: Track): Lyrics? = load(track, force = false)
 
@@ -99,9 +95,8 @@ class ChainedLyricsRepository @Inject constructor(
     private suspend fun searchOnline(track: Track, atLeast: Int = NOTHING): Search {
         var best: CachedLyrics? = null
         var someFailed = false
-        val order = settings.settings.first().lyricsSources.mapNotNull(providers::get)
-            // Si solo faltan los tiempos por palabra, primero quien los suele traer: el tiempo de espera es corto.
-            .let { found -> if (atLeast == LINES) found.sortedByDescending { it.source == LyricsSource.LYRICS_PLUS } else found }
+        // Si solo faltan los tiempos por palabra, primero quien los suele traer: el tiempo de espera es corto.
+        val order = if (atLeast == LINES) providers.sortedByDescending { it.source == LyricsSource.LYRICS_PLUS } else providers
         for (provider in order) {
             val answer = ask(provider, track, canWait = maxOf(atLeast, best?.quality() ?: NOTHING) < LINES)
             if (answer == null) someFailed = true
@@ -149,6 +144,7 @@ class ChainedLyricsRepository @Inject constructor(
     }
 
     private companion object {
+        val ORDER = LyricsSource.ONLINE
         val RETRY_MISSING = 1.days
         val RETRY_PLAIN = 3.days
         val WORDS_WAIT = 2500.milliseconds

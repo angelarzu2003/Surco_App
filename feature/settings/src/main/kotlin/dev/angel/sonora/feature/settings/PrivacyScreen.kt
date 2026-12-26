@@ -51,9 +51,15 @@ private val SECTIONS = listOf(
     PrivacySection(SettingsR.string.privacy_contact_title, SettingsR.string.privacy_contact_body),
 )
 
+/** Al final, en letra chica: de quién son las marcas y con qué piezas está hecha la app. */
+private val SMALL_PRINT = listOf(SettingsR.string.privacy_trademarks, SettingsR.string.privacy_free_software)
+
 /**
  * Aviso de privacidad (Ajustes → al final): qué datos usa Surco, para qué, con quién se conecta y cómo borrarlos.
  * El texto vive en `privacy.xml`; los títulos se anuncian como encabezados para moverse por secciones con TalkBack.
+ *
+ * Las licencias de las piezas de terceros ya no tienen pantalla (las quitó el dueño el 25/12): la GPL, la Apache y las
+ * demás piden entregarlas con la app, así que van en `assets/licencias-de-terceros.txt` y aquí solo se dice dónde están.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,12 +111,12 @@ fun PrivacyRoute(onBack: () -> Unit) {
                     )
                 }
             }
-            item(key = "trademarks") {
+            items(SMALL_PRINT, key = { it }) { text ->
                 Text(
-                    stringResource(SettingsR.string.privacy_trademarks),
+                    stringResource(text),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding, top = 8.dp),
+                    modifier = Modifier.padding(start = Dimens.ScreenPadding, end = Dimens.ScreenPadding, top = 4.dp),
                 )
             }
         }

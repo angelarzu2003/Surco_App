@@ -355,7 +355,8 @@ Decisión: [ADR 0012](docs/adr/0012-v1-cierre.md)
 - **Descargas**: límite de almacenamiento, reserva de espacio libre y aviso cuando queda poco.
 - **Ahorro de batería** opcional (audio offload) y Baseline Profile para un arranque más rápido; Inicio muestra primero
   lo del teléfono y completa con internet.
-- Licencias de código abierto en Ajustes → Acerca de; firma automática con `keystore.properties`.
+- Licencias de código abierto (desde la 3.0.2 van dentro de la app, en `app/src/main/assets/licencias-de-terceros.txt`);
+  firma automática con `keystore.properties`.
 
 </details>
 
