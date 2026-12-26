@@ -21,6 +21,9 @@ class ChangesMosaicTest {
         assertEquals(ChangePicture.TOUR, ChangePicture.of(tour))
         assertEquals(ChangePicture.YEAR, ChangePicture.of(Change("Tu año en Surco", "Tus artistas.")))
         assertEquals(ChangePicture.DOWNLOAD, ChangePicture.of(Change(null, "Un botón para descargar de un toque.")))
+        assertEquals(ChangePicture.BETTER, ChangePicture.of(Change("Mejorar calidad", "Elige cuáles bajar.")))
+        assertEquals(ChangePicture.HEADPHONES, ChangePicture.of(Change("Tus audífonos a su máxima calidad", "Pide LDAC.")))
+        assertEquals(ChangePicture.SOUND, ChangePicture.of(Change("La calidad a la vista", "Debajo de la línea.")))
     }
 
     @Test

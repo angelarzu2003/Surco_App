@@ -7,7 +7,7 @@ Estado al 25 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en 
 - **La app ahora se llama Surco** (desde la 2.0). El paquete sigue siendo `dev.angel.sonora(.experimental)` a propósito:
   cambiarlo haría otra app distinta y se perderían las actualizaciones y los datos.
 - **Solo se trabaja en la experimental**: paquete `dev.angel.sonora.experimental`, nombre "Surco Exp", versión
-  `3.0.1-exp` (versionCode 331). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
+  `3.0.2-exp` (versionCode 332). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
@@ -20,7 +20,7 @@ Estado al 25 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en 
 
 ## Para seguir en otra sesión (traspaso del 15/12/2026)
 
-**Lo de ahora** está en `docs/plan-3.0.1.md` y en la sección "3.0.1" de este archivo; los pendientes de abajo son del 15/12.
+**Lo de ahora** está en la sección "3.0.2" de este archivo y en el ADR 0045; los pendientes de abajo son del 15/12.
 
 **Dónde quedó todo:**
 - **App publicada:** Surco **3.0.1** (versionCode 331) en sonora-releases (`v3.0.1` + `v3.0.1-instalar`), compilada desde
@@ -1580,6 +1580,30 @@ completa en `docs/plan-3.0.1.md` (secciones 1b y 2 hechas; la 1 necesita el tel�
 - **Quien viene de la 3.0.0** ve los cambios en el aviso de versión nueva; el mosaico que sale solo al abrir es uno por
   edición (`WhatsNewViewModel.EDITION`) y no se repite con cada versión chica.
 - **GitHub tarda cerca de un minuto** en contarle a la app que hay versión nueva: si se abre justo al publicar, no avisa.
+
+### 3.0.2 (experimental, código 332): la calidad a la vista, «Mejorar calidad» y los audífonos a su máximo
+
+Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y sus porqués están en el ADR 0045.
+
+- **Etiqueta y cuadro de calidad** (`QualityPill`, `AudioQualitySheet`, `AudioPath`): debajo de la línea de reproducción, entre
+  los dos tiempos. Al tocarla sale el camino canción → teléfono → salida y qué lo mejoraría.
+- **Tus audífonos** (`engine/playback/.../route`): se vinculan una vez (`CompanionLink`) y en cada conexión se pide su mejor códec
+  (`CodecAsks`): máxima, sin cortes o lo que decida Android. **Falta probarlo en un teléfono con audífonos LDAC**: el emulador
+  no tiene. Los Sony traen LDAC apagado de fábrica; se enciende en su app (Sound Connect).
+- **Mejorar calidad** (Ajustes → Biblioteca; `core/data/.../quality` y `ImproveQuality*` en `feature/downloads`): analiza toda la
+  música y deja elegir de cuáles bajar una versión mejor y hasta qué calidad. Base de datos 16 (`quality_checks`).
+- **Opciones de calidad** dice cómo va la versión pedida (`VersionDownload`): en espera, bajando, descargada o si falló.
+- **La búsqueda en FLAC no estaba rota** (revisada el 25/12 a pedido del dueño): hay redes Wi‑Fi que no dejan abrir la página, y ahí
+  falla siempre. Con datos móviles o en otra red funciona igual que el 23/12. Ahora el mensaje distingue «no está» de «tu Wi‑Fi
+  no deja abrirla». Los archivos de FLAC no se tocaron.
+- **Ajustes** ya no tiene «Letras» (siempre se usan todas las fuentes) ni licencias (van en `licencias-de-terceros.txt`, dentro
+  de la app, y el aviso de privacidad las menciona). Al agregar una biblioteca hay que sumarla ahí.
+- **YouTube bloquea ratos a una red** que pregunta mucho («confirma que no eres un bot», 403 en YouTube Music). No se rodea: el
+  análisis descansa y sigue solo, y en las pruebas conviene hacer pocas búsquedas.
+- **Probado en el emulador (25/12):** la etiqueta y el cuadro con Hi-Res, sin pérdida y Opus, en claro y oscuro; analizar, pausar y
+  seguir hasta terminar (20 canciones, 9 con versión mejor); elegir dos, bajarlas y ver que cambian solas; borrar las de antes;
+  los estados de «Opciones de calidad»; el mensaje de FLAC en una Wi‑Fi que bloquea la página, y Ajustes. 1486 pruebas (en
+  Windows fallan las dos de `EncryptedSettingsTest` de siempre).
 
 ### Idea (pedida el 2026-12-04, sin hacer): descargar desde khinsider.squid.wtf
 

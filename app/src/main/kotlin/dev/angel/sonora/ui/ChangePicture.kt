@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
@@ -78,6 +80,8 @@ internal enum class ChangePicture(private val words: String, val icon: ImageVect
     LYRICS("letras?"),
     AGAIN("reintentar|de nuevo", Icons.Rounded.Refresh),
     BATTERY("no se corte|corta la musica|segundo plano|bateria", Icons.Rounded.BatteryChargingFull),
+    BETTER("mejorar (la )?calidad|version mejor", Icons.Rounded.HighQuality),
+    HEADPHONES("audifonos|auriculares", Icons.Rounded.Headphones),
     DOWNLOAD("descargas?|descargar|descargado|sin conexion|bajar", Icons.Rounded.Download),
     VIDEO("videos?", Icons.Rounded.SmartDisplay),
     AI("ia|recomendaciones|recomendador", Icons.Rounded.AutoAwesome),
