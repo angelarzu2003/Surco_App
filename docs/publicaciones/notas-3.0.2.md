@@ -8,11 +8,16 @@ Implementaciones nuevas
 Mejoras
 • «Opciones de calidad» te dice cómo va la versión que pediste: en espera, bajando o si falló, y puedes intentarlo otra vez.
 • Al buscar en FLAC, Surco distingue si no lo encontró o si tu Wi‑Fi no deja abrir la página.
+• Hi-Res en línea: los conciertos y los discos libres de 24 bits ya salen en «Opciones de calidad», y Mejorar calidad también los encuentra. Al buscar en FLAC, se abre primero el archivo que por su peso parece Hi-Res.
 • Las letras se buscan siempre en todas las fuentes, sin nada que configurar.
 • Ajustes más corto, y el aviso de privacidad al día.
 
 Correcciones
 • Si adelantabas una canción que acababa de terminar de descargarse, a veces saltaba a la siguiente.
+• El filtro «Solo Hi‑Res» no mostraba las canciones descargadas.
+• «Opciones de calidad» a veces decía que no había otra versión de una canción que sí la tenía.
+• Al recuperar tus datos, las canciones que habías quitado de una lista de internet volvían a entrar.
+• Al importar una lista compartida desde otro Surco, una sola búsqueda fallida la dejaba sin importar.
 
 ¿Encontraste un fallo?
 • Ve a Ajustes → Reportar un problema y envíalo: se abre tu correo con el archivo adjunto.

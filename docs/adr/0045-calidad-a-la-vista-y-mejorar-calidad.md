@@ -51,6 +51,15 @@ teléfono está en MP3 de 128 kbps, y «Opciones de calidad» solo busca una mej
      número, y cada descarga gasta uno nuevo.
    - **Si se va la red, espera un minuto** antes de dejarlo para después, y la canción que se estaba buscando no gasta uno de
      sus 3 intentos.
+   - **Solo se queda en pausa si se pausa** (`ReviewRequest`, 26/12). Varias marcas cierran la app a la fuerza al quitarla de
+     Recientes, y con eso Android borra su trabajo: al volver decía «En pausa» y había que tocar «Seguir» cada vez. Lo que se
+     pidió se guarda aparte del trabajo y, con la app otra vez a la vista, sigue sola (`QualityImprover.resume`). Android no
+     deja que una app cerrada a la fuerza haga nada hasta que se abra. Si las páginas dejaron de contestar con la app a la
+     vista, abrirla de nuevo no les insiste antes de los 10 minutos; si fue con la app fuera de la vista puede que el teléfono
+     la dejara sin red, y sigue de inmediato.
+   - **Las canciones que llegan mientras busca también entran.** Se trabajaba con la lista del principio: al terminarla
+     quedaban pendientes las nuevas y la pantalla decía «En pausa». Las que llegan después de terminar se buscan al abrir la
+     pantalla.
 8. `findBetter` es una búsqueda aparte de «Opciones de calidad»: solo ofrece versiones de la misma grabación y de un nivel
    superior. **La búsqueda en FLAC (ADR 0036) queda fuera**: es una página de terceros protegida contra robots, y cientos de
    preguntas seguidas harían que dejara de contestar para todo. Sigue disponible canción por canción.
@@ -82,9 +91,30 @@ teléfono está en MP3 de 128 kbps, y «Opciones de calidad» solo busca una mej
     Apache, MPL, MIT y BSD obligan a entregar sus avisos: van en `app/src/main/assets/licencias-de-terceros.txt` y el aviso
     de privacidad las menciona. Al agregar una biblioteca hay que sumarla ahí.
 
+### Hi-Res (26/12)
+
+13. «Solo Hi-Res» no encontraba las descargas: su formato está en su archivo (tabla `downloads`) y el filtro miraba el de la
+    canción, que en una de internet está vacío. Las canciones ya salen con el de su archivo (`TrackRow.file`). Un ALAC, que
+    Android dice que es «audio/mp4» igual que un AAC, se reconoce por sus bits y su peso (`LocalTrackSync.refineMimeType`).
+14. En línea hay Hi-Res en dos lugares: Internet Archive (conciertos y música de licencia libre, unos 64 000 discos con
+    «24bit Flac») y la búsqueda en FLAC. El primero no decía sus bits, así que salía como «Sin pérdida» o se quitaba por
+    repetido. En la segunda solo se abren dos resultados: ahora, si más abajo hay uno del mismo título que por lo que pesa no
+    cabe en un CD, se abre ese en vez del segundo. Son las mismas dos páginas de siempre.
+15. Con el perfil Alta se sigue prefiriendo la calidad de CD; si solo hay Hi-Res, se usa con Wi-Fi y no con datos.
+16. «Opciones de calidad» recibe la dirección de la canción que se tocó (`ARG_URI`) y sus propios formatos salen sin buscarla.
+    Antes solo recibía el nombre y la volvía a buscar: una de un concierto de Internet Archive no se hallaba ni a sí misma y
+    decía «No se encontró otra versión». Con el Opus de YouTube o con Hi-Res ya no hace falta buscar en esa misma fuente.
+17. El buscador de Internet Archive mira la ficha del disco, no los nombres de sus canciones. Medido el 26/12 con discos de
+    sellos libres: por «artista título» salieron 3 de 19 en 24 bits y 5 de 15 en calidad CD; por su artista, 11 y 9. Por eso
+    `SourceProvider.songsBy` lee hasta 8 discos sin pérdida de ese artista, a la vez que se busca por nombre, y cada artista
+    se pregunta una sola vez. Solo en la colección de sellos (`netlabels`), que Internet Archive revisa: como «Mejorar
+    calidad» borra el archivo de antes, no puede fiarse de lo que sube cualquiera. Si la canción la subió otro canal, se usa
+    el artista que dice el título.
+
 ## Consecuencias
 
 - Con música comercial, lo normal es llegar a Alta (Opus de 160 kbps); sin pérdida, solo si alguna fuente libre la tiene.
+  Hi-Res de música comercial, casi nunca: YouTube no lo tiene y las tiendas lo cobran.
 - Las listas no se rompen: quien tenía la canción vieja ve la nueva en el mismo lugar.
 - La reflexión de los códecs puede dejar de funcionar en un Android futuro. Falla en silencio y queda anotada en el
   registro de diagnóstico, sin el nombre ni la dirección de los audífonos.
