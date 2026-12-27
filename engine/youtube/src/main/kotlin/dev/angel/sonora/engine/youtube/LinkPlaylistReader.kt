@@ -78,32 +78,7 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
             RemoteTrack(TrackSource.YOUTUBE, "", title, artist, durationMs = track["duration"]?.jsonPrimitive?.longOrNull ?: 0)
         }.take(MAX_TRACKS)
         if (wanted.isEmpty()) throw IOException("La lista de Spotify está vacía o es privada")
-        return LinkedPlaylist(name = name, found = findAll(wanted, onProgress), total = wanted.size)
-    }
-
-    /** Una búsqueda que falla deja fuera solo esa canción; si YouTube no contesta a ninguna, el que falla es el enlace. */
-    private suspend fun findAll(wanted: List<RemoteTrack>, onProgress: suspend (Int, Int) -> Unit): List<RemoteTrack> {
-        val found = mutableListOf<RemoteTrack>()
-        var failedInARow = 0
-        for ((index, reference) in wanted.withIndex()) {
-            try {
-                findOnYouTubeMusic(reference)?.let(found::add)
-                failedInARow = 0
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") e: Exception,
-            ) {
-                Faults.note(ErrorCode.PLAYLIST_LINK, e)
-                failedInARow++
-                // Si dejó de contestar, insistir con cientos de canciones más solo alarga el bloqueo.
-                val last = index == wanted.lastIndex || failedInARow >= GIVE_UP_AFTER
-                if (last && found.isEmpty()) throw IOException("YouTube no contestó a las búsquedas", e)
-                if (last) break
-            }
-            onProgress(index + 1, wanted.size)
-        }
-        return found
+        return LinkedPlaylist(name = name, found = findEach(wanted, onProgress) { findOnYouTubeMusic(it) }, total = wanted.size)
     }
 
     /** Para "Importar de otra app": la misma búsqueda que con las listas de Spotify. */
@@ -169,7 +144,6 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com")
         private val SPOTIFY_ID = Regex("^/(?:intl-[a-z]{2}/)?(?:embed/)?playlist/([A-Za-z0-9]{10,40})")
         private const val MAX_TRACKS = 500
-        private const val GIVE_UP_AFTER = 12
         private const val SEARCH_RESULTS = 5
         private const val DURATION_TOLERANCE_MS = 6_000L
         private const val EXACT_MS = 2_500L

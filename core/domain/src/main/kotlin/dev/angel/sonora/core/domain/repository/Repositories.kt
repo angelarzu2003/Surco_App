@@ -130,6 +130,9 @@ interface PlaylistRepository {
      * entrar. Si se agregan otra vez, dejan de estar aquí.
      */
     suspend fun removedSongs(id: PlaylistId): Set<String>
+
+    /** Al recuperar una copia: lo que ya se había quitado de esa lista ([removedSongs]). */
+    suspend fun rememberRemoved(id: PlaylistId, uris: Set<String>)
 }
 
 /** Listas hacia archivos M3U o CSV que el usuario elige con el selector del sistema (leerlos: [ServiceExportImporter]). */

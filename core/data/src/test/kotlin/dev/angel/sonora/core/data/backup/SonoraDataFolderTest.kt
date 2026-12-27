@@ -4,8 +4,12 @@ import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.data.DatabaseTest
+import dev.angel.sonora.core.data.library.AudioDocument
+import dev.angel.sonora.core.data.library.AudioTagReader
+import dev.angel.sonora.core.data.library.AudioTags
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
+import dev.angel.sonora.core.data.quality.MissingFormats
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.entity.PlayEventEntity
@@ -60,6 +64,12 @@ class SonoraDataFolderTest : DatabaseTest() {
 
     private var access = true
 
+    /** Lo que dicen de sí mismos los archivos recuperados. */
+    private var fileTags = AudioTags()
+    private val tagReader = object : AudioTagReader {
+        override fun read(document: AudioDocument) = fileTags
+    }
+
     @Before
     fun emptyFolder() {
         root.deleteRecursively()
@@ -85,6 +95,7 @@ class SonoraDataFolderTest : DatabaseTest() {
     private fun TestScope.folder(settings: SettingsRepository = this@SonoraDataFolderTest.settings): SonoraDataFolder {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val backup = FileLibraryBackup(context, library, playlists, catalog(), Dispatchers.IO)
+        val downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO)
         return SonoraDataFolder(
             context = context,
             backup = backup,
@@ -93,8 +104,9 @@ class SonoraDataFolderTest : DatabaseTest() {
             settings = settings,
             signals = db.signalDao(),
             taste = RoomTasteStore(db.recommenderDao(), Dispatchers.IO),
-            downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO),
+            downloads = downloads,
             problems = problems,
+            formats = MissingFormats(db.qualityDao(), downloads, tagReader),
             scope = CoroutineScope(backgroundScope.coroutineContext),
             io = Dispatchers.IO,
         ).also { it.accessCheck = { access } }
@@ -390,9 +402,17 @@ class SonoraDataFolderTest : DatabaseTest() {
         folder().save()
         File(root, "Descargas").mkdirs()
         val song = File(root, "Descargas/youtube_20zVdUxZdwg.m4a").apply { writeBytes(ByteArray(4_000)) }
+        val lossless = catalog().save(
+            listOf(RemoteTrack(TrackSource.JAMENDO, "77", "Marea", "Faros", durationMs = 200_000)),
+        ).single()
+        playlists.addTracks(playlists.create("Mía"), listOf(lossless.id), allowDuplicates = true)
+        folder().save()
+        File(root, "Descargas/jamendo_77.flac").writeBytes(ByteArray(4_000))
+        fileTags = AudioTags(durationMs = 200_000, sampleRateHz = 96_000, bitDepth = 24)
 
         reinstall()
         folder().restore()
+        library.observeTracks(TrackFilter.HiRes).first { songs -> songs.any { it.title == "Marea" } }
 
         val liked = library.observeTracks(TrackFilter.Liked).first().single()
         val file = RoomDownloadStore(db.streamingDao(), Dispatchers.IO).file(liked.id)

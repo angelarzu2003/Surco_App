@@ -23,11 +23,8 @@ class SharedListReader @Inject constructor(private val finder: SongFinder) : Pla
 
     override suspend fun read(link: String, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
         val shared = SharedMusic.parse(link) ?: throw IOException("No es una lista compartida desde Surco")
-        val found = shared.songs.mapIndexedNotNull { i, song ->
-            val track = finder.resolve(song)
-            onProgress(i + 1, shared.songs.size)
-            track
-        }
+        // Con su enlace no hace falta buscarla: entra aunque YouTube no conteste.
+        val found = findEach(shared.songs, onProgress, needsSearch = { it.youtubeId == null }) { finder.resolve(it) }
         return LinkedPlaylist(shared.name.orEmpty(), found, shared.songs.size)
     }
 }

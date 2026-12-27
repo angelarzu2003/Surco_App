@@ -105,6 +105,31 @@ class FileLibraryBackupTest : DatabaseTest() {
     }
 
     @Test
+    fun `the songs taken out of a linked playlist do not come back after a reinstall`() = runTest {
+        val remotes = listOf("v1" to "Glimpse of Us", "v2" to "Run").map { (id, title) ->
+            RemoteTrack(TrackSource.YOUTUBE, id, title, "Joji", durationMs = 200_000)
+        }
+        val list = playlists.create("pato")
+        playlists.setSource(list, "https://www.youtube.com/playlist?list=PL1")
+        playlists.addTracks(list, catalog().save(remotes).map { it.id }, allowDuplicates = true)
+        playlists.removeEntry(list, playlists.getEntries(list).first().entryId)
+        val file = backup().snapshot()
+
+        closeDatabase()
+        createDatabase()
+        backup().restore(file)
+
+        val restored = playlists.observePlaylists().first().single()
+        assertEquals(listOf("Run"), playlists.getEntries(restored.id).map { it.track.title })
+        assertEquals(setOf(remotes.first().uri), playlists.removedSongs(restored.id))
+
+        // Si en este teléfono se volvió a agregar, ya no cuenta como quitada.
+        playlists.addTracks(restored.id, catalog().save(remotes.take(1)).map { it.id }, allowDuplicates = true)
+        backup().restore(file)
+        assertEquals(emptySet<String>(), playlists.removedSongs(restored.id))
+    }
+
+    @Test
     fun `undoing the deletion of an imported playlist keeps its link`() = runTest {
         val id = playlists.create("De internet", "")
         playlists.setSource(id, "https://www.youtube.com/playlist?list=PL1")

@@ -126,6 +126,7 @@ class FileLibraryBackup @Inject constructor(
                     it.track.toBackup()
                 },
                 playlist.sourceUrl,
+                playlists.removedSongs(playlist.id).filter { RemoteTrack.parseUri(it) != null },
             )
         }
         return BackupFile(likes = liked.map { it.toBackup() }, playlists = lists)
@@ -168,11 +169,14 @@ class FileLibraryBackup @Inject constructor(
             val same = existing[backup.name.lowercase()]
             if (same != null) {
                 // Ya hay una con ese nombre: se le agrega lo que le falte (antes se saltaba sin avisar). No se quita nada.
-                val present = playlists.getEntries(same.id).mapTo(HashSet()) { it.track.id }
-                val absent = tracks.map { it.id }.distinct().filterNot { it in present }
+                val present = playlists.getEntries(same.id).map { it.track }
+                val absent = tracks.map { it.id }.distinct() - present.mapTo(HashSet()) { it.id }
                 if (absent.isNotEmpty()) {
                     playlists.addTracks(same.id, absent, allowDuplicates = false)
                     completed++
+                }
+                if (same.sourceUrl == backup.sourceUrl) {
+                    playlists.rememberRemoved(same.id, backup.removed.toSet() - present.mapTo(HashSet()) { it.uri })
                 }
                 return@forEach
             }
@@ -180,6 +184,7 @@ class FileLibraryBackup @Inject constructor(
             // El enlace va antes que las canciones: si la app se cierra aquí, al repetir solo faltan ellas y se agregan.
             backup.sourceUrl?.let { playlists.setSource(id, it) }
             if (tracks.isNotEmpty()) playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
+            playlists.rememberRemoved(id, backup.removed.toSet())
             created++
         }
         return BackupSummary(likes = likes.size, playlists = created, missing = missing, completed = completed)
@@ -238,6 +243,8 @@ internal data class BackupPlaylist(
     val tracks: List<BackupTrack> = emptyList(),
     /** Enlace del álbum o lista de internet de la que se guardó ("☁ En línea"); null si es propia. */
     val sourceUrl: String? = null,
+    /** Las que se quitaron de una con enlace (su URI): sin esto, al recuperar la copia volvían a entrar al ponerse al día. */
+    val removed: List<String> = emptyList(),
 )
 
 /** Una canción: "local" con su id de MediaStore, o de un catálogo con su id y lo necesario para volver a guardarla. */

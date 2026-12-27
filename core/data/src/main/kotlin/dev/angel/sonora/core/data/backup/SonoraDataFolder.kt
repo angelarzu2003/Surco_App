@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
+import dev.angel.sonora.core.data.quality.MissingFormats
 import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.entity.PlayEventEntity
@@ -79,6 +80,7 @@ class SonoraDataFolder @Inject constructor(
     private val downloads: DownloadStore,
     private val taste: TasteStore,
     private val problems: ProblemLog,
+    private val formats: MissingFormats,
     @ApplicationScope private val scope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : UserDataFolder {
@@ -267,6 +269,8 @@ class SonoraDataFolder @Inject constructor(
         data.settings?.applyTo(settings)
         restoreTastes(data)
         relinkDownloads(data)
+        // Abrir cada archivo tarda: que no lo espere quien está recuperando sus datos.
+        scope.launch(io) { nullOnFault(ErrorCode.LIBRARY_TAGS) { formats.read() } }
         summary
     }
 

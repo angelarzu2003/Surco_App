@@ -191,6 +191,10 @@ class RoomPlaylistRepository @Inject constructor(
 
     override suspend fun removedSongs(id: PlaylistId): Set<String> = withContext(io) { playlistDao.removedUris(id.value).toSet() }
 
+    override suspend fun rememberRemoved(id: PlaylistId, uris: Set<String>) = withContext(io) {
+        playlistDao.insertRemoved(uris.map { PlaylistRemovedEntity(id.value, it) })
+    }
+
     private fun List<PlaylistArtwork>.groupPreview(): Map<Long, List<String>> =
         groupBy({ it.playlistId }, { it.artworkUri }).mapValues { it.value.take(PREVIEW_ARTWORK_COUNT) }
 
