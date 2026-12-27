@@ -155,3 +155,31 @@ con licencia de descarga, o tus archivos).
   "Repetir todas", o al inicio de la actual.
 - Con la letra abierta no hay gesto (la letra ocupa el lugar de la portada). Prueba: `FullPlayerTest` (derecha →
   siguiente, izquierda → anterior, toque corto → nada); en el emulador, Aftermath → Amanecer → Aftermath.
+
+## Corregido en 3.0.2: una foto personal como portada (26/12/2026)
+- **Causa.** A toda la música que da Android se le ponía la portada de su álbum (`albumart/<álbum>`). Para darla, Android
+  toma el primer archivo del álbum y, si no trae imagen, **cualquier** `.jpg` o `.png` de su carpeta
+  (`ThumbnailUtils.createAudioThumbnail`). Además, a los archivos sin etiquetas les pone de álbum el nombre de la carpeta:
+  todos los de una carpeta salían con la misma foto, o con la portada de uno de ellos. "Buscar carátulas" lo arreglaba,
+  pero solo si alguien la usaba.
+- **Ahora** esa dirección cuenta como sin revisar (`TrackQueries.UNCHECKED_COVERS`). Al terminar de leer la música, y sin
+  hacerla esperar, `PhoneCoverCheck` abre cada archivo una vez y guarda la portada de esa canción
+  (`media/<id>/albumart`) o ninguna:
+  1. La imagen que trae el archivo. Las de un álbum que traen la misma comparten la dirección, para que un collage no la
+     repita.
+  2. Sin imagen, la de su álbum (solo con etiquetas de verdad) o la de la carpeta, si es casi cuadrada (hasta 1.2 a 1;
+     una foto mide 4:3 o más) y además se llama como portada (`cover`, `folder`, `front`…) o ahí solo hay ese álbum.
+  3. Si no, la nota musical.
+- Con el permiso de música no se pueden ver las fotos: solo se pregunta si existe un archivo con esos nombres, y la forma
+  se mide en la miniatura que da Android.
+- `LocalTrackSync` conserva lo revisado mientras no cambien el archivo ni el de la canción que presta la portada. Lo que no
+  se pudo abrir queda sin revisar para la próxima vez. "Volver a escanear" busca otra vez la de las que no tienen.
+- Mientras no se revisa, una canción sin etiquetas se enseña con la nota (`Mappers.kt`): así la foto no sale ni en el primer
+  arranque después de actualizar.
+- Corregir un nombre a mano ya no deja fija la portada de Android.
+- La base de datos no cambia (sigue en la 17).
+- Descartado: decidirlo al dibujar la imagen. La notificación, el auto y la TV leen la dirección guardada por su cuenta,
+  y ahí seguiría saliendo la foto.
+- **Comprobado** en el emulador (Android 16), actualizando desde la versión anterior: la foto salía en la Biblioteca y en las
+  mezclas de Inicio, y ya no sale en ninguna, ni en la notificación. Se conservan las portadas que trae el archivo, `cover.jpg`
+  y `Folder.JPG`. Con 1,009 canciones tarda unos 6 segundos la primera vez. Falta verlo en un teléfono de verdad.

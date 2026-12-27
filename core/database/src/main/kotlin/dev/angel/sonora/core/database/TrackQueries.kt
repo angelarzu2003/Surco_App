@@ -19,6 +19,12 @@ object TrackQueries {
      */
     const val IN_LIBRARY = "((t.source = 'local' AND t.away = 0) OR t.id IN (SELECT trackId FROM downloads WHERE state = 'DONE'))"
 
+    /**
+     * Así empieza la portada de un álbum según Android, todavía sin revisar. No es de fiar: si el archivo no trae imagen, Android
+     * pone cualquier .jpg de su carpeta, también una foto personal (ver PhoneCoverCheck en :core:data).
+     */
+    const val UNCHECKED_COVERS = "content://media/external/audio/albumart/"
+
     /** Canción que se escuchó al menos una vez (también en línea). Requiere el alias `t`. */
     const val HEARD = "EXISTS(SELECT 1 FROM play_events e WHERE e.trackId = t.id)"
 

@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteQuery
 import dev.angel.sonora.core.database.TrackQueries.IN_LIBRARY
 import dev.angel.sonora.core.database.TrackQueries.JOIN_FILE
 import dev.angel.sonora.core.database.TrackQueries.ROW
+import dev.angel.sonora.core.database.TrackQueries.UNCHECKED_COVERS
 import dev.angel.sonora.core.database.entity.AlbumRow
 import dev.angel.sonora.core.database.entity.ArtistRow
 import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
@@ -17,6 +18,7 @@ import dev.angel.sonora.core.database.entity.DownloadEntity
 import dev.angel.sonora.core.database.entity.FeedbackEntity
 import dev.angel.sonora.core.database.entity.GroupRow
 import dev.angel.sonora.core.database.entity.LocalTrackRow
+import dev.angel.sonora.core.database.entity.PhoneCoverRow
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.database.entity.SourceIdPair
 import dev.angel.sonora.core.database.entity.TrackEntity
@@ -165,7 +167,7 @@ interface TrackDao {
     suspend fun idsForSource(source: String): List<SourceIdPair>
 
     /** Lo necesario para reconocer el mismo archivo aunque ahora se llegue a él por otra vía. */
-    @Query("SELECT id, sourceId, uri, folder, sizeBytes, durationMs, volume FROM tracks WHERE source = :source")
+    @Query("SELECT id, sourceId, uri, folder, sizeBytes, durationMs, volume, artworkUri FROM tracks WHERE source = :source")
     suspend fun localRows(source: String): List<LocalTrackRow>
 
     /** Las memorias (del teléfono o tarjetas) donde hay canciones guardadas. */
@@ -214,6 +216,30 @@ interface TrackDao {
 
     @Query("UPDATE tracks SET artworkUri = :artworkUri WHERE source = 'local' AND sourceId = :sourceId")
     suspend fun setLocalArtwork(sourceId: String, artworkUri: String?)
+
+    /** ¿Queda alguna portada de Android sin revisar? */
+    @Query("SELECT EXISTS(SELECT 1 FROM tracks WHERE source = 'local' AND away = 0 AND artworkUri LIKE '$UNCHECKED_COVERS%')")
+    suspend fun hasUncheckedCovers(): Boolean
+
+    /** La música que da Android, por álbum, con lo necesario para saber si su portada es de verdad una portada. */
+    @Query(
+        """
+        SELECT t.sourceId, t.uri, t.albumId, t.artist, t.album, t.folder, t.volume, t.artworkUri,
+               COALESCE(o.artworkUri NOT LIKE '$UNCHECKED_COVERS%', o.sourceId IS NOT NULL) AS decided,
+               o.title IS NOT NULL AS renamed
+        FROM tracks t LEFT JOIN artwork_overrides o ON o.sourceId = t.sourceId
+        WHERE t.source = 'local' AND t.away = 0 AND t.uri LIKE 'content://media/%'
+        ORDER BY t.albumId, COALESCE(t.trackNumber, 0), t.id
+        """,
+    )
+    suspend fun phoneCovers(): List<PhoneCoverRow>
+
+    /** La portada ya revisada de esas canciones. Si mientras tanto se les puso otra ("Buscar carátulas"), esa se queda. */
+    @Query(
+        "UPDATE tracks SET artworkUri = :artworkUri WHERE source = 'local' AND sourceId IN (:sourceIds) " +
+            "AND (artworkUri IS NULL OR artworkUri LIKE '$UNCHECKED_COVERS%')",
+    )
+    suspend fun setCheckedCover(sourceIds: List<String>, artworkUri: String?)
 
     @Query("UPDATE tracks SET artworkUri = :artworkUri WHERE id = :id AND artworkUri IS NULL")
     suspend fun setMissingArtwork(id: Long, artworkUri: String)

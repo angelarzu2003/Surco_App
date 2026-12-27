@@ -13,6 +13,7 @@ Mejoras
 • Ajustes más corto, y el aviso de privacidad al día.
 
 Correcciones
+• Una foto tuya podía salir como portada de las canciones que no traen la suya. Ahora se ve la nota musical.
 • Si adelantabas una canción que acababa de terminar de descargarse, a veces saltaba a la siguiente.
 • El filtro «Solo Hi‑Res» no mostraba las canciones descargadas.
 • «Opciones de calidad» a veces decía que no había otra versión de una canción que sí la tenía.

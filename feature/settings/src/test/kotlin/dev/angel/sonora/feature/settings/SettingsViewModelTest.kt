@@ -37,6 +37,14 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `scanning by hand also looks for the covers that were missing`() {
+        viewModel.setFolderIncluded("Music/Podcasts/", included = false)
+        assertEquals(0, scanner.scansAgain)
+        viewModel.rescan()
+        assertEquals(1, scanner.scansAgain)
+    }
+
+    @Test
     fun `theme and crossfade are saved`() {
         viewModel.setThemeMode(ThemeMode.SYSTEM)
         viewModel.setCrossfadeSeconds(8)

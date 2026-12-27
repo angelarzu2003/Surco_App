@@ -321,6 +321,24 @@ data class LocalTrackRow(
     val sizeBytes: Long?,
     val durationMs: Long,
     val volume: String?,
+    val artworkUri: String?,
+)
+
+/**
+ * Una canción que da Android y su portada de ahora. [decided]: la portada la eligió "Buscar carátulas" (o la de Sonora), y no se
+ * toca. [renamed]: el nombre no es el del archivo, sino uno corregido.
+ */
+data class PhoneCoverRow(
+    val sourceId: String,
+    val uri: String,
+    val albumId: Long?,
+    val artist: String,
+    val album: String,
+    val folder: String?,
+    val volume: String?,
+    val artworkUri: String?,
+    val decided: Boolean,
+    val renamed: Boolean,
 )
 
 data class SourceIdPair(val id: Long, val sourceId: String)

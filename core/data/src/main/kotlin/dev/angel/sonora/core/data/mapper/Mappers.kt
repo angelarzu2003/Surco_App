@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.data.mapper
 
+import dev.angel.sonora.core.data.library.PhoneCover
 import dev.angel.sonora.core.database.entity.AlbumRow
 import dev.angel.sonora.core.database.entity.ArtistRow
 import dev.angel.sonora.core.database.entity.FileFormat
@@ -37,7 +38,8 @@ internal fun TrackEntity.toDomain(liked: Boolean, downloaded: Boolean = false) =
     sampleRateHz = sampleRateHz,
     bitDepth = bitDepth,
     sizeBytes = sizeBytes,
-    artworkUri = artworkUri,
+    // Sin etiquetas, la de Android puede ser una foto: no se enseña hasta que PhoneCoverCheck la revise.
+    artworkUri = artworkUri.takeUnless { artist.isBlank() && PhoneCover.isUnchecked(it) },
     dateAddedEpochSec = dateAdded,
     liked = liked,
     downloaded = downloaded,

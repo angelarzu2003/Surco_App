@@ -57,6 +57,23 @@ class LocalTrackSyncTest : DatabaseTest() {
         assertEquals(1_000, songs.maxOf { it.title.length })
     }
 
+    @Test
+    fun `a checked cover stays while its file and the one that lends it are the same`() = runTest {
+        val unchecked = PhoneCover.unchecked(1)
+        fun scanned(id: String) = entity(id).copy(artworkUri = unchecked)
+        suspend fun covers() = library.observeTracks(TrackFilter.All).first().associate { it.uri.substringAfterLast('/') to it.artworkUri }
+        sync.replace(listOf(scanned("1"), scanned("2"), scanned("3")))
+        db.trackDao().setCheckedCover(listOf("1", "2"), PhoneCover.of("1"))
+        db.trackDao().setCheckedCover(listOf("3"), null)
+
+        sync.replace(listOf(scanned("1"), scanned("2"), scanned("3")))
+        assertEquals(mapOf("1" to PhoneCover.of("1"), "2" to PhoneCover.of("1"), "3" to null), covers())
+
+        // Se borró la canción que prestaba la portada, y a la otra le cambiaron el archivo: se revisan de nuevo.
+        sync.replace(listOf(scanned("2"), scanned("3").copy(sizeBytes = 5)))
+        assertEquals(mapOf("2" to unchecked, "3" to unchecked), covers())
+    }
+
     private fun fromFolder(sourceId: String) = entity(sourceId).copy(uri = "content://docs/tree/primary%3AMusic/document/$sourceId")
 
     @Test

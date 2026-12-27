@@ -21,8 +21,9 @@ class OverrideTrackEditor @Inject constructor(private val trackDao: TrackDao, @I
         val newArtist = artist.trim().shortName()
         val newAlbum = album.trim().shortName()
         val previous = trackDao.artworkOverride(sourceId)
-        // Sin revisión previa se conserva la portada que ya tenía (si no, el reescaneo la quitaría).
-        val override = (previous ?: ArtworkOverrideEntity(sourceId, track.artworkUri, System.currentTimeMillis())).copy(
+        // Sin revisión previa la portada no cambia: en la música que da Android, la que diga [PhoneCoverCheck].
+        val cover = track.albumId?.takeIf { LocalTrackSync.isMediaStore(track.uri) }?.let(PhoneCover::unchecked) ?: track.artworkUri
+        val override = (previous ?: ArtworkOverrideEntity(sourceId, cover, System.currentTimeMillis())).copy(
             title = newTitle,
             artist = newArtist,
             album = newAlbum,

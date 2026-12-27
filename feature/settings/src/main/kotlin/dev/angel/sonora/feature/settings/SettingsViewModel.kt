@@ -159,7 +159,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun rescan() {
-        viewModelScope.launch { scanner.scan() }
+        viewModelScope.launch { scanner.scan(again = true) }
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.angel.sonora.core.data.library.AcoustIdSoundRecognition
 import dev.angel.sonora.core.data.library.AndroidFileNameReader
+import dev.angel.sonora.core.data.library.AndroidSongPictures
 import dev.angel.sonora.core.data.library.ArtworkScheduler
 import dev.angel.sonora.core.data.library.DefaultArtworkFixer
 import dev.angel.sonora.core.data.library.EmbeddedArtworkProbe
@@ -14,6 +15,7 @@ import dev.angel.sonora.core.data.library.FileNameReader
 import dev.angel.sonora.core.data.library.FileOriginalNames
 import dev.angel.sonora.core.data.library.OverrideTrackEditor
 import dev.angel.sonora.core.data.library.RetrieverArtworkProbe
+import dev.angel.sonora.core.data.library.SongPictures
 import dev.angel.sonora.core.data.library.SoundRecognition
 import dev.angel.sonora.core.data.library.WorkManagerArtworkScheduler
 import dev.angel.sonora.core.domain.repository.ArtistGenreStore
@@ -21,7 +23,7 @@ import dev.angel.sonora.core.domain.repository.ArtworkFixer
 import dev.angel.sonora.core.domain.repository.OriginalNames
 import dev.angel.sonora.core.domain.repository.TrackEditor
 
-/** "Buscar carátulas de todas las canciones" (ADR 0014). */
+/** Las portadas de la música del teléfono y "Buscar carátulas de todas las canciones" (ADR 0014). */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ArtworkModule {
@@ -30,6 +32,9 @@ abstract class ArtworkModule {
 
     @Binds
     abstract fun bindEmbeddedArtworkProbe(impl: RetrieverArtworkProbe): EmbeddedArtworkProbe
+
+    @Binds
+    abstract fun bindSongPictures(impl: AndroidSongPictures): SongPictures
 
     @Binds
     abstract fun bindArtworkScheduler(impl: WorkManagerArtworkScheduler): ArtworkScheduler

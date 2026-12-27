@@ -258,6 +258,7 @@ class FakePlayQueue : PlayQueue {
 
 class FakeLibraryScanner : LibraryScanner {
     var scans = 0
+    var scansAgain = 0
     override val state = MutableStateFlow<ScanState>(ScanState.Idle)
     override val availableFolders = MutableStateFlow<List<FolderSummary>>(emptyList())
     override val musicFolders = MutableStateFlow<List<dev.angel.sonora.core.domain.model.MusicFolder>>(emptyList())
@@ -266,8 +267,9 @@ class FakeLibraryScanner : LibraryScanner {
     val added = mutableListOf<String>()
     val removed = mutableListOf<String>()
     val replaced = mutableListOf<Pair<String, String>>()
-    override suspend fun scan() {
+    override suspend fun scan(again: Boolean) {
         scans++
+        if (again) scansAgain++
     }
     override fun startWatching() = Unit
     override suspend fun addFolder(uri: String) {

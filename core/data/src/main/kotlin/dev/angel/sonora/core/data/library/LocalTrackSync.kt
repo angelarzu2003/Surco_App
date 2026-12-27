@@ -19,7 +19,7 @@ import javax.inject.Inject
  *
  * [unreachable]: canciones que no se pudieron ver esta vez pero no desaparecieron (sin permiso por el momento o en una
  * carpeta sin acceso): se conservan. [away]: tarjetas SD que se sacaron hace poco ([MemoryCards]); lo suyo se conserva
- * también, pero fuera de la biblioteca.
+ * también, pero fuera de la biblioteca. La portada que ya se revisó ([PhoneCoverCheck]) se conserva si el archivo es el mismo.
  */
 class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private val trackDao: TrackDao) {
     suspend fun replace(
@@ -31,7 +31,8 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
     private suspend fun sync(scanned: List<TrackEntity>, away: Set<String>, unreachable: (uri: String) -> Boolean): ScanState.Done {
         val source = TrackSource.LOCAL.key
         val rows = trackDao.localRows(source)
-        val existing = rows.associate { it.sourceId to it.id }
+        val existing = rows.associateBy { it.sourceId }
+        val unchanged = scanned.filter { existing[it.sourceId]?.sizeBytes == it.sizeBytes }.mapTo(HashSet()) { it.sourceId }
         val seen = scanned.mapTo(HashSet()) { it.sourceId }
         val (onAwayCard, missing) = rows.filter { it.sourceId !in seen && !unreachable(it.uri) }.partition { it.volume in away }
         onAwayCard.map { it.id }.chunked(SQL_CHUNK).forEach { trackDao.markAway(it) }
@@ -45,7 +46,10 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
             previous?.let { moved += it.id }
             val inherited = previous?.let { overrides[it.sourceId] }
             inherited?.let { trackDao.upsertArtworkOverride(it.copy(sourceId = track.sourceId)) }
-            track.withOverride(overrides[track.sourceId] ?: inherited).copy(id = existing[track.sourceId] ?: previous?.id ?: 0)
+            val row = existing[track.sourceId]
+            track.withCheckedCover(row, unchanged)
+                .withOverride(overrides[track.sourceId] ?: inherited)
+                .copy(id = row?.id ?: previous?.id ?: 0)
         }
         withIds.chunked(SQL_CHUNK).forEach { trackDao.upsert(it) }
 
@@ -58,12 +62,22 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
     private fun TrackEntity.withShortNames(): TrackEntity =
         copy(title = title.shortName(), artist = artist.shortName(), album = album.shortName(), genre = genre?.shortName())
 
-    /** La carátula de "Buscar carátulas" gana a la del archivo (null = la de Sonora), y también el nombre original que encontró. */
+    /** La que ya se revisó, si ni su archivo ni el de la canción que la presta cambiaron. */
+    private fun TrackEntity.withCheckedCover(row: LocalTrackRow?, unchanged: Set<String>): TrackEntity {
+        if (row == null || sourceId !in unchanged || !PhoneCover.isUnchecked(artworkUri)) return this
+        val checked = row.artworkUri == null || PhoneCover.ownerOf(row.artworkUri)?.let { it in unchanged } == true
+        return if (checked) copy(artworkUri = row.artworkUri) else this
+    }
+
+    /**
+     * La carátula de "Buscar carátulas" gana a la del archivo (null = la de Sonora), y también el nombre original que encontró.
+     * Al corregir solo el nombre queda anotada la de Android sin revisar: ahí vale la del archivo.
+     */
     private fun TrackEntity.withOverride(override: ArtworkOverrideEntity?): TrackEntity = if (override == null) {
         this
     } else {
         copy(
-            artworkUri = override.artworkUri,
+            artworkUri = if (PhoneCover.isUnchecked(override.artworkUri)) artworkUri else override.artworkUri,
             title = override.title ?: title,
             artist = override.artist ?: artist,
             album = override.album ?: album,
@@ -92,7 +106,7 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
 
         private fun signature(folder: String?, sizeBytes: Long?) = "$folder|$sizeBytes"
 
-        private fun isMediaStore(uri: String) = uri.startsWith("content://media/")
+        fun isMediaStore(uri: String) = uri.startsWith("content://media/")
 
         /** El mismo archivo visto por las dos vías cuenta una vez: se queda el de [phone] (conserva su carátula de álbum). */
         fun merge(phone: List<TrackEntity>, folders: List<TrackEntity>): List<TrackEntity> {

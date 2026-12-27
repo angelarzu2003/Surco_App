@@ -13,7 +13,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.angel.sonora.core.data.di.ApplicationScope
 import dev.angel.sonora.core.data.di.IoDispatcher
@@ -22,6 +21,7 @@ import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.AppError
 import dev.angel.sonora.core.domain.model.DownloadNames
 import dev.angel.sonora.core.domain.model.FolderSummary
@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -60,6 +61,7 @@ import kotlinx.coroutines.sync.withLock
 class MediaStoreLibraryScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sync: LocalTrackSync,
+    private val covers: PhoneCoverCheck,
     private val cards: MemoryCards,
     private val folderReader: FolderLibraryReader,
     private val musicTree: MusicTree,
@@ -88,7 +90,7 @@ class MediaStoreLibraryScanner @Inject constructor(
     private val mutex = Mutex()
     private val watching = AtomicBoolean(false)
 
-    override suspend fun scan() = toTheEnd { read() }
+    override suspend fun scan(again: Boolean) = toTheEnd { read(again) }
 
     /**
      * Termina aunque se cierre la pantalla que lo pidió: al salir de Ajustes a media lectura, la carpeta quedaba elegida sin
@@ -96,7 +98,13 @@ class MediaStoreLibraryScanner @Inject constructor(
      */
     private suspend fun toTheEnd(work: suspend () -> Unit) = appScope.async(io) { work() }.await()
 
-    private suspend fun read() {
+    private suspend fun read(again: Boolean = false) {
+        // Las portadas van aparte: abren archivos, y la música no las espera.
+        readMusic()
+        if (hasPermission()) appScope.launch(io) { nullOnFault(ErrorCode.LIBRARY_ARTWORK) { covers.run(again) } }
+    }
+
+    private suspend fun readMusic() {
         mutex.withLock {
             val phone = hasPermission()
             _phoneAccess.value = phone
@@ -285,7 +293,7 @@ class MediaStoreLibraryScanner @Inject constructor(
             sampleRateHz = int(MediaStore.Audio.Media.SAMPLERATE)?.takeIf { it > 0 },
             bitDepth = bitDepth,
             sizeBytes = sizeBytes,
-            artworkUri = albumId?.let { ContentUris.withAppendedId(ALBUM_ART_URI, it).toString() },
+            artworkUri = albumId?.let(PhoneCover::unchecked),
             dateAdded = long(MediaStore.Audio.Media.DATE_ADDED) ?: 0,
             volume = volumeOf(),
         )
@@ -318,7 +326,6 @@ class MediaStoreLibraryScanner @Inject constructor(
     private companion object {
         val SURCO_FOLDER = Regex("(^|/)(Surco|Sonora)( Exp)?/(Descargas/|downloads/)?$")
         const val BITS_PER_KILOBIT = 1000
-        val ALBUM_ART_URI: Uri = "content://media/external/audio/albumart".toUri()
         const val MEDIA_STORE_URI = "content://media/"
     }
 }

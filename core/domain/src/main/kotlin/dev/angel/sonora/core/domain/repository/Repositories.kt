@@ -88,7 +88,9 @@ interface LibraryScanner {
 
     /** Avance mientras se leen las etiquetas de archivos nuevos; null si no se está leyendo. */
     val scanProgress: StateFlow<ScanProgress?>
-    suspend fun scan()
+
+    /** Lee la música. [again]: se pidió a mano, así que también se vuelve a buscar portada para lo que no tenía. */
+    suspend fun scan(again: Boolean = false)
 
     /** Vuelve a escanear sola cuando cambian los archivos de música del teléfono. */
     fun startWatching()
