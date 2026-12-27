@@ -5,7 +5,7 @@ enum class QualityProfile {
     /** Lo mejor que haya: FLAC/ALAC 24-bit sin remuestreo si existe. */
     MAX,
 
-    /** Sin pérdida 16-bit / 44.1 kHz cuando haya; si no, lo mejor con pérdida. */
+    /** Sin pérdida 16-bit / 44.1 kHz cuando haya; si solo hay Hi-Res, esa con Wi-Fi; si no, lo mejor con pérdida. */
     HIGH,
 
     /** Con pérdida hasta ~256 kbps (AAC 256 / Opus 160). */
@@ -36,7 +36,9 @@ object CandidateSelector {
             QualityProfile.MAX, QualityProfile.AUTO -> best.first()
 
             // Sin pérdida de calidad CD antes que Hi-Res (pesa 3 veces más y casi nadie lo distingue por Bluetooth).
-            QualityProfile.HIGH -> best.firstOrNull { it.quality == QualityLevel.LOSSLESS } ?: best.firstOrNull { !it.codec.isLossless }
+            QualityProfile.HIGH -> best.firstOrNull { it.quality == QualityLevel.LOSSLESS }
+                ?: best.first().takeIf { it.codec.isLossless && !metered }
+                ?: best.firstOrNull { !it.codec.isLossless }
                 ?: best.first()
 
             QualityProfile.BALANCED -> lossyUpTo(best, BALANCED_MAX_KBPS)

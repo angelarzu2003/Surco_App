@@ -71,6 +71,7 @@
     <string name="quality_kbps">%d kbps</string>
     <string name="quality_bits_rate">%1$d-bit / %2$s kHz</string>
     <string name="quality_rate">%s kHz</string>
+    <string name="quality_bits">%d-bit</string>
     <string name="quality_up_to_kbps">up to %d kbps</string>
 
     <!-- Audífonos Bluetooth: los mismos consejos en "Calidad de audio" y en Ajustes → "Tus audífonos". -->

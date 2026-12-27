@@ -44,6 +44,8 @@ data class RemoteTrack(
      * canciones ajenas, y no se usa si está la versión oficial.
      */
     val official: Boolean? = null,
+    /** Lo que pesa su archivo, si la fuente lo dice al buscar (no se guarda: solo sirve para reconocer el Hi-Res). */
+    val sizeBytes: Long? = null,
 ) {
     /** URI estable con la que se guarda; la URL real del audio se resuelve al reproducir porque caduca. */
     val uri: String get() = remoteUri(source, sourceId)

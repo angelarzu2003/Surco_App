@@ -21,7 +21,8 @@ private const val OPTIONS_BASE = "quality-options"
 private const val OPTIONS_ROUTE = "$OPTIONS_BASE?" +
     "${QualityOptionsViewModel.ARG_TITLE}={${QualityOptionsViewModel.ARG_TITLE}}&" +
     "${QualityOptionsViewModel.ARG_ARTIST}={${QualityOptionsViewModel.ARG_ARTIST}}&" +
-    "${QualityOptionsViewModel.ARG_DURATION}={${QualityOptionsViewModel.ARG_DURATION}}"
+    "${QualityOptionsViewModel.ARG_DURATION}={${QualityOptionsViewModel.ARG_DURATION}}&" +
+    "${QualityOptionsViewModel.ARG_URI}={${QualityOptionsViewModel.ARG_URI}}"
 
 private const val ONLINE_ALBUM_BASE = "online-album"
 private const val ONLINE_ALBUM_ROUTE = "$ONLINE_ALBUM_BASE?" +
@@ -60,7 +61,7 @@ fun NavGraphBuilder.searchScreen(
             navArgument(QualityOptionsViewModel.ARG_TITLE) { type = NavType.StringType },
             navArgument(QualityOptionsViewModel.ARG_ARTIST) { type = NavType.StringType },
             navArgument(QualityOptionsViewModel.ARG_DURATION) { type = NavType.LongType },
-        ),
+        ) + stringArgs(listOf(QualityOptionsViewModel.ARG_URI)),
     ) {
         QualityOptionsRoute(onBack)
     }
@@ -71,12 +72,13 @@ fun NavController.navigateToSearch(text: String) = openScreen("$SEARCH_ROUTE?$QU
 
 /** "Buscar mejor versión" / "Opciones de calidad" de una canción. */
 fun NavController.navigateToQualityOptions(track: Track) =
-    navigateToQualityOptions(WatchedSong(track.title, track.artist, track.durationMs))
+    navigateToQualityOptions(WatchedSong(track.title, track.artist, track.durationMs), track.uri)
 
-/** También desde el aviso de "ya está en FLAC". */
-fun NavController.navigateToQualityOptions(song: WatchedSong) = openScreen(
+/** También desde el aviso de "ya está en FLAC", que solo sabe su nombre (sin [uri]). */
+fun NavController.navigateToQualityOptions(song: WatchedSong, uri: String = "") = openScreen(
     "$OPTIONS_BASE?${QualityOptionsViewModel.ARG_TITLE}=${Uri.encode(song.title)}&" +
-        "${QualityOptionsViewModel.ARG_ARTIST}=${Uri.encode(song.artist)}&${QualityOptionsViewModel.ARG_DURATION}=${song.durationMs}",
+        "${QualityOptionsViewModel.ARG_ARTIST}=${Uri.encode(song.artist)}&${QualityOptionsViewModel.ARG_DURATION}=${song.durationMs}&" +
+        "${QualityOptionsViewModel.ARG_URI}=${Uri.encode(uri)}",
 )
 
 private val ONLINE_ALBUM_ARGS = listOf(

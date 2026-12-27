@@ -67,6 +67,7 @@ class FlacMusicFinderProviderTest {
         assertEquals(0L, song.durationMs)
         assertNull(song.artworkUrl)
         assertEquals(true, song.downloadable)
+        assertEquals("sirve para reconocer el Hi-Res antes de abrirlo", 26_000_000L, song.sizeBytes)
     }
 
     @Test
@@ -112,6 +113,18 @@ class FlacMusicFinderProviderTest {
         val hits = listOf(hit("Artist - Song (Karaoke).flac"), hit("Artist - Song (Remix).flac"), hit("Artist - Song.flac"))
         assertEquals("Song", rank("Artist Song", hits).first().title)
         assertEquals("Song (Remix)", rank("Artist Song Remix", hits).first().title)
+    }
+
+    @Test
+    fun `among equals the ones that say they are Hi-Res go first`() {
+        val hits = listOf(
+            hit("Artist - Song.flac"),
+            hit("Artist - Song (Remix) [24bit].flac"),
+            hit("Artist - Song [24bit-96kHz].flac"),
+            hit("Artist - 24 Song.flac"),
+        )
+        val order = rank("Artist Song", hits).map { song -> hits.indexOfFirst { it.pageUrl == song.sourceId } }
+        assertEquals("el resto, en el orden de la web", listOf(2, 0, 3, 1), order)
     }
 
     @Test

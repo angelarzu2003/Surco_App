@@ -311,7 +311,8 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
 
         /**
          * Convierte los hits en canciones. Primero las que tienen más palabras de la consulta (sin acentos ni signos) y, a
-         * igual número, las que no son una versión que nadie pidió ("Karaoke", "Remix"). Empate -> el orden de la web.
+         * igual número, las que no son una versión que nadie pidió ("Karaoke", "Remix"). Empate -> las que dicen ser Hi-Res y
+         * luego el orden de la web.
          */
         fun rank(query: String, hits: List<TrackHit>): List<RemoteTrack> {
             val asked = words(query)
@@ -320,7 +321,8 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
                 .filter { (_, name) -> name.any { it in asked } }
                 .sortedWith(
                     compareByDescending<Pair<TrackHit, Set<String>>> { (_, name) -> asked.count { it in name } }
-                        .thenBy { (_, name) -> name.count { it in VERSION_WORDS && it !in asked } },
+                        .thenBy { (_, name) -> name.count { it in VERSION_WORDS && it !in asked } }
+                        .thenByDescending { (hit, _) -> HI_RES_TAG.containsMatchIn(hit.title) },
                 )
                 .map { (hit, _) -> hit.toRemote(asked) }
         }
@@ -387,6 +389,10 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
             """[(\[{][^)\]}]*(?:\b(?:flac|lossless|hi-?res)\b|\d\s?-?bits?\b|\d\s?k?hz\b)[^)\]}]*[)\]}]""",
             RegexOption.IGNORE_CASE,
         )
+        private val HI_RES_TAG = Regex(
+            """\b(?:24|32)\s?-?bits?\b|\b(?:88|96|176|192)(?:[.,]\d)?\s?-?khz\b|\bhi-?res\b""",
+            RegexOption.IGNORE_CASE,
+        )
         private val LEADING_NUMBER = Regex("""^(?:[\[(]?(?:\d-)?\d{1,3}(?:[\]).]+|\s-(?=\s))\s*(?:-\s)?|0\d\s+|\d-\d{2}\s+)""")
         private val TRACK_NUMBER = Regex("""(?:\d-)?\d{1,2}""")
         private val TITLE_NUMBER = Regex("""^(?:0\d|\d{1,2}[.)])\s+(?=\S)""")
@@ -402,6 +408,7 @@ class FlacMusicFinderProvider @Inject constructor() : FlacMusicFinder {
                 album = "",
                 durationMs = 0L,
                 downloadable = true,
+                sizeBytes = sizeBytes.takeIf { it > 0 },
             )
         }
 

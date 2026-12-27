@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.streaming.provider
 
 import dev.angel.sonora.core.domain.config.StreamingConfig
+import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.TrackSource
 import kotlinx.coroutines.test.runTest
@@ -27,6 +28,7 @@ class InternetArchiveProviderTest {
                 val body = when {
                     request.url.queryParameter("q").orEmpty().startsWith("(concierto)") -> CONCERT_SEARCH
                     request.url.encodedPath == "/metadata/CON1" -> CONCERT
+                    request.url.encodedPath == "/metadata/HR24" -> HI_RES
                     request.url.encodedPath.startsWith("/search") -> """{"response":{"numFound":1,"docs":[{"identifier":"NS050"}]}}"""
                     request.url.encodedPath == "/metadata/NS050" -> METADATA
                     else -> return MockResponse.Builder().code(404).build()
@@ -60,6 +62,7 @@ class InternetArchiveProviderTest {
         assertEquals("https://archive.org/services/img/NS050", swing.artworkUrl)
         assertEquals("http://creativecommons.org/licenses/by-nc-sa/4.0/", swing.licenseUrl)
         assertEquals(241_000, tracks[1].durationMs) // "4:01"
+        assertEquals(30_000_000L, swing.sizeBytes)
         val query = server.takeRequest().url.queryParameter("q").orEmpty()
         assertEquals(true, query.startsWith("(swing low) AND mediatype:(audio OR etree)"))
     }
@@ -71,6 +74,30 @@ class InternetArchiveProviderTest {
         assertEquals(listOf("audio/flac", "audio/mpeg"), candidates.map { it.mimeType })
         assertEquals("https://archive.org/download/NS050/03-Cocolixe_Swing-Low.flac", candidates.first().url)
         assertEquals(192, candidates[1].bitrateKbps)
+    }
+
+    @Test
+    fun `24-bit files are Hi-Res, next to the CD quality copy`() = runTest {
+        val track = RemoteTrack(TrackSource.ARCHIVE, "HR24/t01.flac", "Tema", "Banda", durationMs = 1)
+        val candidates = provider.resolve(track)
+        assertEquals(listOf(QualityLevel.HI_RES, QualityLevel.HIGH), candidates.map { it.quality })
+        assertEquals(24, candidates.first().bitDepth)
+
+        val both = provider.resolve(track.copy(sourceId = "HR24/t02.flac"))
+        assertEquals(listOf(QualityLevel.LOSSLESS, QualityLevel.HI_RES), both.map { it.quality })
+    }
+
+    @Test
+    fun `the songs of an artist come from the lossless records of the free labels, asked only once`() = runTest {
+        assertEquals(listOf("Christmas with Mr. Rice", "Swing Low"), provider.songsBy("Cocolixe & AND").map { it.title })
+        val query = server.takeRequest().url.queryParameter("q").orEmpty()
+        assertEquals(true, query.startsWith("creator:(cocolixe   and) AND collection:(netlabels) AND (format:(\"24bit Flac\")^20"))
+
+        val asked = server.requestCount
+        provider.songsBy("cocolixe & and")
+        assertEquals(asked, server.requestCount)
+        assertEquals(emptyList<RemoteTrack>(), provider.songsBy("  "))
+        assertEquals(asked, server.requestCount)
     }
 
     @Test
@@ -91,6 +118,15 @@ class InternetArchiveProviderTest {
               {"name":"t01.flac","source":"original","format":"Flac","title":"04 Tema ->","artist":"Unknown Artist","length":"200"},
               {"name":"t01.ffp","source":"original","format":"Flac FingerPrint","title":"Huella","length":"200"},
               {"name":"t02.flac","source":"original","format":"Flac","title":"Privado","length":"200","private":"true"}
+             ]}
+        """.trimIndent()
+        val HI_RES = """
+            {"metadata":{"identifier":"HR24","title":"En vivo","creator":"Banda","collection":["Banda","etree"]},
+             "files":[
+              {"name":"t01.flac","source":"original","format":"24bit Flac","title":"Tema","length":"200","size":"60000000"},
+              {"name":"t01.mp3","source":"derivative","format":"320Kbps MP3","length":"200","bitrate":"320"},
+              {"name":"t02.flac24","source":"original","format":"24bit Flac","title":"Otro","length":"200","size":"60000000"},
+              {"name":"t02.flac","source":"derivative","format":"Flac","length":"200","size":"20000000"}
              ]}
         """.trimIndent()
         val METADATA = """

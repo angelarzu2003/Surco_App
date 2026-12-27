@@ -41,6 +41,9 @@ interface SourceProvider {
     /** Solo los proveedores que también son catálogo devuelven resultados. */
     suspend fun search(query: String, limit: Int): List<RemoteTrack> = emptyList()
 
+    /** Las canciones de los discos de [artist], donde [search] no mira los nombres de las canciones; vacío si con ella basta. */
+    suspend fun songsBy(artist: String): List<RemoteTrack> = emptyList()
+
     suspend fun trending(genre: ExploreGenre?, limit: Int): List<RemoteTrack> = emptyList()
 
     /** Lo que el catálogo sugiere mientras se escribe (YouTube Music); vacío si no ofrece sugerencias. */
@@ -168,8 +171,11 @@ data class QualityOption(
 interface QualityOptionsFinder {
     suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption>
 
-    /** Lo mismo, entregado por partes: cada lista trae todo lo encontrado hasta ese momento, ya ordenado. */
-    fun findProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> =
+    /**
+     * Lo mismo, entregado por partes: cada lista trae todo lo encontrado hasta ese momento, ya ordenado. Con la [uri] de una
+     * canción de internet, sus propios formatos salen sin buscarla.
+     */
+    fun findProgressive(title: String, artist: String, durationMs: Long, uri: String = ""): Flow<List<QualityOption>> =
         flow { emit(find(title, artist, durationMs)) }
 
     /** Busca la versión FLAC sin retrasar la carga inicial de las demás calidades. */

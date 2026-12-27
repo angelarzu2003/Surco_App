@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.streaming.Downloader
@@ -69,6 +70,9 @@ class QualityOptionsViewModel @Inject constructor(
     private val artist: String = savedState[ARG_ARTIST] ?: ""
     private val durationMs: Long = savedState[ARG_DURATION] ?: 0L
 
+    /** De dónde viene la canción; vacío si solo se sabe su nombre (el aviso de "ya está en FLAC"). */
+    private val uri: String = savedState[ARG_URI] ?: ""
+
     private val _state = MutableStateFlow(QualityOptionsUiState(title, artist))
     val state: StateFlow<QualityOptionsUiState> = _state.asStateFlow()
 
@@ -76,7 +80,7 @@ class QualityOptionsViewModel @Inject constructor(
     val versions: StateFlow<Map<QualityOption, VersionDownload>> =
         combine(_state, downloads.observeAll(), downloader.formatRequests) { state, all, requests ->
             versionDownloads(state.flacOptions + state.options.orEmpty(), all, requests)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
+        }.keepTrying(ErrorCode.SEARCH_QUALITY_OPTIONS).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
 
     private val song = WatchedSong(title, artist, durationMs)
 
@@ -98,7 +102,7 @@ class QualityOptionsViewModel @Inject constructor(
         }
         searchJob = viewModelScope.launch {
             try {
-                finder.findProgressive(title, artist, durationMs).collect { found ->
+                finder.findProgressive(title, artist, durationMs, uri).collect { found ->
                     if (found.isNotEmpty()) _state.update { it.copy(options = found) }
                 }
             } catch (e: CancellationException) {
@@ -158,6 +162,7 @@ class QualityOptionsViewModel @Inject constructor(
         const val ARG_TITLE = "title"
         const val ARG_ARTIST = "artist"
         const val ARG_DURATION = "duration"
+        const val ARG_URI = "uri"
         private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

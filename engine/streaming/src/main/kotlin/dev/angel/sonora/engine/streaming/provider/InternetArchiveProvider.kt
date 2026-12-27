@@ -42,6 +42,9 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
     /** Los últimos discos leídos: buscar ya trae lo que después pide reproducir. */
     private val known = LruCache<String, ArchiveMetadata>(KNOWN_ITEMS)
 
+    /** Los discos de los últimos artistas: "Mejorar calidad" pregunta una vez por canción. */
+    private val records = LruCache<String, List<String>>(KNOWN_ARTISTS)
+
     override fun isEnabled(settings: StreamingSettings) = settings.archiveEnabled
 
     override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
@@ -53,6 +56,19 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         return tracksOf(items)
             .sortedByDescending { track -> words.count { "${track.title} ${track.artist}".lowercase().contains(it) } }
             .take(limit)
+    }
+
+    /**
+     * Su buscador mira la ficha del disco, no los nombres de sus canciones: por "artista título" casi ningún disco de los
+     * sellos libres salía (3 de 19 en 24 bits) y por su artista, 11 (26/12/2026). Solo los sellos, que Internet Archive
+     * revisa: entre lo que sube cualquiera hay copias de discos comerciales. Los conciertos sí salen por su nombre.
+     */
+    override suspend fun songsBy(artist: String): List<RemoteTrack> {
+        // En minúsculas: un "AND" u "OR" en el nombre sería una orden para su buscador.
+        val safe = UNSAFE.replace(artist, " ").trim().lowercase().takeIf { it.isNotEmpty() } ?: return emptyList()
+        val found = records[safe]
+            ?: items("creator:($safe) AND $LOSSLESS_LABELS", sort = null, rows = ARTIST_ITEMS).also { records[safe] = it }
+        return tracksOf(found)
     }
 
     override suspend fun trending(genre: ExploreGenre?, limit: Int): List<RemoteTrack> {
@@ -74,6 +90,8 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
                     url = downloadUrl(identifier, f.name),
                     mimeType = f.mime,
                     bitrateKbps = f.number("bitrate")?.toInt()?.takeIf { f.mime != MIME_FLAC },
+                    // Sin esto uno de 24 bits se veía "Sin pérdida" y, si también estaba el normal, desaparecía de la lista.
+                    bitDepth = HI_RES_BITS.takeIf { f.format == HI_RES_FORMAT },
                     sizeBytes = f.number("size")?.toLong(),
                 )
             }
@@ -137,6 +155,7 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
                 // Un disco comercial subido sin licencia es la copia de alguien ("Queen - A Night At The Opera" de "Free
                 // Lossless Audio Codec File"): no compite con la versión oficial. Los conciertos y lo de licencia libre sí.
                 official = false.takeIf { !live && license == null },
+                sizeBytes = f.number("size")?.toLong(),
             )
         }.filter { it.durationMs in 1..MAX_SONG_MS }
     }
@@ -162,6 +181,7 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         /** Más largo es una sesión o un programa entero, no una canción. */
         const val MAX_SONG_MS = 20L * 60 * 1000
         const val SEARCH_ITEMS = 6
+        const val ARTIST_ITEMS = 8
         private val UNSAFE = Regex("[^\\p{L}\\p{N}\\s]+")
 
         /** Lo que se espera a un disco; la búsqueda completa tiene 10 s. */
@@ -174,11 +194,18 @@ class InternetArchiveProvider @Inject constructor(private val client: OkHttpClie
         fun cleanTitle(title: String): String = title.replace(TRACK_NUMBER, "").replace(SEGUE, "").trim()
 
         const val KNOWN_ITEMS = 24
+        const val KNOWN_ARTISTS = 200
         const val TRENDING_ITEMS = 4
         const val MIME_FLAC = "audio/flac"
 
+        const val HI_RES_FORMAT = "24bit Flac"
+        const val HI_RES_BITS = 24
+
+        /** Los discos sin pérdida de los sellos libres, los de 24 bits primero. */
+        const val LOSSLESS_LABELS = "collection:(netlabels) AND (format:(\"$HI_RES_FORMAT\")^20 OR format:(Flac))"
+
         /** De mejor a peor; lo que no está aquí no se reproduce. */
-        val FORMATS = listOf("Flac", "24bit Flac", "VBR MP3", "MP3", "320Kbps MP3", "256Kbps MP3", "128Kbps MP3", "Ogg Vorbis")
+        val FORMATS = listOf("Flac", HI_RES_FORMAT, "VBR MP3", "MP3", "320Kbps MP3", "256Kbps MP3", "128Kbps MP3", "Ogg Vorbis")
     }
 }
 

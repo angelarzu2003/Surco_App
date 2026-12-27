@@ -70,8 +70,9 @@ class DefaultQualityOptionsFinder @Inject constructor(
      * Lo de tu biblioteca primero y cada fuente en cuanto responde (YouTube suele tardar menos de un segundo; Internet
      * Archive, varios): cada entrega trae todo lo encontrado hasta ese momento, ya ordenado.
      */
-    override fun findProgressive(title: String, artist: String, durationMs: Long): Flow<List<QualityOption>> = channelFlow {
+    override fun findProgressive(title: String, artist: String, durationMs: Long, uri: String): Flow<List<QualityOption>> = channelFlow {
         val reference = RemoteTrack(TrackSource.LOCAL, "", title, artist, durationMs = durationMs)
+        val own = RemoteTrack.parseUri(uri)?.let { (source, id) -> reference.copy(source = source, sourceId = id) }
         val query = "$artist $title".trim()
         val lock = Mutex()
         val local = sized(localOptions(reference, query))
@@ -79,11 +80,11 @@ class DefaultQualityOptionsFinder @Inject constructor(
         send(sortOptions(local))
         if (!network.canStream.value) return@channelFlow
         val current = settings.get()
-        val sources = plansPerSource(current).values
+        val sources = plansPerSource(current)
         var pending = sources.size
-        sources.forEach { plans ->
+        sources.forEach { (source, plans) ->
             launch {
-                sourceOptions(plans, reference, current).collect { options ->
+                sourceOptions(plans, reference, own?.takeIf { it.source == source }, current).collect { options ->
                     val found = sized(options)
                     lock.withLock {
                         online += found
@@ -169,16 +170,19 @@ class DefaultQualityOptionsFinder @Inject constructor(
         return null to searchers.isEmpty()
     }
 
-    /** La grabación (una o ninguna) en el catálogo de [searcher], con dos búsquedas como mucho. */
-    private suspend fun recordingIn(searcher: SourceProvider, names: List<RemoteTrack>): List<RemoteTrack> {
-        val searches = names.flatMap { name -> queriesFor(name).take(MAX_BETTER_QUERIES / names.size).map { name to it } }
-        for ((name, query) in searches) {
-            val match = searcher.search(query, SEARCH_LIMIT)
-                .filter { it.official != false && sameRecording(name, it) }
-                .minByOrNull { lengthGap(name, it) }
-            if (match != null) return listOf(match)
-        }
-        return emptyList()
+    /**
+     * La grabación (una o ninguna) en el catálogo de [searcher]: con dos búsquedas por su nombre como mucho y, a la vez para no
+     * alargar cada canción, en los discos de su artista.
+     */
+    private suspend fun recordingIn(searcher: SourceProvider, names: List<RemoteTrack>): List<RemoteTrack> = coroutineScope {
+        fun closest(name: RemoteTrack, found: List<RemoteTrack>) = found
+            .filter { it.official != false && sameRecording(name, it) }
+            .minByOrNull { lengthGap(name, it) }
+        val byArtist = async { names.firstNotNullOfOrNull { name -> closest(name, searcher.songsBy(name.artist)) } }
+        val byName = names.flatMap { name -> queriesFor(name).take(MAX_BETTER_QUERIES / names.size).map { name to it } }
+            .firstNotNullOfOrNull { (name, query) -> closest(name, searcher.search(query, SEARCH_LIMIT)) }
+        if (byName != null) byArtist.cancel()
+        listOfNotNull(byName ?: byArtist.await())
     }
 
     /** Los videos suelen llamarse "Artista - Título" y estar en el canal "ArtistaVEVO": se compara sin esos adornos. */
@@ -261,21 +265,32 @@ class DefaultQualityOptionsFinder @Inject constructor(
      * Se juntan los de todos los planes de la fuente (un id de YouTube sirve a cualquiera). Antes valían solo los del
      * primero que contestara, y no todos dan lo mismo: YouTube directo solo tiene AAC y NewPipe también Opus. yt-dlp, que
      * sin servidor propio tarda varios segundos, solo si a los demás les faltó algo.
+     *
+     * [own] es la canción que se tocó, si es de esta fuente: ya se sabe cuál es y sus formatos salen sin buscarla. Antes se
+     * buscaba por su nombre y a veces no se hallaba ni a sí misma: la de un concierto en 24 bits de Internet Archive decía
+     * "No se encontró otra versión" (26/12/2026). La búsqueda sigue solo si puede sumar algo mejor.
      */
-    private fun sourceOptions(plans: List<SourceProvider>, reference: RemoteTrack, current: StreamingSettings): Flow<List<QualityOption>> =
-        flow {
-            for (searcher in plans.filter { it.canSearch }) {
-                // El que la encontró va primero: a igual formato, se queda el suyo.
-                val (backups, others) = (plans - searcher).partition { it.id == ProviderId.YTDLP }
-                val matches = attempt(searchLimit(searcher)) { findMatches(searcher, reference) }.orEmpty()
-                val found = formatsFrom(listOf(searcher) + others, matches, current)
-                if (found.isNotEmpty()) emit(found)
-                val complete = found.any { it.candidate.codec == AudioCodec.OPUS }
-                val extra = if (complete) emptyList() else formatsFrom(backups, matches, current)
-                if (extra.isNotEmpty()) emit(extra)
-                if (found.isNotEmpty() || extra.isNotEmpty()) break
-            }
+    private fun sourceOptions(
+        plans: List<SourceProvider>,
+        reference: RemoteTrack,
+        own: RemoteTrack?,
+        current: StreamingSettings,
+    ): Flow<List<QualityOption>> = flow {
+        val mine = own?.let { formatsFrom(plans.filter { it.id != ProviderId.YTDLP }, listOf(it), current) }.orEmpty()
+        if (mine.isNotEmpty()) emit(mine)
+        if (mine.any { it.candidate.codec == AudioCodec.OPUS || it.candidate.quality == QualityLevel.HI_RES }) return@flow
+        for (searcher in plans.filter { it.canSearch }) {
+            // El que la encontró va primero: a igual formato, se queda el suyo.
+            val (backups, others) = (plans - searcher).partition { it.id == ProviderId.YTDLP }
+            val matches = attempt(searchLimit(searcher)) { findMatches(searcher, reference) }.orEmpty()
+            val found = formatsFrom(listOf(searcher) + others, matches, current)
+            if (found.isNotEmpty()) emit(found)
+            val complete = found.any { it.candidate.codec == AudioCodec.OPUS }
+            val extra = if (complete) emptyList() else formatsFrom(backups, matches, current)
+            if (extra.isNotEmpty()) emit(extra)
+            if (found.isNotEmpty() || extra.isNotEmpty()) break
         }
+    }
 
     /** Los formatos de cada coincidencia, sumando lo que da cada uno de [plans]; el que falla no quita los de los demás. */
     private suspend fun formatsFrom(
@@ -285,19 +300,41 @@ class DefaultQualityOptionsFinder @Inject constructor(
     ): List<QualityOption> = coroutineScope {
         matches.map { match ->
             async {
-                val resolved = plans.map { plan -> async { attempt { plan.resolve(match) }.orEmpty() } }.awaitAll().flatten()
+                val resolved = plans.map { plan -> async { attempt(searchLimit(plan)) { plan.resolve(match) }.orEmpty() } }
+                    .awaitAll().flatten()
                 optionsFor(match, resolved, current)
             }
         }.awaitAll().flatten()
     }
 
+    /** La canción en el catálogo de [searcher]: por su nombre y, donde eso no basta, en los discos de su artista. */
+    private suspend fun findMatches(searcher: SourceProvider, reference: RemoteTrack): List<RemoteTrack> = coroutineScope {
+        val byArtist = async { attempt { artistMatches(searcher, reference) }.orEmpty() }
+        val named = namedMatches(searcher, reference)
+        if (named.any { !it.live }) {
+            byArtist.cancel()
+            named
+        } else {
+            byArtist.await() + named
+        }
+    }
+
+    /** Si no está entre los discos de su artista y la subió otro canal, entre los del que dice el título, que tiene que ser igual. */
+    private suspend fun artistMatches(searcher: SourceProvider, reference: RemoteTrack): List<RemoteTrack> =
+        matchesIn(searcher.songsBy(reference.artist), reference).ifEmpty {
+            val named = TrackMatcher.namedInTitle(reference) ?: return@ifEmpty emptyList()
+            matchesIn(searcher.songsBy(named.artist), named).filter { TrackMatcher.sameTitle(named, it) }
+        }
+
     /**
-     * La canción en el catálogo de [searcher]. Primero con el nombre tal cual y, si no sale, sin adornos ("(Official
-     * Video)", "feat. …"): Audius, Jamendo o Internet Archive buscan todas las palabras y con ellos no encontraban nada.
+     * Primero con el nombre tal cual y, si no sale, sin adornos ("(Official Video)", "feat. …"): Audius, Jamendo o Internet
+     * Archive buscan todas las palabras y con ellos no encontraban nada.
      */
-    private suspend fun findMatches(searcher: SourceProvider, reference: RemoteTrack): List<RemoteTrack> {
+    private suspend fun namedMatches(searcher: SourceProvider, reference: RemoteTrack): List<RemoteTrack> {
+        // La página de FLAC ya entrega todas sus filas de una vez: el Hi-Res puede estar en las últimas.
+        val limit = if (searcher.id == ProviderId.OWNED_FLAC) FLAC_SEARCH_LIMIT else SEARCH_LIMIT
         for (query in queriesFor(reference)) {
-            val matches = matchesIn(searcher.search(query, SEARCH_LIMIT), reference)
+            val matches = matchesIn(searcher.search(query, limit), reference)
             if (matches.isNotEmpty()) return matches
         }
         return emptyList()
@@ -327,9 +364,26 @@ class DefaultQualityOptionsFinder @Inject constructor(
             .map { fixSwappedName(it, reference) }
             .filter { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, TOLERANCE_MS) }
             .sortedWith(compareBy({ !TrackMatcher.sameTitle(reference, it) }, { lengthGap(reference, it) }))
-            .take(MATCHES_PER_SOURCE)
-        val concerts = found.filter { it.downloadable && TrackMatcher.sameSongLive(reference, it) }.take(MATCHES_PER_SOURCE)
-        return matches + concerts
+        val concerts = found.filter { it.downloadable && TrackMatcher.sameSongLive(reference, it) }
+        return firstOnes(matches, reference) + firstOnes(concerts, reference)
+    }
+
+    /**
+     * Las primeras [MATCHES_PER_SOURCE] y, si más abajo hay una que por lo que pesa tiene que ser Hi-Res, esa en vez de la
+     * última: como solo se abren las primeras, el Hi-Res nunca salía si no era una de ellas.
+     */
+    private fun firstOnes(matches: List<RemoteTrack>, reference: RemoteTrack): List<RemoteTrack> {
+        val first = matches.take(MATCHES_PER_SOURCE)
+        if (first.any { weighsLikeHiRes(it, reference) }) return first
+        val hiRes = matches.firstOrNull { weighsLikeHiRes(it, reference) && TrackMatcher.sameTitle(reference, it) } ?: return first
+        return first.dropLast(1) + hiRes
+    }
+
+    /** Más de lo que ocupa un CD sin comprimir solo puede ser Hi-Res; más de lo que ocupa el mayor Hi-Res, un disco entero. */
+    private fun weighsLikeHiRes(track: RemoteTrack, reference: RemoteTrack): Boolean {
+        val lastsMs = track.durationMs.takeIf { it > 0 } ?: reference.durationMs
+        val kbps = QualityClassifier.estimateBitrateKbps(track.sizeBytes, lastsMs) ?: return false
+        return kbps in CD_KBPS..MAX_HI_RES_KBPS
     }
 
     /** En los FLAC el nombre sale del archivo, y algunos vienen "Título - Artista": si al revés es la canción, se voltea. */
@@ -420,6 +474,11 @@ class DefaultQualityOptionsFinder @Inject constructor(
         /** Los demás (-1) van antes, en su orden de siempre. */
         val LAST_FOR_OPUS = listOf(ProviderId.INNERTUBE, ProviderId.YTDLP)
         const val SEARCH_LIMIT = 8
+        const val FLAC_SEARCH_LIMIT = 16
+
+        /** 16 bits × 44 100 Hz × 2 canales, y 24 bits × 192 000 Hz × 2 canales. */
+        const val CD_KBPS = 1_411
+        const val MAX_HI_RES_KBPS = 9_216
         const val MAX_BETTER_QUERIES = 2
         const val MAX_QUERIES = 3
         const val MATCHES_PER_SOURCE = 2

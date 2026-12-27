@@ -31,6 +31,14 @@ class CandidateSelectorTest {
         assertEquals(mp3320, pick(QualityProfile.HIGH, from = listOf(opus160, mp3320, opus70)))
 
     @Test
+    fun `high takes the hi-res when it is the only lossless one, but not on mobile data`() {
+        val concert = listOf(option("audio/flac", bits = 24), mp3320)
+        assertEquals(concert.first(), pick(QualityProfile.HIGH, from = concert))
+        assertEquals(mp3320, pick(QualityProfile.HIGH, metered = true, from = concert))
+        assertEquals("con datos, si no hay otra cosa", hiRes, pick(QualityProfile.HIGH, metered = true, from = listOf(hiRes)))
+    }
+
+    @Test
     fun `balanced stays at or under 256 kbps`() = assertEquals(aac256, pick(QualityProfile.BALANCED))
 
     @Test

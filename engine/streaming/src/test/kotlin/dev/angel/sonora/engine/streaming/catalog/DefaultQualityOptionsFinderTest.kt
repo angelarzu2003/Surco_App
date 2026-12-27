@@ -4,6 +4,7 @@ import dev.angel.sonora.core.domain.config.ResilienceConfig
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.model.AudioCodec
 import dev.angel.sonora.core.domain.model.ProviderId
+import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.StreamCandidate
 import dev.angel.sonora.core.domain.model.StreamingSettings
@@ -20,6 +21,7 @@ import dev.angel.sonora.engine.streaming.chain.ProviderHealth
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import java.io.IOException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -150,6 +152,99 @@ class DefaultQualityOptionsFinderTest {
     }
 
     @Test
+    fun `a FLAC that weighs like Hi-Res is opened even if it is far down the list`() = runTest {
+        // Tres minutos: 41 MB son 1 822 kbps, más de lo que cabe en un CD; 300 MB, un disco entero.
+        fun file(id: String, title: String, megabytes: Long) =
+            RemoteTrack(TrackSource.OWNED_FLAC, id, title, "Artist", durationMs = 0, sizeBytes = megabytes * 1_000_000)
+        val rows = (1..9).map { file("cd$it", "Song", 20) } +
+            listOf(file("disco", "Song", 300), file("remix", "Song (Remix)", 45), file("hires", "Song", 41), file("hires2", "Song", 42))
+        val flac = TestSourceProvider(ProviderId.OWNED_FLAC, find = { rows }).apply { hiResIds += "hires" }
+
+        val options = finder(listOf(flac)).findFlac("Song", "Artist", DURATION_MS)
+
+        assertEquals("solo se abren dos, como siempre", 2, flac.resolveCalls)
+        assertEquals(listOf("hires", "cd1"), options.map { it.remote?.sourceId })
+        assertEquals(QualityLevel.HI_RES, options.first().candidate.quality)
+    }
+
+    @Test
+    fun `without any Hi-Res the first two are opened, as always`() = runTest {
+        val rows = (1..4).map { RemoteTrack(TrackSource.OWNED_FLAC, "cd$it", "Song", "Artist", durationMs = 0, sizeBytes = 20_000_000) }
+        val flac = TestSourceProvider(ProviderId.OWNED_FLAC, find = { rows }).apply { brokenIds += "cd1" }
+
+        assertEquals("cd2", finder(listOf(flac)).findFlac("Song", "Artist", DURATION_MS).single().remote?.sourceId)
+    }
+
+    @Test
+    fun `the CD quality and the Hi-Res of the same song are both offered`() = runTest {
+        val archive = TestSourceProvider(ProviderId.ARCHIVE, formats = listOf(FLAC to null, FLAC_24 to null))
+
+        val options = finder(listOf(archive)).find("Song", "Artist", DURATION_MS)
+
+        assertEquals(listOf(QualityLevel.HI_RES, QualityLevel.LOSSLESS), options.map { it.candidate.quality })
+    }
+
+    @Test
+    fun `the song that was tapped offers its own formats even if its name finds nothing`() = runTest {
+        val archive = TestSourceProvider(ProviderId.ARCHIVE, formats = listOf(FLAC_24 to null, MP3 to 320), find = { emptyList() })
+
+        val options = finder(listOf(archive)).findProgressive("Song", "Artist", DURATION_MS, "sonora://archive/disco/01.flac").last()
+
+        assertEquals(listOf(QualityLevel.HI_RES, QualityLevel.HIGH), options.map { it.candidate.quality })
+        assertEquals(setOf("disco/01.flac"), options.mapTo(mutableSetOf()) { it.remote?.sourceId })
+        assertEquals("ya hay Hi-Res: buscar no suma nada", 0, archive.searchCalls)
+    }
+
+    @Test
+    fun `the formats of the tapped YouTube song come without searching it again`() = runTest {
+        val newPipe = TestSourceProvider(ProviderId.NEWPIPE, formats = listOf(OPUS to 160))
+        val backup = TestSourceProvider(ProviderId.YTDLP)
+
+        val options = finder(listOf(newPipe, backup)).findProgressive("Song", "Artist", DURATION_MS, "sonora://youtube/tocada").last()
+
+        assertEquals("tocada", options.single().remote?.sourceId)
+        assertEquals(listOf(0, 1, 0), listOf(newPipe.searchCalls, newPipe.resolveCalls, backup.resolveCalls))
+    }
+
+    @Test
+    fun `a tapped song in CD quality keeps looking for the Hi-Res of the same song`() = runTest {
+        val better = RemoteTrack(TrackSource.ARCHIVE, "hires", "Song", "Artist", durationMs = DURATION_MS)
+        val archive = TestSourceProvider(ProviderId.ARCHIVE, formats = listOf(FLAC to null), find = { listOf(better) })
+            .apply { hiResIds += "hires" }
+
+        val options = finder(listOf(archive)).findProgressive("Song", "Artist", DURATION_MS, "sonora://archive/cd").last()
+
+        assertEquals(listOf("hires", "cd"), options.map { it.remote?.sourceId })
+    }
+
+    @Test
+    fun `where songs are not found by name, the records of the artist are read`() = runTest {
+        fun track(id: String, title: String) = RemoteTrack(TrackSource.ARCHIVE, id, title, "Artist", durationMs = DURATION_MS)
+        val concert = track("concierto", "Song").copy(live = true, downloadable = true, album = "En vivo")
+        val archive = TestSourceProvider(ProviderId.ARCHIVE, formats = listOf(FLAC to null), find = { listOf(concert) })
+        archive.byArtist = { artist -> listOf(track("otra", "Another"), track("disco", "Song")).filter { artist == "Artist" } }
+        archive.hiResIds += "disco"
+
+        val options = finder(listOf(archive)).find("Song", "Artist", DURATION_MS)
+
+        assertEquals("la de estudio primero y el concierto al final", listOf("disco", "concierto"), options.map { it.remote?.sourceId })
+        assertEquals(QualityLevel.HI_RES, options.first().candidate.quality)
+
+        // Subida por otro canal: el artista es el que dice el título.
+        val uploaded = finder(listOf(archive)).find("Artist - Song", "Some Channel", DURATION_MS)
+        assertEquals(listOf("disco"), uploaded.map { it.remote?.sourceId })
+    }
+
+    @Test
+    fun `when the tapped song is gone it is searched by its name`() = runTest {
+        val newPipe = TestSourceProvider(ProviderId.NEWPIPE, formats = listOf(OPUS to 160)).apply { brokenIds += "borrada" }
+
+        val options = finder(listOf(newPipe)).findProgressive("Song", "Artist", DURATION_MS, "sonora://youtube/borrada").last()
+
+        assertEquals(ProviderId.NEWPIPE.key, options.single().remote?.sourceId)
+    }
+
+    @Test
     fun `the first FLAC is shown without waiting for the rest`() = runTest {
         val files = listOf("uno", "dos").map { RemoteTrack(TrackSource.OWNED_FLAC, it, "Song", "Artist", durationMs = DURATION_MS) }
         val flac = TestSourceProvider(ProviderId.OWNED_FLAC, find = { files })
@@ -183,21 +278,27 @@ class DefaultQualityOptionsFinderTest {
         override val id: ProviderId,
         override val canSearch: Boolean = true,
         /** Tipo y kbps de lo que entrega; null: lo normal de su fuente. */
-        private val formats: List<Pair<String, Int>>? = null,
+        private val formats: List<Pair<String, Int?>>? = null,
         /** Lo que encuentra con cada búsqueda; null: la canción de siempre. */
         private val find: (String) -> List<RemoteTrack>? = { null },
     ) : SourceProvider {
         val brokenIds = mutableSetOf<String>()
+
+        /** Los que al abrirlos resultan ser de 24 bits. */
+        val hiResIds = mutableSetOf<String>()
         var resolveCalls = 0
         var searchCalls = 0
         var failSearch = false
+        var byArtist: (String) -> List<RemoteTrack> = { emptyList() }
+
+        override suspend fun songsBy(artist: String) = byArtist(artist)
 
         override fun isEnabled(settings: StreamingSettings) = true
 
         override suspend fun search(query: String, limit: Int): List<RemoteTrack> {
             searchCalls++
             if (failSearch) throw IOException("test provider failure")
-            return find(query) ?: listOf(
+            return find(query)?.take(limit) ?: listOf(
                 RemoteTrack(
                     source = requireNotNull(id.source),
                     sourceId = id.key,
@@ -216,10 +317,14 @@ class DefaultQualityOptionsFinderTest {
                 StreamCandidate(
                     provider = id,
                     url = mediaUrl(id),
-                    mimeType = mime,
+                    mimeType = mime.substringBefore(BITS),
                     bitrateKbps = kbps,
                     sampleRateHz = if (flac) 44_100 else null,
-                    bitDepth = if (flac) 16 else null,
+                    bitDepth = when {
+                        track.sourceId in hiResIds || mime.endsWith(BITS) -> 24
+                        flac -> 16
+                        else -> null
+                    },
                     sizeBytes = 1_000,
                 )
             }
@@ -230,6 +335,10 @@ class DefaultQualityOptionsFinderTest {
         const val DURATION_MS = 180_000L
         const val OPUS = "audio/webm; codecs=\"opus\""
         const val AAC = "audio/mp4; codecs=\"mp4a.40.2\""
+        const val MP3 = "audio/mpeg"
+        const val FLAC = "audio/flac"
+        const val BITS = " de 24 bits"
+        const val FLAC_24 = FLAC + BITS
 
         fun mediaUrl(id: ProviderId): String = when (id) {
             ProviderId.AUDIUS -> "https://audio.example/song"

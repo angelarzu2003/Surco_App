@@ -20,6 +20,7 @@ import dev.angel.sonora.core.testing.MainDispatcherRule
 import dev.angel.sonora.core.testing.testTrack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -196,12 +197,22 @@ class QualityOptionsViewModelTest {
         assertEquals(mapOf(flac to VersionDownload.Waiting), viewModel.versions.value)
     }
 
-    private fun viewModel(finder: QualityOptionsFinder) = QualityOptionsViewModel(
+    @Test
+    fun `it asks for the formats of the song that was tapped`() = runTest(main.dispatcher) {
+        val finder = FakeQualityOptionsFinder(emptyList(), emptyList())
+        viewModel(finder, uri = "sonora://archive/disco/01.flac")
+        advanceUntilIdle()
+
+        assertEquals("sonora://archive/disco/01.flac", finder.askedUri)
+    }
+
+    private fun viewModel(finder: QualityOptionsFinder, uri: String = "") = QualityOptionsViewModel(
         SavedStateHandle(
             mapOf(
                 QualityOptionsViewModel.ARG_TITLE to "Song",
                 QualityOptionsViewModel.ARG_ARTIST to "Artist",
                 QualityOptionsViewModel.ARG_DURATION to 180_000L,
+                QualityOptionsViewModel.ARG_URI to uri,
             ),
         ),
         finder,
@@ -232,6 +243,12 @@ class QualityOptionsViewModelTest {
     ) : QualityOptionsFinder {
         var regularSearches = 0
         var flacSearches = 0
+        var askedUri = ""
+
+        override fun findProgressive(title: String, artist: String, durationMs: Long, uri: String): Flow<List<QualityOption>> {
+            askedUri = uri
+            return super.findProgressive(title, artist, durationMs, uri)
+        }
 
         override suspend fun find(title: String, artist: String, durationMs: Long): List<QualityOption> {
             regularSearches++

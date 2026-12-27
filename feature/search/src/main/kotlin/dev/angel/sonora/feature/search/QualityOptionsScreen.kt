@@ -59,10 +59,10 @@ import dev.angel.sonora.core.ui.actions.LocalTrackActions
 import dev.angel.sonora.core.ui.component.EmptyState
 import dev.angel.sonora.core.ui.component.SkeletonTrackList
 import dev.angel.sonora.core.ui.component.VersionDownloadStatus
-import dev.angel.sonora.core.ui.format.formatKhz
 import dev.angel.sonora.core.ui.format.formatMegabytes
 import dev.angel.sonora.core.ui.format.joinSubtitle
 import dev.angel.sonora.core.ui.format.qualityLevelLabel
+import dev.angel.sonora.core.ui.format.resolutionText
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
@@ -356,18 +356,13 @@ private fun OptionRow(option: QualityOption, version: VersionDownload?, best: Bo
     }
 }
 
-/** "FLAC · 24-bit / 96 kHz" o "Opus · 160 kbps". */
+/** "FLAC · 24-bit / 96 kHz" (o lo que se sepa) u "Opus · 160 kbps". */
 @Composable
 private fun formatLine(option: QualityOption): String {
     val c = option.candidate
     val codec = c.codec.displayName.ifEmpty { c.mimeType.orEmpty() }
-    val bits = c.bitDepth
-    val rate = c.sampleRateHz
-    val detail = when {
-        c.codec.isLossless && bits != null && rate != null -> stringResource(R.string.quality_bits_rate, bits, formatKhz(rate))
-        c.bitrateKbps != null -> stringResource(R.string.quality_kbps, c.bitrateKbps!!)
-        else -> null
-    }
+    val resolution = if (c.codec.isLossless) resolutionText(c.bitDepth, c.sampleRateHz) else null
+    val detail = resolution ?: c.bitrateKbps?.let { stringResource(R.string.quality_kbps, it) }
     return joinSubtitle(codec, detail.takeIf { c.quality != QualityLevel.UNKNOWN || it != null })
 }
 

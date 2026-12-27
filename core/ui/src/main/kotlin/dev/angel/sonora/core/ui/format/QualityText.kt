@@ -40,7 +40,7 @@ fun qualityDescription(track: Track?, format: StreamFormat?): String? {
 /** "24-bit / 96 kHz", o lo que se sepa; null si no se sabe nada. */
 @Composable
 fun resolutionText(bits: Int?, sampleRateHz: Int?): String? = when {
-    sampleRateHz == null -> null
+    sampleRateHz == null -> bits?.let { stringResource(R.string.quality_bits, it) }
     bits == null -> stringResource(R.string.quality_rate, formatKhz(sampleRateHz))
     else -> stringResource(R.string.quality_bits_rate, bits, formatKhz(sampleRateHz))
 }

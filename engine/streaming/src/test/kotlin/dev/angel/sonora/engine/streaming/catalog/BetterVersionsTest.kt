@@ -204,6 +204,18 @@ class BetterVersionsTest {
         assertEquals(listOf(1, 0, 1), listOf(newPipe, direct, slow).map { it.resolves })
     }
 
+    @Test
+    fun `a song that is not found by its name is looked for in the records of its artist`() = runTest {
+        val flac = listOf(format("audio/flac", bits = 24))
+        val archive = Source(ProviderId.ARCHIVE, formats = flac, find = { emptyList() })
+        archive.byArtist = listOf(found("otra", title = "Whenever, Wherever"), found("buena"))
+        assertEquals(QualityLevel.HI_RES, finder(archive).findBetter(song, QualityLevel.LOW).options.single().candidate.quality)
+
+        val byName = Source(ProviderId.ARCHIVE, formats = flac)
+        byName.byArtist = listOf(found("del artista"))
+        assertEquals("la de su nombre gana", "a", finder(byName).findBetter(song, QualityLevel.LOW).options.single().remote?.sourceId)
+    }
+
     private fun finder(vararg sources: Source): DefaultQualityOptionsFinder {
         val config = StreamingConfig()
         return DefaultQualityOptionsFinder(
@@ -235,6 +247,9 @@ class BetterVersionsTest {
     ) : SourceProvider {
         var searches = 0
         var resolves = 0
+        var byArtist = emptyList<RemoteTrack>()
+
+        override suspend fun songsBy(artist: String) = byArtist
 
         override fun isEnabled(settings: StreamingSettings) = true
 
