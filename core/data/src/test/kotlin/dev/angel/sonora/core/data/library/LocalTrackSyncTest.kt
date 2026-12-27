@@ -160,9 +160,18 @@ class LocalTrackSyncTest : DatabaseTest() {
     @Test
     fun `opus files reported as ogg are recognized by their extension`() {
         // Encontrado en el emulador: "Eres.opus" aparecía como Vorbis.
-        assertEquals("audio/opus", LocalTrackSync.refineMimeType("audio/ogg", "02 Eres.opus"))
-        assertEquals("audio/ogg", LocalTrackSync.refineMimeType("audio/ogg", "tema.ogg"))
-        assertEquals("audio/flac", LocalTrackSync.refineMimeType("audio/flac", "a.flac"))
+        assertEquals("audio/opus", LocalTrackSync.refineMimeType("audio/ogg", "02 Eres.opus", null, 128))
+        assertEquals("audio/ogg", LocalTrackSync.refineMimeType("audio/ogg", "tema.ogg", null, 128))
+        assertEquals("audio/flac", LocalTrackSync.refineMimeType("audio/flac", "a.flac", 24, 1_600))
+    }
+
+    @Test
+    fun `ALAC reported as mp4 is recognized by its bits and its weight`() {
+        // Encontrado en el emulador (26/12): un ALAC de 24 bits salía como AAC, sin su etiqueta de Hi-Res.
+        assertEquals("audio/alac", LocalTrackSync.refineMimeType("audio/mp4", "a.m4a", 24, 2_300))
+        assertEquals("audio/alac", LocalTrackSync.refineMimeType("audio/mp4", "a.m4a", 16, 800))
+        assertEquals("AAC no tiene bits", "audio/mp4", LocalTrackSync.refineMimeType("audio/mp4", "a.m4a", null, 256))
+        assertEquals("un AAC no pesa eso", "audio/mp4", LocalTrackSync.refineMimeType("audio/mp4", "a.m4a", 16, 256))
     }
 
     @Test

@@ -152,7 +152,8 @@ class FolderLibraryReader @Inject constructor(
     ): List<TrackEntity> = coroutineScope {
         val workers = io.limitedParallelism(TAG_WORKERS)
         documents.map { document ->
-            reusable(document, known)?.let { same -> async { same } } ?: async(workers) {
+            // Lo leído antes de distinguir los ALAC también se corrige, sin volver a abrir el archivo.
+            reusable(document, known)?.let { same -> async { same.withRealFormat(document.name) } } ?: async(workers) {
                 entityOf(document).also { onProgress(done.incrementAndGet(), fresh) }
             }
         }.awaitAll().filter { it.durationMs == 0L || it.durationMs >= config.minTrackDuration.inWholeMilliseconds }
@@ -182,7 +183,7 @@ class FolderLibraryReader @Inject constructor(
             year = read.year?.takeIf { it > 0 },
             genre = read.genre?.trim()?.takeIf { it.isNotEmpty() },
             folder = document.folder,
-            mimeType = LocalTrackSync.refineMimeType(read.mimeType ?: document.mimeType, document.name),
+            mimeType = read.mimeType ?: document.mimeType,
             bitrateKbps = read.bitrateKbps?.takeIf { it > 0 }
                 ?: QualityClassifier.estimateBitrateKbps(document.sizeBytes, read.durationMs),
             sampleRateHz = read.sampleRateHz?.takeIf { it > 0 },
@@ -190,8 +191,11 @@ class FolderLibraryReader @Inject constructor(
             sizeBytes = document.sizeBytes,
             artworkUri = read.artwork?.let { artwork.save(artworkKey, it) },
             dateAdded = document.modifiedMs / MS_PER_SECOND,
-        )
+        ).withRealFormat(document.name)
     }
+
+    private fun TrackEntity.withRealFormat(fileName: String): TrackEntity =
+        copy(mimeType = LocalTrackSync.refineMimeType(mimeType, fileName, bitDepth, bitrateKbps))
 
     companion object {
         private const val TAG_WORKERS = 3

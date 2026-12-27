@@ -6,8 +6,9 @@ import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
-import dev.angel.sonora.core.database.TrackQueries.DOWNLOADED
 import dev.angel.sonora.core.database.TrackQueries.IN_LIBRARY
+import dev.angel.sonora.core.database.TrackQueries.JOIN_FILE
+import dev.angel.sonora.core.database.TrackQueries.ROW
 import dev.angel.sonora.core.database.entity.AlbumRow
 import dev.angel.sonora.core.database.entity.ArtistRow
 import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
@@ -35,8 +36,9 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE t.id = :id
         """,
     )
@@ -44,8 +46,9 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE t.id IN (:ids)
         """,
     )
@@ -111,10 +114,11 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         JOIN (SELECT trackId, MAX(startedAt) AS lastPlayed FROM play_events GROUP BY trackId) e
             ON e.trackId = t.id
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         ORDER BY e.lastPlayed DESC LIMIT :limit
         """,
     )
@@ -122,11 +126,12 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         JOIN (SELECT trackId, COUNT(*) AS plays FROM play_events
               WHERE fraction >= :minFraction GROUP BY trackId) e
             ON e.trackId = t.id
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         ORDER BY e.plays DESC, t.title COLLATE NOCASE LIMIT :limit
         """,
     )
@@ -134,8 +139,9 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE $IN_LIBRARY
         ORDER BY t.dateAdded DESC LIMIT :limit
         """,
@@ -145,9 +151,10 @@ interface TrackDao {
     /** [match] es una expresión FTS ya saneada (ver FtsQuery en :core:data). */
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         JOIN tracks_fts ON t.id = tracks_fts.rowid
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE tracks_fts MATCH :match AND ($IN_LIBRARY OR f.type = 'LIKE')
         ORDER BY t.title COLLATE NOCASE LIMIT :limit
         """,
@@ -178,8 +185,9 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED FROM tracks t
+        SELECT $ROW FROM tracks t
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE t.source = :source AND t.sourceId = :sourceId
         """,
     )

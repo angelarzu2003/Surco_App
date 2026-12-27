@@ -260,6 +260,7 @@ class MediaStoreLibraryScanner @Inject constructor(
         val sizeBytes = long(MediaStore.Audio.Media.SIZE)
         val bitrateKbps = int(MediaStore.Audio.Media.BITRATE)?.takeIf { it > 0 }?.div(BITS_PER_KILOBIT)
             ?: QualityClassifier.estimateBitrateKbps(sizeBytes, durationMs)
+        val bitDepth = int(MediaStore.Audio.Media.BITS_PER_SAMPLE)?.takeIf { it > 0 }
         return TrackEntity(
             source = TrackSource.LOCAL.key,
             sourceId = id.toString(),
@@ -277,10 +278,12 @@ class MediaStoreLibraryScanner @Inject constructor(
             mimeType = LocalTrackSync.refineMimeType(
                 string(MediaStore.Audio.Media.MIME_TYPE),
                 string(MediaStore.Audio.Media.DISPLAY_NAME),
+                bitDepth,
+                bitrateKbps,
             ),
             bitrateKbps = bitrateKbps,
             sampleRateHz = int(MediaStore.Audio.Media.SAMPLERATE)?.takeIf { it > 0 },
-            bitDepth = int(MediaStore.Audio.Media.BITS_PER_SAMPLE)?.takeIf { it > 0 },
+            bitDepth = bitDepth,
             sizeBytes = sizeBytes,
             artworkUri = albumId?.let { ContentUris.withAppendedId(ALBUM_ART_URI, it).toString() },
             dateAdded = long(MediaStore.Audio.Media.DATE_ADDED) ?: 0,

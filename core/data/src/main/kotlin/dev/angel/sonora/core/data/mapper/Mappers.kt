@@ -2,6 +2,7 @@ package dev.angel.sonora.core.data.mapper
 
 import dev.angel.sonora.core.database.entity.AlbumRow
 import dev.angel.sonora.core.database.entity.ArtistRow
+import dev.angel.sonora.core.database.entity.FileFormat
 import dev.angel.sonora.core.database.entity.GroupRow
 import dev.angel.sonora.core.database.entity.PlaylistEntryRow
 import dev.angel.sonora.core.database.entity.PlaylistWithCount
@@ -42,14 +43,27 @@ internal fun TrackEntity.toDomain(liked: Boolean, downloaded: Boolean = false) =
     downloaded = downloaded,
 )
 
-internal fun TrackRow.toDomain() = track.toDomain(liked, downloaded)
+internal fun TrackRow.toDomain() = track.toDomain(liked, downloaded).withFile(file)
+
+/** El formato de una descarga está en su archivo, no en la canción; null: no está descargada. */
+internal fun Track.withFile(file: FileFormat?): Track = if (file == null) {
+    this
+} else {
+    copy(
+        mimeType = file.mimeType,
+        bitrateKbps = file.bitrateKbps,
+        sampleRateHz = file.sampleRateHz,
+        bitDepth = file.bitDepth,
+        sizeBytes = file.sizeBytes,
+    )
+}
 
 internal fun List<TrackRow>.toDomain() = map { it.toDomain() }
 
 internal fun PlaylistEntryRow.toDomain() = PlaylistEntry(
     entryId = entryId,
     position = position,
-    track = track.toDomain(liked, downloaded),
+    track = track.toDomain(liked, downloaded).withFile(file),
 )
 
 internal fun PlaylistWithCount.toDomain(previewArtwork: List<String>) = Playlist(

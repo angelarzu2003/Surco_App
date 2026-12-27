@@ -114,6 +114,20 @@ class FolderLibraryReaderTest {
     }
 
     @Test
+    fun `an ALAC is told apart from an AAC, also if it was read before`() = runTest {
+        val file = doc("a.m4a", size = 50_000_000)
+        val tags = Tags(mapOf("a.m4a" to AudioTags(durationMs = 200_000, mimeType = "audio/mp4", sampleRateHz = 96_000, bitDepth = 24)))
+        val read = reader(Tree(mapOf(root to listOf(file))), tags).read(setOf(root), emptyMap()).tracks.single()
+        assertEquals("audio/alac", read.mimeType)
+
+        val before = mapOf(read.sourceId to read.copy(mimeType = "audio/mp4"))
+        val nothingToRead = Tags()
+        val again = reader(Tree(mapOf(root to listOf(file))), nothingToRead).read(setOf(root), before).tracks.single()
+        assertEquals("audio/alac", again.mimeType)
+        assertTrue("sin volver a abrir el archivo", nothingToRead.read.isEmpty())
+    }
+
+    @Test
     fun `very short audio stays out like the rest of the library`() = runTest {
         val tags = Tags(mapOf("tono.mp3" to AudioTags(durationMs = 2_000)))
         val scan = reader(Tree(mapOf(root to listOf(doc("tono.mp3")))), tags).read(setOf(root), emptyMap())

@@ -87,6 +87,8 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
 
     companion object {
         private const val SQL_CHUNK = 500
+        private const val MAX_AAC_KBPS = 330
+        private val MP4_AUDIO = setOf("audio/mp4", "audio/m4a", "audio/x-m4a")
 
         private fun signature(folder: String?, sizeBytes: Long?) = "$folder|$sizeBytes"
 
@@ -99,10 +101,14 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
         }
 
         /**
-         * Android reporta los .opus como "audio/ogg", igual que Vorbis; la extensión desempata.
+         * Android reporta los .opus como "audio/ogg", igual que Vorbis: la extensión desempata. Y un ALAC como "audio/mp4",
+         * igual que AAC: lo delatan sus bits (un audio con pérdida no tiene) y que pesa más de lo que da un AAC.
          */
-        fun refineMimeType(mimeType: String?, displayName: String?): String? =
-            if (mimeType == "audio/ogg" && displayName?.endsWith(".opus", ignoreCase = true) == true) "audio/opus" else mimeType
+        fun refineMimeType(mimeType: String?, displayName: String?, bitDepth: Int?, bitrateKbps: Int?): String? = when {
+            mimeType == "audio/ogg" && displayName?.endsWith(".opus", ignoreCase = true) == true -> "audio/opus"
+            mimeType in MP4_AUDIO && (bitDepth ?: 0) > 0 && (bitrateKbps ?: 0) > MAX_AAC_KBPS -> "audio/alac"
+            else -> mimeType
+        }
 
         /** Una carpeta excluida también excluye sus subcarpetas. */
         fun isExcluded(folder: String?, excluded: Set<String>): Boolean = folder != null && excluded.any { folder.startsWith(it) }

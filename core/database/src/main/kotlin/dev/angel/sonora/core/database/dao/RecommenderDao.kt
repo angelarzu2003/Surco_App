@@ -52,8 +52,7 @@ interface RecommenderDao {
 
     /** Canciones en el teléfono (locales o descargadas) sin características de esta versión ni fallos agotados. */
     @Query(
-        "SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, ${TrackQueries.DOWNLOADED} " +
-            "FROM tracks t LEFT JOIN feedback f ON f.trackId = t.id " +
+        "SELECT ${TrackQueries.ROW} FROM tracks t LEFT JOIN feedback f ON f.trackId = t.id ${TrackQueries.JOIN_FILE} " +
             "WHERE ${TrackQueries.IN_LIBRARY} " +
             "AND NOT EXISTS(SELECT 1 FROM track_features tf WHERE tf.trackId = t.id AND tf.version = :version) " +
             "AND NOT EXISTS(SELECT 1 FROM analysis_failures af WHERE af.trackId = t.id AND af.version = :version " +
@@ -64,8 +63,7 @@ interface RecommenderDao {
 
     /** Canciones en línea que ya sonaron (y no están descargadas) sin características: se analiza un trozo del stream. */
     @Query(
-        "SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, ${TrackQueries.DOWNLOADED} " +
-            "FROM tracks t LEFT JOIN feedback f ON f.trackId = t.id " +
+        "SELECT ${TrackQueries.ROW} FROM tracks t LEFT JOIN feedback f ON f.trackId = t.id ${TrackQueries.JOIN_FILE} " +
             "WHERE t.source != 'local' AND NOT ${TrackQueries.IN_LIBRARY} " +
             "AND EXISTS(SELECT 1 FROM play_events e WHERE e.trackId = t.id) " +
             "AND NOT EXISTS(SELECT 1 FROM track_features tf WHERE tf.trackId = t.id AND tf.version = :version) " +

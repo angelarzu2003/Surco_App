@@ -4,7 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import dev.angel.sonora.core.database.TrackQueries.DOWNLOADED
+import dev.angel.sonora.core.database.TrackQueries.JOIN_FILE
+import dev.angel.sonora.core.database.TrackQueries.ROW
 import dev.angel.sonora.core.database.entity.EntryPosition
 import dev.angel.sonora.core.database.entity.PlaylistArtwork
 import dev.angel.sonora.core.database.entity.PlaylistEntity
@@ -60,10 +61,11 @@ interface PlaylistDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED, pt.entryId AS entryId, pt.position AS position
+        SELECT $ROW, pt.entryId AS entryId, pt.position AS position
         FROM playlist_tracks pt
         JOIN tracks t ON t.id = pt.trackId
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE pt.playlistId = :playlistId
         ORDER BY pt.position
         """,
@@ -72,10 +74,11 @@ interface PlaylistDao {
 
     @Query(
         """
-        SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, $DOWNLOADED, pt.entryId AS entryId, pt.position AS position
+        SELECT $ROW, pt.entryId AS entryId, pt.position AS position
         FROM playlist_tracks pt
         JOIN tracks t ON t.id = pt.trackId
         LEFT JOIN feedback f ON f.trackId = t.id
+        $JOIN_FILE
         WHERE pt.playlistId = :playlistId
         ORDER BY pt.position
         """,

@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.data.quality
 
+import android.os.Build
 import androidx.core.net.toUri
 import dev.angel.sonora.core.data.library.AudioDocument
 import dev.angel.sonora.core.data.library.AudioTagReader
@@ -35,7 +36,7 @@ class MissingFormats @Inject constructor(
     private val seen = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun read() {
-        dao.songs().forEach { row ->
+        dao.withoutFormat().forEach { row ->
             val file = row.download ?: return@forEach
             val path = file.path ?: return@forEach
             // Las cifradas solo las abre el reproductor, y al bajarlas se guardó su formato.
@@ -45,8 +46,11 @@ class MissingFormats @Inject constructor(
         }
     }
 
-    private fun DownloadEntity.formatUnknown(row: QualityRow): Boolean = state == DownloadEntity.DONE &&
-        (row.toSong().level == QualityLevel.UNKNOWN || (isLossless() && bitDepth == null && sampleRateHz == null))
+    /** Los bits y la frecuencia de un archivo Android los dice desde el 12: antes no tiene caso abrirlo por ellos. */
+    private fun DownloadEntity.formatUnknown(row: QualityRow): Boolean {
+        val missesDetail = isLossless() && (bitDepth == null || sampleRateHz == null)
+        return row.toSong().level == QualityLevel.UNKNOWN || (missesDetail && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    }
 
     private fun DownloadEntity.isLossless() = AudioCodec.fromMimeType(mimeType).isLossless
 

@@ -285,17 +285,22 @@ data class DownloadWithTrack(
     @Relation(parentColumn = "trackId", entityColumn = "id") val track: TrackEntity,
 )
 
-/** Fila de canción con su estado de "Me gusta" y si está descargada. */
+/** Cómo es el archivo de una canción descargada. */
+data class FileFormat(val mimeType: String?, val bitrateKbps: Int?, val sampleRateHz: Int?, val bitDepth: Int?, val sizeBytes: Long?)
+
+/** Fila de canción con su estado de "Me gusta" y, si está descargada, cómo es su archivo ([file]). */
 data class TrackRow(
     @Embedded val track: TrackEntity,
     @ColumnInfo(name = "liked") val liked: Boolean,
     @ColumnInfo(name = "downloaded") val downloaded: Boolean,
+    @Embedded(prefix = "file_") val file: FileFormat?,
 )
 
 data class PlaylistEntryRow(
     @Embedded val track: TrackEntity,
     @ColumnInfo(name = "liked") val liked: Boolean,
     @ColumnInfo(name = "downloaded") val downloaded: Boolean,
+    @Embedded(prefix = "file_") val file: FileFormat?,
     @ColumnInfo(name = "entryId") val entryId: Long,
     @ColumnInfo(name = "position") val position: Double,
 )

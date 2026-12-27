@@ -50,6 +50,16 @@ class MissingFormatsTest : QualityDatabaseTest() {
     }
 
     @Test
+    fun `a FLAC that only knows its bits learns its frequency`() = runTest {
+        val song = recovered("cuatro.flac", "audio/flac", durationMs = 200_000, kbps = 900, bits = 16)
+        files.contents["cuatro.flac"] = AudioTags(durationMs = 200_000, sampleRateHz = 96_000, bitDepth = 16)
+
+        formats.read()
+
+        assertEquals(QualityLevel.HI_RES, level(song))
+    }
+
+    @Test
     fun `each file is asked once, and only when something is missing`() = runTest {
         recovered("mudo.m4a", "audio/mp4")
         recovered("cifrado.m4a.senc", "audio/mp4")
@@ -65,10 +75,10 @@ class MissingFormatsTest : QualityDatabaseTest() {
     private suspend fun level(song: Track) = dao.song(song.id.value)?.toSong()?.level
 
     /** Como la deja recuperar los datos al reinstalar: su archivo está, pero no se sabe cómo es. */
-    private suspend fun recovered(file: String, mimeType: String, durationMs: Long = 0, kbps: Int? = null): Track {
+    private suspend fun recovered(file: String, mimeType: String, durationMs: Long = 0, kbps: Int? = null, bits: Int? = null): Track {
         val song = remotes.upsert(listOf(RemoteTrack(TrackSource.YOUTUBE, "id-$file", file, "Artista", durationMs = durationMs))).single()
         downloads.markQueued(listOf(song.id))
-        downloads.markDone(song.id, DownloadedFile("/sdcard/Surco/$file", mimeType, 3_800_000, kbps, null, null))
+        downloads.markDone(song.id, DownloadedFile("/sdcard/Surco/$file", mimeType, 3_800_000, kbps, null, bits))
         return song
     }
 }

@@ -27,6 +27,18 @@ interface QualityDao {
     @Query("SELECT * FROM tracks WHERE id = :trackId")
     suspend fun song(trackId: Long): QualityRow?
 
+    /** Las descargas completas a las que les falta algún dato de su formato (de las que tienen pérdida, solo sus kbps). */
+    @Transaction
+    @Query(
+        """
+        SELECT t.* FROM tracks t
+        JOIN downloads d ON d.trackId = t.id AND d.state = 'DONE'
+        WHERE d.mimeType IS NULL OR d.bitrateKbps IS NULL
+            OR (d.mimeType LIKE '%flac%' AND (d.bitDepth IS NULL OR d.sampleRateHz IS NULL))
+        """,
+    )
+    suspend fun withoutFormat(): List<QualityRow>
+
     @Upsert
     suspend fun upsert(check: QualityCheckEntity)
 

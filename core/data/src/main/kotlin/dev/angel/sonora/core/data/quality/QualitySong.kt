@@ -1,7 +1,9 @@
 package dev.angel.sonora.core.data.quality
 
 import dev.angel.sonora.core.data.mapper.toDomain
+import dev.angel.sonora.core.data.mapper.withFile
 import dev.angel.sonora.core.database.entity.DownloadEntity
+import dev.angel.sonora.core.database.entity.FileFormat
 import dev.angel.sonora.core.database.entity.QualityCheckEntity
 import dev.angel.sonora.core.database.entity.QualityRow
 import dev.angel.sonora.core.domain.model.QualityClassifier
@@ -26,19 +28,8 @@ internal data class QualitySong(val track: Track, val level: QualityLevel, val c
 
 internal fun QualityRow.toSong(): QualitySong {
     val file = download?.takeIf { it.state == DownloadEntity.DONE }
-    val song = track.toDomain(liked = false, downloaded = file != null)
-    // El formato de una descarga está en su descarga, no en la canción.
-    val track = if (file == null) {
-        song
-    } else {
-        song.copy(
-            mimeType = file.mimeType,
-            bitrateKbps = file.bitrateKbps,
-            sampleRateHz = file.sampleRateHz,
-            bitDepth = file.bitDepth,
-            sizeBytes = file.downloadedBytes,
-        )
-    }
+    val format = file?.run { FileFormat(mimeType, bitrateKbps, sampleRateHz, bitDepth, downloadedBytes) }
+    val track = track.toDomain(liked = false, downloaded = file != null).withFile(format)
     val level = track.realQuality()
     // Con otro archivo (de otra calidad), lo que se había buscado ya no dice nada.
     return QualitySong(track, level, check?.takeIf { it.level == level.name })

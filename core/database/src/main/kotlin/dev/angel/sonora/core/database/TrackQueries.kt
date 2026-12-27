@@ -22,16 +22,27 @@ object TrackQueries {
     /** Canción que se escuchó al menos una vez (también en línea). Requiere el alias `t`. */
     const val HEARD = "EXISTS(SELECT 1 FROM play_events e WHERE e.trackId = t.id)"
 
-    /** Formatos sin pérdida (mismos que AudioCodec.isLossless en el dominio). */
-    const val LOSSLESS = "(t.mimeType LIKE '%flac%' OR t.mimeType LIKE '%alac%' OR t.mimeType LIKE '%wav%' OR t.mimeType LIKE '%pcm%')"
+    /** El archivo descargado de la canción, como `d`; sin descargar no hay ninguno. Requiere el alias `t`. */
+    const val JOIN_FILE = "LEFT JOIN downloads d ON d.trackId = t.id AND d.state = 'DONE'"
 
-    /** Si la canción en línea ya está descargada (se puede escuchar sin red). Requiere el alias `t`. */
-    const val DOWNLOADED = "EXISTS(SELECT 1 FROM downloads d WHERE d.trackId = t.id AND d.state = 'DONE') AS downloaded"
+    /**
+     * Las columnas de una canción: si te gusta (alias `f`, la tabla feedback), si está descargada (se puede escuchar sin red)
+     * y cómo es ese archivo, porque su formato está en la descarga y no en la canción. Requiere [JOIN_FILE].
+     */
+    const val ROW = "t.*, COALESCE(f.type = 'LIKE', 0) AS liked, d.trackId IS NOT NULL AS downloaded, " +
+        "d.mimeType AS file_mimeType, d.bitrateKbps AS file_bitrateKbps, d.sampleRateHz AS file_sampleRateHz, " +
+        "d.bitDepth AS file_bitDepth, d.downloadedBytes AS file_sizeBytes"
+
+    /** Sin pérdida y con más detalle que un CD, como QualityClassifier en el dominio; [table], la que dice el formato. */
+    private fun isHiRes(table: String): String {
+        val lossless = listOf("flac", "alac", "wav", "pcm").joinToString(" OR ") { "$table.mimeType LIKE '%$it%'" }
+        return "(($lossless) AND ($table.bitDepth >= 24 OR $table.sampleRateHz > 48000))"
+    }
 
     enum class Filter(internal val where: String) {
         ALL(IN_LIBRARY),
         LIKED("f.type = 'LIKE'"),
-        HI_RES("$LOSSLESS AND (t.bitDepth >= 24 OR t.sampleRateHz > 48000) AND $IN_LIBRARY"),
+        HI_RES("$IN_LIBRARY AND (${isHiRes("t")} OR ${isHiRes("d")})"),
         ALBUM("t.albumId = ? AND $IN_LIBRARY"),
 
         // Del artista también lo que se escuchó en línea: "Acceso rápido" lo propone por lo escuchado (casi todo en
@@ -56,13 +67,13 @@ object TrackQueries {
 
     fun tracks(filter: Filter, arg: Any?, order: Order): SupportSQLiteQuery {
         val sql = buildString {
-            append("SELECT t.*, COALESCE(f.type = 'LIKE', 0) AS liked, ").append(DOWNLOADED)
+            append("SELECT ").append(ROW)
             if (order == Order.MOST_PLAYED) {
                 append(", (SELECT COUNT(*) FROM play_events e WHERE e.trackId = t.id AND e.fraction >= ")
                 append(MOST_PLAYED_MIN_FRACTION)
                 append(") AS plays")
             }
-            append(" FROM tracks t LEFT JOIN feedback f ON f.trackId = t.id")
+            append(" FROM tracks t LEFT JOIN feedback f ON f.trackId = t.id ").append(JOIN_FILE)
             append(" WHERE ").append(filter.where)
             append(" ORDER BY ").append(order.orderBy)
         }

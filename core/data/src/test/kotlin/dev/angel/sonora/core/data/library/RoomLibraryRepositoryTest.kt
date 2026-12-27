@@ -2,15 +2,22 @@ package dev.angel.sonora.core.data.library
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.data.DatabaseTest
+import dev.angel.sonora.core.data.online.RoomDownloadStore
+import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.database.entity.FeedbackEntity
 import dev.angel.sonora.core.domain.model.AudioOutput
+import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.PlayEndReason
 import dev.angel.sonora.core.domain.model.PlayEvent
 import dev.angel.sonora.core.domain.model.PlayOrigin
+import dev.angel.sonora.core.domain.model.QualityLevel
+import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackSort
+import dev.angel.sonora.core.domain.model.TrackSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -130,6 +137,51 @@ class RoomLibraryRepositoryTest : DatabaseTest() {
         assertEquals(16, track.bitDepth)
         assertEquals(44_100, track.sampleRateHz)
         assertEquals("audio/flac", track.mimeType)
+    }
+
+    @Test
+    fun `the Hi-Res filter also has the downloads, whose format is in their file`() = runTest {
+        seed(
+            entity("1", title = "Teléfono Hi-Res").copy(sampleRateHz = 96_000, bitDepth = 24),
+            entity("2", title = "Teléfono CD"),
+            entity("3", title = "Teléfono MP3").copy(mimeType = "audio/mpeg", sampleRateHz = 96_000),
+        )
+        download("Descarga 24 bits", DownloadedFile("a.flac", "audio/flac", 30_000_000, 1_600, 44_100, 24))
+        download("Descarga 96 kHz", DownloadedFile("b.flac", "audio/flac", 30_000_000, 1_600, 96_000, 16))
+        download("Descarga CD", DownloadedFile("c.flac", "audio/flac", 20_000_000, 900, 44_100, 16))
+        download("Descarga Opus", DownloadedFile("d.webm", "audio/webm; codecs=opus", 3_000_000, 140, 96_000, null))
+        download("A medias", file = null)
+
+        val hiRes = library.observeTracks(TrackFilter.HiRes).first()
+
+        assertEquals(listOf("Descarga 24 bits", "Descarga 96 kHz", "Teléfono Hi-Res"), hiRes.map { it.title })
+    }
+
+    @Test
+    fun `a download shows the format of its file in the library, by id and in a playlist`() = runTest {
+        val song = download("Descarga", DownloadedFile("a.flac", "audio/flac", 30_000_000, 1_600, 96_000, 24))
+        val list = playlists.create("Mía")
+        playlists.addTracks(list, listOf(song.id), allowDuplicates = true)
+
+        val seen = listOf(
+            library.observeTracks(TrackFilter.All).first().single(),
+            library.getTracks(listOf(song.id)).single(),
+            playlists.getEntries(list).single().track,
+        )
+
+        seen.forEach { assertEquals(QualityLevel.HI_RES to 30_000_000L, it.quality to it.sizeBytes) }
+        library.setLiked(download("A medias", file = null).id, true)
+        assertEquals("sin archivo no hay formato", null, library.observeTracks(TrackFilter.Liked).first().single().mimeType)
+    }
+
+    /** Una canción de YouTube descargada como [file]; null: todavía bajando. */
+    private suspend fun download(title: String, file: DownloadedFile?): Track {
+        val remote = RemoteTrack(TrackSource.YOUTUBE, "id-$title", title, "Artista", durationMs = 200_000)
+        val song = RoomRemoteTrackRepository(db, db.trackDao(), Dispatchers.IO).upsert(listOf(remote)).single()
+        val downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO)
+        downloads.markQueued(listOf(song.id))
+        file?.let { downloads.markDone(song.id, it) }
+        return song
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.data.quality
 
+import androidx.test.core.app.ApplicationProvider
 import dev.angel.sonora.core.data.DatabaseTest
 import dev.angel.sonora.core.data.library.AudioDocument
 import dev.angel.sonora.core.data.library.AudioTagReader
@@ -48,7 +49,8 @@ abstract class QualityDatabaseTest : DatabaseTest() {
     protected val downloads by lazy { RoomDownloadStore(db.streamingDao(), Dispatchers.IO) }
     protected val files = ScriptedFiles()
     protected val formats by lazy { MissingFormats(dao, downloads, files) }
-    protected val analysis by lazy { QualityAnalysis(dao, formats, { finder }, network, NO_PAUSES, Dispatchers.IO) }
+    protected val request by lazy { ReviewRequest(ApplicationProvider.getApplicationContext()) }
+    protected val analysis by lazy { QualityAnalysis(dao, formats, request, { finder }, network, NO_PAUSES, Dispatchers.IO) }
     protected val swapper by lazy { VersionSwapper(dao, remotes, downloader) }
     protected val queue = FakePlayQueue()
 
