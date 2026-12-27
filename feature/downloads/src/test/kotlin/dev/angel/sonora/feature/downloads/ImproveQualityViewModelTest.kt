@@ -51,6 +51,18 @@ class ImproveQualityViewModelTest {
     private val viewModel by lazy { ImproveQualityViewModel(improver, downloader, settings, network, space) }
 
     @Test
+    fun `it is only left in pause if the user paused it`() {
+        improver.review.value = QualityReview(emptyMap(), total = 5, reviewed = 5, ReviewStatus.STOPPED)
+        state { it.step == ReviewStep.DONE }
+        assertEquals(emptyList<Boolean>(), improver.resumes)
+
+        // Llegó una canción nueva: no la pausó nadie.
+        improver.review.value = QualityReview(emptyMap(), total = 6, reviewed = 5, ReviewStatus.STOPPED)
+        state { it.step == ReviewStep.PAUSED }
+        assertEquals("también las nuevas", listOf(true), improver.resumes.distinct())
+    }
+
+    @Test
     fun `every song comes selected and in the highest quality found`() {
         improver.songs.value = listOf(song(1, HI_RES, FLAC, OPUS), song(2, OPUS))
 

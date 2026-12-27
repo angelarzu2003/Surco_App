@@ -18,6 +18,7 @@ import dev.angel.sonora.core.domain.repository.RemoteTrackRepository
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UpdateNotice
 import dev.angel.sonora.core.domain.repository.UpdateProgress
+import dev.angel.sonora.core.domain.streaming.QualityImprover
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.engine.playback.SavedQueue
 import dev.angel.sonora.engine.streaming.chain.StreamWarmup
@@ -27,6 +28,7 @@ import dev.angel.sonora.update.PostponedUpdate
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +56,7 @@ class MainViewModel @Inject constructor(
     private val updates: UpdateNotice,
     infiniteMix: InfiniteMix,
     private val streamWarmup: StreamWarmup,
+    private val qualityImprover: QualityImprover,
 ) : ViewModel(screenScope()) {
 
     /** Versión nueva publicada (se revisa al arrancar, al volver a la app y una vez al día). */
@@ -139,6 +142,12 @@ class MainViewModel @Inject constructor(
         // El reproductor de YouTube se baja con la app abierta y no al tocar la primera canción. Una sola vez por
         // proceso (start() lo cuida): volver al frente no repite el trabajo.
         streamWarmup.start()
+        // Si el teléfono cortó "Mejorar calidad" al salir de la app, sigue sola. Un momento después: Android solo la deja
+        // seguir con el teléfono dormido si la pide una app que ya está a la vista.
+        viewModelScope.launch {
+            delay(ON_SCREEN)
+            qualityImprover.resume()
+        }
         val now = System.currentTimeMillis()
         foregroundTick.value = now
         // Aunque la app estuviera en segundo plano: ¿hay versión nueva? (con su propio límite de frecuencia).
@@ -180,5 +189,8 @@ class MainViewModel @Inject constructor(
 
         /** Espera a que termine de llegar una tanda de canciones antes de analizar. */
         val LIBRARY_SETTLE = 5.seconds
+
+        /** Lo que se espera para dar por hecho que la app ya se ve. */
+        val ON_SCREEN = 1.seconds
     }
 }

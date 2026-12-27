@@ -1,8 +1,10 @@
 package dev.angel.sonora.core.data.quality
 
+import android.app.ActivityManager
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
+import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
@@ -16,13 +18,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class JobQualityReviewWorkTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val jobs = context.getSystemService(JobScheduler::class.java)
-    private val work = JobQualityReviewWork(context)
+    private val request = ReviewRequest(context)
+    private val work = newWork()
+
+    /** Otro es como volver a abrir la app. */
+    private fun newWork() = JobQualityReviewWork(context, request)
 
     @Before
     fun setUp() {
@@ -52,12 +59,84 @@ class JobQualityReviewWorkTest {
     }
 
     @Test
-    fun `one left from before the app was opened is resting, not new`() = runTest {
+    fun `one left from before the app was opened goes on, it is not paused`() = runTest {
         assertEquals(WorkPhase.STOPPED, work.phase.first())
 
-        JobQualityReviewWork(context).schedule(wifiOnly = true)
+        newWork().schedule(wifiOnly = true)
 
-        assertEquals(WorkPhase.RESTING, JobQualityReviewWork(context).phase.first())
+        assertEquals(WorkPhase.WAITING, newWork().phase.first())
+    }
+
+    @Test
+    fun `when the phone closes the app and drops the job, it is not paused and opening the app goes on`() = runTest {
+        request.start()
+        work.schedule(wifiOnly = true)
+        work.started()
+        jobs.cancelAll()
+
+        val reopened = newWork()
+        assertEquals(WorkPhase.WAITING, reopened.phase.first())
+        reopened.resume(wifiOnly = true)
+
+        assertEquals(true, jobs.getPendingJob(JobQualityReviewWork.JOB_ID)?.isUserInitiated)
+    }
+
+    @Test
+    fun `opening the app does not start again the one that is running`() = runTest {
+        work.schedule(wifiOnly = true)
+        work.started()
+
+        work.resume(wifiOnly = true)
+
+        assertEquals(WorkPhase.RUNNING, work.phase.first())
+    }
+
+    @Test
+    fun `one Android cut goes on as soon as the app is opened`() = runTest {
+        work.schedule(wifiOnly = true)
+        work.started()
+        work.cut()
+
+        work.resume(wifiOnly = true)
+
+        assertEquals(WorkPhase.WAITING, work.phase.first())
+    }
+
+    @Test
+    fun `pages that stopped answering are left to rest even if the app is opened again`() = runTest {
+        work.schedule(wifiOnly = true)
+        work.started()
+        work.ended(done = false)
+
+        val reopened = newWork()
+        reopened.resume(wifiOnly = true)
+
+        assertEquals(WorkPhase.RESTING, reopened.phase.first())
+    }
+
+    @Test
+    fun `if nothing answered with the app out of sight it goes on at once`() = runTest {
+        work.schedule(wifiOnly = true)
+        work.started()
+        val hidden = ActivityManager.RunningAppProcessInfo().apply {
+            pid = Process.myPid()
+            importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE
+        }
+        shadowOf(context.getSystemService(ActivityManager::class.java)).setProcesses(listOf(hidden))
+        work.ended(done = false)
+
+        work.resume(wifiOnly = true)
+
+        assertEquals(WorkPhase.WAITING, work.phase.first())
+    }
+
+    @Test
+    fun `finishing leaves nothing pending`() = runTest {
+        work.schedule(wifiOnly = true)
+        work.started()
+        work.ended(done = true)
+
+        assertEquals(WorkPhase.STOPPED, work.phase.first())
     }
 
     @Test

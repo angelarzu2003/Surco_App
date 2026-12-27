@@ -28,6 +28,12 @@ interface QualityImprover {
     suspend fun pause()
 
     /**
+     * Con la app a la vista: sigue la búsqueda si el teléfono la cortó al salir. Con [newSongs], también si ya había terminado
+     * y llegaron más canciones. Si se pausó, se queda en pausa.
+     */
+    suspend fun resume(newSongs: Boolean = false)
+
+    /**
      * Baja la versión elegida de cada canción. Al terminar cada una, sus listas, su "Me gusta" y su historial pasan a la
      * versión nueva, y su archivo de antes se borra. Sigue aunque se salga de la pantalla.
      */

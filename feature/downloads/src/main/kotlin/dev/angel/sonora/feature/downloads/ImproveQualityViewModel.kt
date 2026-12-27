@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -120,6 +121,8 @@ class ImproveQualityViewModel @Inject constructor(
     ) { review, (songs, picks), leftovers, connection, storage ->
         ImproveQualityUiState(review, songs.map(picks::choiceFor), picks.limit, leftovers, connection, storage)
     }.flowOn(Dispatchers.Default)
+        // "En pausa" solo si se pausó: las canciones que llegaron después de terminar se buscan sin tener que tocar "Seguir".
+        .onEach { if (it.step == ReviewStep.PAUSED) improver.resume(newSongs = true) }
         .keepTrying(ErrorCode.LIBRARY_BETTER_VERSION)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 

@@ -9,6 +9,7 @@ import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.QualityLevel
 import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.streaming.BetterVersions
 import dev.angel.sonora.core.domain.streaming.NetworkStatus
 import dev.angel.sonora.core.domain.streaming.QualityOptionsFinder
@@ -54,6 +55,7 @@ internal class Pace(private val interval: Duration, private val time: TimeSource
 class QualityAnalysis @Inject constructor(
     private val dao: QualityDao,
     private val formats: MissingFormats,
+    private val request: ReviewRequest,
     /** Trae consigo todas las fuentes en línea: se crea hasta que se busca, no al abrir la app. */
     private val finder: Lazy<QualityOptionsFinder>,
     private val network: NetworkStatus,
@@ -71,7 +73,7 @@ class QualityAnalysis @Inject constructor(
         oneAtATime.withLock {
             try {
                 formats.read()
-                reviewPending(onProgress)
+                reviewAll(onProgress).also { if (it) request.finish() }
             } finally {
                 _current.value = null
             }
@@ -87,24 +89,37 @@ class QualityAnalysis @Inject constructor(
     private suspend fun songs() = dao.songs().map { it.toSong() }.withoutLeftovers()
 
     /**
+     * Mientras busca siguen llegando canciones (una lista que se está bajando) o cambian de calidad: al terminar se vuelve a
+     * mirar. Antes se quedaban fuera, y con ellas pendientes la pantalla decía "En pausa" sin que nadie la pausara.
+     */
+    private suspend fun reviewAll(onProgress: suspend (QualityProgress) -> Unit): Boolean {
+        val asked = HashSet<Pair<TrackId, QualityLevel>>()
+        while (true) {
+            val all = songs().filter { it.level.canImprove }
+            val pending = all.filter { !it.reviewed && asked.add(it.track.id to it.level) }.sortedWith(NEXT_FIRST)
+            if (pending.isEmpty()) return true
+            if (!reviewSongs(pending, all.size, onProgress)) return false
+        }
+    }
+
+    /**
      * Las que ya están en Alta solo se buscan sin pérdida, en páginas que no se cansan tan pronto: van por su lado, a su
      * paso, en vez de esperar turno detrás de las que sí se preguntan en YouTube.
      */
-    private suspend fun reviewPending(onProgress: suspend (QualityProgress) -> Unit): Boolean = coroutineScope {
-        val all = songs().filter { it.level.canImprove }
-        val pending = all.filter { !it.reviewed }.sortedWith(NEXT_FIRST)
-        val answered = AtomicInteger(all.size - pending.size)
-        val (high, lower) = pending.partition { it.level == QualityLevel.HIGH }
-        val lines = listOf(lower to config.qualityLookupInterval, high to config.losslessLookupInterval).map { (songs, interval) ->
-            async {
-                reviewInOrder(songs, Pace(interval), answered) {
-                    _current.value = it
-                    onProgress(QualityProgress(answered.get(), all.size, it))
+    private suspend fun reviewSongs(pending: List<QualitySong>, total: Int, onProgress: suspend (QualityProgress) -> Unit): Boolean =
+        coroutineScope {
+            val answered = AtomicInteger(total - pending.size)
+            val (high, lower) = pending.partition { it.level == QualityLevel.HIGH }
+            val lines = listOf(lower to config.qualityLookupInterval, high to config.losslessLookupInterval).map { (songs, interval) ->
+                async {
+                    reviewInOrder(songs, Pace(interval), answered) {
+                        _current.value = it
+                        onProgress(QualityProgress(answered.get(), total, it))
+                    }
                 }
             }
+            lines.awaitAll().all { it }
         }
-        lines.awaitAll().all { it }
-    }
 
     private suspend fun reviewInOrder(
         songs: List<QualitySong>,

@@ -33,6 +33,9 @@ interface QualityReviewWork {
     /** Empieza ya, aunque estuviera descansando. */
     fun schedule(wifiOnly: Boolean)
 
+    /** Con la app a la vista: empieza si no estaba en marcha (nunca empezó, o el teléfono quitó el trabajo). */
+    fun resume(wifiOnly: Boolean)
+
     fun cancel()
 }
 
@@ -43,13 +46,18 @@ class WorkManagerQualityReviewWork @Inject constructor(@ApplicationContext priva
     override val phase: Flow<WorkPhase> =
         flow { emitAll(works.getWorkInfosForUniqueWorkFlow(WORK_NAME)) }.map(::workPhase).distinctUntilChanged()
 
-    override fun schedule(wifiOnly: Boolean) {
+    override fun schedule(wifiOnly: Boolean) = enqueue(wifiOnly, ExistingWorkPolicy.REPLACE)
+
+    /** WorkManager vuelve a poner solo los trabajos que quitó el teléfono. */
+    override fun resume(wifiOnly: Boolean) = enqueue(wifiOnly, ExistingWorkPolicy.KEEP)
+
+    private fun enqueue(wifiOnly: Boolean, ifThereIsOne: ExistingWorkPolicy) {
         val network = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
         val request = OneTimeWorkRequestBuilder<QualityReviewWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
             .setBackoffCriteria(BackoffPolicy.LINEAR, REST_MINUTES, TimeUnit.MINUTES)
             .build()
-        works.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        works.enqueueUniqueWork(WORK_NAME, ifThereIsOne, request)
     }
 
     override fun cancel() {

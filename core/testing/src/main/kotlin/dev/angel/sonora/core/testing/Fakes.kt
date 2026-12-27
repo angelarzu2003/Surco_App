@@ -168,6 +168,7 @@ class FakePlaylistRepository : PlaylistRepository {
     override suspend fun removeEntry(id: PlaylistId, entryId: Long): PlaylistEntry? = null
     override suspend fun restoreEntry(id: PlaylistId, entry: PlaylistEntry) = Unit
     override suspend fun removedSongs(id: PlaylistId): Set<String> = emptySet()
+    override suspend fun rememberRemoved(id: PlaylistId, uris: Set<String>) = Unit
 }
 
 /** Reproductor falso: guarda lo que se le pidió y permite fijar el estado. */
@@ -443,6 +444,13 @@ class FakeQualityImprover : QualityImprover {
 
     override suspend fun pause() {
         pauses++
+    }
+
+    /** Cada vez que se pidió seguir, y si era también con las canciones nuevas. */
+    val resumes = mutableListOf<Boolean>()
+
+    override suspend fun resume(newSongs: Boolean) {
+        resumes += newSongs
     }
 
     override fun improve(choices: Map<TrackId, QualityOption>) {

@@ -32,7 +32,20 @@ class DefaultQualityImproverTest : QualityDatabaseTest() {
     private val work = FakeWork()
     private val settings = FakeSettingsRepository()
     private val improver by lazy {
-        DefaultQualityImprover(dao, work, swapper, replaced, settings, analysis, network, downloads, downloader, Dispatchers.IO, scope)
+        DefaultQualityImprover(
+            dao,
+            work,
+            request,
+            swapper,
+            replaced,
+            settings,
+            analysis,
+            network,
+            downloads,
+            downloader,
+            Dispatchers.IO,
+            scope,
+        )
     }
 
     @After
@@ -140,6 +153,50 @@ class DefaultQualityImproverTest : QualityDatabaseTest() {
     }
 
     @Test
+    fun `it goes on when the app is opened again, unless it was paused`() = runTest {
+        improver.resume()
+        assertEquals("nunca se pidió", 0, work.resumed)
+
+        improver.analyze()
+        improver.resume()
+        assertEquals(1, work.resumed)
+
+        improver.pause()
+        improver.resume()
+        improver.resume(newSongs = true)
+        assertEquals("la pausó el usuario", 1, work.resumed)
+    }
+
+    @Test
+    fun `once finished only the songs that came later are searched, when the screen asks for them`() = runTest {
+        seed(mp3("1", 128, "Una"))
+        improver.analyze()
+        assertTrue(analysis.run())
+
+        improver.resume()
+        assertEquals("ya había terminado", 0, work.resumed)
+
+        improver.resume(newSongs = true)
+        assertEquals(1, work.resumed)
+        improver.resume()
+        assertEquals("y si el teléfono la corta, también sigue", 2, work.resumed)
+    }
+
+    @Test
+    fun `with only downloaded music it waits until that is turned off`() = runTest {
+        improver.analyze()
+        improver.start()
+        network.downloadedOnly.subscriptionCount.first { it > 0 }
+
+        network.downloadedOnly.value = true
+        improver.resume()
+        assertEquals(0, work.resumed)
+
+        network.downloadedOnly.value = false
+        work.resumes.first { it == 1 }
+    }
+
+    @Test
     fun `searching again repeats what was left halfway and keeps what it had`() = runTest {
         seed(mp3("1", 128, "A medias"))
         finder.answers["A medias"] = listOf(opus("A medias", kbps = 70))
@@ -181,7 +238,13 @@ class DefaultQualityImproverTest : QualityDatabaseTest() {
         val scheduled = MutableStateFlow<List<Boolean>>(emptyList())
         var cancelled = 0
 
+        /** Las veces que se pidió seguir. */
+        val resumes = MutableStateFlow(0)
+        val resumed: Int get() = resumes.value
+
         override fun schedule(wifiOnly: Boolean) = scheduled.update { it + wifiOnly }
+
+        override fun resume(wifiOnly: Boolean) = resumes.update { it + 1 }
 
         override fun cancel() {
             cancelled++

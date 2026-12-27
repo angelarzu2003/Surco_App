@@ -2,10 +2,14 @@ package dev.angel.sonora.core.data.quality
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.QualityLevel
+import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.Track
+import dev.angel.sonora.core.domain.model.TrackSource
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
@@ -71,6 +75,35 @@ class QualityAnalysisTest : QualityDatabaseTest() {
 
         assertTrue(analysis.run())
         assertEquals(listOf("A", "B"), finder.asked.map { it.first })
+    }
+
+    @Test
+    fun `the songs that come while it searches are searched too`() = runTest {
+        seed(mp3("1", 128, "A"), mp3("2", 128, "B"))
+        finder.onAsk = { title -> if (title == "B") runBlocking { downloaded("C", kbps = 60) } }
+        val totals = mutableListOf<Int>()
+
+        assertTrue(analysis.run { totals += it.total })
+
+        assertEquals(listOf("A", "B", "C"), finder.asked.map { it.first })
+        assertEquals("la cuenta también las incluye", listOf(2, 2, 3), totals)
+        assertTrue(dao.songs().all { it.toSong().reviewed })
+    }
+
+    @Test
+    fun `a song that gets a better file while it searches is looked up again by its new quality`() = runTest {
+        val song = downloaded("A", kbps = 60)
+        finder.onAsk = { if (finder.asked.size == 1) runBlocking { finishDownload(song.id, kbps = 160) } }
+
+        assertTrue(analysis.run())
+
+        assertEquals(listOf("A" to QualityLevel.LOW, "A" to QualityLevel.HIGH), finder.asked)
+    }
+
+    private suspend fun downloaded(title: String, kbps: Int): Track {
+        val song = remotes.upsert(listOf(RemoteTrack(TrackSource.YOUTUBE, "id-$title", title, "Artista", durationMs = 200_000))).single()
+        finishDownload(song.id, kbps)
+        return song
     }
 
     @Test

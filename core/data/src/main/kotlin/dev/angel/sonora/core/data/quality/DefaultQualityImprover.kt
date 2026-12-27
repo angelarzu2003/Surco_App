@@ -6,6 +6,7 @@ import dev.angel.sonora.core.database.dao.QualityDao
 import dev.angel.sonora.core.database.entity.QualityCheckEntity
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.keepTrying
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.Download
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackId
@@ -46,11 +47,12 @@ import kotlinx.coroutines.withContext
 class DefaultQualityImprover @Inject constructor(
     private val dao: QualityDao,
     private val work: QualityReviewWork,
+    private val request: ReviewRequest,
     private val swapper: VersionSwapper,
     private val replaced: ReplacedFiles,
     private val settings: SettingsRepository,
-    analysis: QualityAnalysis,
-    network: NetworkStatus,
+    private val analysis: QualityAnalysis,
+    private val network: NetworkStatus,
     downloads: DownloadStore,
     downloader: Downloader,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -108,10 +110,22 @@ class DefaultQualityImprover @Inject constructor(
                 dao.retryHalfway()
             }
         }
+        request.start()
         work.schedule(wifiOnly.first())
     }
 
-    override suspend fun pause() = work.cancel()
+    override suspend fun pause() {
+        request.pause()
+        work.cancel()
+    }
+
+    override suspend fun resume(newSongs: Boolean) = withContext(io) {
+        val wanted = request.unfinished || (newSongs && !request.paused)
+        if (wanted && !network.downloadedOnly.first()) {
+            request.start()
+            work.resume(wifiOnly.first())
+        }
+    }
 
     override fun improve(choices: Map<TrackId, QualityOption>) {
         scope.launch(io) { swapper.request(choices) }
@@ -122,6 +136,9 @@ class DefaultQualityImprover @Inject constructor(
         watching = scope.launch(io) {
             launch { swapper.watch() }
             launch { replaced.watch() }
+            launch { nullOnFault(ErrorCode.LIBRARY_TAGS) { analysis.readMissingFormats() } }
+            // Al apagar "Solo descargadas" sigue lo que se había quedado sin empezar.
+            launch { network.downloadedOnly.drop(1).keepTrying(ErrorCode.LIBRARY_BETTER_VERSION).collect { resume() } }
             // Con otra regla de Wi-Fi, lo que estaba esperando empieza (o espera) según la nueva.
             wifiOnly.drop(1).keepTrying(ErrorCode.LIBRARY_BETTER_VERSION).collect { only ->
                 if (work.phase.first() != WorkPhase.STOPPED) work.schedule(only)
