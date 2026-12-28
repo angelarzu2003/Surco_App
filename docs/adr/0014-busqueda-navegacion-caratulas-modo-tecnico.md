@@ -183,3 +183,21 @@ con licencia de descarga, o tus archivos).
 - **Comprobado** en el emulador (Android 16), actualizando desde la versión anterior: la foto salía en la Biblioteca y en las
   mezclas de Inicio, y ya no sale en ninguna, ni en la notificación. Se conservan las portadas que trae el archivo, `cover.jpg`
   y `Folder.JPG`. Con 1,009 canciones tarda unos 6 segundos la primera vez. Falta verlo en un teléfono de verdad.
+
+## Corregido en 3.0.2: canciones que se quedaban con la nota (26/12/2026)
+- **«Buscar carátulas de todas» quitaba portadas buenas.** Si no encontraba la canción, guardaba «sin portada» y se perdía la
+  de su carpeta (`cover.jpg`). Ahora una fila de `artwork_overrides` sin portada quiere decir que nadie eligió una, y se usa
+  la del archivo o la de su carpeta. «Volver a escanear» recupera las que se habían quitado.
+- **Nombres con ruido** (`NameNoise`). Los archivos bajados de páginas traen «432Hz» o la dirección («[JUW.ru] …»). Primero se
+  busca el nombre tal cual y, si no aparece, sin eso. A los que traen una dirección también se les pone el nombre original.
+- **Remixes** (`SongMatcher`). Un remix suele durar distinto en cada tienda: si coinciden el título y quien lo hizo, la
+  duración puede variar hasta 3 minutos («Where Them Girls At (Nicky Romero Remix)»: 6:35 el archivo, 5:28 el catálogo).
+- **Los tres catálogos a la vez.** Se preguntan juntos y la búsqueda solo se da por fallida si ninguno contestó.
+- **Un video no es una portada.** Cuando YouTube Music no tiene la canción contesta con videos, y su imagen es un cuadro de
+  225 px que después se rechazaba por chico: «432Hzあっちゅうま ACCHUMA - 7co» se quedaba sin portada por un video resubido,
+  aunque Deezer sí la tiene. Ahora el video solo vale si ningún catálogo la tiene (`SongCandidate.fromVideo`), y si lo
+  reconocido no trae una portada que sirva se prueba también por el sonido.
+- **Un número no es un título.** «Audio 000» se convertía en «000», de otro artista, porque existe una canción que se llama así. Un
+  título solo de números vale únicamente si el archivo trae también al artista («Taylor Swift - 22»).
+- **«Elegir carátula…» con un video no hacía nada.** Se pide el mismo cuadro en 720 px (`hq720.jpg`) y, si no se puede
+  bajar, los resultados siguen en pantalla con el aviso (antes la hoja se cerraba sin decir nada).

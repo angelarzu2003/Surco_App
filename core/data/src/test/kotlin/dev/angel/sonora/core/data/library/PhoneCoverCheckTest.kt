@@ -157,14 +157,29 @@ class PhoneCoverCheckTest : DatabaseTest() {
     }
 
     @Test
-    fun `what the cover search decided is not touched`() = runTest {
-        pictures.own += mapOf("1" to 11, "2" to 22)
+    fun `the cover that the search put is not touched`() = runTest {
+        pictures.own["1"] = 11
         db.trackDao().upsertArtworkOverride(ArtworkOverrideEntity("1", "file:///portada.jpg", 1, found = true, version = 3))
-        db.trackDao().upsertArtworkOverride(ArtworkOverrideEntity("2", null, 1, version = 3))
-        assertEquals(mapOf("1" to "file:///portada.jpg", "2" to null), checked(untagged("1"), untagged("2")))
+        assertEquals(mapOf("1" to "file:///portada.jpg"), checked(untagged("1")))
 
         check.run(again = true)
-        assertEquals(mapOf("1" to "file:///portada.jpg", "2" to null), covers())
+        assertEquals(mapOf("1" to "file:///portada.jpg"), covers())
+    }
+
+    /** Hasta la 3.0.2, buscar las carátulas de todas dejaba sin la de su carpeta a las que no reconocía. */
+    @Test
+    fun `asking to scan again brings back the folder cover that an earlier search removed`() = runTest {
+        pictures.named += "1"
+        pictures.square += listOf("1", "2")
+        assertEquals(PhoneCover.of("1"), checked(untagged("1"))["1"])
+        listOf("1", "2").forEach { db.trackDao().upsertArtworkOverride(ArtworkOverrideEntity(it, null, 1, version = 3)) }
+        db.trackDao().setLocalArtwork("1", null)
+
+        assertNull("sola no vuelve a abrir los archivos", checked(untagged("1"))["1"])
+        check.run(again = true)
+        assertEquals(PhoneCover.of("1"), covers()["1"])
+        // La foto de otra carpeta sigue sin salir.
+        assertNull(checked(untagged("1"), untagged("2", "Music/Fotos/", 9))["2"])
     }
 
     @Test

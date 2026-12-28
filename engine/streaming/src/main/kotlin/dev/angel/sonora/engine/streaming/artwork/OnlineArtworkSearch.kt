@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import dev.angel.sonora.core.domain.config.StreamingConfig
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
+import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.model.ProviderId
 import dev.angel.sonora.core.domain.repository.ArtworkSearch
 import dev.angel.sonora.core.domain.repository.SongMatch
@@ -16,6 +17,9 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,7 +38,8 @@ import okhttp3.Request
  *    parecida ("Steal Away" la cantan varios), o si es muchísimo más escuchado que cualquier otra versión con ese
  *    título (el original contra sus covers: "Death of a Bachelor").
  * Si el nombre trae el id del video de YouTube (y2mate), primero se pregunta a YouTube el título y el canal de ese
- * video: así se sabe el artista aunque el nombre del archivo no lo diga.
+ * video: así se sabe el artista aunque el nombre del archivo no lo diga. Y si no aparece y el nombre trae algo que ningún
+ * catálogo entiende ("432Hz", "[sitio.com]"), se busca otra vez sin eso ([NameNoise]).
  * Ninguno pide clave; solo viaja el nombre de la canción. Las portadas se piden a ~1000 px (nítidas en pantalla
  * completa); si la que se encontró es más chica, [bestArtwork] busca la misma canción en otro catálogo.
  */
@@ -46,19 +51,29 @@ class OnlineArtworkSearch @Inject constructor(
     private val settings: CurrentSettings,
 ) : ArtworkSearch {
 
-    @Suppress("CyclomaticComplexMethod")
     override suspend fun identify(query: SongQuery): SongMatch? {
+        val found = lookUp(query)
+        if (found != null && !found.fromVideo) return found.toMatch(query)
+        // Quien la volvió a subir "en 432Hz" solo tiene un video; sin eso en el nombre sale la de verdad, con su portada.
+        val clean = NameNoise.without(query.title)?.let { lookUp(query.copy(title = it)) }
+        return (clean ?: found)?.toMatch(query)
+    }
+
+    @Suppress("CyclomaticComplexMethod")
+    private suspend fun lookUp(query: SongQuery): SongCandidate? {
         val current = settings.get()
         val fromFile = SongNameParser.parse(query.title, query.artist)
         val name = fromFile.videoId?.takeIf { current.youtubeEnabled }?.let { videoName(it) }?.let(fromFile::plus) ?: fromFile
         val youtube = youtubeMusic()
         val sameTitle = mutableListOf<Pair<SongCandidate, SongMatcher.Verdict>>()
+        // Un video de la canción no trae portada: solo vale si ningún catálogo la tiene. Con uno, a YouTube ya no se le pregunta más.
+        var video: SongCandidate? = null
         var answered = false
         var lastError: Exception? = null
         for ((index, text) in name.queries.withIndex()) {
             val catalogs = buildList<suspend () -> List<SongCandidate>> {
                 add { deezer(text) }
-                youtube?.let { provider -> add { youtube(provider, text) } }
+                if (video == null) youtube?.let { provider -> add { youtube(provider, text) } }
                 if (index < ITUNES_QUERIES) add { itunes(text) }
             }
             for (catalog in catalogs) {
@@ -79,13 +94,15 @@ class OnlineArtworkSearch @Inject constructor(
                     SongMatcher.judge(name, query.durationMs, candidate)
                         ?.let { candidate to it.copy(score = it.score - rank * RANK_PENALTY) }
                 }
-                judged.filter { it.second.accepted && it.second.artistConfirmed }
-                    .maxByOrNull { it.second.score }
-                    ?.let { return it.first.toMatch(query) }
+                val (videos, songs) = judged.filter { it.second.accepted && it.second.artistConfirmed }
+                    .sortedByDescending { it.second.score }
+                    .partition { it.first.fromVideo }
+                songs.firstOrNull()?.let { return it.first }
+                video = video ?: videos.firstOrNull()?.first
                 sameTitle += judged
             }
         }
-        onlyTitleMatch(sameTitle)?.let { return it.toMatch(query) }
+        (video ?: onlyTitleMatch(sameTitle))?.let { return it }
         if (!answered && lastError != null) throw IOException("Ningún catálogo respondió", lastError)
         return null
     }
@@ -95,34 +112,29 @@ class OnlineArtworkSearch @Inject constructor(
         artist = artist,
         album = album,
         artworkUrl = artworkUrl,
-        renameSuggested = query != null && SongNameParser.looksMessy(query.title, query.artist),
+        renameSuggested = query != null &&
+            (SongNameParser.looksMessy(query.title, query.artist) || NameNoise.namesSite(query.title)),
         genre = genre,
     )
 
-    /** Para elegir a mano: los primeros resultados de cada catálogo, sin filtrar por coincidencia; sin repetidos. */
+    /**
+     * Para elegir a mano: los primeros resultados de cada catálogo, sin filtrar por coincidencia; sin repetidos. Se les pregunta
+     * a todos a la vez (uno tras otro, con YouTube Music sin contestar, tardaba 8 s) y basta con que conteste uno.
+     */
     override suspend fun candidates(text: String, limit: Int): List<SongMatch> {
-        val query = SongNameParser.parse(text, "").queries.firstOrNull() ?: return emptyList()
+        val query = SongNameParser.parse(NameNoise.without(text) ?: text, "").queries.firstOrNull() ?: return emptyList()
         val youtube = youtubeMusic()
         val catalogs = listOfNotNull<suspend () -> List<SongCandidate>>(
             { deezer(query) },
             youtube?.let { provider -> suspend { youtube(provider, query) } },
             { itunes(query) },
         )
-        var lastError: Exception? = null
-        val found = catalogs.flatMap { catalog ->
-            try {
-                catalog().take(PER_CATALOG)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") e: Exception,
-            ) {
-                lastError = e
-                emptyList()
-            }
+        val answers = coroutineScope {
+            catalogs.map { catalog -> async { nullOnFault(ErrorCode.LIBRARY_ARTWORK) { catalog() } } }.awaitAll()
         }
-        if (found.isEmpty() && lastError != null) throw IOException("Ningún catálogo respondió", lastError)
-        return found.filter { it.artworkUrl.isNotBlank() }
+        if (answers.all { it == null }) throw IOException("Ningún catálogo respondió")
+        return answers.flatMap { it.orEmpty().take(PER_CATALOG) }
+            .filter { it.artworkUrl.isNotBlank() }
             .distinctBy { "${SongNameParser.words(it.title).joinToString(" ")}|${SongNameParser.words(it.artist).joinToString(" ")}" }
             .take(limit)
             .map { it.toMatch() }
@@ -208,9 +220,14 @@ class OnlineArtworkSearch @Inject constructor(
         }
     }
 
-    /** YouTube Music (canciones, no videos): su "miniatura" es la portada cuadrada del álbum. */
-    private suspend fun youtube(provider: SourceProvider, text: String): List<SongCandidate> =
-        provider.search(text, MAX_RESULTS).map { SongCandidate(it.title, it.artist, it.album, it.durationMs, it.artworkUrl.orEmpty()) }
+    /**
+     * YouTube Music: la "miniatura" de una canción es la portada cuadrada de su álbum; la de un video (salen cuando entre las
+     * canciones no está lo buscado) es un cuadro del video.
+     */
+    private suspend fun youtube(provider: SourceProvider, text: String): List<SongCandidate> = provider.search(text, MAX_RESULTS).map {
+        val image = it.artworkUrl.orEmpty()
+        SongCandidate(it.title, it.artist, it.album, it.durationMs, image, fromVideo = VIDEO_FRAME.containsMatchIn(image))
+    }
 
     private suspend fun youtubeMusic(): SourceProvider? {
         val current = settings.get()
@@ -219,10 +236,26 @@ class OnlineArtworkSearch @Inject constructor(
 
     /** Elegida a mano o la única que hay: se acepta aunque no sea HD; solo se rechaza una miniatura. */
     override suspend fun download(url: String): ByteArray {
-        val bytes = fetch(url)
+        val bytes = largeFrame(url) ?: fetch(url)
         val side = smallestSide(bytes)
         if (side in 1 until MIN_ACCEPTED_PX) throw IOException("Carátula demasiado pequeña (${side}px)")
         return bytes
+    }
+
+    /**
+     * El cuadro de un video llega de 225 px de alto y se rechazaba por chico: elegirlo a mano no hacía nada. YouTube guarda el
+     * mismo en 720 px si el video es HD. null si [url] no es de un video o si ese no lo tiene.
+     */
+    private suspend fun largeFrame(url: String): ByteArray? {
+        val (site, video) = VIDEO_FRAME.find(url)?.destructured ?: return null
+        return try {
+            fetch("${site}vi/$video/$LARGE_FRAME")
+        } catch (
+            // Un video que no es HD contesta 404: queda la imagen de siempre.
+            @Suppress("SwallowedException") e: IOException,
+        ) {
+            null
+        }
     }
 
     /**
@@ -355,6 +388,10 @@ class OnlineArtworkSearch @Inject constructor(
 
         /** Las fuentes de YouTube que buscan en YouTube Music, en orden de preferencia. */
         val YOUTUBE_MUSIC = listOf(ProviderId.NEWPIPE)
+
+        /** "https://i.ytimg.com/vi/ZkxYknDjd64/sddefault.jpg?…": la imagen de un video, con su id. */
+        val VIDEO_FRAME = Regex("^(.*ytimg\\.com/)vi(?:_webp)?/([\\w-]{11})/")
+        const val LARGE_FRAME = "hq720.jpg"
 
         /** "JD McPherson - Topic", "ZeddVEVO", "Caravan Palace Official": lo que sobra del nombre del canal. */
         val CHANNEL_SUFFIX = Regex("\\s*-\\s*Topic$|VEVO$|\\s+Official$|\\s+Oficial$", RegexOption.IGNORE_CASE)

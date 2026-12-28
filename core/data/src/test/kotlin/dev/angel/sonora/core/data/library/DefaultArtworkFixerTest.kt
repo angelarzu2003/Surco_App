@@ -135,7 +135,7 @@ class DefaultArtworkFixerTest : DatabaseTest() {
                 artist = "",
                 album = "Download",
                 folder = "Download/",
-            ).copy(artworkUri = "content://albumart/9"),
+            ).copy(artworkUri = PhoneCover.unchecked(9)),
             entity("5", title = "Con carátula", album = "Su álbum").copy(artworkUri = "content://albumart/5"),
         )
         sync.replace(scanned)
@@ -153,13 +153,50 @@ class DefaultArtworkFixerTest : DatabaseTest() {
         assertEquals(listOf("Aftermath", "Caravan Palace", "<|°_°|>"), listOf(aftermath.title, aftermath.artist, aftermath.album))
         assertArrayEquals("https://cdn/robot-face.jpg".toByteArray(), savedFile("2").readBytes())
         assertArrayEquals(byteArrayOf(7), savedFile("3").readBytes()) // su propia imagen, no la de la carpeta
-        assertEquals(null, song("4").artworkUri) // la de Sonora
+        assertEquals(null, song("4").artworkUri) // la nota: la de su carpeta no está revisada
         assertEquals("content://albumart/5", song("5").artworkUri)
 
         sync.replace(scanned) // un reescaneo vuelve a escribir las filas
         assertEquals("Aftermath", song("2").title)
         assertTrue(savedFile("2").isFile)
         assertEquals(null, song("4").artworkUri)
+    }
+
+    @Test
+    fun `a song that nobody recognizes keeps the cover of its folder`() = runTest {
+        // Antes se quedaba con la nota: buscar las de todas quitaba portadas buenas.
+        val songs = (1..3).map { entity("$it", title = "Mix $it", artist = "", album = "Disco", folder = "Music/Disco/") }
+        sync.replace(songs)
+        db.trackDao().setLocalArtwork("1", PhoneCover.of("1"))
+        db.trackDao().setLocalArtwork("2", PhoneCover.of("1"))
+        val fixer = fixer(embedded = mapOf("2" to byteArrayOf(2)))
+        fixer.run(since = 1)
+        assertEquals(ArtworkFixState.Done(found = 0, defaulted = 1, own = 2), fixer.state.value)
+        assertEquals(PhoneCover.of("1"), song("1").artworkUri)
+        assertArrayEquals("la suya, no la de la carpeta", byteArrayOf(2), savedFile("2").readBytes())
+        assertEquals(null, song("3").artworkUri)
+
+        fixer.run(since = 1) // el mismo trabajo, reanudado
+        assertEquals(ArtworkFixState.Done(found = 0, defaulted = 1, own = 2), fixer.state.value)
+    }
+
+    @Test
+    fun `a cover downloaded by an earlier version is not left pointing to a deleted image`() = runTest {
+        sync.replace(listOf(entity("1", title = "Mix A 120", album = "")))
+        val old = File(dir, "vieja.jpg").apply { writeText("x") }.toUri().toString()
+        db.trackDao().upsertArtworkOverride(ArtworkOverrideEntity("1", old, 0, found = true, version = 1))
+        db.trackDao().setLocalArtwork("1", old)
+        fixer().run(since = 1)
+        assertEquals(null, song("1").artworkUri)
+        assertFalse(File(dir, "vieja.jpg").exists())
+    }
+
+    @Test
+    fun `a song recognized without a usable cover is also tried by its sound`() = runTest {
+        sync.replace(listOf(entity("1", title = "Solo miniatura 1", artist = "", album = "")))
+        heard["1"] = SongMatch("Yo Estoy Happy", "Barak", "Single", "https://cdn/barak.jpg", renameSuggested = true)
+        assertEquals(ArtworkLookup.FOUND, fixer().findFor(song("1")))
+        assertEquals("Yo Estoy Happy" to "Barak", song("1").let { it.title to it.artist })
     }
 
     @Test

@@ -70,14 +70,14 @@ class LocalTrackSync @Inject constructor(private val db: SonoraDatabase, private
     }
 
     /**
-     * La carátula de "Buscar carátulas" gana a la del archivo (null = la de Sonora), y también el nombre original que encontró.
-     * Al corregir solo el nombre queda anotada la de Android sin revisar: ahí vale la del archivo.
+     * La carátula de "Buscar carátulas" gana a la del archivo, y también el nombre original que encontró. Si no encontró ninguna
+     * (null), o al corregir solo el nombre (queda anotada la de Android sin revisar), vale la del archivo.
      */
     private fun TrackEntity.withOverride(override: ArtworkOverrideEntity?): TrackEntity = if (override == null) {
         this
     } else {
         copy(
-            artworkUri = if (PhoneCover.isUnchecked(override.artworkUri)) artworkUri else override.artworkUri,
+            artworkUri = override.artworkUri?.takeUnless(PhoneCover::isUnchecked) ?: artworkUri,
             title = override.title ?: title,
             artist = override.artist ?: artist,
             album = override.album ?: album,

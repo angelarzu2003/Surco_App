@@ -325,8 +325,8 @@ data class LocalTrackRow(
 )
 
 /**
- * Una canción que da Android y su portada de ahora. [decided]: la portada la eligió "Buscar carátulas" (o la de Sonora), y no se
- * toca. [renamed]: el nombre no es el del archivo, sino uno corregido.
+ * Una canción que da Android y su portada de ahora. [decided]: la portada la puso "Buscar carátulas", y no se toca. [renamed]: el
+ * nombre no es el del archivo, sino uno corregido.
  */
 data class PhoneCoverRow(
     val sourceId: String,
@@ -346,8 +346,8 @@ data class SourceIdPair(val id: Long, val sourceId: String)
 /**
  * Lo que "Buscar carátulas" decidió para un archivo del teléfono ([sourceId] de MediaStore). Sobrevive a los
  * reescaneos, que vuelven a escribir la fila de la canción.
- * - [artworkUri]: la carátula guardada en el teléfono; null = la de Sonora (en vez de la que inventa Android con
- *   cualquier foto de la carpeta).
+ * - [artworkUri]: la carátula guardada en el teléfono; null = no encontró ninguna, y vale la que ya tenía si es una portada de
+ *   verdad (ver PhoneCoverCheck en :core:data).
  * - [found]: se reconoció en un catálogo (si no, [artworkUri] es la imagen que trae el propio archivo).
  * - [title], [artist], [album]: el nombre original, para archivos sin etiquetas ("y2mate.com - caravan_palace…");
  *   null = el del archivo.
@@ -378,6 +378,8 @@ data class ArtworkTarget(
     /** Carpeta relativa ("Music/Lote/"): sin etiquetas, Android usa su nombre como "álbum". */
     val folder: String?,
     val durationMs: Long,
+    /** La portada que tiene ahora. */
+    val artworkUri: String?,
 )
 
 data class AlbumRow(val id: Long, val title: String, val artist: String, val trackCount: Int, val year: Int?, val artworkUri: String?)

@@ -200,7 +200,7 @@ interface TrackDao {
 
     /** Todas las canciones del teléfono, en el orden de la biblioteca (por título). */
     @Query(
-        "SELECT sourceId, uri, title, artist, album, folder, durationMs FROM tracks WHERE source = 'local' AND away = 0 " +
+        "SELECT sourceId, uri, title, artist, album, folder, durationMs, artworkUri FROM tracks WHERE source = 'local' AND away = 0 " +
             "ORDER BY title COLLATE NOCASE, sourceId",
     )
     suspend fun artworkTargets(): List<ArtworkTarget>
@@ -217,6 +217,13 @@ interface TrackDao {
     @Query("UPDATE tracks SET artworkUri = :artworkUri WHERE source = 'local' AND sourceId = :sourceId")
     suspend fun setLocalArtwork(sourceId: String, artworkUri: String?)
 
+    /** Le quita la portada que se había descargado. La que da Android se queda: de esa se encarga PhoneCoverCheck (:core:data). */
+    @Query(
+        "UPDATE tracks SET artworkUri = NULL WHERE source = 'local' AND sourceId = :sourceId " +
+            "AND artworkUri NOT LIKE 'content://media/%'",
+    )
+    suspend fun dropSavedArtwork(sourceId: String)
+
     /** ¿Queda alguna portada de Android sin revisar? */
     @Query("SELECT EXISTS(SELECT 1 FROM tracks WHERE source = 'local' AND away = 0 AND artworkUri LIKE '$UNCHECKED_COVERS%')")
     suspend fun hasUncheckedCovers(): Boolean
@@ -225,7 +232,7 @@ interface TrackDao {
     @Query(
         """
         SELECT t.sourceId, t.uri, t.albumId, t.artist, t.album, t.folder, t.volume, t.artworkUri,
-               COALESCE(o.artworkUri NOT LIKE '$UNCHECKED_COVERS%', o.sourceId IS NOT NULL) AS decided,
+               COALESCE(o.artworkUri NOT LIKE '$UNCHECKED_COVERS%', 0) AS decided,
                o.title IS NOT NULL AS renamed
         FROM tracks t LEFT JOIN artwork_overrides o ON o.sourceId = t.sourceId
         WHERE t.source = 'local' AND t.away = 0 AND t.uri LIKE 'content://media/%'

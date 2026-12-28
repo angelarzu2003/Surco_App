@@ -66,12 +66,13 @@ sealed interface PickerState {
 
     data object Searching : PickerState
 
-    data class Results(val matches: List<SongMatch>) : PickerState
+    /** [notDownloaded]: la imagen que se acaba de elegir no se pudo bajar; siguen las demás para tocar otra. */
+    data class Results(val matches: List<SongMatch>, val notDownloaded: Boolean = false) : PickerState
 
     data object Failed : PickerState
 
-    /** Se eligió y ya quedó ligada ([ok] false: no se pudo descargar la imagen). */
-    data class Chosen(val ok: Boolean) : PickerState
+    /** Se eligió y ya quedó ligada. */
+    data object Chosen : PickerState
 }
 
 @HiltViewModel
@@ -99,11 +100,13 @@ class ArtworkPickerViewModel @Inject constructor(private val search: ArtworkSear
         }
     }
 
+    /** Si no se puede bajar, quedan los resultados con el aviso: antes la hoja se cerraba sin decir nada. */
     fun choose(track: Track, match: SongMatch) {
+        val results = _state.value as? PickerState.Results ?: return
         _state.value = PickerState.Searching
         viewModelScope.launch {
             val lookup = nullOnFault(ErrorCode.LIBRARY_ARTWORK) { fixer.choose(track, match) }
-            _state.value = PickerState.Chosen(lookup == ArtworkLookup.FOUND)
+            _state.value = if (lookup == ArtworkLookup.FOUND) PickerState.Chosen else results.copy(notDownloaded = true)
         }
     }
 
@@ -122,7 +125,7 @@ fun ArtworkPickerSheet(track: Track, onDone: (chosen: Boolean) -> Unit, viewMode
     val state by viewModel.state.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf(listOf(track.artist, track.title).filter { it.isNotBlank() }.joinToString(" ")) }
     LaunchedEffect(Unit) { viewModel.search(text) }
-    LaunchedEffect(state) { (state as? PickerState.Chosen)?.let { onDone(it.ok) } }
+    LaunchedEffect(state) { if (state == PickerState.Chosen) onDone(true) }
     SonoraSheet(onDismissRequest = { onDone(false) }) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding()) {
             Text(
@@ -149,13 +152,14 @@ fun ArtworkPickerSheet(track: Track, onDone: (chosen: Boolean) -> Unit, viewMode
                 }
             }
             when (val current = state) {
-                PickerState.Idle, PickerState.Searching, is PickerState.Chosen -> SkeletonTrackList(rows = 5)
+                PickerState.Idle, PickerState.Searching, PickerState.Chosen -> SkeletonTrackList(rows = 5)
 
                 PickerState.Failed -> Note(stringResource(R.string.artwork_picker_failed))
 
                 is PickerState.Results -> if (current.matches.isEmpty()) {
                     Note(stringResource(R.string.artwork_picker_empty))
                 } else {
+                    if (current.notDownloaded) Note(stringResource(R.string.artwork_picker_not_downloaded))
                     LazyColumn(Modifier.heightIn(max = RESULTS_MAX_HEIGHT)) {
                         items(current.matches, key = { "${it.artworkUrl}|${it.title}|${it.artist}" }) { match ->
                             MatchRow(match) { viewModel.choose(track, match) }

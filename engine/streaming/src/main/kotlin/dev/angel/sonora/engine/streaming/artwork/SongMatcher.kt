@@ -13,6 +13,8 @@ internal data class SongCandidate(
     val popularity: Long = 0,
     /** El género que da el catálogo (iTunes: "Latin", "Música Mexicana"); null si no lo da. */
     val genre: String? = null,
+    /** Un video de YouTube Music: dice qué canción es, pero su imagen es un cuadro del video, no una portada. */
+    val fromVideo: Boolean = false,
 )
 
 /**
@@ -22,8 +24,11 @@ internal data class SongCandidate(
  * "Eve" de Eve no es). Además:
  * - si también está el artista, basta con que la duración no sea muy distinta (un video trae intro o final de más):
  *   coincidencia segura;
- * - sin el artista, el título tiene que explicar casi todo el nombre y la duración parecerse: coincidencia débil
- *   ([Verdict.exact] si es casi idéntica); quien busca decide si es la única posible.
+ * - sin el artista, pero con el nombre de quien hizo el remix, también es segura: del mismo remix suele haber una corta y una
+ *   larga, así que la duración puede ser otra;
+ * - sin ninguno de los dos, el título tiene que explicar casi todo el nombre y la duración parecerse: coincidencia débil
+ *   ([Verdict.exact] si es casi idéntica); quien busca decide si es la única posible. Un título de puros números no vale:
+ *   en "Pista 01" es el número de la pista, no la canción "01" de alguien.
  * Los resultados con el mismo título que no cumplen lo demás vuelven con [Verdict.accepted] en false: sirven para saber
  * si hay otros artistas con esa canción.
  * Una versión distinta (remix, en vivo, karaoke, cover…) solo vale si el nombre del archivo también la menciona.
@@ -32,7 +37,7 @@ internal object SongMatcher {
 
     /**
      * [accepted]: es la canción. [score]: más es mejor. [artistConfirmed]: el nombre del archivo también dice el
-     * artista. [exact]: la duración coincide casi al segundo.
+     * artista (o quién hizo el remix). [exact]: la duración coincide casi al segundo.
      */
     data class Verdict(val accepted: Boolean, val score: Double, val artistConfirmed: Boolean, val exact: Boolean)
 
@@ -52,18 +57,22 @@ internal object SongMatcher {
             .map { SongNameParser.words(it) }
             .map { coverage(it, words) to it }
             .maxByOrNull { it.first } ?: (0.0 to emptyList())
-        val titleCoverage = coverage(mainTitle, if (artistCoverage >= HALF) without(words, artistWords) else words)
+        val remixer = remixerOf(candidate.title)
+        val sameRemix = remixer.isNotEmpty() && remixer.all { contains(words, it) }
+        val names = if (artistCoverage >= HALF) artistWords else remixer.takeIf { sameRemix }.orEmpty()
+        val titleCoverage = coverage(mainTitle, without(words, names))
         val explained = SongNameParser.words("${candidate.title} ${candidate.artist} ${candidate.album}")
         val queryCoverage = coverage(name.meaningful, explained)
         val delta = if (durationMs > 0 && candidate.durationMs > 0) abs(durationMs - candidate.durationMs) else null
         val videoLonger = delta != null && durationMs > candidate.durationMs
 
         if (titleCoverage < 1.0) return null
-        val artistConfirmed = artistCoverage >= HALF
-        val accepted = if (artistConfirmed) {
-            delta == null || delta <= CLOSE_MS || (videoLonger && delta <= VIDEO_EXTRA_MS)
-        } else {
-            delta != null && delta <= AMBIGUOUS_MS && queryCoverage >= MOSTLY
+        val artistConfirmed = artistCoverage >= HALF || sameRemix
+        val accepted = when {
+            sameRemix -> delta == null || delta <= REMIX_MS
+            artistConfirmed -> delta == null || delta <= CLOSE_MS || (videoLonger && delta <= VIDEO_EXTRA_MS)
+            mainTitle.none { it.any(Char::isLetter) } -> false
+            else -> delta != null && delta <= AMBIGUOUS_MS && queryCoverage >= MOSTLY
         }
         val durationScore = when {
             delta == null -> 0.0
@@ -74,6 +83,10 @@ internal object SongMatcher {
         val score = titleCoverage * TITLE_WEIGHT + artistCoverage * ARTIST_WEIGHT + queryCoverage + durationScore
         return Verdict(accepted, score, artistConfirmed, exact = delta != null && delta <= EXACT_MS)
     }
+
+    /** Quién hizo el remix: "Where Them Girls At (Nicky Romero Remix)" → nicky, romero. Vacío si no es un remix o no lo dice. */
+    private fun remixerOf(title: String): List<String> = REMIX.find(title)?.let { SongNameParser.words(it.groupValues[1]) }.orEmpty()
+        .filter { it.length > 1 && !it.all(Char::isDigit) && it !in VERSION_WORDS && it !in PLAIN_REMIX }
 
     /** [words] sin las palabras del artista (cada una una sola vez: "Eve - Eve" sigue teniendo título). */
     private fun without(words: List<String>, artistWords: List<String>): List<String> {
@@ -134,12 +147,19 @@ internal object SongMatcher {
     private const val AMBIGUOUS_MS = 8_000L
     private const val CLOSE_MS = 15_000L
     private const val VIDEO_EXTRA_MS = 60_000L
+    private const val REMIX_MS = 180_000L
     private const val MIN_FUZZY = 4
     private const val LONG_WORD = 8
     private const val MAX_GLUED = 3
 
     /** Lo que va entre paréntesis o después de " - " en el título de un catálogo: "(Remix)", " - Remastered 2011". */
     private val EXTRAS = Regex("\\s*[(\\[][^)\\]]*[)\\]]|\\s+-\\s+.*$")
+
+    /** El remix y lo que va antes de esa palabra: "(Nicky Romero Remix)", "[Outlines Extended Remix]". */
+    private val REMIX = Regex("[(\\[]([^()\\[\\]]*?)\\s*\\bremix\\b[^()\\[\\]]*[)\\]]", RegexOption.IGNORE_CASE)
+
+    /** "(Club Remix)" no dice de quién es. */
+    private val PLAIN_REMIX = setOf("the", "official", "oficial", "original", "club", "radio", "house", "dance", "dj", "new", "short")
 
     /** Esto en los paréntesis sigue siendo la misma grabación. */
     private val SAME_VERSION = Regex(

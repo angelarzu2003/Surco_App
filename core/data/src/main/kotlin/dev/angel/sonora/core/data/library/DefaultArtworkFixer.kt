@@ -70,7 +70,8 @@ fun interface ArtworkScheduler {
  *    Video)"), le pone su nombre original ("Caravan Palace · Aftermath").
  * 4. Si el nombre no sirve, se reconoce por cómo suena ([SoundRecognition]: huella acústica y AcoustID).
  * 5. Si tampoco, se queda con la imagen que trae el archivo (guardada aparte: Android la compartiría con toda la
- *    carpeta) o con la de Sonora. Desde el menú ⋮ se puede elegir a mano ([choose]).
+ *    carpeta), con la de su álbum o su carpeta si es una portada de verdad ([PhoneCoverCheck]), o sin ninguna. Desde el
+ *    menú ⋮ se puede elegir a mano ([choose]).
  * Se saltan las ya reconocidas y las bien etiquetadas que traen su propia carátula. Las canciones de un mismo álbum
  * comparten la consulta y la imagen. Una canción que falla (red, límite de consultas) queda para la próxima; con
  * [MAX_FAILURES_IN_A_ROW] seguidas se pausa todo. Si el sistema corta el trabajo, al reanudarse sigue donde iba.
@@ -109,11 +110,7 @@ class DefaultArtworkFixer @Inject constructor(
         // En las canciones del teléfono el id de MediaStore es el final del URI (content://media/…/audio/media/123).
         val sourceId = track.uri.substringAfterLast('/')
         val match = try {
-            (
-                search.identify(SongQuery(track.title, track.artist, track.album, track.durationMs))
-                    ?: sound.identify(sourceId, track.durationMs)
-                )
-                ?.let { match -> bestArtwork(match)?.let { match to it } }
+            recognize(SongQuery(track.title, track.artist, track.album, track.durationMs), sourceId)
         } catch (e: CancellationException) {
             throw e
         } catch (
@@ -184,8 +181,7 @@ class DefaultArtworkFixer @Inject constructor(
     private suspend fun alreadyDecided(track: ArtworkTarget, previous: ArtworkOverrideEntity?, since: Long): Outcome? = when {
         previous != null && isSettled(previous, since) -> when {
             previous.found -> Outcome.FOUND
-            previous.artworkUri != null -> Outcome.OWN
-            else -> Outcome.DEFAULT
+            else -> withoutMatch(track, previous.artworkUri)
         }
 
         // Bien etiquetada y con su propia carátula: no hay nada que corregir.
@@ -249,11 +245,7 @@ class DefaultArtworkFixer @Inject constructor(
         }
         delay(config.artworkLookupInterval)
         val album = track.album.takeIf { hasRealAlbum(track) }.orEmpty()
-        val match = search.identify(SongQuery(track.title, track.artist, album, track.durationMs))
-            ?: sound.identify(track.sourceId, track.durationMs)
-        // Reconocida pero solo con miniaturas: como si no se hubiera encontrado (queda su imagen o la de Sonora).
-        val cover = match?.let { bestArtwork(it) }
-        if (match != null && cover != null) {
+        recognize(SongQuery(track.title, track.artist, album, track.durationMs), track.sourceId)?.let { (match, cover) ->
             if (albumKey != null) byAlbum[albumKey] = cover
             // Con etiquetas de verdad y un nombre limpio se respeta el que puso el usuario; si no, el del catálogo.
             linkFound(track.sourceId, cover, match.takeIf { track.artist.isBlank() || it.renameSuggested })
@@ -263,8 +255,22 @@ class DefaultArtworkFixer @Inject constructor(
         val embedded = probe.embeddedArtwork(track.uri)
         val artwork = embedded?.let { store.save("$EMBEDDED_KEY${track.sourceId}", it) }
         link(ArtworkOverrideEntity(track.sourceId, artwork, System.currentTimeMillis(), found = false, version = VERSION))
-        return if (artwork != null) Outcome.OWN else Outcome.DEFAULT
+        return withoutMatch(track, artwork)
     }
+
+    /**
+     * Qué canción es y su portada ya guardada: por el nombre y, si así no sale, por cómo suena. Reconocida pero solo con
+     * miniaturas es como no encontrada: queda su imagen o la de Sonora.
+     */
+    private suspend fun recognize(query: SongQuery, sourceId: String): Pair<SongMatch, String>? =
+        withCover(search.identify(query)) ?: withCover(sound.identify(sourceId, query.durationMs))
+
+    private suspend fun withCover(match: SongMatch?): Pair<SongMatch, String>? =
+        match?.let { found -> bestArtwork(found)?.let { found to it } }
+
+    /** Sin reconocer: [own] es la imagen que trae el archivo; si no, cuenta la de su álbum o su carpeta, ya revisada. */
+    private fun withoutMatch(track: ArtworkTarget, own: String?): Outcome =
+        if (own != null || PhoneCover.ownerOf(track.artworkUri) != null) Outcome.OWN else Outcome.DEFAULT
 
     /**
      * Ya no hace falta revisarla: reconocida con esta versión de la búsqueda, o revisada sin suerte después de que se
@@ -325,7 +331,9 @@ class DefaultArtworkFixer @Inject constructor(
         val edited = trackDao.artworkOverride(found.sourceId)?.takeIf { it.userEdited }
         val override = edited?.let { found.copy(title = it.title, artist = it.artist, album = it.album, userEdited = true) } ?: found
         trackDao.upsertArtworkOverride(override)
-        trackDao.setLocalArtwork(override.sourceId, override.artworkUri)
+        // Sin ninguna nueva se queda la portada de su carpeta: antes, buscar las de todas la quitaba.
+        val cover = override.artworkUri
+        if (cover != null) trackDao.setLocalArtwork(override.sourceId, cover) else trackDao.dropSavedArtwork(override.sourceId)
         val title = override.title
         val artist = override.artist
         if (title != null && artist != null) trackDao.renameLocal(override.sourceId, title, artist, override.album)

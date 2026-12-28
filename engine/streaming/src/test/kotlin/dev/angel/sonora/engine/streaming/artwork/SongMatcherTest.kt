@@ -39,6 +39,26 @@ class SongMatcherTest {
     }
 
     @Test
+    fun `a number is not a title unless the artist is there too`() {
+        assertFalse("el número de la pista", judge("Pista 01", 65_000, "01", "Alguien", 65)!!.accepted)
+        assertFalse(judge("Audio 000", 65_000, "000", "PERMSKY KRAY", 65)!!.accepted)
+        assertTrue(judge("Taylor Swift - 22", 232_000, "22", "Taylor Swift", 232)!!.accepted)
+    }
+
+    @Test
+    fun `the title and who made the remix are enough, also for its long version`() {
+        val file = "Where Them Girls At (Nicky Romero Remix)"
+        val title = "Where Them Girls At (feat. Nicki Minaj & Flo Rida) [Nicky Romero Remix]"
+        val verdict = judge(file, 395_000, title, "David Guetta", 328)!!
+        assertTrue(verdict.accepted && verdict.artistConfirmed)
+        // Otra canción del mismo, otro remix de la misma y uno que no dice de quién es.
+        assertNull(judge(file, 328_000, "Titanium (Nicky Romero Remix)", "David Guetta", 328))
+        assertFalse(judge(file, 395_000, "Where Them Girls At (Afrojack Remix)", "David Guetta", 328)!!.accepted)
+        assertFalse(judge("Where Them Girls At (Club Remix)", 395_000, "Where Them Girls At (Club Remix)", "David Guetta", 328)!!.accepted)
+        assertFalse(judge(file, 900_000, title, "David Guetta", 328)!!.accepted)
+    }
+
+    @Test
     fun `other versions, other songs and the artist name as title are not the song`() {
         assertNull(judge("caravan palace aftermath", 186_000, "Aftermath (Paul-Marie Barbier Remix)", "Caravan Palace", 183))
         assertEquals(true, judge("dj mehdi lucky boy outlines remix", 267_000, "Lucky Boy (Outlines Remix)", "DJ Mehdi", 268)?.accepted)
