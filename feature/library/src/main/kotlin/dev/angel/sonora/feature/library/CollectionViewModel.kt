@@ -143,9 +143,13 @@ class CollectionViewModel @Inject constructor(
             .map { ArtistAlbum("l${it.id}", it.title, it.artworkUri, it.trackCount, it.year, albumId = it.id) }
     }.keepTrying()
 
+    /** Lo ya encontrado en línea: al volver de un álbum sale enseguida. Antes se quitaba, se buscaba otra vez y la lista saltaba. */
+    private var foundOnline: List<ArtistAlbum>? = null
+
     /** Busca al artista en los catálogos y agrupa por álbum lo que sea suyo. Sin red, no aparece nada extra. */
     private fun onlineAlbums(): Flow<List<ArtistAlbum>> = flow {
-        emit(emptyList())
+        emit(foundOnline.orEmpty())
+        if (foundOnline != null) return@flow
         val found = try {
             catalog.search(value)
         } catch (e: CancellationException) {
@@ -170,6 +174,8 @@ class CollectionViewModel @Inject constructor(
                 )
             }
             .sortedByDescending { it.trackCount }
+        // Vacío porque una fuente no respondió: la próxima vez se vuelve a buscar.
+        if (albums.isNotEmpty() || found.failed.isEmpty()) foundOnline = albums
         emit(albums)
     }
 

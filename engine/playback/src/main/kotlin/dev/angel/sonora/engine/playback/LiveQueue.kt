@@ -81,6 +81,15 @@ class LiveQueue @Inject constructor(@ApplicationContext private val context: Con
         }
     }
 
+    override suspend fun arrange(keys: List<String>) = withContext(Dispatchers.Main) {
+        val player = (service.value as? Service.On)?.player ?: return@withContext
+        val first = player.currentMediaItemIndex + 1
+        val upcoming = (first until player.mediaItemCount).map(player::getMediaItemAt)
+        val place = keys.withIndex().associate { (index, key) -> key to index }
+        val arranged = upcoming.sortedBy { place[it.mediaId] ?: Int.MAX_VALUE }
+        if (arranged != upcoming) player.replaceMediaItems(first, player.mediaItemCount, arranged)
+    }
+
     /** true cuando [old] ya no se usa; se vuelve a mirar cada vez que cambia algo en el reproductor. */
     private fun Service.released(old: TrackId, new: Track): Flow<Boolean> = when (this) {
         Service.Off -> flowOf(true)

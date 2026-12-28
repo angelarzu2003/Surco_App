@@ -100,6 +100,17 @@ class AutoBrowseTree @Inject constructor(
         return tracks.map { it.toMediaItem(MediaIds.queueInstance(it.id, origin)) } to start
     }
 
+    /** La lista de donde se tocó [item], para el nombre de la cola; null si no fue en una lista tuya. */
+    suspend fun playlistOf(item: MediaItem): String? = MediaIds.playlistId(item.mediaId.substringAfter(IN, ""))
+        ?.let { playlists.observePlaylist(PlaylistId(it)).first()?.name }
+
+    /** "Pon música en Surco", sin decir cuál: "Para ti" o, si todavía no hay recomendaciones, tus canciones mezcladas. */
+    suspend fun anything(): List<MediaItem> {
+        val recommended = tracksIn(FOR_YOU)
+        if (recommended.isEmpty()) return tracksIn(MediaIds.SONGS).shuffled().map { it.toMediaItem() }
+        return recommended.map { it.toMediaItem(MediaIds.queueInstance(it.id, PlayOrigin.RECOMMENDATION)) }
+    }
+
     /** Búsqueda (pantalla del auto o por voz): primero tu biblioteca; si no hay nada, los catálogos en línea. */
     suspend fun search(query: String): List<Track> {
         val text = query.trim()

@@ -161,6 +161,8 @@ class FakePlaylistRepository : PlaylistRepository {
     override suspend fun delete(id: PlaylistId): PlaylistSnapshot? = null
     override suspend fun restore(snapshot: PlaylistSnapshot) = Unit
     override suspend fun addTracks(id: PlaylistId, trackIds: List<TrackId>, allowDuplicates: Boolean): AddToPlaylistResult {
+        val repeated = if (allowDuplicates) emptySet() else trackIds.intersect(added[id].orEmpty().toSet())
+        if (repeated.isNotEmpty()) return AddToPlaylistResult.Duplicates(repeated)
         added[id] = added[id].orEmpty() + trackIds
         return AddToPlaylistResult.Added(trackIds.size)
     }
@@ -250,9 +252,16 @@ class FakePlayQueue : PlayQueue {
     val current = MutableStateFlow<TrackId?>(null)
     val replaced = MutableStateFlow<Map<TrackId, TrackId>>(emptyMap())
 
+    /** Los órdenes que se le pidieron. */
+    val arranged = mutableListOf<List<String>>()
+
     override suspend fun replace(old: TrackId, new: Track) {
         current.first { it != old }
         replaced.update { it + (old to new.id) }
+    }
+
+    override suspend fun arrange(keys: List<String>) {
+        arranged += keys
     }
 }
 
@@ -494,6 +503,9 @@ class FakeArtworkFixer : ArtworkFixer {
     override val state = MutableStateFlow<ArtworkFixState>(ArtworkFixState.Idle)
     var starts = 0
 
+    /** Lo que contesta al elegir una a mano. */
+    var chosen = ArtworkLookup.FOUND
+
     override fun start() {
         starts++
     }
@@ -502,7 +514,7 @@ class FakeArtworkFixer : ArtworkFixer {
 
     override suspend fun findFor(track: Track): ArtworkLookup = ArtworkLookup.NOT_FOUND
 
-    override suspend fun choose(track: Track, match: dev.angel.sonora.core.domain.repository.SongMatch): ArtworkLookup = ArtworkLookup.FOUND
+    override suspend fun choose(track: Track, match: dev.angel.sonora.core.domain.repository.SongMatch): ArtworkLookup = chosen
 }
 
 /** Red controlable desde la prueba. */
@@ -760,8 +772,18 @@ class FakeOnlineBrowser : dev.angel.sonora.core.domain.streaming.OnlineBrowser {
     var albumTracks = emptyList<RemoteTrack>()
     var fails = false
 
-    override suspend fun albums(query: String) = if (fails) throw java.io.IOException("sin red") else albums
-    override suspend fun artists(query: String) = if (fails) throw java.io.IOException("sin red") else artists
+    /** Lo que se buscó (cada texto, una vez por los álbumes y otra por los artistas). */
+    val searches = mutableListOf<String>()
+
+    override suspend fun albums(query: String) = search(query) { albums }
+    override suspend fun artists(query: String) = search(query) { artists }
+
+    private fun <T> search(query: String, found: () -> List<T>): List<T> {
+        searches += query
+        if (fails) throw java.io.IOException("sin red")
+        return found()
+    }
+
     override suspend fun album(url: String): dev.angel.sonora.core.domain.streaming.OnlineAlbumDetail {
         if (fails) throw java.io.IOException("sin red")
         val album = albums.firstOrNull { it.url == url } ?: dev.angel.sonora.core.domain.streaming.OnlineAlbum(url, "Álbum", "Artista")

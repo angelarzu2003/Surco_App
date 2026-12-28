@@ -60,13 +60,19 @@ interface PlaybackController {
     fun setSleepTimer(timer: SleepTimer?)
 }
 
-/** La cola por dentro, para cambiar el archivo de una canción sin que haga falta abrir la app ni el reproductor. */
+/** La cola por dentro: cambiar el archivo de una canción (aun con la app cerrada) u ordenar de una vez lo que sigue. */
 interface PlayQueue {
     /**
      * [new] toma el lugar de [old] en la cola, también en la guardada si el reproductor está apagado (no lo enciende).
      * Vuelve cuando el archivo de [old] ya no hace falta: si es la canción puesta, no se toca y se espera a que pase otra.
      */
     suspend fun replace(old: TrackId, new: Track)
+
+    /**
+     * Pone lo que sigue a la canción puesta en el orden de [keys] (`QueueItem.key`), en un solo cambio. Las que no estén
+     * ahí (llegaron mientras se pensaba el orden) quedan al final.
+     */
+    suspend fun arrange(keys: List<String>)
 }
 
 /** Salida de audio actual (altavoz, cable, USB, Bluetooth con su codec). La implementación vive en :engine:playback. */

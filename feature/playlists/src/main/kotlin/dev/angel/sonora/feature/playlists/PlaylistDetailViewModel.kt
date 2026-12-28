@@ -8,6 +8,7 @@ import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.diagnostics.nullOnFault
 import dev.angel.sonora.core.domain.diagnostics.screenScope
+import dev.angel.sonora.core.domain.model.AddToPlaylistResult
 import dev.angel.sonora.core.domain.model.Mix
 import dev.angel.sonora.core.domain.model.Playlist
 import dev.angel.sonora.core.domain.model.PlaylistEntry
@@ -96,7 +97,12 @@ class PlaylistDetailViewModel @Inject constructor(
         val ids = tracks.map { it.id }.filterNot { it in ready.added }
         if (ids.isEmpty()) return
         _suggestions.value = ready.copy(added = ready.added + ids)
-        viewModelScope.launch { repository.addTracks(id, ids, allowDuplicates = false) }
+        viewModelScope.launch {
+            val result = repository.addTracks(id, ids, allowDuplicates = false)
+            // Si alguna ya entró por otro lado (al ponerse al día con su enlace), no se agregó ninguna: van solo las que faltan.
+            val present = (result as? AddToPlaylistResult.Duplicates)?.duplicateTrackIds ?: return@launch
+            repository.addTracks(id, ids.filterNot { it in present }, allowDuplicates = false)
+        }
     }
 
     private val id = PlaylistId(checkNotNull(savedState.get<Long>(PLAYLIST_ID_ARG)))

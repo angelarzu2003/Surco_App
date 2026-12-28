@@ -145,7 +145,8 @@ class PlaybackService : MediaLibraryService() {
     private var effects: AudioEffectsController? = null
     private var bitPerfect: Any? = null // BitPerfectController (Android 14+)
     private var sleepTimer: SleepTimerController? = null
-    private var lastSession: LastSession? = null
+    private val lastSession by lazy { LastSession(this, libraryRepository, liveQueue::toSave) }
+    private val requested by lazy { RequestedItems(autoTree, libraryRepository, lastSession) }
 
     /** Lo de las canciones en línea: reintentos y precarga (StreamRecovery) y cuánto tardan en sonar (StartupMeter). */
     @OptIn(UnstableApi::class)
@@ -240,12 +241,10 @@ class PlaybackService : MediaLibraryService() {
     /** Donde te quedaste: la cola vuelve en pausa al abrir la app. */
     private fun restoreLastSession(player: ExoPlayer) {
         liveQueue.starting()
-        val last = LastSession(this, libraryRepository, liveQueue::toSave)
-        lastSession = last
         scope.launch {
             // Aunque no se pueda leer la cola de antes, la de ahora sí se guarda.
-            nullOnFault(ErrorCode.APP_BACKGROUND_TASK) { last.restoreInto(player) }
-            last.watch(player, scope)
+            nullOnFault(ErrorCode.APP_BACKGROUND_TASK) { lastSession.restoreInto(player) }
+            lastSession.watch(player, scope)
             liveQueue.started(player)
         }
     }
@@ -383,7 +382,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
-        player?.let { lastSession?.save(it) }
+        player?.let { lastSession.save(it) }
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
         }
@@ -402,7 +401,7 @@ class PlaybackService : MediaLibraryService() {
         recorder?.release()
         recorder = null
         session?.run {
-            lastSession?.save(player)
+            lastSession.save(player)
             player.release()
             release()
         }
@@ -464,13 +463,12 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val last = lastSession
-            val loaded = last?.load()
+            val loaded = lastSession.load()
             if (loaded == null) {
                 if (isForPlayback) closeWithoutPlaying()
                 throw UnsupportedOperationException("Nada que retomar")
             }
-            if (isForPlayback) last.applyModes(loaded, mediaSession.player)
+            if (isForPlayback) lastSession.applyModes(loaded, mediaSession.player)
             MediaSession.MediaItemsWithStartPosition(loaded.items, loaded.index, loaded.positionMs)
         }
 
@@ -548,7 +546,6 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
-        /** Tocar una canción dentro de una carpeta del auto pone toda la carpeta desde ahí. */
         @OptIn(UnstableApi::class)
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -557,12 +554,10 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val requested = fromOutside(controller, mediaItems)
-            val expanded = requested.singleOrNull()?.let { autoTree.expand(it) }
-            if (expanded != null) {
-                MediaSession.MediaItemsWithStartPosition(resolve(expanded.first), expanded.second, startPositionMs)
+            if (controller.packageName == packageName) {
+                MediaSession.MediaItemsWithStartPosition(requested.resolve(mediaItems), startIndex, startPositionMs)
             } else {
-                MediaSession.MediaItemsWithStartPosition(resolve(requested), startIndex, startPositionMs)
+                requested.fromOutside(mediaSession.player, mediaItems, startIndex, startPositionMs)
             }
         }
 
@@ -570,41 +565,9 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> = scope.future { resolve(fromOutside(controller, mediaItems)).toMutableList() }
-
-        /**
-         * Una dirección de audio solo la puede dar la propia app. Los demás (Android Auto, el asistente) piden canciones
-         * por su id o con una búsqueda, y los botones del sistema y los widgets no cambian la cola.
-         */
-        private fun fromOutside(controller: MediaSession.ControllerInfo, items: List<MediaItem>): List<MediaItem> =
-            if (controller.packageName == packageName) {
-                items
-            } else {
-                items.map { item ->
-                    val metadata = item.requestMetadata.buildUpon().setMediaUri(null).build()
-                    MediaItem.Builder().setMediaId(item.mediaId).setMediaMetadata(item.mediaMetadata).setRequestMetadata(metadata).build()
-                }
-            }
-
-        /**
-         * Completa los MediaItem que llegan sin URI: desde requestMetadata, buscando la canción por id o, si traen una
-         * búsqueda ("pon Soda Stereo en Sonora"), con los resultados de esa búsqueda.
-         */
-        private suspend fun resolve(items: List<MediaItem>): List<MediaItem> {
-            val missing = items
-                .filter { it.localConfiguration == null && it.requestMetadata.mediaUri == null }
-                .mapNotNull { MediaIds.trackId(it.mediaId) }
-            val tracks = if (missing.isEmpty()) emptyMap() else libraryRepository.getTracks(missing).associateBy { it.id }
-
-            return items.flatMap { item ->
-                val query = item.requestMetadata.searchQuery
-                when {
-                    item.localConfiguration != null -> listOf(item)
-                    item.requestMetadata.mediaUri != null -> listOf(item.buildUpon().setUri(item.requestMetadata.mediaUri).build())
-                    !query.isNullOrBlank() -> autoTree.search(query).map { it.toMediaItem() }
-                    else -> listOfNotNull(MediaIds.trackId(item.mediaId)?.let(tracks::get)?.toMediaItem())
-                }
-            }
+        ): ListenableFuture<MutableList<MediaItem>> = scope.future {
+            val own = controller.packageName == packageName
+            (if (own) requested.resolve(mediaItems) else requested.withoutAddresses(mediaItems)).toMutableList()
         }
     }
 

@@ -24,6 +24,7 @@ import dev.angel.sonora.core.testing.FakeAudioSpectrum
 import dev.angel.sonora.core.testing.FakeCastController
 import dev.angel.sonora.core.testing.FakeLibraryRepository
 import dev.angel.sonora.core.testing.FakeLyricsRepository
+import dev.angel.sonora.core.testing.FakePlayQueue
 import dev.angel.sonora.core.testing.FakePlaybackController
 import dev.angel.sonora.core.testing.FakeSettingsRepository
 import dev.angel.sonora.core.testing.FakeStreamResolver
@@ -55,7 +56,7 @@ class FullPlayerTest {
 
     /** Fuera de la composición, como el resto de los ViewModels de la prueba. */
     private val queueTracks by lazy { QueueViewModel(controller, library, NoDiscovery) }
-    private val mixer by lazy { QueueMixViewModel(controller, features, FakeSettingsRepository()) }
+    private val mixer by lazy { QueueMixViewModel(controller, FakePlayQueue(), features, FakeSettingsRepository()) }
 
     @Test
     fun `shows the song, opens the quality options of what plays and reacts to the controls`() {

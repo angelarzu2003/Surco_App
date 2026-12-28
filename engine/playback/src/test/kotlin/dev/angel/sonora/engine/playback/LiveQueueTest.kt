@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -115,6 +117,28 @@ class LiveQueueTest {
         assertFalse(isAlmostDone(isPlaying = true, durationMs = 200_000, positionMs = 100_000))
         assertFalse("en pausa hay tiempo", isAlmostDone(isPlaying = false, durationMs = 200_000, positionMs = 199_000))
         assertFalse("todavía no se sabe", isAlmostDone(isPlaying = true, durationMs = C.TIME_UNSET, positionMs = 0))
+    }
+
+    @Test
+    fun `what comes next changes its order in one go, and the rest stays`() {
+        put("track:1#a", "track:2#b", "track:3#c", "track:4#d", "track:5#e", current = 1)
+        queue.started(player)
+        var changes = 0
+        player.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                    if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) changes++
+                }
+            },
+        )
+
+        // La que suena (b) y la que ya pasó (a) no se mueven aunque se pidan; la que llegó después (d) queda al final.
+        scope.launch { queue.arrange(listOf("track:5#e", "track:2#b", "track:3#c", "track:1#a")) }
+        settle()
+
+        assertEquals(listOf("track:1#a", "track:2#b", "track:5#e", "track:3#c", "track:4#d"), ids())
+        assertEquals("track:2#b", player.currentMediaItem?.mediaId)
+        assertEquals(1, changes)
     }
 
     private fun put(vararg ids: String, current: Int) {

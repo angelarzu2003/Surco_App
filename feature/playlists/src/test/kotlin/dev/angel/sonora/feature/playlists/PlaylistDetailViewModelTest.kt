@@ -1,8 +1,14 @@
 package dev.angel.sonora.feature.playlists
 
 import androidx.lifecycle.SavedStateHandle
+import dev.angel.sonora.core.domain.model.Mix
+import dev.angel.sonora.core.domain.model.MixKind
 import dev.angel.sonora.core.domain.model.PlaylistId
+import dev.angel.sonora.core.domain.model.Recommendation
+import dev.angel.sonora.core.domain.model.RecommendationReason
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.recommendation.RecommendationAlgorithm
+import dev.angel.sonora.core.domain.recommendation.Recommender
 import dev.angel.sonora.core.testing.FakeIaModels
 import dev.angel.sonora.core.testing.FakePlaylistCoverStore
 import dev.angel.sonora.core.testing.FakePlaylistLinkImporter
@@ -10,6 +16,7 @@ import dev.angel.sonora.core.testing.FakePlaylistRepository
 import dev.angel.sonora.core.testing.FakePlaylistTransfer
 import dev.angel.sonora.core.testing.FakeRecommender
 import dev.angel.sonora.core.testing.MainDispatcherRule
+import dev.angel.sonora.core.testing.testTrack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -31,6 +38,7 @@ class PlaylistDetailViewModelTest {
     private val repository = FakePlaylistRepository()
     private val covers = FakePlaylistCoverStore()
     private val ia = FakeIaModels()
+    private var recommender: Recommender = FakeRecommender()
     private val viewModel by lazy {
         PlaylistDetailViewModel(
             SavedStateHandle(mapOf(PLAYLIST_ID_ARG to 1L)),
@@ -38,7 +46,7 @@ class PlaylistDetailViewModelTest {
             covers,
             FakePlaylistTransfer(),
             FakePlaylistLinkImporter(),
-            FakeRecommender(),
+            recommender,
             ia,
         )
     }
@@ -88,5 +96,21 @@ class PlaylistDetailViewModelTest {
         assertEquals(SuggestionsState.NotEnough, viewModel.suggestions.value)
         viewModel.closeSuggestions()
         assertNull(viewModel.suggestions.value)
+    }
+
+    @Test
+    fun `the suggestions that are missing are added even if one of them is already in the list`() = runTest {
+        val songs = (1L..3).map { testTrack(it) }
+        recommender = object : Recommender by recommender {
+            override suspend fun playlistSuggestions(name: String, tracks: List<Track>) =
+                Mix("suggestions", MixKind.SUGGESTIONS, name, songs.map { Recommendation(it, RecommendationReason.Popular, 1f) })
+        }
+        viewModel.suggest()
+        advanceUntilIdle()
+        repository.addTracks(id, listOf(songs[1].id), allowDuplicates = true)
+        viewModel.addSuggestions(songs)
+        advanceUntilIdle()
+        assertEquals(songs.map { it.id }.toSet(), repository.added[id]?.toSet())
+        assertEquals("sin repetir", 3, repository.added[id]?.size)
     }
 }
