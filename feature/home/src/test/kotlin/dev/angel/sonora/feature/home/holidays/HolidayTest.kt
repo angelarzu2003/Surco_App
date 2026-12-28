@@ -1,6 +1,7 @@
 package dev.angel.sonora.feature.home.holidays
 
 import android.content.Context
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -64,15 +65,15 @@ class HolidayTest {
         compose.setContent {
             snow = rememberSeasonalSnow()
             CompositionLocalProvider(LocalMessenger provides messenger) {
-                SnowLayer(HolidayGreeting(card = null, snow = snow.wanted, onSnowWanted = snow::set))
+                Row { SnowButton(HolidayGreeting(card = null, snow = snow.wanted, onSnowWanted = snow::set)) }
             }
         }
-        compose.onNodeWithText("Quitar nieve").performClick()
-        compose.onNodeWithText("Quitar nieve").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quitar nieve").performClick()
+        compose.onNodeWithContentDescription("Quitar nieve").assertDoesNotExist()
         assertFalse(savedSnow())
 
         compose.runOnIdle { runBlocking { undo?.invoke() } }
-        compose.onNodeWithText("Quitar nieve").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quitar nieve").assertIsDisplayed()
         assertTrue(savedSnow())
     }
 

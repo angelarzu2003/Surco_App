@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -89,7 +90,8 @@ import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.fadeUnderTopBar
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.home.R as HomeR
-import dev.angel.sonora.feature.home.holidays.SnowLayer
+import dev.angel.sonora.feature.home.holidays.SnowButton
+import dev.angel.sonora.feature.home.holidays.Snowfall
 import dev.angel.sonora.feature.home.holidays.rememberHolidayGreeting
 import dev.angel.sonora.feature.home.recap.RecapCard
 
@@ -135,8 +137,9 @@ fun HomeRoute(
             onOpenVideos = onOpenVideos,
             resume = rememberResumeSlot(resume, onOpenPlayer),
             greeting = holidays?.slot(onSearch),
+            snowButton = { if (holidays != null) SnowButton(holidays) },
         )
-        if (holidays != null) SnowLayer(holidays, Modifier.matchParentSize())
+        if (holidays?.snow == true) Snowfall(onDone = holidays.onSnowDone)
     }
 }
 
@@ -158,6 +161,7 @@ fun HomeScreen(
     onRefresh: () -> Unit = {},
     resume: ResumeSlot = ResumeSlot(),
     greeting: (@Composable () -> Unit)? = null,
+    snowButton: @Composable RowScope.() -> Unit = {},
 ) {
     val videos = LocalVideosEnabled.current
     val pendingUpdate = LocalPendingUpdate.current
@@ -177,6 +181,7 @@ fun HomeScreen(
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    snowButton()
                     if (videos) LiquidIconButton(Icons.Rounded.OndemandVideo, stringResource(R.string.videos_title), onClick = onOpenVideos)
                     LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
                     LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
