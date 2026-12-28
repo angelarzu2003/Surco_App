@@ -11,6 +11,9 @@
     <string name="filter_online">En línea</string>
     <string name="search_online_failed">Algunos resultados de internet no cargaron.</string>
     <string name="search_in_library">En tu biblioteca</string>
+    <string name="search_similar_in_library">Parecidas en tu biblioteca</string>
+    <string name="search_corrected">Resultados de «%1$s»</string>
+    <string name="search_as_typed">Buscar «%1$s»</string>
     <string name="search_offline">Sin conexión: solo se muestra lo que está en el teléfono.</string>
     <string name="options_title">Opciones de calidad</string>
     <string name="options_searching">Buscando la misma canción en todas las fuentes…</string>

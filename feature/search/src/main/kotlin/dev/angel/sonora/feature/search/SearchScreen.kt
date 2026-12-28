@@ -1,8 +1,10 @@
 package dev.angel.sonora.feature.search
 
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -81,7 +83,6 @@ import dev.angel.sonora.core.ui.flight.CoverKey
 import dev.angel.sonora.core.ui.flight.travellingCover
 import dev.angel.sonora.core.ui.format.artistOrUnknown
 import dev.angel.sonora.core.ui.format.playlistSubtitle
-import dev.angel.sonora.core.ui.format.songCount
 import dev.angel.sonora.core.ui.glass.GlassChipGroup
 import dev.angel.sonora.core.ui.glass.LiquidIconButton
 import dev.angel.sonora.core.ui.glass.LocalFloatingBarsPadding
@@ -181,6 +182,7 @@ fun SearchRoute(
                     // Usar un resultado cuenta como búsqueda hecha (aunque no se haya tocado "Buscar").
                     onUsed = { viewModel.remember() },
                     onRetryOnline = viewModel::retryOnline,
+                    onAsTyped = viewModel::searchAsTyped,
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
@@ -217,6 +219,7 @@ private fun Results(
     filter: SearchFilter,
     onUsed: () -> Unit,
     onRetryOnline: () -> Unit,
+    onAsTyped: () -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (PlaylistId) -> Unit,
@@ -251,6 +254,10 @@ private fun Results(
         state = listState,
         contentPadding = PaddingValues(bottom = LocalFloatingBarsPadding.current + 24.dp),
     ) {
+        // "shakria": se dice que se buscó "shakira", por si de verdad era lo otro.
+        online.searched.takeIf { online.query == results.query && it != online.query.trim() }?.let { fixed ->
+            item(key = "corrected") { CorrectedNote(fixed, online.query.trim(), onAsTyped) }
+        }
         // Como una búsqueda normal: primero las canciones de internet, luego las tuyas que no salieron ahí, y después
         // álbumes, artistas y listas. Tocar una canción arma un mix a partir de ella (no sigue con los demás resultados).
         val songs = if (withOnline(SearchFilter.SONGS)) {
@@ -267,7 +274,15 @@ private fun Results(
             val mine = results.tracks.filterNot { it.id in above }.take(limit)
             if (mine.isNotEmpty()) {
                 item(key = "h_songs") {
-                    SectionHeader(stringResource(if (songs.isEmpty()) R.string.library_songs else SearchR.string.search_in_library))
+                    val title = when {
+                        // Lo escrito no está; esto es lo que más se le parece.
+                        results.similarTo != null && results.similarTo != online.searched -> SearchR.string.search_similar_in_library
+
+                        songs.isEmpty() -> R.string.library_songs
+
+                        else -> SearchR.string.search_in_library
+                    }
+                    SectionHeader(stringResource(title))
                 }
                 items(mine, key = { "t${it.id.value}" }) { track -> MyTrackRow(track, actions, onUsed) }
             }
@@ -446,10 +461,10 @@ private fun LazyListScope.onlineResults(
     limit: Int,
 ): List<SongResult> {
     // Una canción concreta ("artista + título" o el título exacto): solo esa y lo de su artista, no parecidas de otros.
-    val merged = SearchRelevance.merge(online.query, online.results.bySource)
+    val merged = SearchRelevance.merge(online.searched, online.results.bySource)
         .distinctBy { sameSongKey(it.title, it.artist) }
         .distinctBy { it.source to it.sourceId }
-    val found = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
+    val found = SearchRelevance.focus(online.searched, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
     val songs = preferMine(found, library)
     if (songs.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
@@ -477,6 +492,21 @@ private val SongResult.key: String
         is SongResult.Mine -> "t${track.id.value}"
         is SongResult.Online -> "o_${track.source.key}_${track.sourceId}"
     }
+
+/** "Resultados de «shakira»", con la salida para quien sí quería lo que escribió. */
+@Composable
+private fun CorrectedNote(fixed: String, typed: String, onAsTyped: () -> Unit) {
+    FlowRow(
+        Modifier.padding(horizontal = Dimens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(SearchR.string.search_corrected, fixed), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onAsTyped, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(SearchR.string.search_as_typed, typed))
+        }
+    }
+}
 
 /** Una canción de la biblioteca entre los resultados. */
 @Composable

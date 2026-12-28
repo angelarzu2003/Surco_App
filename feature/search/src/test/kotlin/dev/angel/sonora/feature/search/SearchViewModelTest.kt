@@ -128,6 +128,45 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a spelling mistake is searched again as YouTube Music writes it, and remembered well written`() = runTest(main.dispatcher) {
+        catalog.suggested = listOf("marea alta", "marea alta en vivo")
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
+        val mine = backgroundScope.launch { viewModel.results.collect {} }
+        viewModel.online.test {
+            viewModel.onQueryChange("mraea alta")
+            var state = awaitItem()
+            while (state.searched != "marea alta" || state.loading) state = awaitItem()
+            assertEquals("lo escrito no se cambia", "mraea alta", state.query)
+            assertEquals("marea alta", catalog.searches.last())
+            assertEquals("marea alta", viewModel.results.value.similarTo)
+            assertEquals(listOf("Marea alta"), viewModel.results.value.tracks.map { it.title })
+
+            viewModel.remember()
+            advanceUntilIdle()
+            assertEquals(listOf("marea alta"), history.current.value)
+
+            viewModel.searchAsTyped()
+            while (state.searched != "mraea alta" || state.loading) state = awaitItem()
+            assertEquals("mraea alta", catalog.searches.last())
+            cancelAndIgnoreRemainingEvents()
+        }
+        mine.cancel()
+    }
+
+    @Test
+    fun `when YouTube Music suggests nothing the words of the library correct it`() = runTest(main.dispatcher) {
+        library.spelled = mapOf("mareea alta" to "marea alta")
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
+        viewModel.online.test {
+            viewModel.onQueryChange("mareea alta")
+            var state = awaitItem()
+            while (state.searched != "marea alta" || state.loading) state = awaitItem()
+            assertEquals("marea alta", catalog.searches.last())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `confirming or using a suggestion remembers the search`() = runTest(main.dispatcher) {
         val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, FakeOnlineBrowser(), history, FakeAudioPreloader())
         viewModel.onQueryChange("faros")

@@ -39,6 +39,8 @@ data class SearchResults(
     val playlists: List<Playlist>,
     /** Listas que tienen alguna de las canciones encontradas, con esas canciones. */
     val playlistHits: List<PlaylistHit> = emptyList(),
+    /** Lo que se buscó en su lugar, si lo escrito no está pero se parece a esto ("shakria" → "shakira"). */
+    val similarTo: String? = null,
 ) {
     val isEmpty: Boolean
         get() = tracks.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && playlistHits.isEmpty()

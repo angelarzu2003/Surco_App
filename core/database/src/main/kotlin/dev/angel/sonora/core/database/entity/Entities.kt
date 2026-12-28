@@ -343,6 +343,9 @@ data class PhoneCoverRow(
 
 data class SourceIdPair(val id: Long, val sourceId: String)
 
+/** Cómo se llama una canción (lo que se compara al buscar). */
+data class TrackNames(val title: String, val artist: String, val album: String)
+
 /**
  * Lo que "Buscar carátulas" decidió para un archivo del teléfono ([sourceId] de MediaStore). Sobrevive a los
  * reescaneos, que vuelven a escribir la fila de la canción.

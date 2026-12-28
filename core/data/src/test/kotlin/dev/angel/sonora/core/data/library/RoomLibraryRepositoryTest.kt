@@ -67,6 +67,21 @@ class RoomLibraryRepositoryTest : DatabaseTest() {
     }
 
     @Test
+    fun `a search with a spelling mistake finds what it sounds like in the library`() = runTest {
+        seed(
+            entity("1", title = "Ojos así", artist = "Shakira"),
+            entity("2", title = "Crimen", artist = "Gustavo Cerati"),
+        )
+
+        val shakira = library.searchSimilar("shakria", strict = false)
+        assertEquals(listOf("Ojos así"), shakira.tracks.map { it.title })
+        assertEquals("shakira", shakira.similarTo)
+        assertEquals("shakria", shakira.query)
+        assertEquals(listOf("Crimen"), library.searchSimilar("gustabo serati", strict = false).tracks.map { it.title })
+        assertTrue(library.searchSimilar("beethoven", strict = false).isEmpty)
+    }
+
+    @Test
     fun `search finds the playlists that have the song, with the song`() = runTest {
         val (luz, marea, otra) = seed(
             entity("1", title = "Luz de Neón", artist = "Faros"),

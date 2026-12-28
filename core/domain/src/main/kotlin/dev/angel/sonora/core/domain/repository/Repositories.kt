@@ -61,6 +61,12 @@ interface LibraryRepository {
     /** Cuáles de estas canciones ya se escucharon alguna vez. */
     suspend fun playedAmong(ids: List<TrackId>): Set<TrackId> = emptySet()
     suspend fun search(query: String): SearchResults
+
+    /**
+     * Para cuando [search] no encontró nada: busca lo de tu biblioteca que se parece a lo escrito (ver SpellFix), y dice qué fue
+     * en [SearchResults.similarTo]. [strict]: solo lo que casi seguro es eso.
+     */
+    suspend fun searchSimilar(query: String, strict: Boolean): SearchResults = SearchResults.empty(query)
     suspend fun setLiked(id: TrackId, liked: Boolean)
 
     /** "Me gusta" a varias de una vez, en el orden en que deben verse: la primera queda arriba de todas. */

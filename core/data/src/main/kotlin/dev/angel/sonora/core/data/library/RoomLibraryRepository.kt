@@ -1,5 +1,6 @@
 package dev.angel.sonora.core.data.library
 
+import android.os.SystemClock
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -24,6 +25,7 @@ import dev.angel.sonora.core.domain.model.GenreSummary
 import dev.angel.sonora.core.domain.model.PlaylistHit
 import dev.angel.sonora.core.domain.model.SearchRelevance
 import dev.angel.sonora.core.domain.model.SearchResults
+import dev.angel.sonora.core.domain.model.SpellFix
 import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
@@ -129,6 +131,25 @@ class RoomLibraryRepository @Inject constructor(
         SearchResults(query, tracks, albums, artists, playlists, playlistHits(tracks))
     }
 
+    /** Las palabras de la biblioteca y cuándo se leyeron: escribiendo se pregunta varias veces seguidas. */
+    @Volatile private var vocabulary: Pair<Long, Map<String, Int>>? = null
+
+    override suspend fun searchSimilar(query: String, strict: Boolean): SearchResults = withContext(io) {
+        val fixed = SpellFix.fromWords(query, words(), strict) ?: return@withContext SearchResults.empty(query)
+        search(fixed).copy(query = query, similarTo = fixed)
+    }
+
+    private suspend fun words(): Map<String, Int> {
+        val now = SystemClock.elapsedRealtime()
+        vocabulary?.let { (at, words) -> if (now - at < VOCABULARY_MS) return words }
+        val counts = HashMap<String, Int>()
+        trackDao.names().forEach { names ->
+            SpellFix.words("${names.title} ${names.artist} ${names.album}").toSet().forEach { counts.merge(it, 1, Int::plus) }
+        }
+        vocabulary = now to counts
+        return counts
+    }
+
     /** Las listas con alguna canción encontrada, en el orden de Listas, y debajo esas canciones en orden de relevancia. */
     private suspend fun playlistHits(tracks: List<Track>): List<PlaylistHit> {
         if (tracks.isEmpty()) return emptyList()
@@ -180,5 +201,6 @@ class RoomLibraryRepository @Inject constructor(
 
         /** SQLite limita los parámetros por consulta; se piden en bloques. */
         const val SQL_CHUNK = 500
+        const val VOCABULARY_MS = 30_000L
     }
 }

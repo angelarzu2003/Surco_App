@@ -22,6 +22,7 @@ import dev.angel.sonora.core.database.entity.PhoneCoverRow
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.database.entity.SourceIdPair
 import dev.angel.sonora.core.database.entity.TrackEntity
+import dev.angel.sonora.core.database.entity.TrackNames
 import dev.angel.sonora.core.database.entity.TrackRow
 import kotlinx.coroutines.flow.Flow
 
@@ -162,6 +163,16 @@ interface TrackDao {
         """,
     )
     suspend fun search(match: String, limit: Int): List<TrackRow>
+
+    /** Los nombres de toda la biblioteca, para buscar lo que se parece a una palabra mal escrita. */
+    @Query(
+        """
+        SELECT t.title, t.artist, t.album FROM tracks t
+        LEFT JOIN feedback f ON f.trackId = t.id
+        WHERE $IN_LIBRARY OR f.type = 'LIKE'
+        """,
+    )
+    suspend fun names(): List<TrackNames>
 
     @Query("SELECT id, sourceId FROM tracks WHERE source = :source")
     suspend fun idsForSource(source: String): List<SourceIdPair>

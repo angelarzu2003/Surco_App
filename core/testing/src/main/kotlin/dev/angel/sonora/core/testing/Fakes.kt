@@ -124,6 +124,12 @@ class FakeLibraryRepository : LibraryRepository {
         return SearchResults(query, matches, emptyList(), emptyList(), emptyList())
     }
 
+    /** Búsquedas con un error y cómo se escriben según la biblioteca. */
+    var spelled: Map<String, String> = emptyMap()
+
+    override suspend fun searchSimilar(query: String, strict: Boolean): SearchResults =
+        spelled[query]?.let { search(it).copy(query = query, similarTo = it) } ?: SearchResults.empty(query)
+
     override suspend fun setLiked(id: TrackId, liked: Boolean) = setFeedback(id, if (liked) Feedback.LIKE else null)
     override suspend fun likeAll(ids: List<TrackId>) = ids.forEach { setLiked(it, true) }
     override suspend fun moveLiked(id: TrackId, toIndex: Int) = tracks.update { list ->
