@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.youtube
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.telephony.TelephonyManager
 import com.grack.nanojson.JsonObject
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -40,11 +41,17 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 /**
  * Plan A: [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) dentro de la app. Es el más
  * rápido (sin servidor) y busca en YouTube Music; se rompe cuando YouTube cambia y hay que subir la versión.
+ * [network]: la red de ahora, para que el descanso de [SearchRest] valga solo en la que rechazó las búsquedas.
  */
 @Singleton
-class NewPipeProvider(private val client: OkHttpClient, private val networkCountry: () -> String?) : SourceProvider {
+class NewPipeProvider(
+    private val client: OkHttpClient,
+    private val networkCountry: () -> String?,
+    private val network: () -> Long? = { null },
+) : SourceProvider {
 
-    @Inject constructor(client: OkHttpClient, @ApplicationContext context: Context) : this(client, { networkCountryOf(context) })
+    @Inject constructor(client: OkHttpClient, @ApplicationContext context: Context) :
+        this(client, { networkCountryOf(context) }, { networkOf(context) })
 
     constructor(client: OkHttpClient) : this(client, { null })
 
@@ -237,7 +244,8 @@ class NewPipeProvider(private val client: OkHttpClient, private val networkCount
                 // que a quien lo tiene en español de México). Sin red celular, el país del idioma.
                 val locale = Locale.getDefault()
                 val country = networkCountry() ?: locale.country.ifBlank { DEFAULT_COUNTRY }
-                NewPipe.init(OkHttpNewPipeDownloader(client), Localization(locale.language, country), ContentCountry(country))
+                val downloader = OkHttpNewPipeDownloader(client, SearchRest(network))
+                NewPipe.init(downloader, Localization(locale.language, country), ContentCountry(country))
                 initialized = true
             }
         }
@@ -275,3 +283,6 @@ private fun networkCountryOf(context: Context): String? {
     val iso = telephony.networkCountryIso?.takeIf { it.length == 2 } ?: telephony.simCountryIso?.takeIf { it.length == 2 }
     return iso?.uppercase(Locale.ROOT)
 }
+
+/** La red por la que sale todo ahora mismo (cambia al pasar de Wi-Fi a datos); null sin red. */
+private fun networkOf(context: Context): Long? = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork?.networkHandle

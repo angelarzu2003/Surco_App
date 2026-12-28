@@ -108,14 +108,17 @@ class RoomLibraryRepository @Inject constructor(
     override suspend fun search(query: String): SearchResults = withContext(io) {
         val match = FtsQuery.build(query) ?: return@withContext SearchResults.empty(query)
         val tokens = FtsQuery.tokens(query)
-        // El orden del índice no distingue "es de Lady Gaga" de "menciona a Lady Gaga": se reordena por relevancia.
-        val tracks = SearchRelevance.rank(trackDao.search(match, config.searchResultLimit).toDomain(), query, Track::title, Track::artist)
+        // El orden del índice no distingue "es de Lady Gaga" de "menciona a Lady Gaga": se reordena por relevancia, y solo después
+        // se recorta. Al revés, con más de 50 coincidencias quedaban las primeras del abecedario y "You" no salía al buscar "you".
+        val matches = trackDao.search(match, config.searchCandidateLimit).toDomain()
+        val all = SearchRelevance.rank(matches, query, Track::title, Track::artist)
+        val tracks = all.take(config.searchResultLimit)
 
-        val albums = tracks
+        val albums = all
             .filter { it.albumId != null && FtsQuery.matchesAllPrefixes(it.album, tokens) }
             .distinctBy { it.albumId }
             .map { AlbumSummary(it.albumId!!, it.album, it.artist, 0, it.year, it.artworkUri) }
-        val artists = tracks
+        val artists = all
             .filter { it.artist.isNotEmpty() && FtsQuery.matchesAllPrefixes(it.artist, tokens) }
             .distinctBy { it.artist }
             .map { ArtistSummary(it.artist, 0, 0, it.artworkUri) }

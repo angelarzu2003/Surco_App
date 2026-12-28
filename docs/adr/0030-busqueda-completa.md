@@ -47,10 +47,29 @@ Listas solo mostraban lo del teléfono, y la búsqueda en línea traía solo can
 
 ## Consecuencias
 
-- Una búsqueda hace tres peticiones a YouTube Music en lugar de una (en paralelo, sin más espera).
+- Una búsqueda hace tres peticiones a YouTube Music en lugar de una (en paralelo, sin más espera). Desde la 3.0.2 las de
+  álbumes y artistas esperan a que se deje de escribir (abajo).
 - Si YouTube cambia, se rompen juntas la búsqueda de álbumes y artistas y la de canciones; se arregla subiendo NewPipe.
 - Pruebas:
   - `SongFilterTest`;
   - `OnlineAlbumViewModelTest`;
   - en `SearchViewModelTest`, sin cortos y con álbumes y artistas que, si fallan, no ocultan las canciones;
   - en `RoomLibraryRepositoryTest`, las listas que contienen la canción.
+
+## Cambios en 3.0.2 (26/12/2026)
+
+- **Menos preguntas a YouTube Music.** Con muchas seguidas contesta 403 («Sorry…») y deja de atender a esa red un rato.
+  Escribir «gimme more britney» con dos pausas cortas hacía nueve; ahora, cinco.
+  - Los álbumes y artistas se piden 420 ms después que las canciones, y solo si el texto sigue igual.
+  - Se recuerdan 10 minutos (`RecentAnswers`), como ya pasaba con las canciones.
+  - Con un 403 o un 429, no se le pregunta más desde esa red durante 5 minutos (`SearchRest`) y contestan los demás
+    catálogos. Preguntar de nuevo enseguida solo alarga el bloqueo.
+- **Orden** (`SearchRelevance`): el título completo con parte del nombre del artista («gimme more britney», «one more time
+  britney») vale casi como el título exacto. Antes salía arriba el video de otro canal que tenía las tres palabras en el
+  título.
+- **Tu archivo primero** (`SongResult`): si una canción de internet ya está en tu biblioteca (mismo nombre y artista, hasta
+  10 s de diferencia), en su lugar sale la tuya y suena tu archivo. La pestaña «En línea» sigue siendo solo de internet.
+- **Biblioteca**: se comparan todas las coincidencias (hasta 500) y luego se recorta. Antes se tomaban las primeras 50 por
+  orden alfabético, y con muchas que empiezan igual podía faltar la que se llama exactamente así («You»).
+- **Al volver** de un álbum o de un artista, la lista sigue donde estaba. Antes se subía sola, y si habían pasado más de 5
+  segundos también se vaciaba y volvía a cargar.

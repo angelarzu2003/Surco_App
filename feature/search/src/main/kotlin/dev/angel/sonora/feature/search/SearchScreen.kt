@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -234,11 +235,12 @@ private fun Results(
 
     // Los resultados llegan por partes (teléfono, álbumes, artistas y cada catálogo en línea). LazyColumn deja a la vista
     // el elemento que estaba arriba, así que lo que llegaba antes lo empujaba hacia abajo y la lista se veía empezar a la
-    // mitad. Mientras no se desplace a mano se queda arriba; otra búsqueda u otra pestaña vuelve a empezar arriba.
+    // mitad. Mientras no se desplace a mano se queda arriba; otra búsqueda u otra pestaña vuelve a empezar arriba. Se
+    // recuerda también al abrir un álbum o un artista: al volver, la lista sigue donde estaba (antes se subía sola).
     val listState = rememberLazyListState()
     val searchKey = results.query to filter
     val currentKey by rememberUpdatedState(searchKey)
-    var scrolledFor by remember { mutableStateOf<Any?>(null) }
+    var scrolledFor by rememberSaveable { mutableStateOf<Pair<String, SearchFilter>?>(null) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) scrolledFor = currentKey }
     }
@@ -251,30 +253,23 @@ private fun Results(
     ) {
         // Como una búsqueda normal: primero las canciones de internet, luego las tuyas que no salieron ahí, y después
         // álbumes, artistas y listas. Tocar una canción arma un mix a partir de ella (no sigue con los demás resultados).
-        val shownOnline = if (withOnline(SearchFilter.SONGS)) {
-            onlineResults(online, actions, onUsed, onRetryOnline, if (filter == SearchFilter.ALL) SONGS_PREVIEW else Int.MAX_VALUE)
+        val songs = if (withOnline(SearchFilter.SONGS)) {
+            val most = if (filter == SearchFilter.ALL) SONGS_PREVIEW else Int.MAX_VALUE
+            onlineResults(online, if (local) results.tracks else emptyList(), actions, onUsed, onRetryOnline, most)
         } else {
             if (filter == SearchFilter.ALBUMS || filter == SearchFilter.ARTISTS) {
                 onlineStatus(online, online.browserLoading, online.browserFailed, onRetryOnline)
             }
-            emptySet()
+            emptyList()
         }
         if (local && show(SearchFilter.SONGS)) {
-            val mine = results.tracks.filterNot { sameSongKey(it.title, it.artist) in shownOnline }.take(limit)
+            val above = songs.mapNotNullTo(HashSet()) { (it as? SongResult.Mine)?.track?.id }
+            val mine = results.tracks.filterNot { it.id in above }.take(limit)
             if (mine.isNotEmpty()) {
                 item(key = "h_songs") {
-                    SectionHeader(stringResource(if (shownOnline.isEmpty()) R.string.library_songs else SearchR.string.search_in_library))
+                    SectionHeader(stringResource(if (songs.isEmpty()) R.string.library_songs else SearchR.string.search_in_library))
                 }
-                items(mine, key = { "t${it.id.value}" }) { track ->
-                    TrackRow(
-                        track = track,
-                        onClick = {
-                            onUsed()
-                            actions.playAsRadio(track)
-                        },
-                        onMoreClick = { actions.openMenu(track) },
-                    )
-                }
+                items(mine, key = { "t${it.id.value}" }) { track -> MyTrackRow(track, actions, onUsed) }
             }
         }
         albums(localAlbums, online.albumsIf(withOnline(SearchFilter.ALBUMS), limit), open)
@@ -439,35 +434,61 @@ private val NESTED_INDENT = 24.dp
 /**
  * Las canciones de internet, arriba de todo, todas juntas y sin decir de qué catálogo vienen (antes, una sección
  * "YouTube", otra "Audius"…): a quien busca solo le importa lo que buscó. Tocar una suena ya y detrás llega su mix
- * (parecidas), no el resto de los resultados. Devuelve las que se ven, para no repetirlas en "En tu biblioteca".
+ * (parecidas), no el resto de los resultados. La que ya tienes ([library]) sale como en la biblioteca y suena desde el teléfono.
+ * Devuelve las que se ven, para no repetirlas en "En tu biblioteca".
  */
 private fun LazyListScope.onlineResults(
     online: OnlineState,
+    library: List<Track>,
     actions: TrackActions,
     onUsed: () -> Unit,
     onRetry: () -> Unit,
     limit: Int,
-): Set<String> {
+): List<SongResult> {
     // Una canción concreta ("artista + título" o el título exacto): solo esa y lo de su artista, no parecidas de otros.
     val merged = SearchRelevance.merge(online.query, online.results.bySource)
         .distinctBy { sameSongKey(it.title, it.artist) }
         .distinctBy { it.source to it.sourceId }
-    val tracks = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
-    if (tracks.isNotEmpty()) {
+    val found = SearchRelevance.focus(online.query, merged, RemoteTrack::title, RemoteTrack::artist).take(limit)
+    val songs = preferMine(found, library)
+    if (songs.isNotEmpty()) {
         item(key = "h_online") { SectionHeader(stringResource(R.string.library_songs)) }
-        items(tracks, key = { t -> "o_${t.source.key}_${t.sourceId}" }) { track ->
-            RemoteTrackRow(
-                track = track,
-                onClick = {
-                    onUsed()
-                    actions.playRemoteAsRadio(track)
-                },
-                onMoreClick = { actions.openRemoteMenu(track) },
-            )
+        items(songs, key = { it.key }) { song ->
+            when (song) {
+                is SongResult.Mine -> MyTrackRow(song.track, actions, onUsed)
+
+                is SongResult.Online -> RemoteTrackRow(
+                    track = song.track,
+                    onClick = {
+                        onUsed()
+                        actions.playRemoteAsRadio(song.track)
+                    },
+                    onMoreClick = { actions.openRemoteMenu(song.track) },
+                )
+            }
         }
     }
     onlineStatus(online, online.loading, online.results.failed.isNotEmpty() || online.browserFailed, onRetry)
-    return tracks.mapTo(HashSet()) { sameSongKey(it.title, it.artist) }
+    return songs
+}
+
+private val SongResult.key: String
+    get() = when (this) {
+        is SongResult.Mine -> "t${track.id.value}"
+        is SongResult.Online -> "o_${track.source.key}_${track.sourceId}"
+    }
+
+/** Una canción de la biblioteca entre los resultados. */
+@Composable
+private fun MyTrackRow(track: Track, actions: TrackActions, onUsed: () -> Unit) {
+    TrackRow(
+        track = track,
+        onClick = {
+            onUsed()
+            actions.playAsRadio(track)
+        },
+        onMoreClick = { actions.openMenu(track) },
+    )
 }
 
 /** Cómo va lo de internet: sin red, cargando ([loading]) o con algo que no contestó ([failed]). */
@@ -486,12 +507,6 @@ private fun LazyListScope.onlineStatus(online: OnlineState, loading: Boolean, fa
 }
 
 private const val ONLINE_SKELETON_ROWS = 3
-
-/** Misma canción aunque cambien mayúsculas o espacios: "The Less I Know The Better" / "the less i know the better". */
-internal fun sameSongKey(title: String, artist: String): String =
-    "${title.trim().lowercase().replace(SPACES, " ")}|${artist.trim().lowercase().replace(SPACES, " ")}"
-
-private val SPACES = Regex("\\s+")
 
 /** Sin red, o con "Solo descargadas" (entonces ofrece apagarlo). Al volver a haber internet, la búsqueda se repite sola. */
 @Composable

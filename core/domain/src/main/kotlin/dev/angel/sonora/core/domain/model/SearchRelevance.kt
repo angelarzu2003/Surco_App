@@ -11,6 +11,9 @@ object SearchRelevance {
     private val DIACRITICS = Regex("\\p{Mn}+")
     private val TITLE_DASH = Regex("\\s[-–—]\\s")
 
+    /** Lo que sobra para comparar el nombre de una canción: "(Official Video)", "[Remastered]", "feat. Alguien". */
+    private val TITLE_EXTRAS = Regex("[(\\[][^)\\]]*[)\\]]|\\s(?:feat|ft)\\b.*", RegexOption.IGNORE_CASE)
+
     /** Lo que separa a los artistas de una colaboración: "Lady Gaga, Bruno Mars", "A & B", "A feat. B". */
     private val ARTIST_SEPARATORS = Regex("\\s*(?:[,&/+]|\\bfeat\\.?|\\bft\\.?|\\bx\\b|\\bwith\\b)\\s*", RegexOption.IGNORE_CASE)
 
@@ -25,12 +28,21 @@ object SearchRelevance {
     const val ARTIST_AND_TITLE = 90
     const val ARTIST_CONTAINS = 80
     const val TITLE_EXACT = 70
+
+    /** "gimme more britney": el título completo y parte del nombre del artista. */
+    const val TITLE_AND_PART_OF_ARTIST = 65
     const val ALL_WORDS_IN_ARTIST = 60
+
+    /** "baby one more britney": palabras del título y otra que solo está en el nombre del artista. */
+    const val WORDS_OF_BOTH = 50
     const val TITLE_CONTAINS = 40
     const val ALL_WORDS = 30
     private const val REWORK_PENALTY = 15
     private const val KARAOKE = "karaoke"
     private const val COVER_PENALTY = 25
+
+    /** Con una sola letra casi cualquier artista empieza así. */
+    private const val MIN_TYPED = 2
     private val WANTS_COVER = setOf(KARAOKE, "instrumental", "cover")
     private val COVER_PHRASE = Regex(
         // "perf\\w*": hay karaokes que escriben "Perfomed".
@@ -50,13 +62,27 @@ object SearchRelevance {
             artistPlusTitle(words, artistNames(artist), t) -> ARTIST_AND_TITLE
             a.containsPhrase(q) -> ARTIST_CONTAINS
             sameTitle(title, q) -> TITLE_EXACT
+            titlePlusPartOfArtist(words, title, artistNames(artist)) -> TITLE_AND_PART_OF_ARTIST
             words.all { it in artistWords } -> ALL_WORDS_IN_ARTIST
-            t.containsPhrase(q) -> TITLE_CONTAINS
-            words.all { word -> word in artistWords || t.split(' ').any { it.startsWith(word) } } -> ALL_WORDS
-            else -> 0
+            else -> looseWords(words, q, t, artistWords)
         }
         val rework = if (isRework(base, t, artistWords, words)) REWORK_PENALTY else 0
         return (base - rework - coverPenalty(t, words)).coerceAtLeast(0)
+    }
+
+    /** Palabras sueltas: del título y del artista, todas seguidas en el título, o repartidas en él. */
+    private fun looseWords(words: List<String>, query: String, title: String, artistWords: Set<String>): Int {
+        val titleWords = title.split(' ')
+        val (inTitle, rest) = words.partition { word -> titleWords.any { it.startsWith(word) } }
+        // Va antes que la frase en el título: con "gimme more britney" la de Britney Spears quedaba debajo de un video titulado
+        // "GIRLSET “Gimme More” (Britney Spears)" (26/12).
+        val both = inTitle.isNotEmpty() && rest.isNotEmpty() && rest.all { it in artistWords }
+        return when {
+            both -> WORDS_OF_BOTH
+            title.containsPhrase(query) -> TITLE_CONTAINS
+            words.all { word -> word in artistWords || word in inTitle } -> ALL_WORDS
+            else -> 0
+        }
     }
 
     /**
@@ -146,6 +172,32 @@ object SearchRelevance {
             (first.joinToString(" ") in names && inTitle(rest, lastMayBePartial = true)) ||
                 (rest.joinToString(" ") in names && inTitle(first, lastMayBePartial = false))
         }
+    }
+
+    /**
+     * El título completo de la canción y, antes o después, solo una parte del nombre de uno de sus artistas, como se suele
+     * escribir: "gimme more britney", "michael thriller", "yellow cold" (la última palabra puede ir a medias).
+     */
+    private fun titlePlusPartOfArtist(words: List<String>, title: String, names: Set<String>): Boolean {
+        val song = mainTitle(title, names).split(' ').filter { it.isNotEmpty() }
+        val rest = when {
+            song.isEmpty() || song.size >= words.size -> return false
+            words.subList(0, song.size) == song -> words.drop(song.size)
+            words.takeLast(song.size) == song -> words.dropLast(song.size)
+            else -> return false
+        }
+        val typing = words.last().takeIf { it.length >= MIN_TYPED && rest.last() == it }
+        return names.any { name ->
+            val own = name.split(' ')
+            rest.all { word -> word in own || (word == typing && own.any { it.startsWith(word) }) }
+        }
+    }
+
+    /** El nombre de la canción sola: "Britney Spears - Gimme More (Official Video)" de Britney Spears es "gimme more". */
+    private fun mainTitle(title: String, names: Set<String>): String {
+        val plain = title.replace(TITLE_EXTRAS, " ")
+        val parts = plain.split(TITLE_DASH, limit = 2)
+        return normalize(if (parts.size == 2 && normalize(parts.first()) in names) parts.last() else plain)
     }
 
     /**

@@ -67,6 +67,44 @@ class SearchRelevanceTest {
     }
 
     @Test
+    fun `the title with part of the artist name finds the original, ahead of covers that name both`() {
+        // Lo que dieron los servidores de reserva el 26/12 al buscar "gimme more britney", en su orden.
+        val found = listOf(
+            "GIRLSET “Gimme More” (Britney Spears) | Halloween Special Performance Video" to "GIRLSET",
+            "Britney Spears - Gimme More" to "7clouds Rock",
+            "Britney Spears - Gimme More (Official HD Video)" to "Britney Spears",
+            "Gimme More" to "Britney Spears",
+            "Gimme More (Remix)" to "Britney Spears",
+            "Piece Of Me" to "Britney Spears",
+        )
+        fun ranked(query: String) = SearchRelevance.rank(found, query, { it.first }, { it.second })
+        val expected = listOf(found[2], found[3], found[4], found[0], found[1], found[5])
+        assertEquals(expected, ranked("gimme more britney"))
+        assertEquals("a medio escribir", expected.take(3), ranked("gimme more brit").take(3))
+        assertEquals("el artista primero", expected.take(3), ranked("britney gimme more").take(3))
+    }
+
+    @Test
+    fun `words of the title and one of the artist go before the same phrase in a title of somebody else`() {
+        val original = SearchRelevance.score("one more time britney", "...Baby One More Time", "Britney Spears")
+        val cover = SearchRelevance.score("one more time britney", "One More Time (Britney Spears Cover)", "Some Band")
+        assertTrue("$original > $cover", original > cover)
+        assertEquals(SearchRelevance.WORDS_OF_BOTH, original)
+    }
+
+    @Test
+    fun `part of an artist name never beats the exact title`() {
+        val exact = SearchRelevance.score("hello love", "Hello Love", "Chris Tomlin")
+        val split = SearchRelevance.score("hello love", "Hello", "Love Generation")
+        assertEquals(SearchRelevance.TITLE_EXACT, exact)
+        assertEquals(SearchRelevance.TITLE_AND_PART_OF_ARTIST, split)
+        // Una letra suelta no dice de quién es, y el título tiene que estar completo.
+        assertTrue(SearchRelevance.score("hello a", "Hello", "Adele") < SearchRelevance.TITLE_AND_PART_OF_ARTIST)
+        assertTrue(SearchRelevance.score("hel adele", "Hello", "Adele Adkins") < SearchRelevance.TITLE_AND_PART_OF_ARTIST)
+        assertEquals(0, SearchRelevance.score("hello madonna", "Hello", "Adele"))
+    }
+
+    @Test
     fun `ties keep the catalog order`() {
         val found = listOf("Alejandro" to "Lady Gaga", "Judas" to "Lady Gaga", "Bad Romance" to "Lady Gaga")
         assertEquals(found, SearchRelevance.rank(found, "lady gaga", { it.first }, { it.second }))

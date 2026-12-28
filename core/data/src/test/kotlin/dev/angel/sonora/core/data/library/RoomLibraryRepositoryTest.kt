@@ -5,6 +5,7 @@ import dev.angel.sonora.core.data.DatabaseTest
 import dev.angel.sonora.core.data.online.RoomDownloadStore
 import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.database.entity.FeedbackEntity
+import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.model.AudioOutput
 import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.Feedback
@@ -39,6 +40,16 @@ class RoomLibraryRepositoryTest : DatabaseTest() {
             output = AudioOutput.BLUETOOTH,
         ),
     )
+
+    @Test
+    fun `with many matches the best one is first, wherever its title falls in the alphabet`() = runTest {
+        val others = (1..260).map { entity("$it", title = "Because of You $it", artist = "Varios", album = "Otro") }
+        sync.replace(others + entity("999", title = "You", artist = "Ten Years After", album = "Cricklewood Green"))
+        val results = library.search("you")
+        assertEquals("You", results.tracks.first().title)
+        assertEquals(LibraryConfig().searchResultLimit, results.tracks.size)
+        assertEquals(listOf("Ten Years After"), library.search("ten years").artists.map { it.name })
+    }
 
     @Test
     fun `search ignores accents and case and matches word prefixes`() = runTest {

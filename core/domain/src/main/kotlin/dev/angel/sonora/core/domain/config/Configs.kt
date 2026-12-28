@@ -17,7 +17,10 @@ data class LibraryConfig(
     /** Espera tras un cambio en MediaStore antes de volver a escanear. */
     val rescanDebounce: Duration = 2.seconds,
     val homeSectionSize: Int = 16,
-    val searchResultLimit: Int = 50,
+    /** Canciones tuyas que muestra una búsqueda. */
+    val searchResultLimit: Int = 200,
+    /** Entre cuántas coincidencias se eligen: el índice las da por orden alfabético, no por parecido. */
+    val searchCandidateLimit: Int = 500,
 )
 
 data class PlaybackConfig(

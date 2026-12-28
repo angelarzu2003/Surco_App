@@ -7,6 +7,7 @@ import dev.angel.sonora.core.domain.streaming.OnlineBrowser
 import dev.angel.sonora.engine.streaming.provider.CurrentSettings
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import javax.inject.Inject
+import javax.inject.Singleton
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
@@ -18,12 +19,21 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /** Álbumes y artistas de YouTube Music con NewPipe, como la búsqueda de canciones de [NewPipeProvider]. */
+@Singleton
 class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvider, private val settings: CurrentSettings) :
     OnlineBrowser {
 
-    override suspend fun albums(query: String): List<OnlineAlbum> {
-        if (!enabled()) return emptyList()
-        return search<PlaylistInfoItem>(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).map { item ->
+    private val recentAlbums = RecentAnswers<OnlineAlbum>()
+    private val recentArtists = RecentAnswers<OnlineArtist>()
+
+    override suspend fun albums(query: String): List<OnlineAlbum> =
+        if (enabled()) recentAlbums.getOrAsk(query) { findAlbums(query) } else emptyList()
+
+    override suspend fun artists(query: String): List<OnlineArtist> =
+        if (enabled()) recentArtists.getOrAsk(query) { findArtists(query) } else emptyList()
+
+    private suspend fun findAlbums(query: String): List<OnlineAlbum> =
+        search<PlaylistInfoItem>(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).map { item ->
             OnlineAlbum(
                 url = item.url,
                 title = albumTitle(item.name),
@@ -31,10 +41,8 @@ class YouTubeMusicBrowser @Inject constructor(private val newPipe: NewPipeProvid
                 artworkUrl = item.thumbnails.best(),
             )
         }.distinctBy { it.url }
-    }
 
-    override suspend fun artists(query: String): List<OnlineArtist> {
-        if (!enabled()) return emptyList()
+    private suspend fun findArtists(query: String): List<OnlineArtist> {
         val found = search<ChannelInfoItem>(query, YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS).mapIndexed { index, item ->
             OfficialArtists.Candidate(
                 url = item.url,

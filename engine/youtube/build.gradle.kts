@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(project(":core:testing"))
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 // Herramienta de desarrollo: ./gradlew :engine:youtube:testDebugUnitTest -Psonora.liveSongs=<lista> (LiveSongRecognitionTest).

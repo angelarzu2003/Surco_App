@@ -21,6 +21,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -185,6 +186,51 @@ class SearchViewModelTest {
             assertEquals("las canciones siguen cargando", true, state.loading)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    /** Cada pregunta de más acerca el "Sorry…" con que YouTube Music deja de contestar. */
+    @Test
+    fun `pausing while typing asks for the songs, and albums and artists only once the text stays`() = runTest(main.dispatcher) {
+        val browser = FakeOnlineBrowser()
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, browser, history, FakeAudioPreloader())
+        val collector = launch { viewModel.online.collect {} }
+        viewModel.onQueryChange("luz")
+        advanceTimeBy(500)
+        viewModel.onQueryChange("luz en")
+        advanceUntilIdle()
+        assertEquals(listOf("luz", "luz en"), catalog.searches)
+        assertEquals(listOf("luz en", "luz en"), browser.searches)
+        assertFalse(viewModel.online.value.loading)
+        collector.cancel()
+    }
+
+    /** Al volver de un álbum la lista no se vacía ni dice "cargando": así sigue por donde iba. */
+    @Test
+    fun `coming back to the search keeps what was found on screen`() = runTest(main.dispatcher) {
+        val browser = FakeOnlineBrowser().apply { artists = listOf(OnlineArtist("https://www.youtube.com/channel/UC1", "Joji")) }
+        val viewModel = SearchViewModel(SavedStateHandle(), library, catalog, browser, history, FakeAudioPreloader())
+        viewModel.onQueryChange("luz")
+        val first = launch { viewModel.online.collect {} }
+        advanceUntilIdle()
+        val found = viewModel.online.value
+        assertEquals(listOf("Joji"), found.artists.map { it.name })
+        first.cancel()
+        advanceTimeBy(60_000)
+
+        val seen = mutableListOf<OnlineState>()
+        val back = launch { viewModel.online.collect { seen += it } }
+        advanceUntilIdle()
+        assertEquals(listOf(found), seen)
+
+        // Lo que haya cambiado mientras tanto entra ya listo.
+        browser.artists = emptyList()
+        back.cancel()
+        advanceTimeBy(60_000)
+        seen.clear()
+        val again = launch { viewModel.online.collect { seen += it } }
+        advanceUntilIdle()
+        assertEquals(listOf(found, found.copy(artists = emptyList())), seen)
+        again.cancel()
     }
 
     /** "Sin resultados" solo si internet contestó: sin red o con YouTube caído es otra cosa. */

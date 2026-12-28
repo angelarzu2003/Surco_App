@@ -24,17 +24,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -82,6 +87,12 @@ class SearchViewModel @Inject constructor(
     private val onlineRetries = MutableStateFlow(0)
 
     /**
+     * Lo último que se terminó de buscar. Al volver de un álbum o de un artista se ve enseguida, mientras se busca otra vez
+     * (casi siempre sale de lo que se recuerda): antes la lista se vaciaba, decía "cargando" y perdía por dónde iba.
+     */
+    private var answered: OnlineState? = null
+
+    /**
      * Más espera que la local: cada letra no debe ser una petición a cada catálogo. Los álbumes y artistas llegan por su
      * lado: antes esperaban a que contestara (o se rindiera) la fuente de canciones más lenta.
      */
@@ -92,7 +103,8 @@ class SearchViewModel @Inject constructor(
             if (trimmed.length < MIN_ONLINE_QUERY) {
                 flowOf(OnlineState(query = text))
             } else {
-                combine(onlineSongs(catalog, text, trimmed), browse(browser, trimmed)) { songs, found ->
+                val before = answered?.takeIf { it.query == text }
+                val fresh = combine(onlineSongs(catalog, text, trimmed), browse(browser, trimmed)) { songs, found ->
                     songs.copy(
                         loading = songs.loading || found == null,
                         albums = found?.albums.orEmpty(),
@@ -100,7 +112,8 @@ class SearchViewModel @Inject constructor(
                         browserLoading = found == null,
                         browserFailed = found != null && (found.albums == null || found.artists == null),
                     )
-                }
+                }.onEach { if (!it.loading) answered = it }
+                if (before == null) fresh else fresh.filterNot { it.loading }.onStart { emit(before) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OnlineState())
@@ -140,9 +153,12 @@ class SearchViewModel @Inject constructor(
     /** Lo que dio YouTube Music; null en lo que no contestó. */
     private class Found(val albums: List<OnlineAlbum>?, val artists: List<OnlineArtist>?)
 
-    /** null mientras se busca. */
+    /** null mientras se busca. Espera un poco más que las canciones: son dos preguntas más, y casi siempre se sigue escribiendo. */
     private fun browse(browser: OnlineBrowser, trimmed: String): Flow<Found?> = flow {
         emit(null)
+        delay(BROWSE_DELAY_MS)
+        // Ya se escribió otra cosa: su búsqueda está por empezar y cancela esta.
+        if (query.value.trim() != trimmed) awaitCancellation()
         emit(
             coroutineScope {
                 val albums = async { orNull { browser.albums(trimmed) } }
@@ -214,6 +230,8 @@ class SearchViewModel @Inject constructor(
     }
 
     fun retryOnline() {
+        // Que se vea que lo está intentando.
+        answered = null
         onlineRetries.value++
     }
 
@@ -267,6 +285,9 @@ class SearchViewModel @Inject constructor(
         const val KEY_FILTER = "filter"
         const val DEBOUNCE_MS = 80L
         const val ONLINE_DEBOUNCE_MS = 280L
+
+        /** Además de [ONLINE_DEBOUNCE_MS]. */
+        const val BROWSE_DELAY_MS = 420L
         const val PREFETCH_TOP = 3
 
         /** Como mucho la primera fuente que contesta y la que quede arriba al final: pocos datos aunque cambie el orden. */
