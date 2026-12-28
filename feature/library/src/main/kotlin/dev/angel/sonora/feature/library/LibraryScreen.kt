@@ -119,6 +119,7 @@ fun LibraryRoute(
     onImportLink: () -> Unit,
     onImportFile: (String) -> Unit,
     onChooseFolders: () -> Unit = {},
+    downloads: @Composable () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val tab by viewModel.tab.collectAsStateWithLifecycle()
@@ -160,7 +161,7 @@ fun LibraryRoute(
             } else {
                 LibraryTopBar(
                     grid = grid,
-                    showGridToggle = tab != LibraryTab.SONGS,
+                    showGridToggle = tab != LibraryTab.SONGS && tab != LibraryTab.DOWNLOADS,
                     onToggleGrid = viewModel::toggleGrid,
                     onOpenSearch = onOpenSearch,
                     onOpenSettings = onOpenSettings,
@@ -189,6 +190,7 @@ fun LibraryRoute(
                         onOpenPlaylist = onOpenPlaylist,
                         onOpenCollection = onOpenCollection,
                         onChooseFolders = onChooseFolders,
+                        downloads = downloads,
                     )
                 }
             }
@@ -221,8 +223,11 @@ private fun LibraryTabContent(
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenCollection: (CollectionType, String?) -> Unit,
     onChooseFolders: () -> Unit,
+    downloads: @Composable () -> Unit,
 ) {
     when (tab) {
+        LibraryTab.DOWNLOADS -> downloads()
+
         LibraryTab.PLAYLISTS -> {
             val playlists by viewModel.playlists.collectAsStateWithLifecycle()
             val selection by viewModel.playlistPicker.selection.collectAsStateWithLifecycle()
@@ -435,6 +440,7 @@ private val LibraryTab.label: Int
     get() = when (this) {
         LibraryTab.PLAYLISTS -> R.string.library_playlists
         LibraryTab.SONGS -> R.string.library_songs
+        LibraryTab.DOWNLOADS -> R.string.library_downloads
         LibraryTab.ALBUMS -> R.string.library_albums
         LibraryTab.ARTISTS -> R.string.library_artists
         LibraryTab.GENRES -> LibraryR.string.library_genres

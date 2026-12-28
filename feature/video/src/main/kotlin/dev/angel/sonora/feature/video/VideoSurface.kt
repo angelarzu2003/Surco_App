@@ -1,5 +1,6 @@
 package dev.angel.sonora.feature.video
 
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -65,8 +68,12 @@ internal fun VideoSurface(
     onBack: (() -> Unit)? = null,
     qualityLabel: String? = null,
     onQuality: (() -> Unit)? = null,
-    /** Pasar a la ventana flotante (el video sigue en un cuadrito en una esquina). */
+    /** Dejarlo en chiquito dentro de Surco. */
+    onMinimize: (() -> Unit)? = null,
+    /** Pasar a la ventana flotante (el video sigue en un cuadrito en una esquina, también fuera de Surco). */
     onFloatingWindow: (() -> Unit)? = null,
+    /** Lo que se ve en lugar de la imagen con "Solo audio" (la miniatura del video). */
+    still: Drawable? = null,
     /** Aviso corto abajo a la izquierda ("Patrocinio saltado"). */
     notice: String? = null,
     /** Inicio de los tramos de SponsorBlock: marcas en la barra de tiempo. */
@@ -79,6 +86,12 @@ internal fun VideoSurface(
             delay(SEEK_FEEDBACK_MS)
             seekFeedback = null
         }
+    }
+    var view by remember { mutableStateOf<PlayerView?>(null) }
+    // Mientras esta pantalla estuvo detrás, el chiquito pudo quedarse con la imagen: al volver se pide otra vez.
+    LifecycleStartEffect(player, view) {
+        view?.player = player
+        onStopOrDispose { view?.player = null }
     }
     Box(modifier.background(Color.Black)) {
         AndroidView(
@@ -99,15 +112,16 @@ internal fun VideoSurface(
                     }
                     val detector = GestureDetector(context, seeker)
                     setOnTouchListener { _, event -> controls && detector.onTouchEvent(event) }
-                }
+                }.also { view = it }
             },
             update = { view ->
-                view.player = player
                 view.useController = controls
                 // Media3 avisa al oyente también cuando se le dice el estado (setFullscreenButtonState): sin esta
                 // comparación, al entrar a pantalla completa la vista nueva "tocaba" el botón y se salía sola.
                 view.setFullscreenButtonClickListener { wanted -> if (wanted != fullscreen) onToggleFullscreen() }
                 view.setFullscreenButtonState(fullscreen)
+                // PlayerView la enseña sola cuando no hay imagen que reproducir.
+                view.defaultArtwork = still
                 view.setExtraAdGroupMarkers(markers, BooleanArray(markers.size))
             },
             onRelease = { it.player = null },
@@ -127,6 +141,11 @@ internal fun VideoSurface(
                 onBack?.let {
                     IconButton(onClick = it) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.videos_exit_fullscreen), tint = Color.White)
+                    }
+                }
+                onMinimize?.let {
+                    IconButton(onClick = it) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.videos_minimize), tint = Color.White)
                     }
                 }
                 if (fullscreen && title != null) {

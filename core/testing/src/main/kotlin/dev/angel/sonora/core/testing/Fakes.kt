@@ -310,7 +310,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setMusicFolders(uris: Set<String>) = current.update { it.copy(musicFolders = uris) }
     override suspend fun setPerformanceMode(mode: PerformanceMode) = current.update { it.copy(performanceMode = mode) }
     override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }
-    override suspend fun setHiddenVideos(enabled: Boolean) = current.update { it.copy(hiddenVideos = enabled) }
+    override suspend fun setShowVideos(enabled: Boolean) = current.update { it.copy(showVideos = enabled) }
     override suspend fun setSkipSponsors(enabled: Boolean) = current.update { it.copy(skipSponsors = enabled) }
     override suspend fun setVideoBackgroundAudio(enabled: Boolean) = current.update { it.copy(videoBackgroundAudio = enabled) }
     override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }

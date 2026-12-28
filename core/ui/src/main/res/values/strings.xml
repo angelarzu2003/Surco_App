@@ -94,7 +94,8 @@
 
     <!-- Streaming -->
     <string name="nav_explore">Explorar</string>
-    <string name="nav_downloads">Sin conexión</string>
+    <string name="nav_videos">Videos</string>
+    <string name="library_downloads">Descargas</string>
     <string name="source_local">Este teléfono</string>
     <string name="source_audius">Audius</string>
     <string name="source_jamendo">Jamendo</string>
@@ -292,7 +293,6 @@
     <string name="update_required">Esta actualización es necesaria para seguir usando Surco</string>
     <string name="update_open">Actualizar</string>
     <string name="update_hint">Toca para descargar e instalar</string>
-    <string name="videos_title">Videos</string>
     <string name="update_installing">Instalando… al terminar, toca el aviso para abrirla</string>
     <string name="update_done_title">Surco se actualizó</string>
     <string name="update_done_text">Toca para abrirla</string>

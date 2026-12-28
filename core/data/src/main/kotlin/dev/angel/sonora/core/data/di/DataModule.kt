@@ -29,6 +29,7 @@ import dev.angel.sonora.core.data.recommendation.RoomTasteStore
 import dev.angel.sonora.core.data.recommendation.RoomTrackFeaturesStore
 import dev.angel.sonora.core.data.settings.DataStoreSettingsRepository
 import dev.angel.sonora.core.data.video.RoomVideoHistory
+import dev.angel.sonora.core.data.video.RoomVideoTopics
 import dev.angel.sonora.core.domain.config.LibraryConfig
 import dev.angel.sonora.core.domain.config.PlaybackConfig
 import dev.angel.sonora.core.domain.config.RecommenderConfig
@@ -59,6 +60,7 @@ import dev.angel.sonora.core.domain.repository.ServiceExportImporter
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.domain.repository.VideoHistory
+import dev.angel.sonora.core.domain.repository.VideoTopics
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -69,10 +71,6 @@ import kotlinx.coroutines.Dispatchers
 abstract class DataBindingsModule {
     @Binds
     abstract fun bindLibraryRepository(impl: RoomLibraryRepository): LibraryRepository
-
-    /** Historial de videos (función oculta). */
-    @Binds
-    abstract fun bindVideoHistory(impl: RoomVideoHistory): VideoHistory
 
     @Binds
     abstract fun bindLibraryScanner(impl: MediaStoreLibraryScanner): LibraryScanner
@@ -112,6 +110,17 @@ abstract class DataBindingsModule {
 
     @Binds
     abstract fun bindTasteStore(impl: RoomTasteStore): TasteStore
+}
+
+/** Lo que recuerda la pestaña Videos. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class VideoBindingsModule {
+    @Binds
+    abstract fun bindVideoHistory(impl: RoomVideoHistory): VideoHistory
+
+    @Binds
+    abstract fun bindVideoTopics(impl: RoomVideoTopics): VideoTopics
 }
 
 @Module

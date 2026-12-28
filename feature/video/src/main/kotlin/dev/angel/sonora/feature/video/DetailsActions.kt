@@ -6,7 +6,8 @@ internal class DetailsActions(
     val onQuality: (() -> Unit)?,
     val onRetry: () -> Unit,
     val onOpen: (String) -> Unit,
-    val onSearch: () -> Unit,
+    /** "Solo audio": quitar o devolver la imagen. */
+    val onAudioOnly: () -> Unit,
     val onSeek: (Long) -> Unit,
     val onDownload: () -> Unit,
     val onFloatingWindow: () -> Unit,

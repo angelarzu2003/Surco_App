@@ -27,7 +27,7 @@ enum class Screen(val prefix: String) {
     ONLINE_ARTIST("online-artist"),
     QUALITY("quality-options"),
     EXPLORE("explore"),
-    OFFLINE("downloads"),
+    VIDEOS("videos"),
     DOWNLOADED("downloads/list"),
     IMPROVE_QUALITY("downloads/quality"),
     SETTINGS("settings"),

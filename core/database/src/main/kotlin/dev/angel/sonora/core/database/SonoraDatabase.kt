@@ -12,6 +12,7 @@ import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.dao.VideoHistoryDao
+import dev.angel.sonora.core.database.dao.VideoTopicDao
 import dev.angel.sonora.core.database.entity.AnalysisFailureEntity
 import dev.angel.sonora.core.database.entity.ArtworkOverrideEntity
 import dev.angel.sonora.core.database.entity.BanditArmEntity
@@ -33,6 +34,8 @@ import dev.angel.sonora.core.database.entity.TrackEntity
 import dev.angel.sonora.core.database.entity.TrackFeaturesEntity
 import dev.angel.sonora.core.database.entity.TrackFtsEntity
 import dev.angel.sonora.core.database.entity.VideoHistoryEntity
+import dev.angel.sonora.core.database.entity.VideoTopicEntity
+import dev.angel.sonora.core.database.entity.VideoTopicVideoEntity
 
 @Database(
     entities = [
@@ -55,6 +58,8 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         ServedRecommendationEntity::class,
         ArtworkOverrideEntity::class,
         VideoHistoryEntity::class,
+        VideoTopicEntity::class,
+        VideoTopicVideoEntity::class,
         QuickAccessPinEntity::class,
         QualityCheckEntity::class,
     ],
@@ -66,7 +71,8 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
     // igual a la 10 y salta la 11, que usó otra rama; esas y la 11 están en sonoraMigrations(). La 13 agrega los
     // fijados de Acceso rápido, la 14 cambia el índice de play_events por (trackId, startedAt), la 15 agrega en qué
     // tarjeta SD está cada canción, lo que se quitó de las listas enlazadas y el ajuste de la letra, la 16, lo que
-    // "Mejorar calidad" encontró de cada canción, y la 17, cuáles de las que reemplazó se borran solas: Room genera las cinco.
+    // "Mejorar calidad" encontró de cada canción, la 17, cuáles de las que reemplazó se borran solas, y la 18, de qué se
+    // recomiendan videos: Room genera las seis.
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -82,6 +88,7 @@ import dev.angel.sonora.core.database.entity.VideoHistoryEntity
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
+        AutoMigration(from = 17, to = 18),
     ],
 )
 abstract class SonoraDatabase : RoomDatabase() {
@@ -92,11 +99,12 @@ abstract class SonoraDatabase : RoomDatabase() {
     abstract fun recommenderDao(): RecommenderDao
     abstract fun recapDao(): RecapDao
     abstract fun videoHistoryDao(): VideoHistoryDao
+    abstract fun videoTopicDao(): VideoTopicDao
     abstract fun quickAccessDao(): QuickAccessDao
     abstract fun qualityDao(): QualityDao
 
     companion object {
         const val NAME = "sonora.db"
-        const val VERSION = 17
+        const val VERSION = 18
     }
 }

@@ -3,7 +3,6 @@ package dev.angel.sonora.feature.video
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -19,7 +18,6 @@ import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.diagnostics.backgroundScope
 import dev.angel.sonora.core.domain.diagnostics.keepTrying
 import dev.angel.sonora.core.domain.diagnostics.nullOnFault
-import dev.angel.sonora.core.domain.diagnostics.screenScope
 import dev.angel.sonora.core.domain.model.AudioKind
 import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
@@ -29,16 +27,13 @@ import dev.angel.sonora.core.domain.model.VideoDetails
 import dev.angel.sonora.core.domain.model.VideoDownloadRequest
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.VideoStream
-import dev.angel.sonora.core.domain.playback.CastController
-import dev.angel.sonora.core.domain.playback.CastDevice
-import dev.angel.sonora.core.domain.playback.CastStatus
-import dev.angel.sonora.core.domain.playback.CastVideo
-import dev.angel.sonora.core.domain.playback.VideoCastStatus
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.domain.repository.SkipSegments
 import dev.angel.sonora.core.domain.repository.VideoDownloads
 import dev.angel.sonora.core.domain.repository.VideoHistory
 import dev.angel.sonora.core.domain.repository.VideoSource
+import dev.angel.sonora.core.domain.repository.VideoTopics
+import dev.angel.sonora.core.domain.repository.VideosPausedException
 import dev.angel.sonora.engine.video.DeviceDecoders
 import dev.angel.sonora.engine.video.SponsorSkipper
 import dev.angel.sonora.engine.video.VideoPlaybackService
@@ -47,9 +42,9 @@ import dev.angel.sonora.engine.video.VideoQualities
 import dev.angel.sonora.engine.video.VideoSources
 import dev.angel.sonora.engine.video.autoHeight
 import dev.angel.sonora.engine.video.download.DownloadOption
-import dev.angel.sonora.feature.video.R
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,13 +61,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class VideoUiState(
-    /** Id del video abierto; null = se ve la búsqueda. */
+    /** Id del video abierto; null = ninguno. */
     val opened: String? = null,
     /** Es un video descargado: se reproduce del teléfono y no tiene detalles de YouTube. */
     val downloaded: DownloadedVideo? = null,
     val details: VideoDetails? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
+    /** Falló porque YouTube puso en pausa los videos en este internet: se quita solo. */
+    val paused: Boolean = false,
     /** Calidades que el teléfono puede reproducir, de mayor a menor. */
     val qualities: List<VideoStream> = emptyList(),
     /** La que se está viendo (null: el video solo trae una, p. ej. en vivo). */
@@ -89,7 +86,21 @@ data class VideoUiState(
     val resumedFromMs: Long? = null,
     /** Seguir sonando con la pantalla apagada (ajuste guardado). */
     val backgroundAudio: Boolean = false,
-)
+    /** "Solo audio": sin imagen (ni sus datos) hasta que se quite. */
+    val audioOnly: Boolean = false,
+) {
+    /** Sigue sonando aunque deje de verse. */
+    val keepsSounding: Boolean get() = backgroundAudio || audioOnly
+
+    /** Hay algo que ver en chiquito al salir de la pantalla grande. */
+    val canMinimize: Boolean get() = !failed && (details != null || downloaded != null)
+
+    val title: String get() = details?.title ?: downloaded?.title.orEmpty()
+
+    /** Si está abierto así, todavía cargando, sin detalles que enseñar. */
+    fun fresh(id: String?, downloaded: DownloadedVideo? = null) =
+        VideoUiState(opened = id, downloaded = downloaded, backgroundAudio = backgroundAudio, audioOnly = audioOnly)
+}
 
 /** Avisos sobre el video. [id] distingue dos avisos iguales seguidos (para volver a mostrarlo). */
 sealed interface VideoNotice {
@@ -102,69 +113,30 @@ sealed interface VideoNotice {
     data class DownloadStarted(override val id: Long = System.nanoTime()) : VideoNotice
 }
 
+/** Para que las pantallas de Surco lleguen al video abierto. */
+@HiltViewModel
+class VideoSessionViewModel @Inject constructor(val session: VideoSession) : ViewModel()
+
 /**
- * Ver un video. El reproductor es de toda la app ([VideoPlayerHolder]): girar el teléfono, la ventana flotante o
- * apagar la pantalla no lo cortan. Guarda cada pocos segundos hasta dónde se vio ("Seguir viendo").
+ * El video abierto, uno para toda la app: la pantalla grande ([VideoActivity]) y el chiquito de Surco ([MiniVideo]) enseñan
+ * el mismo, así que pasar de uno a otro no lo corta. Tampoco girar el teléfono, la ventana flotante o apagar la pantalla.
+ * Guarda cada pocos segundos hasta dónde se vio ("Seguir viendo").
  */
 @OptIn(UnstableApi::class)
-@HiltViewModel
-class VideoViewModel @Inject constructor(
+@Singleton
+class VideoSession @Inject constructor(
     @ApplicationContext private val context: Context,
     private val source: VideoSource,
     private val skipSegments: SkipSegments,
     private val settings: SettingsRepository,
     private val history: VideoHistory,
+    private val topics: VideoTopics,
     private val downloads: VideoDownloads,
     private val holder: VideoPlayerHolder,
-    private val cast: CastController,
-) : ViewModel(screenScope()) {
-
-    /** Aparatos de la red para "Transmitir" y el video que se está transmitiendo (si hay). */
-    val castDevices: StateFlow<CastStatus> = cast.status
-    val casting: StateFlow<VideoCastStatus?> = cast.videoStatus
-
-    fun searchCast() = cast.search()
-
-    /**
-     * Manda el video al aparato en la mejor calidad que entienden la Xbox y las TV: imagen H.264 hasta 1080p (más arriba
-     * YouTube solo da VP9/AV1) y sonido AAC. En el teléfono se pausa. false si este video no tiene esas versiones.
-     */
-    fun castTo(device: CastDevice): Boolean {
-        val details = state.value.details ?: return false
-        val stream = details.streams.filter { it.codec.startsWith(H264) && it.height <= MAX_CAST_HEIGHT }
-            .maxWithOrNull(compareBy<VideoStream>({ it.height }, { it.fps }))
-        val sound = details.allAudio.filter { it.mimeType?.contains(MP4) == true }
-        val audio =
-            sound.filter { it.kind == AudioKind.ORIGINAL }.maxByOrNull { it.bitrateKbps ?: 0 } ?: sound.maxByOrNull { it.bitrateKbps ?: 0 }
-        if (stream == null || audio == null) return false
-        cast.castVideo(
-            device,
-            CastVideo(
-                id = details.id,
-                title = details.title,
-                channel = details.channel,
-                thumbnailUrl = details.thumbnailUrl,
-                durationMs = details.durationMs,
-                videoUrl = stream.url,
-                audioUrl = audio.url,
-                height = stream.height,
-                fps = stream.fps,
-                startMs = player.currentPosition,
-            ),
-        )
-        player.pause()
-        return true
-    }
-
-    fun toggleCast() = cast.toggleVideo()
-
-    fun seekCast(positionMs: Long) = cast.seekVideo(positionMs)
-
-    /** Deja de transmitir; el video sigue en el teléfono donde iba en el aparato (en pausa). */
-    fun stopCast() {
-        casting.value?.let { player.seekTo(it.positionMs) }
-        cast.stopVideo()
-    }
+    /** "Transmitir" a un aparato de la red. */
+    val caster: VideoCaster,
+) {
+    private val scope = backgroundScope(Dispatchers.Main.immediate, ErrorCode.VIDEO_LOAD)
 
     private val _state = MutableStateFlow(VideoUiState())
     val state: StateFlow<VideoUiState> = _state.asStateFlow()
@@ -183,28 +155,41 @@ class VideoViewModel @Inject constructor(
     private var preferredHeight: Int? = null
     private var openJob: Job? = null
 
-    /** Guardar el avance al cerrar sigue aunque la pantalla ya no exista (viewModelScope ya está cancelado). */
+    private val _onScreen = MutableStateFlow(false)
+
+    /** Se ve en su pantalla grande (o en la ventana flotante del teléfono); si no, y hay uno abierto, sale en chiquito. */
+    val onScreen: StateFlow<Boolean> = _onScreen.asStateFlow()
+
+    /** El reproductor se crea con el primer video, no al abrir Surco. */
+    private var started = false
+
+    /** Lo que se guarda en el teléfono, fuera del hilo que dibuja. */
     private val persistScope = backgroundScope(Dispatchers.IO, ErrorCode.VIDEO_PROGRESS)
 
     private val errors = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             Faults.note(ErrorCode.VIDEO_LOAD, error, error.errorCodeName)
+            // Al pasar la imagen de grande a chiquito con el teléfono muy ocupado, Media3 se rinde a los 2 s. El video está
+            // bien: sigue donde iba.
+            if (error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) return player.prepare()
             if (!tryNext(player.currentPosition)) _state.update { it.copy(failed = true) }
         }
     }
 
-    private val skipper = SponsorSkipper(player) { segment ->
-        _state.update { it.copy(notice = VideoNotice.Skipped(segment.category)) }
+    private val skipper by lazy {
+        SponsorSkipper(player) { segment -> _state.update { it.copy(notice = VideoNotice.Skipped(segment.category)) } }
     }
 
-    init {
+    private fun start() {
+        if (started) return
+        started = true
         player.addListener(errors)
-        viewModelScope.launch {
+        scope.launch {
             settings.settings.map { it.videoBackgroundAudio }.distinctUntilChanged().keepTrying().collect { enabled ->
                 _state.update { it.copy(backgroundAudio = enabled) }
             }
         }
-        viewModelScope.launch {
+        scope.launch {
             while (isActive) {
                 delay(SAVE_EVERY_MS)
                 if (player.isPlaying) saveProgress()
@@ -212,18 +197,54 @@ class VideoViewModel @Inject constructor(
         }
     }
 
+    /** La pantalla grande se ve: el video vuelve con su imagen. */
+    fun shown() {
+        _onScreen.value = true
+        restoreImage()
+    }
+
+    /** Se ve otra vez (en grande o en chiquito) después de sonar sin imagen con la pantalla apagada. */
+    fun restoreImage() = holder.setVideoEnabled(!state.value.audioOnly)
+
+    /** De la pantalla grande al chiquito: sigue igual. */
+    fun minimize() {
+        saveProgress()
+        _onScreen.value = false
+    }
+
+    /** Dejó de verse (pantalla apagada u otra app): sigue solo el audio si así se eligió; si no, se pausa. */
+    fun left() {
+        saveProgress()
+        _onScreen.value = false
+        if (state.value.keepsSounding && player.isPlaying) holder.setVideoEnabled(false) else player.pause()
+    }
+
+    fun setAudioOnly(enabled: Boolean) {
+        _state.update { it.copy(audioOnly = enabled) }
+        restoreImage()
+    }
+
+    /** Abre [id]; si es el que ya está, sigue donde va. */
     fun open(id: String) {
+        val current = state.value
+        if (current.opened == id && !current.failed) return
+        load(id)
+    }
+
+    private fun load(id: String) {
+        start()
         saveProgress()
         openJob?.cancel()
         player.stop()
         player.clearMediaItems()
         skipper.clear()
-        _state.update { VideoUiState(opened = id, loading = true, backgroundAudio = it.backgroundAudio) }
-        openJob = viewModelScope.launch {
+        _state.update { it.fresh(id).copy(loading = true) }
+        openJob = scope.launch {
             launch { loadSegments(id) }
-            val details = attempt { source.details(id) }
+            var paused = false
+            val details = attempt(onError = { paused = it is VideosPausedException }) { source.details(id) }
             if (details == null) {
-                _state.update { it.copy(loading = false, failed = true) }
+                _state.update { it.copy(loading = false, failed = true, paused = paused) }
                 return@launch
             }
             val options = withContext(Dispatchers.Default) { VideoQualities.options(details.streams, decoders::canPlay) }
@@ -244,18 +265,23 @@ class VideoViewModel @Inject constructor(
                 )
             }
             play(details, chosen, resume ?: 0)
+            // Sus parecidos ya vinieron con él: de ahí salen las recomendaciones, sin preguntar nada más.
+            persistScope.launch { topics.opened(details.asResult(), details.related) }
             loadOriginalText(details)
         }
     }
 
     /** Un video del teléfono: sin red, sin historial ni detalles de YouTube. */
     fun openDownloaded(video: DownloadedVideo) {
+        val current = state.value
+        if (current.opened == video.uri && !current.failed) return
+        start()
         saveProgress()
         openJob?.cancel()
         player.stop()
         player.clearMediaItems()
         skipper.clear()
-        _state.update { VideoUiState(opened = video.uri, downloaded = video, backgroundAudio = it.backgroundAudio) }
+        _state.update { it.fresh(video.uri, video) }
         val item = MediaItem.Builder()
             .setUri(video.uri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build())
@@ -267,7 +293,7 @@ class VideoViewModel @Inject constructor(
 
     fun retry() {
         state.value.downloaded?.let { return openDownloaded(it) }
-        state.value.opened?.let(::open)
+        state.value.opened?.let(::load)
     }
 
     /** Calidad (null = automática) y pista de sonido; sigue desde el mismo segundo. */
@@ -288,7 +314,7 @@ class VideoViewModel @Inject constructor(
     fun dismissNotice() = _state.update { it.copy(notice = null) }
 
     fun setBackgroundAudio(enabled: Boolean) {
-        viewModelScope.launch { settings.setVideoBackgroundAudio(enabled) }
+        scope.launch { settings.setVideoBackgroundAudio(enabled) }
     }
 
     fun download(option: DownloadOption) {
@@ -297,15 +323,18 @@ class VideoViewModel @Inject constructor(
         _state.update { it.copy(notice = VideoNotice.DownloadStarted()) }
     }
 
-    /** Volver a la búsqueda: el video se detiene. */
+    /** Se cierra: el video se detiene y se quita. */
     fun close() {
+        if (state.value.opened == null) return
         saveProgress()
         openJob?.cancel()
         skipper.clear()
         player.stop()
         player.clearMediaItems()
         attempts.clear()
-        _state.update { VideoUiState(backgroundAudio = it.backgroundAudio) }
+        _state.update { it.fresh(id = null).copy(audioOnly = false) }
+        holder.setVideoEnabled(true)
+        VideoPlaybackService.stop(context)
     }
 
     /** Hasta dónde se vio; también al salir de la pantalla y al cambiar de video. */
@@ -313,9 +342,10 @@ class VideoViewModel @Inject constructor(
         val details = state.value.details ?: return
         // Los en vivo quedan en el historial (para volver a abrirlos) pero sin posición.
         val position = if (details.durationMs > 0) player.currentPosition.takeIf { it > 0 } ?: return else 0L
-        val video = VideoResult(details.id, details.title, details.channel, details.durationMs, details.thumbnailUrl)
-        persistScope.launch { history.save(video, position) }
+        persistScope.launch { history.save(details.asResult(), position) }
     }
+
+    private fun VideoDetails.asResult() = VideoResult(id, title, channel, durationMs, thumbnailUrl)
 
     /** SponsorBlock en paralelo con el video: si llega después de que empezó, los saltos se ponen en ese momento. */
     private suspend fun loadSegments(id: String) {
@@ -354,7 +384,7 @@ class VideoViewModel @Inject constructor(
         return true
     }
 
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+    private suspend fun <T> attempt(onError: (Exception) -> Unit, block: suspend () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
         throw e
@@ -363,25 +393,11 @@ class VideoViewModel @Inject constructor(
         @Suppress("TooGenericExceptionCaught") e: Exception,
     ) {
         Faults.note(ErrorCode.VIDEO_LOAD, e)
+        onError(e)
         null
-    }
-
-    override fun onCleared() {
-        saveProgress()
-        player.removeListener(errors)
-        skipper.clear()
-        player.stop()
-        player.clearMediaItems()
-        holder.setVideoEnabled(true)
-        VideoPlaybackService.stop(context)
     }
 
     private companion object {
         const val SAVE_EVERY_MS = 5_000L
-
-        /** Lo que entienden la Xbox y las TV al transmitir: H.264 hasta 1080p y sonido AAC (en MP4). */
-        const val H264 = "avc1"
-        const val MP4 = "mp4"
-        const val MAX_CAST_HEIGHT = 1080
     }
 }

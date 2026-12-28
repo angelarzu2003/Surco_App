@@ -171,7 +171,7 @@ internal object ReportApp {
             .put("jamendo", streaming.jamendoEnabled && streaming.jamendoClientId.isNotBlank())
             .put("archive", streaming.archiveEnabled)
             .put("claveAcoustId", streaming.acoustIdKey.isNotBlank())
-            .put("videos", settings.hiddenVideos)
+            .put("videos", settings.showVideos)
             .put("saltarPatrocinios", settings.skipSponsors)
             .put("audioDeVideoEnSegundoPlano", settings.videoBackgroundAudio)
     }

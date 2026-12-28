@@ -93,7 +93,8 @@
 
     <!-- Streaming -->
     <string name="nav_explore">Explore</string>
-    <string name="nav_downloads">Offline</string>
+    <string name="nav_videos">Videos</string>
+    <string name="library_downloads">Downloads</string>
     <string name="source_local">This phone</string>
     <string name="source_audius">Audius</string>
     <string name="source_jamendo">Jamendo</string>
@@ -285,7 +286,6 @@
     <string name="update_required">This update is required to keep using Surco</string>
     <string name="update_open">Update</string>
     <string name="update_hint">Tap to download and install</string>
-    <string name="videos_title">Videos</string>
     <string name="update_installing">Installing… when it finishes, tap the notice to open it</string>
     <string name="update_done_title">Surco was updated</string>
     <string name="update_done_text">Tap to open it</string>

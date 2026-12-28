@@ -23,6 +23,7 @@ import dev.angel.sonora.core.database.dao.SignalDao
 import dev.angel.sonora.core.database.dao.StreamingDao
 import dev.angel.sonora.core.database.dao.TrackDao
 import dev.angel.sonora.core.database.dao.VideoHistoryDao
+import dev.angel.sonora.core.database.dao.VideoTopicDao
 import dev.angel.sonora.core.database.sonoraMigrations
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
@@ -107,8 +108,16 @@ object DatabaseModule {
     fun provideRecapDao(db: SonoraDatabase): RecapDao = db.recapDao()
 
     @Provides
+    fun provideQualityDao(db: SonoraDatabase): QualityDao = db.qualityDao()
+}
+
+/** Lo que recuerda la pestaña Videos. */
+@Module
+@InstallIn(SingletonComponent::class)
+object VideoDaosModule {
+    @Provides
     fun provideVideoHistoryDao(db: SonoraDatabase): VideoHistoryDao = db.videoHistoryDao()
 
     @Provides
-    fun provideQualityDao(db: SonoraDatabase): QualityDao = db.qualityDao()
+    fun provideVideoTopicDao(db: SonoraDatabase): VideoTopicDao = db.videoTopicDao()
 }

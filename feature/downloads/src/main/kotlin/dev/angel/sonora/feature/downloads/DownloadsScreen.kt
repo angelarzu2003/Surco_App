@@ -65,10 +65,7 @@ import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.downloads.R as DownloadsR
 
-/** La pestaña "Sin conexión" ([OfflineRoute]). */
-const val DOWNLOADS_ROUTE = "downloads"
-
-/** "Descargadas": la lista de lo bajado, dentro de "Sin conexión". */
+/** "Descargadas": la lista de lo bajado; se abre desde Biblioteca → Descargas ([OfflineRoute]). */
 const val DOWNLOADED_LIST_ROUTE = "downloads/list"
 
 @Composable

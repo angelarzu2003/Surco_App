@@ -21,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,34 +38,29 @@ import dev.angel.sonora.core.domain.model.AppSettings
 import dev.angel.sonora.core.domain.repository.SettingsRepository
 import dev.angel.sonora.core.ui.theme.SonoraTheme
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
-import dev.angel.sonora.engine.video.VideoPlaybackService
-import dev.angel.sonora.engine.video.VideoPlayerHolder
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 
 /**
- * Videos de YouTube (función oculta). Pantalla propia: gira sin recrearse, oculta las barras del sistema en pantalla
- * completa y, si se sale de la app con un video sonando, sigue en una ventana flotante.
+ * El video en grande. Pantalla propia: gira sin recrearse, oculta las barras del sistema en pantalla completa y, si se sale
+ * de la app con un video sonando, sigue en una ventana flotante. Atrás lo deja en chiquito dentro de Surco ([MiniVideo]).
  */
 @AndroidEntryPoint
 class VideoActivity : ComponentActivity() {
 
     @Inject lateinit var settingsRepository: SettingsRepository
 
-    @Inject lateinit var holder: VideoPlayerHolder
+    @Inject lateinit var session: VideoSession
 
-    private val viewModel: VideoViewModel by viewModels()
-    private val searchViewModel: VideoSearchViewModel by viewModels()
     private val downloadedViewModel: DownloadedVideosViewModel by viewModels()
     private var inPictureInPicture by mutableStateOf(false)
-    private var showDownloaded by mutableStateOf(false)
 
     /** Los botones de la ventana flotante (✕ y pausa): llegan como avisos, dentro de la app. */
     private val floatingActions = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 ACTION_CLOSE -> closeFloating()
-                ACTION_TOGGLE -> if (viewModel.player.isPlaying) viewModel.player.pause() else viewModel.player.play()
+                ACTION_TOGGLE -> if (session.player.isPlaying) session.player.pause() else session.player.play()
             }
         }
     }
@@ -92,7 +88,7 @@ class VideoActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         current = WeakReference(this)
         enableEdgeToEdge()
-        if (savedInstanceState == null) read(intent) else showDownloaded = savedInstanceState.getBoolean(EXTRA_DOWNLOADED)
+        if (savedInstanceState == null) read(intent)
         ContextCompat.registerReceiver(
             this,
             floatingActions,
@@ -110,14 +106,14 @@ class VideoActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
+            val video by session.state.collectAsStateWithLifecycle()
+            LaunchedEffect(video.audioOnly) { updateFloatingParams() }
             SonoraTheme(settings) {
                 VideoScreen(
-                    viewModel = viewModel,
-                    searchViewModel = searchViewModel,
+                    session = session,
                     downloadedViewModel = downloadedViewModel,
-                    showDownloaded = showDownloaded,
-                    onShowDownloaded = { showDownloaded = it },
                     inPictureInPicture = inPictureInPicture,
+                    onMinimize = ::minimize,
                     onFinish = ::leaveToSonora,
                     onSystemBarsHidden = ::setSystemBarsHidden,
                     onRequestLandscape = ::requestLandscape,
@@ -126,7 +122,7 @@ class VideoActivity : ComponentActivity() {
                 )
             }
         }
-        viewModel.player.addListener(autoFloating)
+        session.player.addListener(autoFloating)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -134,64 +130,51 @@ class VideoActivity : ComponentActivity() {
         read(intent)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(EXTRA_DOWNLOADED, showDownloaded)
-    }
-
-    /** Un enlace abre ese video; "Videos descargados" deja el que se estaba viendo y muestra la lista. */
+    /** Con un id se abre ese video; sin él, se ve el que ya estaba (el chiquito, la notificación). */
     private fun read(intent: Intent) {
-        intent.getStringExtra(EXTRA_VIDEO_ID)?.let(viewModel::open)
-        if (intent.getBooleanExtra(EXTRA_DOWNLOADED, false)) {
-            if (viewModel.state.value.opened != null) viewModel.close()
-            showDownloaded = true
-        }
+        intent.getStringExtra(EXTRA_VIDEO_ID)?.let(session::open)
     }
 
     /** La ✕ de la ventana flotante: se detiene y se quita, sin volver a abrir la app. */
     private fun closeFloating() {
-        viewModel.close()
-        VideoPlaybackService.stop(this)
+        session.close()
         finish()
     }
 
     /** Botón de inicio o cambiar de app con un video sonando: ventana flotante (antes de Android 12). */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && viewModel.player.isPlaying) enterFloatingWindow()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && canFloat) enterFloatingWindow()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPictureInPicture = isInPictureInPictureMode
-        // Se cerró la ventana flotante con la ✕ (la pantalla ya estaba detenida): el video se detiene.
-        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
-            viewModel.player.pause()
-            viewModel.saveProgress()
-        }
+        // Se cerró la ventana flotante con la ✕ (la pantalla ya estaba detenida): el video se quita.
+        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) closeFloating()
     }
 
     override fun onStart() {
         super.onStart()
-        holder.setVideoEnabled(true)
+        session.shown()
+        // Desde el chiquito ya venía sonando: el reproductor no avisa de nada nuevo.
+        updateFloatingParams()
     }
 
     override fun onStop() {
         super.onStop()
-        viewModel.saveProgress()
-        if (isInPictureInPictureMode) return
-        // Pantalla apagada u otra app: sigue solo el audio si así se eligió; si no, el video se pausa.
-        if (viewModel.state.value.backgroundAudio && viewModel.player.isPlaying) {
-            holder.setVideoEnabled(false)
-        } else {
-            viewModel.player.pause()
+        when {
+            isInPictureInPictureMode -> session.saveProgress()
+
+            // Pantalla apagada u otra app. Si ya se dejó en chiquito, sigue igual en Surco.
+            session.onScreen.value -> session.left()
         }
     }
 
     override fun onDestroy() {
         orientationWatcher.disable()
         unregisterReceiver(floatingActions)
-        viewModel.player.removeListener(autoFloating)
+        session.player.removeListener(autoFloating)
         if (current?.get() === this) current = null
         super.onDestroy()
     }
@@ -201,11 +184,19 @@ class VideoActivity : ComponentActivity() {
      * pantalla de videos crearía una segunda que compartiría el mismo reproductor).
      */
     private fun showFromFloating(videoId: String?) {
-        videoId?.let(viewModel::open)
+        videoId?.let(session::open)
         // Abrirla desde su propia tarea (la flotante): Android la encuentra ahí y la vuelve a pantalla completa.
         startActivity(
             Intent(this, VideoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
+    }
+
+    /** Atrás o el botón ⌄: el video sigue en chiquito dentro de Surco. */
+    private fun minimize() {
+        session.minimize()
+        // Si no, Android la pasa sola a la ventana flotante al salir.
+        updateFloatingParams()
+        leaveToSonora()
     }
 
     /**
@@ -213,6 +204,8 @@ class VideoActivity : ComponentActivity() {
      * al frente (donde estaba, como al tocar su ícono) y se cierra esta.
      */
     private fun leaveToSonora() {
+        // Ya se está cerrando (la ✕ de la ventana flotante no debe abrir Surco).
+        if (isFinishing) return
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
         }
@@ -221,15 +214,20 @@ class VideoActivity : ComponentActivity() {
 
     /** El cuadrito en una esquina: el video sigue mientras se usa otra app. También con el botón del reproductor. */
     private fun enterFloatingWindow() {
+        // Es para ver el video: con "Solo audio" vuelve la imagen.
+        if (session.state.value.audioOnly) session.setAudioOnly(false)
         runCatching { enterPictureInPictureMode(floatingParams()) }
     }
+
+    /** Sin imagen no hay nada que ver en la ventana flotante: con "Solo audio" sigue sonando y ya. */
+    private val canFloat: Boolean get() = session.player.isPlaying && !session.state.value.audioOnly && session.onScreen.value
 
     private fun updateFloatingParams() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { setPictureInPictureParams(floatingParams()) }
     }
 
     private fun floatingParams(): PictureInPictureParams {
-        val size = viewModel.player.videoSize
+        val size = session.player.videoSize
         val ratio = if (size.width > 0 && size.height > 0) {
             Rational(size.width, size.height).coerceIn(MIN_RATIO, MAX_RATIO)
         } else {
@@ -241,7 +239,7 @@ class VideoActivity : ComponentActivity() {
             .apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setCloseAction(closeAction())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setAutoEnterEnabled(viewModel.player.isPlaying)
+                    setAutoEnterEnabled(canFloat)
                     setSeamlessResizeEnabled(true)
                 }
             }
@@ -250,7 +248,7 @@ class VideoActivity : ComponentActivity() {
 
     private fun closeAction() = floatingAction(ACTION_CLOSE, R.drawable.ic_floating_close, R.string.videos_floating_close)
 
-    private fun toggleAction() = if (viewModel.player.isPlaying) {
+    private fun toggleAction() = if (session.player.isPlaying) {
         floatingAction(ACTION_TOGGLE, R.drawable.ic_floating_pause, R.string.videos_cast_pause)
     } else {
         floatingAction(ACTION_TOGGLE, R.drawable.ic_floating_play, R.string.videos_cast_play)
@@ -284,7 +282,6 @@ class VideoActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_VIDEO_ID = "video_id"
-        private const val EXTRA_DOWNLOADED = "downloaded"
         private const val ACTION_CLOSE = "dev.angel.sonora.video.CLOSE_FLOATING"
         private const val ACTION_TOGGLE = "dev.angel.sonora.video.TOGGLE_FLOATING"
         private const val UPRIGHT_MARGIN = 25
@@ -302,14 +299,7 @@ class VideoActivity : ComponentActivity() {
         /** Hay un video en la ventana flotante: cerrar Sonora no debe detenerlo. */
         internal val isFloating: Boolean get() = current?.get()?.let { !it.isFinishing && it.isInPictureInPictureMode } == true
 
-        /** Abre "Videos descargados" (desde Sin conexión). */
-        fun openDownloaded(context: Context) {
-            val intent = Intent(context, VideoActivity::class.java).putExtra(EXTRA_DOWNLOADED, true)
-            if (context !is ComponentActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }
-
-        /** Abre los videos; con [videoId], directo en ese video (p. ej. un enlace compartido a Sonora). */
+        /** Enseña en grande el video [videoId] (también un enlace compartido a Surco) o, sin él, el que ya está abierto. */
         fun open(context: Context, videoId: String? = null) {
             val floating = current?.get()?.takeIf { !it.isFinishing && it.isInPictureInPictureMode }
             if (floating != null) {

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -21,7 +20,8 @@ import dev.angel.sonora.core.ui.navigation.SCREEN_FADE_MS
 import dev.angel.sonora.core.ui.navigation.openScreen
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.feature.downloads.DOWNLOADED_LIST_ROUTE
-import dev.angel.sonora.feature.downloads.downloadsScreen
+import dev.angel.sonora.feature.downloads.OfflineRoute
+import dev.angel.sonora.feature.downloads.downloadsScreens
 import dev.angel.sonora.feature.downloads.navigateToImproveQuality
 import dev.angel.sonora.feature.explore.exploreScreens
 import dev.angel.sonora.feature.explore.navigateToGenre
@@ -53,7 +53,8 @@ import dev.angel.sonora.feature.settings.navigateToPrivacy
 import dev.angel.sonora.feature.settings.navigateToServiceStatus
 import dev.angel.sonora.feature.settings.navigateToYourData
 import dev.angel.sonora.feature.settings.settingsScreens
-import dev.angel.sonora.feature.video.VideoActivity
+import dev.angel.sonora.feature.video.navigateToDownloadedVideos
+import dev.angel.sonora.feature.video.videosScreens
 import kotlin.math.sign
 import kotlinx.coroutines.flow.map
 
@@ -71,7 +72,6 @@ internal fun SonoraNavHost(
     val back = remember(navController) { BackOnce(navController) }
     val openSearch: () -> Unit = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } }
     val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
-    val context = LocalContext.current
     val eco = LocalEcoMode.current
 
     NavHost(
@@ -93,7 +93,6 @@ internal fun SonoraNavHost(
             onOpenYear = navController::navigateToYearStory,
             onOpenPlayer = onOpenPlayer,
             onBack = back,
-            onOpenVideos = { VideoActivity.open(context) },
             onSearch = navController::navigateToSearch,
         )
         exploreScreens(
@@ -102,13 +101,8 @@ internal fun SonoraNavHost(
             onOpenGenre = navController::navigateToGenre,
             onBack = back,
         )
-        downloadsScreen(
-            onOpenSearch = openSearch,
-            onOpenSettings = openSettings,
-            onOpenDownloaded = { navController.openScreen(DOWNLOADED_LIST_ROUTE) },
-            onOpenVideos = { VideoActivity.openDownloaded(context) },
-            onBack = back,
-        )
+        videosScreens(navController, onOpenSettings = openSettings, onBack = back)
+        downloadsScreens(onBack = back)
         libraryScreens(
             onOpenSearch = openSearch,
             onOpenSettings = openSettings,
@@ -118,6 +112,12 @@ internal fun SonoraNavHost(
             onImportFile = onImportFile,
             onBack = back,
             onChooseFolders = navController::navigateToFoldersSettings,
+            downloads = {
+                OfflineRoute(
+                    onOpenDownloads = { navController.openScreen(DOWNLOADED_LIST_ROUTE) },
+                    onOpenVideos = navController::navigateToDownloadedVideos,
+                )
+            },
         )
         searchScreen(
             onBack = back,

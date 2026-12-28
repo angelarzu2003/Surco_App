@@ -26,7 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,6 +45,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.interactionStates
@@ -71,13 +72,13 @@ internal fun NavHostController.openTab(route: String) {
 internal fun GlassNavBar(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val routeIndex = TopLevel.entries.indexOfFirst { item -> destination?.hierarchy?.any { it.route == item.route } == true }
+    val videos = LocalVideosEnabled.current
+    val tabs = remember(videos) { TopLevel.shown(videos) }
+    val current = tabs.firstOrNull { item -> destination?.hierarchy?.any { it.route == item.route } == true }
     // Pestaña dueña de lo que se ve: Ajustes, Búsqueda o un álbum se abren encima y la burbuja se queda en ella.
-    var ownerIndex by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(routeIndex) {
-        if (routeIndex >= 0) ownerIndex = routeIndex
-    }
-    val selectedIndex = if (routeIndex >= 0) routeIndex else ownerIndex
+    var owner by rememberSaveable { mutableStateOf(TopLevel.HOME) }
+    LaunchedEffect(current) { current?.let { owner = it } }
+    val selectedIndex = tabs.indexOf(current ?: owner).coerceAtLeast(0)
 
     BoxWithConstraints(
         modifier = Modifier
@@ -86,7 +87,7 @@ internal fun GlassNavBar(navController: NavHostController) {
             .liquidGlass(CircleShape, GlassWeight.Bar)
             .padding(NAV_INNER_PADDING),
     ) {
-        val tabWidth = maxWidth / TopLevel.entries.size
+        val tabWidth = maxWidth / tabs.size
         val bubbleOffset by animateDpAsState(
             targetValue = tabWidth * selectedIndex,
             animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
@@ -102,10 +103,10 @@ internal fun GlassNavBar(navController: NavHostController) {
         )
         // La barra mide lo mismo con cualquier tamaño de letra: sus etiquetas crecen solo mientras quepan.
         val density = LocalDensity.current
-        val maxScale = navFontScale(tabWidth)
+        val maxScale = navFontScale(tabs, tabWidth)
         CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(maxScale))) {
             Row(Modifier.fillMaxSize()) {
-                TopLevel.entries.forEachIndexed { index, item ->
+                tabs.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
                     val color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                     val interaction = remember { MutableInteractionSource() }
@@ -123,7 +124,7 @@ internal fun GlassNavBar(navController: NavHostController) {
                             ) {
                                 // Ya en la pantalla principal de esa pestaña: no pasa nada. Desde una subpágina suya (un
                                 // álbum abierto en Biblioteca, Ajustes) o desde otra pestaña, se va a su pantalla principal.
-                                if (index != routeIndex) navController.openTab(item.route)
+                                if (item != current) navController.openTab(item.route)
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -137,12 +138,12 @@ internal fun GlassNavBar(navController: NavHostController) {
     }
 }
 
-/** Cuánto pueden crecer las etiquetas sin que se corte la más larga ("Sin conexión") en una pestaña de [tabWidth]. */
+/** Cuánto pueden crecer las etiquetas sin que se corte la más larga ("Biblioteca") en una pestaña de [tabWidth]. */
 @Composable
-private fun navFontScale(tabWidth: Dp): Float {
+private fun navFontScale(tabs: List<TopLevel>, tabWidth: Dp): Float {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall
-    val labels = TopLevel.entries.map { stringResource(it.label) }
+    val labels = tabs.map { stringResource(it.label) }
     val density = LocalDensity.current.density
     return remember(measurer, style, labels, density, tabWidth) {
         val widest = labels.maxOf { measurer.measure(it, style, maxLines = 1, density = Density(density, 1f)).size.width }

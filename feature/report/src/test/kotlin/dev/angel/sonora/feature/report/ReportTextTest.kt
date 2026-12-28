@@ -16,7 +16,7 @@ class ReportTextTest {
         assertEquals(Screen.SETTINGS, Screen.of("settings"))
         assertEquals(Screen.DOWNLOADED, Screen.of("downloads/list"))
         assertEquals(Screen.IMPROVE_QUALITY, Screen.of("downloads/quality"))
-        assertEquals(Screen.OFFLINE, Screen.of("downloads"))
+        assertEquals(Screen.VIDEOS, Screen.of("videos/history"))
         assertEquals(Screen.COLLECTION, Screen.of("collection/{type}?value={value}"))
         assertEquals(Screen.ONLINE_ALBUM, Screen.of("online-album?url={url}"))
         assertEquals(Screen.OTHER, Screen.of("algo-nuevo"))

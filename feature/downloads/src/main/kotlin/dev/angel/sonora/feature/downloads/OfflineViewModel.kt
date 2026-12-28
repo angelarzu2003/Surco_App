@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 
 /**
- * La pestaña "Sin conexión": qué está listo para escuchar sin internet y qué se mantiene descargado solo. [ready] y
+ * Biblioteca → Descargas: qué está listo para escuchar sin internet y qué se mantiene descargado solo. [ready] y
  * [pending] son canciones; [loading] mientras se lee todo por primera vez.
  */
 data class OfflineUiState(
@@ -65,14 +65,14 @@ class OfflineViewModel @Inject constructor(
 ) : ViewModel(screenScope()) {
 
     /** Videos descargados; null si los videos están apagados en Ajustes y no hay ninguno. */
-    val videos: StateFlow<Int?> = combine(videos.observe(), settings.settings.map { it.hiddenVideos }) { list, enabled ->
+    val videos: StateFlow<Int?> = combine(videos.observe(), settings.settings.map { it.showVideos }) { list, enabled ->
         list.size.takeIf { enabled || it > 0 }
     }.flowOn(Dispatchers.Default).keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /**
      * Todo se arma fuera del hilo de la pantalla: al abrir la pestaña se leen todas las descargas (dos veces: también
      * para el espacio), todos los Me gusta y el espacio libre del almacenamiento. Antes corría en el hilo principal
-     * justo durante la animación de cambio de pestaña, y por eso se trababa al entrar a "Sin conexión".
+     * justo durante la animación de cambio de pestaña, y por eso se trababa al entrar a "Sin conexión" (hoy Biblioteca → Descargas).
      */
     val state: StateFlow<OfflineUiState> = combine(
         combine(downloads.observeAll(), downloader.activity.steady(), ::Pair),

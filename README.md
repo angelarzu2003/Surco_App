@@ -77,13 +77,13 @@ línea, y aprende de lo que escuchas sin sacar tu historial del teléfono para c
 | --- | --- |
 | 📚 **Biblioteca local** | Canciones, álbumes, artistas, géneros, carpetas y listas propias, con búsqueda instantánea. |
 | 🌐 **Música en línea** | YouTube, Audius y Jamendo. Si una vía falla, pasa a la siguiente, incluso a mitad de una canción. |
-| 📴 **Sin conexión** | Lo descargado aparece en la biblioteca y suena sin red. |
+| 📴 **Sin conexión** | Lo descargado aparece en la biblioteca y suena sin red; se maneja en Biblioteca → Descargas. |
 | 🔊 **Sonido** | Hi-Res, ecualizador de 10 bandas, volumen parejo, crossfade y Automix por tempo y tonalidad. |
 | 🧭 **Recomendaciones** | Inicio personalizado, mixes, radio y estados de ánimo según lo que escuchas. |
 | 🤖 **IA opcional** | Modelo ligero (~645 MB) o completo (~1.29 GB) que corre en el teléfono y ordena las recomendaciones y propone música nueva. |
 | 🚫 **Filtro de música hecha con IA** | Deja fuera de las recomendaciones las canciones y artistas identificados como tales. |
 | 🎤 **Letras** | Sincronizadas, con karaoke y traducción. |
-| 🎬 **Videos** | De YouTube, con salto de patrocinios y descarga. |
+| 🎬 **Videos** | De YouTube, en su pestaña: recomendaciones según lo que buscas, el video en chiquito mientras ves otra cosa, salto de patrocinios y descarga. |
 | 📺 **Transmisión** | A TV y Xbox por la red local (DLNA), además de Android Auto y modo coche. |
 | 🗂️ **Orden** | Carátulas, etiquetas y nombres de canciones que se pueden corregir. |
 | 🏆 **Tu resumen** | Del mes o del año, para compartir como imagen. |

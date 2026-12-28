@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
-    <string name="videos_search_hint">Nombre o enlace de YouTube</string>
+    <string name="videos_search_hint">Busca un video o pega un enlace</string>
     <string name="videos_paste">Pegar enlace</string>
     <string name="videos_empty_title">Mira videos de YouTube</string>
     <string name="videos_empty_message">Escribe un nombre o pega un enlace. Gira el teléfono para verlo en pantalla completa.</string>
@@ -15,11 +15,10 @@
     <string name="videos_quality_auto_short">Auto · %s</string>
     <string name="videos_mb_per_minute">≈ %d MB/min</string>
     <string name="videos_mb_per_minute_max">hasta %d MB/min</string>
-    <string name="videos_related">Relacionados</string>
+    <string name="videos_related">Para ver después</string>
     <string name="videos_views">%s vistas</string>
     <string name="videos_live">EN VIVO</string>
     <string name="videos_open_youtube">Abrir en YouTube</string>
-    <string name="videos_search_other">Buscar otro</string>
     <string name="videos_exit_fullscreen">Salir de pantalla completa</string>
     <string name="videos_skipped_sponsor">Patrocinio saltado</string>
     <string name="videos_skipped_selfpromo">Autopromoción saltada</string>
@@ -39,7 +38,6 @@
     <string name="videos_chapters">Capítulos</string>
     <string name="videos_from_start">Desde el inicio</string>
     <string name="videos_download">Descargar</string>
-    <string name="videos_history">Seguir viendo</string>
     <string name="videos_history_clear">Borrar</string>
     <string name="videos_history_remove">Quitar del historial</string>
     <string name="videos_background_audio">Seguir sonando con la pantalla apagada</string>
@@ -72,4 +70,21 @@
     <string name="videos_downloaded_delete">Borrar video</string>
     <string name="videos_downloaded_delete_desc">«%1$s» se borrará del teléfono.</string>
     <string name="videos_floating_close">Quitar video</string>
+    <string name="videos_audio_only">Solo audio</string>
+    <string name="videos_floating">Flotante</string>
+    <string name="videos_minimize">Dejar el video en chiquito</string>
+    <string name="videos_open_big">Ver en grande</string>
+    <string name="videos_for_you">Para ti</string>
+    <string name="videos_because_searched">Porque buscaste «%1$s»</string>
+    <string name="videos_because_opened">Porque viste «%1$s»</string>
+    <string name="videos_resume">Sigue donde ibas · %1$s</string>
+    <string name="videos_search_more">Buscar más de «%1$s»</string>
+    <string name="videos_feed_empty">Escribe un nombre o pega un enlace. Aquí te recomendaremos videos según lo que busques; todo se queda en tu teléfono.</string>
+    <string name="videos_history_title">Historial</string>
+    <string name="videos_history_empty">Aquí sale lo que buscas y lo que ves. Puedes quitarlo cuando quieras.</string>
+    <string name="videos_searches">Tus búsquedas</string>
+    <string name="videos_search_remove">Quitar «%1$s»</string>
+    <string name="videos_watched">Lo que has visto</string>
+    <string name="videos_paused">YouTube no deja ver videos por ahora</string>
+    <string name="videos_paused_desc">Pasa cuando se le pide mucho desde el mismo internet y se quita solo en un rato. Mientras, prueba con datos móviles.</string>
 </resources>

@@ -1,8 +1,6 @@
 package dev.angel.sonora.feature.settings
 
 import android.os.Build
-import android.os.SystemClock
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,19 +31,15 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -153,7 +146,7 @@ fun SettingsRoute(
                 }
             }
 
-            item { SectionHeader(stringResource(R.string.nav_downloads)) }
+            item { SectionHeader(stringResource(R.string.library_downloads)) }
             item(key = "downloads") {
                 GlassCard { DownloadSettings(state.settings.streaming, viewModel::updateStreaming) }
             }
@@ -302,14 +295,14 @@ private fun DataSettings(onOpenYourData: () -> Unit) {
 private fun VideoSettings(settings: AppSettings, viewModel: SettingsViewModel) {
     GlassCard {
         SwitchRow(
-            title = stringResource(SettingsR.string.settings_hidden_videos),
-            description = stringResource(SettingsR.string.settings_hidden_videos_desc),
-            checked = settings.hiddenVideos,
+            title = stringResource(SettingsR.string.settings_show_videos),
+            description = stringResource(SettingsR.string.settings_show_videos_desc),
+            checked = settings.showVideos,
             modifier = Modifier.tourSpot(TourSpot.VIDEOS),
             icon = Icons.Rounded.OndemandVideo,
-            onChange = viewModel::setHiddenVideos,
+            onChange = viewModel::setShowVideos,
         )
-        if (settings.hiddenVideos) {
+        if (settings.showVideos) {
             SwitchRow(
                 title = stringResource(SettingsR.string.settings_skip_sponsors),
                 description = stringResource(SettingsR.string.settings_skip_sponsors_desc),

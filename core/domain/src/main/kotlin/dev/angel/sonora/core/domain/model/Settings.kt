@@ -47,8 +47,8 @@ data class AppSettings(
     val visualizer: Boolean = false,
     /** Sin arrastrar canciones en listas, "Me gusta" y la cola; se mueven desde el menú ⋮. */
     val reorderLocked: Boolean = false,
-    /** Ajustes → Videos: ver videos de YouTube; agrega un botón en Inicio. */
-    val hiddenVideos: Boolean = false,
+    /** Ajustes → Videos: la pestaña Videos (YouTube) en la barra de abajo. */
+    val showVideos: Boolean = true,
     /** En los videos, saltar patrocinios, autopromoción y "suscríbete" marcados en SponsorBlock. */
     val skipSponsors: Boolean = true,
     /** Videos: al apagar la pantalla o salir, sigue sonando el audio (con notificación) en vez de pausar. */

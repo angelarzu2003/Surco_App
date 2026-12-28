@@ -11,11 +11,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -75,6 +80,7 @@ import dev.angel.sonora.feature.report.ReportTrail
 import dev.angel.sonora.feature.report.Screen
 import dev.angel.sonora.feature.report.navigateToReport
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
+import dev.angel.sonora.feature.video.MiniVideo
 import dev.angel.sonora.shortcuts.AppShortcut
 import dev.angel.sonora.shortcuts.ShortcutHandler
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -124,6 +130,8 @@ fun SonoraAppUi(
     val liveGlass = GlassDefaults.liveGlass()
     val density = LocalDensity.current
     var floatingBarsHeight by remember { mutableStateOf(0.dp) }
+    // Lo que tapa el video en chiquito: las listas dejan ese hueco al final para que nada quede debajo.
+    var miniVideoHeight by remember { mutableStateOf(0.dp) }
 
     val canStream by actionsViewModel.canStream.collectAsStateWithLifecycle()
     val downloadedOnly by actionsViewModel.downloadedOnly.collectAsStateWithLifecycle()
@@ -151,7 +159,7 @@ fun SonoraAppUi(
         LocalTrackActions provides trackActions,
         LocalMessenger provides messenger,
         LocalBackdrop provides backdrop.takeIf { liveGlass },
-        LocalFloatingBarsPadding provides floatingBarsHeight,
+        LocalFloatingBarsPadding provides floatingBarsHeight + miniVideoHeight,
         LocalArtworkFlight provides flight,
         LocalCoverTravel provides covers.takeUnless { eco },
         LocalTourGuide provides guide,
@@ -196,7 +204,7 @@ fun SonoraAppUi(
                             .navigationBarsPadding()
                             .padding(horizontal = Dimens.FloatingBarMargin)
                             .padding(bottom = Dimens.FloatingBarMargin),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(BARS_GAP),
                     ) {
                         MiniPlayer(
                             onExpand = { playerExpanded = true },
@@ -206,6 +214,15 @@ fun SonoraAppUi(
                         )
                         GlassNavBar(navController)
                     }
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                            .padding(end = Dimens.FloatingBarMargin, bottom = floatingBarsHeight + BARS_GAP)
+                            .onSizeChanged { size ->
+                                miniVideoHeight = if (size.height == 0) 0.dp else with(density) { size.height.toDp() } + BARS_GAP
+                            },
+                    ) { MiniVideo() }
                 }
 
                 SnackbarHost(
@@ -343,3 +360,6 @@ private fun TrailRecorder(navController: NavController, playerExpanded: Boolean)
         ReportTrail.visit(if (playerExpanded) Screen.PLAYER.prefix else navController.currentDestination?.route)
     }
 }
+
+/** Entre lo que flota abajo: el video en chiquito, el mini reproductor y la barra. */
+private val BARS_GAP = 8.dp

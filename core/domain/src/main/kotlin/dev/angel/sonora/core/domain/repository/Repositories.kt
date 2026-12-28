@@ -193,7 +193,7 @@ interface SettingsRepository {
     suspend fun setVisualizer(enabled: Boolean)
     suspend fun setPerformanceMode(mode: PerformanceMode)
     suspend fun setReorderLocked(locked: Boolean)
-    suspend fun setHiddenVideos(enabled: Boolean)
+    suspend fun setShowVideos(enabled: Boolean)
     suspend fun setSkipSponsors(enabled: Boolean)
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)

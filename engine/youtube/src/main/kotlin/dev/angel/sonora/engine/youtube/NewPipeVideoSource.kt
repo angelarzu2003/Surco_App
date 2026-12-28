@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.VideoStream
 import dev.angel.sonora.core.domain.model.VideoSubtitle
 import dev.angel.sonora.core.domain.model.VideoText
 import dev.angel.sonora.core.domain.repository.VideoSource
+import dev.angel.sonora.core.domain.repository.VideosPausedException
 import dev.angel.sonora.engine.streaming.provider.YouTubeCommon
 import java.io.IOException
 import java.util.Locale
@@ -24,6 +25,7 @@ import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioStream
@@ -45,7 +47,9 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
     override suspend fun search(query: String): VideoPage = newPipe.blocking {
         val extractor = searchExtractor(query)
         extractor.fetchPage()
-        page(query, extractor.initialPage)
+        // YouTube corrige lo mal escrito y busca lo corregido: se guarda y se muestra así.
+        val corrected = extractor.searchSuggestion.takeIf { extractor.isCorrectedSearch && it.isNotBlank() }
+        page(query, extractor.initialPage).copy(corrected = corrected)
     }
 
     /** Lo siguiente de la misma búsqueda: YouTube da ~20 por página y una continuación para pedir más. */
@@ -66,7 +70,11 @@ class NewPipeVideoSource @Inject constructor(private val newPipe: NewPipeProvide
     private data class SearchContinuation(val query: String, val page: Page)
 
     override suspend fun details(id: String): VideoDetails = newPipe.blocking {
-        val info = StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$id")
+        val info = try {
+            StreamInfo.getInfo(ServiceList.YouTube, "$WATCH_URL$id")
+        } catch (e: SignInConfirmNotBotException) {
+            throw VideosPausedException(e)
+        }
         val urls = PreferredUrls(visionOs(id))
         val streams = info.videoOnlyStreams
             .filter { it.isDirect() && it.height > 0 }

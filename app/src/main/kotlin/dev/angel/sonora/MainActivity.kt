@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
             SonoraTheme(settings) {
                 CompositionLocalProvider(
                     LocalReorderLocked provides settings.reorderLocked,
-                    LocalVideosEnabled provides settings.hiddenVideos,
+                    LocalVideosEnabled provides settings.showVideos,
                     LocalEcoMode provides settings.performanceMode.ecoActive(lowEndDevice),
                     LocalPendingUpdate provides pendingUpdate,
                 ) {

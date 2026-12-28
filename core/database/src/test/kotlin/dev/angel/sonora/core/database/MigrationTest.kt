@@ -157,6 +157,17 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `v17 to latest adds the recommendations of the videos, empty`() {
+        helper.createDatabase(path, 17).use { db -> insertLibrary(db) }
+
+        helper.runMigrationsAndValidate(path, SonoraDatabase.VERSION, true, *sonoraMigrations(context)).use { db ->
+            assertEquals(1, db.count("tracks"))
+            assertEquals(0, db.count("video_topics"))
+            assertEquals(0, db.count("video_topic_videos"))
+        }
+    }
+
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun insertLibrary(db: SupportSQLiteDatabase) {

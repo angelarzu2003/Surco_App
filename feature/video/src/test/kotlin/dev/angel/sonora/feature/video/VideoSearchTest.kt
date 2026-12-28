@@ -63,18 +63,7 @@ class VideoSearchTest {
     }
 
     @Composable
-    private fun Search(onLoadMore: () -> Unit) = VideoSearch(
-        state = state,
-        watched = emptyList(),
-        onQueryChange = {},
-        onSearch = {},
-        onLoadMore = onLoadMore,
-        onOpen = {},
-        onRemove = {},
-        onClearHistory = {},
-        onBack = {},
-        onDownloaded = {},
-    )
+    private fun Search(onLoadMore: () -> Unit) = VideoResults(state, onRetry = {}, onLoadMore = onLoadMore, onOpen = {})
 
     private companion object {
         const val FAILS_AFTER_MS = 100L

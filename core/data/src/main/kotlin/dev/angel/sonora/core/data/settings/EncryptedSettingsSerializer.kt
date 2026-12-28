@@ -28,7 +28,9 @@ data class StoredSettings(
     // Ya no se usa (se quitó el modo técnico en la 2.0.26); se queda para leer los ajustes guardados de antes.
     val technicalMode: Boolean = false,
     val reorderLocked: Boolean = false,
+    // Ya no se usa: los videos eran una función oculta, apagada hasta que se activaba. Ahora son una pestaña ([showVideos]).
     val hiddenVideos: Boolean = false,
+    val showVideos: Boolean = true,
     val skipSponsors: Boolean = true,
     val videoBackgroundAudio: Boolean = false,
     val autoBackupFolder: String? = null,

@@ -113,7 +113,7 @@
     <string name="guide_restore_title">Restaurar nombres</string>
     <string name="guide_restore_text">¿No te gustó un cambio? Aquí tus canciones vuelven al nombre que trae su archivo. Tú eliges cuáles.</string>
     <string name="guide_videos_title">Videos de YouTube</string>
-    <string name="guide_videos_text">Con esto encendido sale un botón en Inicio para ver videos por nombre o enlace, en pantalla completa y con la calidad que elijas.</string>
+    <string name="guide_videos_text">Con esto encendido, abajo sale la pestaña Videos: busca por nombre o enlace y te recomienda según lo que buscas. Si solo quieres música, apágalo.</string>
     <string name="tampered_title">Esta copia de Surco fue modificada</string>
     <string name="tampered_message">Por seguridad no se abre. Descarga Surco desde su página oficial: es gratis y recibe las actualizaciones.</string>
     <string name="tampered_download">Ir a la descarga oficial</string>

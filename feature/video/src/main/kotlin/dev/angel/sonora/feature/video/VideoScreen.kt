@@ -31,13 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.domain.model.SkipCategory
-import dev.angel.sonora.core.domain.model.VideoLinks
 import dev.angel.sonora.core.ui.format.formatDuration
 import dev.angel.sonora.core.ui.glass.LightBarIcons
 import dev.angel.sonora.core.ui.theme.Dimens
@@ -47,46 +47,42 @@ import dev.angel.sonora.feature.video.R
 import kotlinx.coroutines.delay
 
 /**
- * Búsqueda o video abierto. Pantalla completa: al girar el teléfono, o con el botón del reproductor (que gira la
+ * El video abierto, en grande. Pantalla completa: al girar el teléfono, o con el botón del reproductor (que gira la
  * pantalla; en videos verticales solo ocupa toda la pantalla sin girar).
  */
 @Composable
 internal fun VideoScreen(
-    viewModel: VideoViewModel,
-    searchViewModel: VideoSearchViewModel,
+    session: VideoSession,
     downloadedViewModel: DownloadedVideosViewModel,
-    /** Se ve "Videos descargados" en vez de la búsqueda. */
-    showDownloaded: Boolean,
-    onShowDownloaded: (Boolean) -> Unit,
     inPictureInPicture: Boolean,
+    /** Sigue en chiquito dentro de Surco. */
+    onMinimize: () -> Unit,
     onFinish: () -> Unit,
     onSystemBarsHidden: (Boolean) -> Unit,
     onRequestLandscape: () -> Unit,
     onRequestPortrait: () -> Unit,
     onFloatingWindow: () -> Unit,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val search by searchViewModel.state.collectAsStateWithLifecycle()
-    val watched by searchViewModel.watched.collectAsStateWithLifecycle()
+    val state by session.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val size = rememberVideoSize(viewModel.player)
+    val size = rememberVideoSize(session.player)
     val vertical = size.height > size.width
     var verticalFullscreen by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(VideoSheet.NONE) }
-    val casting by viewModel.casting.collectAsStateWithLifecycle()
-    // Abierto desde la lista (búsqueda, historial, relacionados): atrás vuelve a ella. Desde un enlace: cierra.
-    var cameFromList by rememberSaveable { mutableStateOf(false) }
+    val casting by session.caster.casting.collectAsStateWithLifecycle()
     val opened = state.opened != null
     val fullscreen = opened && (landscape || verticalFullscreen)
     if (opened) LightBarIcons(navigation = fullscreen)
 
+    // Se cerró desde otro lado, o Android cerró la app y la rehízo sin el video: no hay nada que enseñar.
+    LaunchedEffect(opened) { if (!opened) onFinish() }
     LaunchedEffect(fullscreen) { onSystemBarsHidden(fullscreen) }
     LaunchedEffect(state.opened) { verticalFullscreen = false }
     // "Seguir sonando con la pantalla apagada": el servicio se inicia mientras la pantalla se ve (Android no deja
     // iniciarlo después, ya en segundo plano).
-    LaunchedEffect(state.backgroundAudio, opened) {
-        if (state.backgroundAudio && opened) VideoPlaybackService.start(context) else VideoPlaybackService.stop(context)
+    LaunchedEffect(state.keepsSounding, opened) {
+        if (state.keepsSounding && opened) VideoPlaybackService.start(context) else VideoPlaybackService.stop(context)
     }
     val toggleFullscreen: () -> Unit = {
         when {
@@ -97,18 +93,15 @@ internal fun VideoScreen(
     }
     val exitFullscreen: () -> Unit = { if (verticalFullscreen) verticalFullscreen = false else onRequestPortrait() }
     BackHandler(enabled = fullscreen, onBack = exitFullscreen)
-    BackHandler(enabled = opened && !fullscreen) { if (cameFromList) viewModel.close() else onFinish() }
-    // En la búsqueda, atrás vuelve a Sonora (la pantalla de videos tiene su propia tarea).
-    BackHandler(enabled = !opened) { if (showDownloaded) onShowDownloaded(false) else onFinish() }
-    val openFromList: (String) -> Unit = { id ->
-        cameFromList = true
-        viewModel.open(id)
+    val leave: () -> Unit = {
+        if (state.canMinimize) {
+            onMinimize()
+        } else {
+            session.close()
+            onFinish()
+        }
     }
-
-    val openDownloaded: (DownloadedVideo) -> Unit = { video ->
-        cameFromList = true
-        viewModel.openDownloaded(video)
-    }
+    BackHandler(enabled = !fullscreen, onBack = leave)
 
     val qualityLabel = qualityLabel(state)
     val noticeText = state.notice?.let { noticeText(it) }
@@ -116,7 +109,7 @@ internal fun VideoScreen(
     LaunchedEffect(state.notice) {
         if (state.notice != null) {
             delay(NOTICE_MS)
-            viewModel.dismissNotice()
+            session.dismissNotice()
         }
     }
     val openOptions: (() -> Unit)? = if (state.qualities.isNotEmpty()) ({ sheet = VideoSheet.OPTIONS }) else null
@@ -129,17 +122,34 @@ internal fun VideoScreen(
         ) {
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        viewModel.download(option)
+        session.download(option)
     }
-    Surface(color = if (opened) Color.Black else MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    val still = rememberStill(state)
+    val actions = DetailsActions(
+        qualityLabel = qualityLabel,
+        onQuality = openOptions,
+        onRetry = session::retry,
+        onOpen = session::open,
+        onAudioOnly = { session.setAudioOnly(!state.audioOnly) },
+        onSeek = session::seekTo,
+        onDownload = { sheet = VideoSheet.DOWNLOAD },
+        onCast = {
+            if (casting == null) session.caster.search()
+            sheet = VideoSheet.CAST
+        },
+        casting = casting != null,
+        onFloatingWindow = onFloatingWindow,
+    )
+    Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
         when {
-            inPictureInPicture -> VideoSurface(viewModel.player, Modifier.fillMaxSize(), controls = false)
+            inPictureInPicture -> VideoSurface(session.player, Modifier.fillMaxSize(), controls = false)
 
             fullscreen -> Box(Modifier.fillMaxSize().background(Color.Black)) {
                 VideoSurface(
-                    player = viewModel.player,
+                    player = session.player,
                     modifier = Modifier.fillMaxSize(),
                     fullscreen = true,
+                    still = still,
                     onToggleFullscreen = toggleFullscreen,
                     title = state.details?.title,
                     onBack = exitFullscreen,
@@ -151,11 +161,13 @@ internal fun VideoScreen(
                 )
             }
 
-            opened -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Box(Modifier.background(Color.Black).statusBarsPadding()) {
                     VideoSurface(
-                        player = viewModel.player,
+                        player = session.player,
                         modifier = Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO),
+                        still = still,
+                        onMinimize = leave,
                         onToggleFullscreen = toggleFullscreen,
                         qualityLabel = qualityLabel,
                         onQuality = openOptions,
@@ -165,51 +177,15 @@ internal fun VideoScreen(
                     )
                 }
                 val local = state.downloaded
-                if (local != null) {
-                    DownloadedPane(local, state.failed, downloadedViewModel, openDownloaded)
-                    return@Column
+                if (local == null) {
+                    VideoDetailsPane(state, actions)
+                } else {
+                    DownloadedPane(local, state, actions, downloadedViewModel, session::openDownloaded)
                 }
-                VideoDetailsPane(
-                    state = state,
-                    actions = DetailsActions(
-                        qualityLabel = qualityLabel,
-                        onQuality = openOptions,
-                        onRetry = viewModel::retry,
-                        onOpen = openFromList,
-                        onSearch = viewModel::close,
-                        onSeek = viewModel::seekTo,
-                        onDownload = { sheet = VideoSheet.DOWNLOAD },
-                        onCast = {
-                            if (casting == null) viewModel.searchCast()
-                            sheet = VideoSheet.CAST
-                        },
-                        casting = casting != null,
-                        onFloatingWindow = onFloatingWindow,
-                    ),
-                )
             }
-
-            showDownloaded -> {
-                val videos by downloadedViewModel.videos.collectAsStateWithLifecycle()
-                DownloadedVideosScreen(videos, openDownloaded, downloadedViewModel::delete, onBack = { onShowDownloaded(false) })
-            }
-
-            else -> VideoSearch(
-                state = search,
-                watched = watched,
-                onQueryChange = searchViewModel::setQuery,
-                // Un enlace abre el video directamente; un nombre busca.
-                onSearch = { VideoLinks.videoId(search.query)?.let(openFromList) ?: searchViewModel.search() },
-                onLoadMore = searchViewModel::loadMore,
-                onOpen = openFromList,
-                onRemove = searchViewModel::removeFromHistory,
-                onClearHistory = searchViewModel::clearHistory,
-                onBack = onFinish,
-                onDownloaded = { onShowDownloaded(true) },
-            )
         }
     }
-    VideoSheets(sheet, state, viewModel, onDownload = download, onClose = { sheet = VideoSheet.NONE })
+    VideoSheets(sheet, state, session, onDownload = download, onClose = { sheet = VideoSheet.NONE })
 }
 
 /** La hoja abierta sobre el video: calidad y opciones, descargar o transmitir. */
@@ -217,24 +193,24 @@ internal fun VideoScreen(
 private fun VideoSheets(
     sheet: VideoSheet,
     state: VideoUiState,
-    viewModel: VideoViewModel,
+    session: VideoSession,
     onDownload: (DownloadOption) -> Unit,
     onClose: () -> Unit,
 ) {
-    val castDevices by viewModel.castDevices.collectAsStateWithLifecycle()
-    val casting by viewModel.casting.collectAsStateWithLifecycle()
+    val castDevices by session.caster.devices.collectAsStateWithLifecycle()
+    val casting by session.caster.casting.collectAsStateWithLifecycle()
     when (sheet) {
         VideoSheet.OPTIONS -> QualitySheet(
             state = state,
             onChoose = {
                 onClose()
-                viewModel.choose(it)
+                session.choose(it)
             },
             onChooseAudio = {
                 onClose()
-                viewModel.choose(if (state.auto) null else state.quality, it)
+                session.choose(if (state.auto) null else state.quality, it)
             },
-            onBackgroundAudio = viewModel::setBackgroundAudio,
+            onBackgroundAudio = session::setBackgroundAudio,
             onDismiss = onClose,
         )
 
@@ -250,12 +226,12 @@ private fun VideoSheets(
         VideoSheet.CAST -> CastVideoSheet(
             devices = castDevices,
             casting = casting,
-            onSearch = viewModel::searchCast,
-            onCast = { device -> if (!viewModel.castTo(device)) onClose() },
-            onToggle = viewModel::toggleCast,
-            onSeek = viewModel::seekCast,
+            onSearch = session.caster::search,
+            onCast = { device -> if (!session.caster.castTo(device, state.details)) onClose() },
+            onToggle = session.caster::toggle,
+            onSeek = session.caster::seek,
             onStop = {
-                viewModel.stopCast()
+                session.caster.stop()
                 onClose()
             },
             onDismiss = onClose,
@@ -269,16 +245,18 @@ private fun VideoSheets(
 @Composable
 private fun DownloadedPane(
     video: DownloadedVideo,
-    failed: Boolean,
+    state: VideoUiState,
+    actions: DetailsActions,
     viewModel: DownloadedVideosViewModel,
     onOpen: (DownloadedVideo) -> Unit,
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     Text(
-        if (failed) stringResource(R.string.videos_failed) else video.title,
+        if (state.failed) stringResource(R.string.videos_failed) else video.title,
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(Dimens.ScreenPadding),
     )
+    ActionsRow(state, actions, Modifier.padding(bottom = 12.dp))
     DownloadedVideoList(videos.orEmpty().filterNot { it.uri == video.uri }, onOpen, viewModel::delete)
 }
 
@@ -286,7 +264,7 @@ private enum class VideoSheet { NONE, OPTIONS, DOWNLOAD, CAST }
 
 /** Tamaño real del video (para saber si es vertical y para la ventana flotante). */
 @Composable
-private fun rememberVideoSize(player: Player): VideoSize {
+internal fun rememberVideoSize(player: Player): VideoSize {
     var size by remember { mutableStateOf(player.videoSize) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {

@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class LibraryTab { SONGS, PLAYLISTS, ALBUMS, ARTISTS, GENRES, FOLDERS }
+enum class LibraryTab { SONGS, DOWNLOADS, PLAYLISTS, ALBUMS, ARTISTS, GENRES, FOLDERS }
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(

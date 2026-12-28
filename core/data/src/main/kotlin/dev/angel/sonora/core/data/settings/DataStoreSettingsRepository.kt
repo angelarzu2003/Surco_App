@@ -78,8 +78,8 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(reorderLocked = locked) }
     }
 
-    override suspend fun setHiddenVideos(enabled: Boolean) {
-        store.updateData { it.copy(hiddenVideos = enabled) }
+    override suspend fun setShowVideos(enabled: Boolean) {
+        store.updateData { it.copy(showVideos = enabled) }
     }
 
     override suspend fun setSkipSponsors(enabled: Boolean) {
@@ -211,7 +211,7 @@ internal fun StoredSettings.toDomain(): AppSettings {
         skipSilence = skipSilence,
         visualizer = visualizer,
         reorderLocked = reorderLocked,
-        hiddenVideos = hiddenVideos,
+        showVideos = showVideos,
         skipSponsors = skipSponsors,
         videoBackgroundAudio = videoBackgroundAudio,
         autoBackupFolder = autoBackupFolder,

@@ -160,8 +160,8 @@
     <string name="backup_auto_off">Apagada · elige una carpeta para activarla</string>
     <string name="backup_now">Hacer una copia ahora</string>
     <string name="backup_auto_failed">La última copia no se pudo guardar. Revisa que la carpeta siga existiendo o elige otra.</string>
-    <string name="settings_hidden_videos">Videos de YouTube</string>
-    <string name="settings_hidden_videos_desc">Ver videos por nombre o enlace, en pantalla completa y eligiendo la calidad. Agrega un botón en Inicio.</string>
+    <string name="settings_show_videos">Pestaña Videos</string>
+    <string name="settings_show_videos_desc">Ver YouTube por nombre o enlace, con recomendaciones según lo que buscas. Apágala si solo quieres música.</string>
     <string name="settings_skip_sponsors">Saltar patrocinios (SponsorBlock)</string>
     <string name="settings_skip_sponsors_desc">En los videos, salta solo los patrocinios, la autopromoción y los «suscríbete» que marca la comunidad</string>
     <string name="settings_performance">Rendimiento</string>

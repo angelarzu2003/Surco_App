@@ -1,8 +1,5 @@
 package dev.angel.sonora.feature.video
 
-import android.content.Context
-import android.os.Build
-import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,21 +32,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import dev.angel.sonora.core.domain.model.DownloadedVideo
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.component.EmptyState
@@ -61,9 +54,6 @@ import dev.angel.sonora.core.ui.glass.SonoraTopBar
 import dev.angel.sonora.core.ui.glass.TopBarTitle
 import dev.angel.sonora.core.ui.theme.Dimens
 import dev.angel.sonora.feature.video.R as VideoR
-import java.io.IOException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** "Videos descargados": se ven sin internet dentro de la app. */
 @Composable
@@ -124,8 +114,7 @@ internal fun DownloadedVideoList(
 
 @Composable
 private fun DownloadedRow(video: DownloadedVideo, onOpen: () -> Unit, onDelete: () -> Unit) {
-    val context = LocalContext.current
-    val thumbnail by produceState<ImageBitmap?>(null, video.uri) { value = thumbnail(context, video.uri) }
+    val thumbnail = rememberFileThumbnail(video.uri)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = Dimens.ScreenPadding, top = 8.dp, bottom = 8.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -139,8 +128,11 @@ private fun DownloadedRow(video: DownloadedVideo, onOpen: () -> Unit, onDelete: 
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
-            thumbnail?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                ?: Icon(Icons.Rounded.OndemandVideo, contentDescription = null)
+            if (thumbnail == null) {
+                Icon(Icons.Rounded.OndemandVideo, contentDescription = null)
+            } else {
+                Image(thumbnail.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(video.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -154,18 +146,5 @@ private fun DownloadedRow(video: DownloadedVideo, onOpen: () -> Unit, onDelete: 
     }
 }
 
-/** La miniatura que hace Android; en 9 o menos, o si falla, queda el ícono. */
-private suspend fun thumbnail(context: Context, uri: String): ImageBitmap? = withContext(Dispatchers.IO) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext null
-    try {
-        context.contentResolver.loadThumbnail(uri.toUri(), Size(THUMB_PX, THUMB_PX), null).asImageBitmap()
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
-    }
-}
-
 private val THUMB_WIDTH = 140.dp
 private const val THUMB_RATIO = 16f / 9f
-private const val THUMB_PX = 480

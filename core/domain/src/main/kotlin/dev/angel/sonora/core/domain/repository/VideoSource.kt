@@ -7,10 +7,12 @@ import dev.angel.sonora.core.domain.model.VideoDownloadRequest
 import dev.angel.sonora.core.domain.model.VideoPage
 import dev.angel.sonora.core.domain.model.VideoResult
 import dev.angel.sonora.core.domain.model.VideoText
+import dev.angel.sonora.core.domain.model.VideoTopic
 import dev.angel.sonora.core.domain.model.WatchedVideo
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 
-/** Videos de YouTube (función oculta): buscar por nombre y obtener las calidades de uno. */
+/** Videos de YouTube: buscar por nombre y obtener las calidades de uno. */
 interface VideoSource {
     /** La primera página de videos (no canciones de YouTube Music) para [query]. */
     suspend fun search(query: String): VideoPage
@@ -48,6 +50,29 @@ interface VideoHistory {
     suspend fun clear()
 }
 
+/**
+ * De qué salen las recomendaciones de la pestaña Videos: lo que YouTube ya mandó al buscar y al abrir un video. No se le
+ * pregunta nada más por esto (YouTube deja de contestar por ratos si se le pregunta mucho). Solo vive en el teléfono.
+ */
+interface VideoTopics {
+    /** Con sus videos, del más reciente al más viejo. */
+    fun observe(): Flow<List<VideoTopic>>
+
+    /** Se buscó [query] y salió [results]. */
+    suspend fun searched(query: String, results: List<VideoResult>)
+
+    /** Se abrió [video] y YouTube mandó sus parecidos. */
+    suspend fun opened(video: VideoResult, related: List<VideoResult>)
+
+    /** Se pidieron otros videos de [topic] (deslizar hacia abajo): cambian, sin contar como buscado otra vez. */
+    suspend fun renew(topic: VideoTopic, videos: List<VideoResult>)
+
+    suspend fun forget(topic: VideoTopic)
+
+    /** Olvida todas las búsquedas (o todo lo abierto) y lo que se recomendaba por ellas. */
+    suspend fun clear(kind: VideoTopic.Kind)
+}
+
 /** Descargar videos al teléfono (Películas/Sonora), con su notificación de progreso. */
 interface VideoDownloads {
     fun enqueue(request: VideoDownloadRequest)
@@ -60,3 +85,6 @@ interface DownloadedVideos {
     /** Borra el archivo; false si el sistema no lo permite. */
     suspend fun delete(video: DownloadedVideo): Boolean
 }
+
+/** YouTube no deja ver videos desde este internet por un rato ("confirma que no eres un robot"). Se quita solo. */
+class VideosPausedException(cause: Throwable) : IOException(cause.message, cause)

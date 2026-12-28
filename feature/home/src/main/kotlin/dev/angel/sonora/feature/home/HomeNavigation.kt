@@ -26,7 +26,6 @@ fun NavGraphBuilder.homeScreen(
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
     onBack: () -> Unit,
-    onOpenVideos: () -> Unit = {},
     onOpenYear: (Int) -> Unit = {},
     onOpenPlayer: () -> Unit = {},
     onSearch: (String) -> Unit = {},
@@ -37,7 +36,7 @@ fun NavGraphBuilder.homeScreen(
             val today = LocalDate.now()
             if (YearStory.inSeason(today)) onOpenYear(YearStory.yearFor(today)) else onOpenRecap()
         }
-        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, openRecap, onOpenVideos, onOpenPlayer, onSearch)
+        HomeRoute(onOpenSearch, onOpenSettings, onOpenPlaylist, onOpenOnboarding, openRecap, onOpenPlayer, onSearch)
     }
     screen(ONBOARDING_ROUTE) { TasteOnboardingRoute(onBack) }
     screen(RECAP_ROUTE) { RecapRoute(onBack, onOpenYear) }

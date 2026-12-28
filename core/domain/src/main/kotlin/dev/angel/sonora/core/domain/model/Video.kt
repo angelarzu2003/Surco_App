@@ -93,7 +93,12 @@ data class VideoChapter(val title: String, val startMs: Long)
  * Una página de resultados. [next] es la continuación que entiende la fuente (opaca para el resto de la app);
  * null = no hay más.
  */
-data class VideoPage(val items: List<VideoResult>, val next: Any?)
+data class VideoPage(
+    val items: List<VideoResult>,
+    val next: Any?,
+    /** Lo que se buscó de verdad si YouTube corrigió lo escrito ("guitara" → "guitarra"); null si no cambió nada. */
+    val corrected: String? = null,
+)
 
 /** Un video del historial: hasta dónde se vio y cuándo. */
 data class WatchedVideo(val video: VideoResult, val positionMs: Long, val watchedAtMs: Long) {

@@ -63,7 +63,7 @@
     <string name="screen_online_artist">Artista en línea</string>
     <string name="screen_quality">Opciones de calidad</string>
     <string name="screen_explore">Explorar</string>
-    <string name="screen_offline">Sin conexión</string>
+    <string name="screen_videos">Videos</string>
     <string name="screen_downloaded">Descargadas</string>
     <string name="screen_improve_quality">Mejorar calidad</string>
     <string name="screen_settings">Ajustes</string>

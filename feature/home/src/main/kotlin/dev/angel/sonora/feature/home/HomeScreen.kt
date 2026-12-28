@@ -28,14 +28,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -68,7 +65,6 @@ import dev.angel.sonora.core.ui.actions.LocalCanStream
 import dev.angel.sonora.core.ui.actions.LocalDownloadedOnly
 import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
-import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.component.Artwork
 import dev.angel.sonora.core.ui.component.CollageArtwork
 import dev.angel.sonora.core.ui.component.EmptyState
@@ -102,7 +98,6 @@ fun HomeRoute(
     onOpenPlaylist: (PlaylistId) -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenRecap: () -> Unit,
-    onOpenVideos: () -> Unit = {},
     onOpenPlayer: () -> Unit = {},
     onSearch: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
@@ -134,7 +129,6 @@ fun HomeRoute(
             },
             onOpenOnboarding = onOpenOnboarding,
             onOpenRecap = onOpenRecap,
-            onOpenVideos = onOpenVideos,
             resume = rememberResumeSlot(resume, onOpenPlayer),
             greeting = holidays?.slot(onSearch),
             snowButton = { if (holidays != null) SnowButton(holidays) },
@@ -156,14 +150,12 @@ fun HomeScreen(
     onAddLanguage: () -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
-    onOpenVideos: () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     resume: ResumeSlot = ResumeSlot(),
     greeting: (@Composable () -> Unit)? = null,
     snowButton: @Composable RowScope.() -> Unit = {},
 ) {
-    val videos = LocalVideosEnabled.current
     val pendingUpdate = LocalPendingUpdate.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -182,7 +174,6 @@ fun HomeScreen(
                         )
                     }
                     snowButton()
-                    if (videos) LiquidIconButton(Icons.Rounded.OndemandVideo, stringResource(R.string.videos_title), onClick = onOpenVideos)
                     LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
                     LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
                 },
