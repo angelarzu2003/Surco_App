@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,6 +80,7 @@ fun MiniVideo(modifier: Modifier = Modifier, viewModel: VideoSessionViewModel = 
 @Composable
 private fun MiniVideoCard(session: VideoSession, state: VideoUiState) {
     val context = LocalContext.current
+    val focus = LocalFocusManager.current
     val activity = LocalActivity.current
     val player = session.player
     val playing = rememberIsPlaying(player)
@@ -104,7 +106,10 @@ private fun MiniVideoCard(session: VideoSession, state: VideoUiState) {
             .shadow(ELEVATION, SHAPE)
             .clip(SHAPE)
             .background(Color.Black)
-            .clickable(onClickLabel = stringResource(R.string.videos_open_big)) { VideoActivity.open(context) },
+            .clickable(onClickLabel = stringResource(R.string.videos_open_big)) {
+                focus.clearFocus()
+                VideoActivity.open(context)
+            },
         contentAlignment = Alignment.Center,
     ) {
         // Debajo, la miniatura: se ve mientras llega la imagen y con "Solo audio".

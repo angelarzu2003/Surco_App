@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +68,11 @@ internal fun VideosRoute(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val playing by player.session.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val open: (String) -> Unit = { VideoActivity.open(context, it) }
+    val focus = LocalFocusManager.current
+    val open: (String) -> Unit = {
+        focus.clearFocus()
+        VideoActivity.open(context, it)
+    }
     BackHandler(enabled = search.query.isNotEmpty(), onBack = viewModel::clearSearch)
     BackHandler(enabled = search.query.isEmpty() && feed?.selected != null) { viewModel.select(null) }
     VideosScreen(

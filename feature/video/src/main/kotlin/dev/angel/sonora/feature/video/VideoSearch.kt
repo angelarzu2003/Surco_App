@@ -30,7 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,10 +47,11 @@ import dev.angel.sonora.feature.video.R as VideoR
 /** El campo de arriba: un nombre busca y un enlace abre su video (con el botón de pegar si está vacío). */
 @Composable
 internal fun VideoSearchField(query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier) {
-    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     val context = LocalContext.current
     val submit = {
-        keyboard?.hide()
+        // Quita también el cursor: si no, al volver de un video salía el teclado encima del chiquito.
+        focus.clearFocus()
         onSearch()
     }
     SonoraTextField(

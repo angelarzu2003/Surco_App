@@ -4,9 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.angel.sonora.core.domain.model.VideoPick
 import dev.angel.sonora.core.domain.model.VideoResult
@@ -32,6 +36,7 @@ class VideosScreenTest {
     private var playing by mutableStateOf<String?>(null)
     private val opened = mutableListOf<String>()
     private val searched = mutableListOf<String>()
+    private var submitted = 0
 
     private fun show() = compose.setContent {
         SonoraTheme {
@@ -40,6 +45,7 @@ class VideosScreenTest {
                 feed = feed,
                 actions = VideosActions(
                     open = { opened += it },
+                    search = { submitted++ },
                     searchFor = { searched += it },
                     select = { feed = feed.copy(selected = it) },
                 ),
@@ -53,6 +59,17 @@ class VideosScreenTest {
         show()
         compose.onNodeWithText("Busca un video o pega un enlace").assertIsDisplayed()
         compose.onNodeWithText("todo se queda en tu teléfono", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `searching leaves the field so the keyboard does not come back over the small video`() {
+        show()
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick()
+        field.assertIsFocused()
+        field.performImeAction()
+        field.assertIsNotFocused()
+        assertEquals(1, submitted)
     }
 
     @Test
