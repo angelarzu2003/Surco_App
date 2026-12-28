@@ -17,6 +17,11 @@ perder la estable.
   pantalla), `SecondaryButton`, `SonoraDialog`, `SonoraSheet` y `SonoraTextField`, con las esquinas del vidrio y el
   fondo elevado del tema (Claro, Oscuro, Rosa, "Tu color"). Las pantallas ya no usan `AlertDialog`,
   `ModalBottomSheet`, `OutlinedTextField`, `Button` ni `FilledTonalButton` de Material directamente.
+- **Hojas que dejaban de responder** (27/12/2026): con Material3 1.5.0, si una hoja cambia de alto mientras termina de
+  acomodarse, `SheetState.isAnimationRunning` se queda en `true` para siempre (`updateAnchors` anota un destino que nadie
+  borra) y cada toque se toma como el inicio de un arrastre. Pasaba siempre en el menú ⋮ abierto del todo: al llegar
+  arriba se le sumaba el alto de la barra de estado. `SonoraSheet` ahora termina debajo de esa barra y, si queda «en
+  movimiento» sin moverse, la suelta. Lo cuida `SonoraSheetTest`. No se arregla actualizando: es la última versión estable.
 - **Accesibilidad**:
   - Botón redondo de vidrio con área táctil de 48 dp (el vidrio sigue midiendo 44).
   - Fila de canción con estado para TalkBack ("Sonando ahora", "No disponible sin conexión") y "Más opciones" como

@@ -2,18 +2,25 @@ package dev.angel.sonora.core.ui.component
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -22,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.LiquidButton
 import dev.angel.sonora.core.ui.theme.Dimens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /*
  * Los componentes de Sonora con un mismo lenguaje visual: esquinas de vidrio (Dimens.GlassCorner), el fondo elevado
@@ -86,6 +96,10 @@ fun SonoraDialog(
     )
 }
 
+/**
+ * La hoja que sube desde abajo. Abierta del todo termina justo debajo de la barra de estado: si la cubre, Material le va sumando
+ * el alto de esa barra mientras sube, la hoja cambia de tamaño en pleno movimiento y se queda sin responder ([ReleaseWhenStill]).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SonoraSheet(
@@ -94,9 +108,10 @@ fun SonoraSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    ReleaseWhenStill(sheetState)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.windowInsetsPadding(BottomSheetDefaults.modalWindowInsets.only(WindowInsetsSides.Top)),
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = Dimens.GlassCorner, topEnd = Dimens.GlassCorner),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -104,6 +119,32 @@ fun SonoraSheet(
         content = content,
     )
 }
+
+/**
+ * Si el contenido cambia de alto mientras la hoja se acomoda (llega un resultado, aparece una opción), Material3 1.5.0 la deja «en
+ * movimiento» para siempre y toma cada toque como un arrastre: nada de adentro responde hasta cerrarla (visto el 27/12/2026). Cuando
+ * lleva un momento quieta se la lleva a donde ya iba, y eso termina el movimiento.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReleaseWhenStill(sheetState: SheetState) {
+    LaunchedEffect(sheetState) {
+        snapshotFlow { if (sheetState.isAnimationRunning) sheetState.requireOffset() else null }.collectLatest { moving ->
+            if (moving == null) return@collectLatest
+            delay(STILL_MS)
+            // Aparte: moverla cambia su posición, y collectLatest cortaría su propio arreglo a la mitad.
+            launch {
+                when (sheetState.targetValue) {
+                    SheetValue.Expanded -> sheetState.expand()
+                    SheetValue.PartiallyExpanded -> sheetState.partialExpand()
+                    SheetValue.Hidden -> Unit
+                }
+            }
+        }
+    }
+}
+
+private const val STILL_MS = 150L
 
 @Composable
 fun SonoraTextField(
