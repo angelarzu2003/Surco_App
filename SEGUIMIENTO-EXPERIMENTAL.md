@@ -11,9 +11,9 @@ Estado al 25 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en 
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
   `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
-- **Última estable publicada: 3.0.1** (25/12, `v3.0.1-instalar` en sonora-releases). Modelos publicados:
+- **Última estable publicada: 3.0.2** (29/12, `v3.0.2-instalar` en sonora-releases). Modelos publicados:
   `ia-ligero-v3` e `ia-completo-v3` (cifrados), más `ia-ligero-v2` e `ia-completo-v2`.
-  Antes: 3.0.0 (25/12), 2.0.110 y 2.0.96. Las capturas del README son de la 2.0.89. El usuario prueba la
+  Antes: 3.0.1 y 3.0.0 (25/12), 2.0.110 y 2.0.96. Las capturas del README son de la 2.0.89. El usuario prueba la
   experimental y avisa cuándo pasarla a la estable.
 - **Secretos**: `keystore.properties`, `secrets.properties`, el `.jks` y las llaves nunca van a git ni a chats ni a
   enlaces. Se copian a mano a la raíz del proyecto desde `CLAVE-SONORA` (la huella de la firma es `20546b8c…31d8`).
@@ -23,8 +23,8 @@ Estado al 25 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en 
 **Lo de ahora** está en la sección "3.0.2" de este archivo y en el ADR 0045; los pendientes de abajo son del 15/12.
 
 **Dónde quedó todo:**
-- **App publicada:** Surco **3.0.1** (versionCode 331) en sonora-releases (`v3.0.1` + `v3.0.1-instalar`), compilada desde
-  `9bbd057` de `experimental/ui`. `surco-2.0` se quedó atrás y no se toca sin permiso del dueño. Las notas de cada
+- **App publicada:** Surco **3.0.2** (versionCode 332) en sonora-releases (`v3.0.2` + `v3.0.2-instalar`), compilada desde
+  `1f85e2ac` de la rama `estable/3.0.2`. `surco-2.0` se quedó atrás y no se toca sin permiso del dueño. Las notas de cada
   versión y los scripts de publicación están en `docs/publicaciones/` (en la PC del dueño también en `app/release/`, que git ignora).
 - **Modelos de IA publicados:** `ia-ligero-v3` y `ia-completo-v3` (cifrados, formato 2) y las v2 sin cifrar. Las v1 se
   borraron. `ia-artistas` (lista de artistas hechos con IA).
@@ -1582,7 +1582,15 @@ completa en `docs/plan-3.0.1.md` (secciones 1b y 2 hechas; la 1 necesita el tel�
   edición. Desde la 3.0.2 sale una vez con cada versión (pedido del dueño, 29/12: «con las notas […] que salgan en el app»).
 - **GitHub tarda cerca de un minuto** en contarle a la app que hay versión nueva: si se abre justo al publicar, no avisa.
 
-### 3.0.2 (experimental, código 332): la calidad a la vista, «Mejorar calidad» y los audífonos a su máximo
+### 3.0.2 (publicada como estable el 29/12, código 332): la calidad a la vista, «Mejorar calidad» y los audífonos a su máximo
+
+APK publicado: sha256 `4f7dd919…34fa7`, en `v3.0.2-instalar`. Sale de la rama `estable/3.0.2`: `88351cf0` más las canciones
+fuera de la galería y la lista de cambios en cada versión. **Solo en la Exp:** la pestaña Videos, el video que flota al salir,
+perdonar errores al buscar, las listas largas de Spotify y el arreglo de la radio.
+
+- **Comprobado en el emulador al publicar (29/12):** pasar de la 3.0.1 y de la 2.0.110 a la 3.0.2 conserva canciones, listas y
+  Me gusta; el aviso de la 3.0.1 baja e instala la 3.0.2 en unos 20 segundos; instalada desde cero salen la lista, el recorrido y
+  la app; 0 cierres. El archivo bajado de GitHub es idéntico al que probó el dueño en su teléfono.
 
 Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y sus porqués están en el ADR 0045.
 
@@ -1642,7 +1650,7 @@ Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y s
   renombran al abrir la app (ADR 0029). Probado en el emulador (Android 16) actualizando encima: salen de la galería, siguen en la
   Biblioteca sin repetirse y suenan sin internet; un video ajeno puesto en esa carpeta no se toca. Con 560 canciones, como las del
   reporte, la galería queda limpia en 11 segundos. También con «descargas en la carpeta Surco» apagada (`DownloadMover`). El dueño
-  la pidió para la próxima actualización: va en la estable 3.0.2 (rama `estable/3.0.2`, sin subir).
+  la pidió para la próxima actualización: va en la estable 3.0.2, publicada el 29/12.
 - **Una canción borrada ya no tira la radio ni una mezcla entera** (del mismo reporte, REP-03·R14): si se borraba mientras se armaba,
   la base rechazaba guardar lo recomendado y no salía ninguna (`RecommenderDao.saveServed`).
 - **Probado en el emulador (25/12):** la etiqueta y el cuadro con Hi-Res, sin pérdida y Opus, en claro y oscuro; analizar, pausar y
