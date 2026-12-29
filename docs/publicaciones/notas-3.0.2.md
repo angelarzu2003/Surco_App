@@ -13,6 +13,8 @@ Mejoras
 • Buscar carátulas entiende más nombres: con «432Hz», con la dirección de una página o de un remix. Y ya no quita las portadas que se veían bien.
 • Las letras se buscan siempre en todas las fuentes, sin nada que configurar.
 • Ajustes más corto, y el aviso de privacidad al día.
+• El botón para quitar la nieve ya no sale en medio de la pantalla. Ahora va arriba, junto a la lupa.
+• Al actualizar solo sale la lista de cambios. El recorrido queda para quien instala Surco por primera vez.
 
 Correcciones
 • Las canciones descargadas salían en la galería como videos en negro. Ahora la galería solo enseña tus fotos y videos, y las canciones siguen en tu teléfono.
@@ -28,6 +30,7 @@ Correcciones
 • «Ordenar para mezclar» podía congelar la app con una cola larga.
 • Al recuperar tus datos, las canciones que habías quitado de una lista de internet volvían a entrar.
 • Al importar una lista compartida desde otro Surco, una sola búsqueda fallida la dejaba sin importar.
+• «Agregar todas», en las sugerencias de una lista, no agregaba ninguna si una ya estaba. Ahora entran las que faltan.
 
 ¿Encontraste un fallo?
 • Ve a Ajustes → Reportar un problema y envíalo: se abre tu correo con el archivo adjunto.
