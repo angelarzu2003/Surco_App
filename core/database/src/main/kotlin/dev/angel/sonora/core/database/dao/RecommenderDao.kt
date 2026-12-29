@@ -17,6 +17,9 @@ import dev.angel.sonora.core.database.entity.TrackFeaturesEntity
 import dev.angel.sonora.core.database.entity.TrackRow
 import kotlinx.coroutines.flow.Flow
 
+/** Cuántas caben en una consulta. */
+private const val SERVED_CHUNK = 500
+
 /** Características de audio, perfil de gusto y bandido del recomendador. */
 @Dao
 interface RecommenderDao {
@@ -138,6 +141,18 @@ interface RecommenderDao {
 
     @Upsert
     suspend fun upsertServed(served: List<ServedRecommendationEntity>)
+
+    @Query("SELECT id FROM tracks WHERE id IN (:ids)")
+    suspend fun existing(ids: List<Long>): List<Long>
+
+    /** Una canción que se borró mientras se armaba la mezcla se salta: por ella sola fallaba todo lo recomendado. */
+    @Transaction
+    suspend fun saveServed(served: List<ServedRecommendationEntity>) {
+        served.chunked(SERVED_CHUNK).forEach { some ->
+            val there = existing(some.map { it.trackId }).toSet()
+            upsertServed(some.filter { it.trackId in there })
+        }
+    }
 
     @Query("SELECT * FROM served_recommendations WHERE trackId = :trackId")
     suspend fun served(trackId: Long): ServedRecommendationEntity?

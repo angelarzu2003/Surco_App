@@ -13,6 +13,7 @@ import dev.angel.sonora.core.domain.model.TrackFeatures
 import dev.angel.sonora.core.domain.model.TrackFilter
 import dev.angel.sonora.core.domain.model.TrackId
 import dev.angel.sonora.core.domain.model.TrackSource
+import dev.angel.sonora.core.domain.recommendation.ServedRecommendation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -94,6 +95,18 @@ class RecommenderStoresTest : DatabaseTest() {
         // Si al final sale bien (p. ej. tras "Reintentar"), deja de contar como fallida.
         features.put(features(id))
         assertEquals(0, features.observeProgress(2, 2).first().failed)
+    }
+
+    @Test
+    fun `a song deleted meanwhile does not take the rest of the mix down with it`() = runTest {
+        val taste = RoomTasteStore(db.recommenderDao(), Dispatchers.IO)
+        sync.replace(listOf(entity("1"), entity("2")))
+        val (kept, deleted) = library.observeTracks(TrackFilter.All).first().map { it.id }
+        sync.replace(listOf(entity("1")))
+
+        taste.recordServed(listOf(kept, deleted).map { ServedRecommendation(it, "b", RecommendationReason.Popular, servedAtMs = 7) })
+
+        assertEquals(listOf(kept), taste.servedSince(0).map { it.trackId })
     }
 
     @Test

@@ -149,7 +149,7 @@ class RoomTasteStore @Inject constructor(private val dao: RecommenderDao, @IoDis
     }
 
     override suspend fun recordServed(served: List<ServedRecommendation>) = withContext(io) {
-        dao.upsertServed(served.map { ServedRecommendationEntity(it.trackId.value, it.arm, ReasonCodec.encode(it.reason), it.servedAtMs) })
+        dao.saveServed(served.map { ServedRecommendationEntity(it.trackId.value, it.arm, ReasonCodec.encode(it.reason), it.servedAtMs) })
     }
 
     override suspend fun served(id: TrackId): ServedRecommendation? = withContext(io) {
