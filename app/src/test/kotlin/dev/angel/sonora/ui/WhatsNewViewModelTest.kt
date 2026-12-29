@@ -48,7 +48,8 @@ class WhatsNewViewModelTest {
     fun `who updates sees the changes but not the tour`() {
         // Ya contestó lo de la primera vez en la versión que tenía.
         settings.current.value = settings.current.value.copy(restoreOffered = true)
-        listOf("una versión sin recorrido" to null, "una edición anterior" to "3.0-ajustes").forEach { (from, seen) ->
+        val before = listOf("una versión sin recorrido" to null, "la 3.0.1" to "3.0-mosaico", "la versión de antes" to "3.0.0")
+        before.forEach { (from, seen) ->
             prefs.edit(commit = true) { putString("vista", seen) }
 
             val updated = viewModel()

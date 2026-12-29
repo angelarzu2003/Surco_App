@@ -3,7 +3,7 @@ Surco 3.0.2
 Implementaciones nuevas
 • La calidad a la vista: debajo de la línea de reproducción dice con qué calidad suena la canción. Tócala y ve por dónde pasa: canción, teléfono y salida.
 • Mejorar calidad: Surco busca una versión mejor de cada canción de tu teléfono, la pone en el lugar de la que tienes (también en tus listas y Me gusta) y borra la de antes. Tú eliges cuáles y hasta qué calidad. Está en Ajustes → Biblioteca.
-• Tus audífonos a su máxima calidad: conéctalos con Surco una vez y, cada vez que los uses, pedirá el mejor sonido que aguanten.
+• Tus audífonos a su máxima calidad: conéctalos con Surco una vez y, cada vez que los uses, pedirá el mejor sonido que aguanten. Funciona con audífonos Bluetooth que tengan LDAC o aptX HD, en Android 13 o más nuevo.
 
 Mejoras
 • «Opciones de calidad» te dice cómo va la versión que pediste: en espera, bajando o si falló, y puedes intentarlo otra vez.
