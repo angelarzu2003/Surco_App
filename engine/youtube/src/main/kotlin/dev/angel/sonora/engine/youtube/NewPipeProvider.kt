@@ -59,6 +59,8 @@ class NewPipeProvider(
 
     @Volatile private var initialized = false
 
+    private val pace = SearchPace()
+
     override fun isEnabled(settings: StreamingSettings) = settings.youtubeEnabled && settings.newPipeEnabled
 
     /**
@@ -82,6 +84,12 @@ class NewPipeProvider(
             emptyList()
         }
         return SearchRescue.withVideos(songs, videos, limit)
+    }
+
+    /** Para buscar muchas seguidas (importar una lista): [search], al paso que YouTube aguanta ([SearchPace]). */
+    suspend fun searchInTurn(query: String, limit: Int): List<RemoteTrack> {
+        pace.awaitTurn()
+        return search(query, limit)
     }
 
     private fun find(query: String, filter: String, convert: (StreamInfoItem) -> RemoteTrack?): List<RemoteTrack> {
@@ -244,7 +252,7 @@ class NewPipeProvider(
                 // que a quien lo tiene en español de México). Sin red celular, el país del idioma.
                 val locale = Locale.getDefault()
                 val country = networkCountry() ?: locale.country.ifBlank { DEFAULT_COUNTRY }
-                val downloader = OkHttpNewPipeDownloader(client, SearchRest(network))
+                val downloader = OkHttpNewPipeDownloader(client, SearchRest(network), pace)
                 NewPipe.init(downloader, Localization(locale.language, country), ContentCountry(country))
                 initialized = true
             }

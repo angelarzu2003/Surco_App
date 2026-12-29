@@ -3,6 +3,7 @@ package dev.angel.sonora.engine.youtube
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.diagnostics.Faults
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LinkedPlaylist
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
@@ -13,6 +14,8 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -42,9 +45,9 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
 
     override fun supports(link: String): Boolean = youtubeListId(link) != null || spotifyPlaylistId(link) != null
 
-    override suspend fun read(link: String, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
+    override suspend fun read(link: String, have: List<Track>, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
         youtubeListId(link)?.let { return readYouTube(it, onProgress) }
-        spotifyPlaylistId(link)?.let { return readSpotify(it, onProgress) }
+        spotifyPlaylistId(link)?.let { return readSpotify(it, have, onProgress) }
         throw IOException("No es un enlace de lista de YouTube ni de Spotify")
     }
 
@@ -63,7 +66,7 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
         LinkedPlaylist(name = info.name.orEmpty(), found = tracks, total = tracks.size)
     }.also { onProgress(it.total, it.total) }
 
-    private suspend fun readSpotify(playlistId: String, onProgress: suspend (Int, Int) -> Unit): LinkedPlaylist {
+    private suspend fun readSpotify(playlistId: String, have: List<Track>, onProgress: suspend (Int, Int) -> Unit): LinkedPlaylist {
         val html = client.get("$SPOTIFY_EMBED$playlistId".toHttpUrl(), mapOf("User-Agent" to BROWSER_AGENT))
         // Los datos de la lista van como JSON dentro de la página.
         val entity = NEXT_DATA.find(html)?.groupValues?.get(1)
@@ -78,7 +81,10 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
             RemoteTrack(TrackSource.YOUTUBE, "", title, artist, durationMs = track["duration"]?.jsonPrimitive?.longOrNull ?: 0)
         }.take(MAX_TRACKS)
         if (wanted.isEmpty()) throw IOException("La lista de Spotify está vacía o es privada")
-        return LinkedPlaylist(name = name, found = findEach(wanted, onProgress) { findOnYouTubeMusic(it) }, total = wanted.size)
+        // Cada semana se volvían a buscar todas las de cada lista, y YouTube deja de contestar a quien pregunta tanto.
+        val missing = withContext(Dispatchers.Default) { wanted.filterNot { song -> have.any { song.isSameAs(it) } } }
+        val searched = findEach(missing, onProgress) { findOnYouTubeMusic(it) }
+        return LinkedPlaylist(name = name, found = searched.found, total = wanted.size, unanswered = searched.unanswered)
     }
 
     /** Para "Importar de otra app": la misma búsqueda que con las listas de Spotify. */
@@ -119,13 +125,24 @@ class LinkPlaylistReader @Inject constructor(private val client: OkHttpClient, p
      */
     private suspend fun findOnYouTubeMusic(reference: RemoteTrack): RemoteTrack? {
         val mainArtist = reference.artist.substringBefore(',').trim()
-        val simple = reference.title.substringBefore(" (").substringBefore(" - ").substringBefore(" [").trim()
         return find(reference, "$mainArtist ${reference.title}")
-            ?: simple.takeIf { it.isNotBlank() && it != reference.title }?.let { find(reference.copy(title = it), "$mainArtist $it") }
+            ?: reference.simplified()?.let { find(it, "$mainArtist ${it.title}") }
+    }
+
+    /** Con el título simplificado, o null si ya es el más simple. */
+    private fun RemoteTrack.simplified(): RemoteTrack? {
+        val simple = title.substringBefore(" (").substringBefore(" - ").substringBefore(" [").trim()
+        return simple.takeIf { it.isNotBlank() && it != title }?.let { copy(title = it) }
+    }
+
+    /** [track] es la que se encontraría al buscar esta: las mismas reglas de [find]. */
+    private fun RemoteTrack.isSameAs(track: Track): Boolean = listOfNotNull(this, simplified()).any {
+        TrackMatcher.sameSong(it, track.title, track.artist, track.durationMs, DURATION_TOLERANCE_MS) ||
+            TrackMatcher.sameSong(it.copy(artist = ""), track.title, track.artist, track.durationMs, EXACT_MS)
     }
 
     private suspend fun find(reference: RemoteTrack, query: String): RemoteTrack? {
-        val results = newPipe.search(query, SEARCH_RESULTS)
+        val results = newPipe.searchInTurn(query, SEARCH_RESULTS)
         return results.firstOrNull { TrackMatcher.sameSong(reference, it.title, it.artist, it.durationMs, DURATION_TOLERANCE_MS) }
             ?: results.firstOrNull { TrackMatcher.sameSong(reference.copy(artist = ""), it.title, it.artist, it.durationMs, EXACT_MS) }
     }

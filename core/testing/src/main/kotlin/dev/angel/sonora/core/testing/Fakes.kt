@@ -631,6 +631,7 @@ class FakePlaylistLinkImporter : dev.angel.sonora.core.domain.repository.Playlis
     override fun reset() = Unit
     override suspend fun refresh(id: PlaylistId): Int = 0.also { refreshes++ }
     override suspend fun refreshAll(): Int = 0
+    override suspend fun finish(id: PlaylistId): Boolean = true
 }
 
 /** Aviso de versión nueva controlable desde la prueba. */

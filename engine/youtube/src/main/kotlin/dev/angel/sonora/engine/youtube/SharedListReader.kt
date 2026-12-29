@@ -1,6 +1,7 @@
 package dev.angel.sonora.engine.youtube
 
 import dev.angel.sonora.core.domain.model.SharedMusic
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.repository.LinkedPlaylist
 import dev.angel.sonora.core.domain.repository.PlaylistLinkReader
 import dev.angel.sonora.core.domain.repository.SongFinder
@@ -21,10 +22,10 @@ class SharedListReader @Inject constructor(private val finder: SongFinder) : Pla
 
     override val keepsSource: Boolean = false
 
-    override suspend fun read(link: String, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
+    override suspend fun read(link: String, have: List<Track>, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
         val shared = SharedMusic.parse(link) ?: throw IOException("No es una lista compartida desde Surco")
         // Con su enlace no hace falta buscarla: entra aunque YouTube no conteste.
-        val found = findEach(shared.songs, onProgress, needsSearch = { it.youtubeId == null }) { finder.resolve(it) }
-        return LinkedPlaylist(shared.name.orEmpty(), found, shared.songs.size)
+        val searched = findEach(shared.songs, onProgress, needsSearch = { it.youtubeId == null }) { finder.resolve(it) }
+        return LinkedPlaylist(shared.name.orEmpty(), searched.found, shared.songs.size, searched.unanswered)
     }
 }

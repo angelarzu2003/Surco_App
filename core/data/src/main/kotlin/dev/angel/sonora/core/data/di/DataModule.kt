@@ -22,7 +22,9 @@ import dev.angel.sonora.core.data.online.RoomRemoteTrackRepository
 import dev.angel.sonora.core.data.playlist.ContentPlaylistTransfer
 import dev.angel.sonora.core.data.playlist.DefaultPlaylistLinkImporter
 import dev.angel.sonora.core.data.playlist.FilePlaylistCoverStore
+import dev.angel.sonora.core.data.playlist.PlaylistSync
 import dev.angel.sonora.core.data.playlist.RoomPlaylistRepository
+import dev.angel.sonora.core.data.playlist.UnfinishedPlaylists
 import dev.angel.sonora.core.data.problems.FileProblemLog
 import dev.angel.sonora.core.data.recommendation.RoomSignalStore
 import dev.angel.sonora.core.data.recommendation.RoomTasteStore
@@ -164,6 +166,9 @@ abstract class UserDataBindingsModule {
 
     @Binds
     abstract fun bindPlaylistLinkImporter(impl: DefaultPlaylistLinkImporter): PlaylistLinkImporter
+
+    @Binds
+    abstract fun bindUnfinishedPlaylists(impl: PlaylistSync): UnfinishedPlaylists
 
     @Binds
     abstract fun bindServiceExportImporter(impl: DefaultServiceExportImporter): ServiceExportImporter

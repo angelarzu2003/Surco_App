@@ -41,3 +41,19 @@ por reflexión, y R8 los había quitado. En el emulador funcionaba porque se pro
 agregaron reglas en `engine/youtube/consumer-rules.pro` y se probó con la variante `benchmark` (misma reducción que la
 final): la lista "pato 🦆" (358 de 359) y "Today's Top Hits" de Spotify (50 de 50), con la app abierta y cerrada.
 Las funciones que dependen de reflexión se prueban desde ahora también en `benchmark` antes de entregar.
+
+## Cambio en la 3.0.2: al paso que YouTube aguanta
+Las canciones de una lista de Spotify se buscan en YouTube Music una por una, y eso iba tan rápido como contestara. Medido el
+28/12/2026: sin pausa, YouTube Music rechaza las búsquedas a las 108 peticiones (51 segundos) y no vuelve a contestar en 15 a 20
+minutos; a una cada 2 segundos aguantó las 200 que se hicieron. Con el límite alcanzado, lo que faltaba de la lista se quedaba fuera.
+
+- `SearchPace`: una búsqueda cada 2 segundos, salvo las primeras 5. Con 30 de corrido no bastó: una lista real se cortó a las 70
+  peticiones, a los 75 segundos. Cuenta también lo que se busque a mano mientras tanto, que nunca espera.
+- El límite cambia y no se publica, así que el paso no es garantía. Si YouTube deja de contestar, la lista entra con lo encontrado, la
+  app lo dice y `PlaylistSync.finishLater` vuelve por las que faltan a los 25 minutos, y cada tanto hasta tenerlas. Necesita el enlace
+  guardado: no vale para las listas compartidas desde otro Surco ni para los archivos.
+- Si no contesta desde el principio, dice que YouTube no contesta en ese momento; antes decía que la lista podía ser privada.
+- Vale igual para "Importar de otra app" y las listas compartidas: todas buscan con `SongFinder.find`.
+- Al poner al día una lista (`PlaylistLinkReader.read` con `have`) solo se buscan las canciones que no están. Antes se buscaban todas,
+  cada semana y por cada lista.
+- La página pública de Spotify da como mucho 100 canciones. Para una lista más larga queda el archivo ("Importar de otra app").

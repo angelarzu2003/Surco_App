@@ -98,6 +98,7 @@ fun LinkImportSheet(
 
                 is LinkImportState.Done -> {
                     Text(stringResource(R.string.link_import_done, current.name, current.matched, current.total))
+                    if (current.moreLater) Hint(stringResource(R.string.link_import_more_later))
                     val actions = LocalTrackActions.current
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryButton(onClick = {
@@ -123,11 +124,12 @@ private fun Progress(text: String, progress: Float?) {
     } else {
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
     }
-    Text(
-        stringResource(R.string.link_import_background),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Hint(stringResource(R.string.link_import_background))
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -137,5 +139,6 @@ private fun errorText(reason: LinkImportError): String = stringResource(
         LinkImportError.OFFLINE -> R.string.link_import_offline
         LinkImportError.UNREADABLE -> R.string.link_import_unreadable
         LinkImportError.EMPTY -> R.string.link_import_empty
+        LinkImportError.BUSY -> R.string.link_import_busy
     },
 )

@@ -5,8 +5,11 @@ import dev.angel.sonora.core.domain.model.RemoteTrack
 import dev.angel.sonora.core.domain.model.Track
 import kotlinx.coroutines.flow.StateFlow
 
-/** Una lista de otra app leída desde su enlace: [found] son sus canciones ya encontradas en un catálogo de Sonora. */
-data class LinkedPlaylist(val name: String, val found: List<RemoteTrack>, val total: Int)
+/**
+ * Una lista de otra app leída desde su enlace: [found] son sus canciones ya encontradas en un catálogo de Sonora.
+ * [unanswered]: alguna falta porque YouTube dejó de contestar, no porque no exista.
+ */
+data class LinkedPlaylist(val name: String, val found: List<RemoteTrack>, val total: Int, val unanswered: Boolean = false)
 
 /** Lee listas de otra app (YouTube Music, Spotify) desde su enlace y encuentra cada canción para poder escucharla. */
 interface PlaylistLinkReader {
@@ -20,10 +23,11 @@ interface PlaylistLinkReader {
     val keepsSource: Boolean get() = true
 
     /**
-     * Lee la lista y encuentra sus canciones; [onProgress] avisa tras cada una. Lanza [java.io.IOException] si la
-     * lista no se pudo leer (privada, borrada, sin red).
+     * Lee la lista y encuentra sus canciones; [onProgress] avisa tras cada una. Las que ya se tienen ([have]) no hace
+     * falta buscarlas otra vez y pueden no venir. Lanza [java.io.IOException] si la lista no se pudo leer (privada,
+     * borrada, sin red).
      */
-    suspend fun read(link: String, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist
+    suspend fun read(link: String, have: List<Track> = emptyList(), onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist
 }
 
 /** Avance de "Importar desde un enlace". */
@@ -34,9 +38,18 @@ sealed interface LinkImportState {
 
     data class Matching(val done: Int, val total: Int) : LinkImportState
 
-    /** [tracks]: las canciones de la lista nueva (para descargarlas todas). */
-    data class Done(val playlistId: PlaylistId, val name: String, val matched: Int, val total: Int, val tracks: List<Track>) :
-        LinkImportState
+    /**
+     * [tracks]: las canciones de la lista nueva (para descargarlas todas). [moreLater]: YouTube dejó de contestar y las que
+     * faltan se agregan solas en un rato ([PlaylistLinkImporter.finish]).
+     */
+    data class Done(
+        val playlistId: PlaylistId,
+        val name: String,
+        val matched: Int,
+        val total: Int,
+        val tracks: List<Track>,
+        val moreLater: Boolean = false,
+    ) : LinkImportState
 
     data class Failed(val reason: LinkImportError) : LinkImportState
 }
@@ -53,6 +66,9 @@ enum class LinkImportError {
 
     /** Se leyó, pero ninguna canción se encontró. */
     EMPTY,
+
+    /** Se leyó, pero YouTube no contesta las búsquedas en este momento. */
+    BUSY,
 }
 
 /**
@@ -78,4 +94,7 @@ interface PlaylistLinkImporter {
 
     /** [refresh] de todas las listas importadas (el trabajo semanal); devuelve cuántas canciones agregó en total. */
     suspend fun refreshAll(): Int
+
+    /** Agrega las canciones que faltaron porque YouTube dejó de contestar; false si todavía no contesta. */
+    suspend fun finish(id: PlaylistId): Boolean
 }

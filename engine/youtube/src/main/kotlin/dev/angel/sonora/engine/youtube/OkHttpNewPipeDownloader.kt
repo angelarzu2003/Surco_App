@@ -9,12 +9,17 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
-/** Puente entre NewPipe Extractor y el cliente HTTP de la app (sin cookies ni sesión de Google). [rest]: solo para buscar. */
-internal class OkHttpNewPipeDownloader(private val client: OkHttpClient, private val rest: SearchRest) : Downloader() {
+/** Puente entre NewPipe Extractor y el cliente HTTP de la app (sin cookies ni sesión de Google). [rest] y [pace]: solo para buscar. */
+internal class OkHttpNewPipeDownloader(
+    private val client: OkHttpClient,
+    private val rest: SearchRest,
+    private val pace: SearchPace = SearchPace(),
+) : Downloader() {
 
     override fun execute(request: Request): Response {
         val searching = MUSIC_SEARCH in request.url()
         if (searching && rest.isResting) throw IOException("YouTube Music rechazó las búsquedas hace poco: se le deja descansar")
+        if (searching) pace.onSearch()
         val body = request.dataToSend()?.toRequestBody()
         val builder = Builder()
             .url(request.url())

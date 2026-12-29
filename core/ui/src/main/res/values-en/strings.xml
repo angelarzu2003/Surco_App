@@ -235,6 +235,8 @@
     <string name="link_import_offline">No connection: connect to import the playlist.</string>
     <string name="link_import_unreadable">Couldn\'t read the playlist: it may be private or gone.</string>
     <string name="link_import_empty">None of its songs were found.</string>
+    <string name="link_import_busy">YouTube isn\'t answering searches right now. Try again in about 20 minutes.</string>
+    <string name="link_import_more_later">YouTube stopped answering for a while. The missing songs will be added on their own later.</string>
     <string name="artwork_picker_title">Choose artwork…</string>
     <string name="artwork_picker_hint">What it\'s called (artist and song)</string>
     <string name="artwork_picker_failed">Couldn\'t search: check your connection.</string>

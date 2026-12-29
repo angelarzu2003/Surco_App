@@ -6,7 +6,6 @@ import dev.angel.sonora.core.domain.repository.SongFinder
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** Una lista compartida desde otro Surco: unas canciones traen su enlace y otras (las del teléfono) hay que buscarlas. */
@@ -56,9 +55,11 @@ class SharedListReaderTest {
     }
 
     @Test
-    fun `without any answer the list fails instead of coming in empty`() {
-        val finder = FakeFinder(failing = setOf("Uno", "Dos"))
+    fun `a song that does not exist is not the same as YouTube not answering`() = runTest {
+        val gone = SharedListReader(FakeFinder(missing = setOf("Uno", "Dos"))).read(list("Uno", "Dos")) { _, _ -> }
+        assertEquals(emptyList<RemoteTrack>() to false, gone.found to gone.unanswered)
 
-        assertThrows(IOException::class.java) { runTest { SharedListReader(finder).read(list("Uno", "Dos")) { _, _ -> } } }
+        val mute = SharedListReader(FakeFinder(failing = setOf("Dos"))).read(list("Uno", "Dos")) { _, _ -> }
+        assertEquals(listOf("Uno") to true, mute.found.map { it.title } to mute.unanswered)
     }
 }

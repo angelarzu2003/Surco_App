@@ -24,6 +24,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** Vuelve más tarde por lo que le faltó a una lista ([PlaylistLinkImporter.finish]). */
+fun interface UnfinishedPlaylists {
+    fun finishLater(id: PlaylistId)
+}
+
 /**
  * "Importar desde un enlace". Lee la lista con el lector que la entiende ([PlaylistLinkReader], uno por servicio),
  * guarda sus canciones como pistas en línea y crea con ellas una lista de Sonora con el mismo nombre. Corre en el
@@ -35,6 +40,7 @@ class DefaultPlaylistLinkImporter @Inject constructor(
     private val catalog: OnlineCatalog,
     private val playlists: PlaylistRepository,
     private val network: NetworkStatus,
+    private val unfinished: UnfinishedPlaylists,
     @ApplicationScope private val scope: CoroutineScope,
 ) : PlaylistLinkImporter {
 
@@ -76,17 +82,28 @@ class DefaultPlaylistLinkImporter @Inject constructor(
     }
 
     override suspend fun refresh(id: PlaylistId): Int {
-        val link = playlists.observePlaylist(id).first()?.sourceUrl ?: return 0
-        val reader = readers.firstOrNull { it.supports(link) } ?: return 0
-        val linked = reader.read(link) { _, _ -> }
+        val brought = bringMissing(id)
+        if (brought.unanswered) unfinished.finishLater(id)
+        if (brought.unanswered && brought.added == 0) throw IOException("YouTube no contestó a las búsquedas")
+        return brought.added
+    }
+
+    override suspend fun finish(id: PlaylistId): Boolean = !bringMissing(id).unanswered
+
+    private class Brought(val added: Int, val unanswered: Boolean)
+
+    private suspend fun bringMissing(id: PlaylistId): Brought {
+        val link = playlists.observePlaylist(id).first()?.sourceUrl ?: return Brought(0, unanswered = false)
+        val reader = readers.firstOrNull { it.supports(link) } ?: return Brought(0, unanswered = false)
+        val songs = playlists.getEntries(id).map { it.track }
+        val linked = reader.read(link, have = songs) { _, _ -> }
         // Lo que está y lo que se quitó a mano: una canción borrada de la lista volvía cada semana.
-        val present = (playlists.getEntries(id).map { it.track.uri } + playlists.removedSongs(id))
+        val present = (songs.map { it.uri } + playlists.removedSongs(id))
             .mapNotNullTo(HashSet()) { RemoteTrack.parseUri(it) }
         val fresh = linked.found.distinctBy { it.source to it.sourceId }.filter { (it.source to it.sourceId) !in present }
-        if (fresh.isEmpty()) return 0
-        val tracks = catalog.save(fresh)
-        playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
-        return tracks.size
+        val tracks = if (fresh.isEmpty()) emptyList() else catalog.save(fresh)
+        if (tracks.isNotEmpty()) playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
+        return Brought(tracks.size, linked.unanswered)
     }
 
     override suspend fun refreshAll(): Int = playlists.observePlaylists().first()
@@ -109,7 +126,7 @@ class DefaultPlaylistLinkImporter @Inject constructor(
         _state.value = try {
             val linked = reader.read(link) { done, total -> _state.value = LinkImportState.Matching(done, total) }
             if (linked.found.isEmpty()) {
-                LinkImportState.Failed(LinkImportError.EMPTY)
+                LinkImportState.Failed(if (linked.unanswered) LinkImportError.BUSY else LinkImportError.EMPTY)
             } else {
                 val tracks = catalog.save(linked.found.distinctBy { it.source to it.sourceId })
                 val name = linked.name.ifBlank { DEFAULT_NAME }
@@ -117,7 +134,10 @@ class DefaultPlaylistLinkImporter @Inject constructor(
                 playlists.addTracks(id, tracks.map { it.id }, allowDuplicates = true)
                 // Se guarda de dónde vino: así se puede mantener al día.
                 if (reader.keepsSource) playlists.setSource(id, link)
-                LinkImportState.Done(id, name, matched = tracks.size, total = linked.total, tracks = tracks)
+                // Con su enlace guardado se sabe cuáles faltan.
+                val moreLater = linked.unanswered && reader.keepsSource
+                if (moreLater) unfinished.finishLater(id)
+                LinkImportState.Done(id, name, matched = tracks.size, total = linked.total, tracks = tracks, moreLater = moreLater)
             }
         } catch (e: CancellationException) {
             throw e

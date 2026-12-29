@@ -1,6 +1,8 @@
 package dev.angel.sonora.core.data.playlist
 
+import dev.angel.sonora.core.domain.model.PlaylistId
 import dev.angel.sonora.core.domain.model.RemoteTrack
+import dev.angel.sonora.core.domain.model.Track
 import dev.angel.sonora.core.domain.model.TrackSource
 import dev.angel.sonora.core.domain.repository.LinkImportError
 import dev.angel.sonora.core.domain.repository.LinkImportState
@@ -26,23 +28,33 @@ class DefaultPlaylistLinkImporterTest {
     private val playlists = FakePlaylistRepository()
     private val progress = mutableListOf<LinkImportState>()
 
-    /** Entiende "https://lista/…": "privada" falla; las demás traen 2 de 3 canciones. */
+    /** Las listas que quedaron para terminarse más tarde. */
+    private val later = mutableListOf<PlaylistId>()
+    private var keepsSource = true
+
+    /**
+     * Entiende "https://lista/…": "privada" falla; las demás traen 2 de 3 canciones. En "cortada" la tercera falta porque YouTube
+     * dejó de contestar, y en "muda" no contestó desde el principio.
+     */
     private val reader = object : PlaylistLinkReader {
+        override val keepsSource get() = this@DefaultPlaylistLinkImporterTest.keepsSource
+
         override fun supports(link: String) = link.startsWith("https://lista/")
 
-        override suspend fun read(link: String, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
+        override suspend fun read(link: String, have: List<Track>, onProgress: suspend (done: Int, total: Int) -> Unit): LinkedPlaylist {
             if (link.endsWith("privada")) throw IOException("privada")
+            if (link.endsWith("muda")) return LinkedPlaylist(name = "muda", found = emptyList(), total = 3, unanswered = true)
             onProgress(1, 3)
             onProgress(3, 3)
             val songs = listOf("v1" to "Glimpse of Us", "v2" to "Run").map { (id, title) ->
                 RemoteTrack(TrackSource.YOUTUBE, id, title, "Joji", durationMs = 200_000)
             }
-            return LinkedPlaylist(name = "pato", found = songs, total = 3)
+            return LinkedPlaylist(name = "pato", found = songs, total = 3, unanswered = link.endsWith("cortada"))
         }
     }
 
     private fun TestScope.importer(online: Boolean = true) =
-        DefaultPlaylistLinkImporter(setOf(reader), FakeOnlineCatalog(), playlists, FakeNetworkStatus(online), this)
+        DefaultPlaylistLinkImporter(setOf(reader), FakeOnlineCatalog(), playlists, FakeNetworkStatus(online), later::add, this)
 
     @Test
     fun `a playlist link becomes a Sonora playlist with the songs that were found`() = runTest {
@@ -56,6 +68,29 @@ class DefaultPlaylistLinkImporterTest {
         assertEquals(2 to 3, done.matched to done.total)
         assertEquals("pato", playlists.playlists.value.single().name)
         assertEquals(true, progress.any { it == LinkImportState.Matching(1, 3) })
+        assertEquals("la que falta no existe: no hay nada que esperar", false to emptyList<PlaylistId>(), done.moreLater to later)
+    }
+
+    @Test
+    fun `a list YouTube left halfway comes in with what there is and is finished later`() = runTest {
+        val importer = importer()
+        importer.start("https://lista/cortada")
+        advanceUntilIdle()
+
+        val done = importer.state.value as LinkImportState.Done
+        assertEquals(2 to true, done.matched to done.moreLater)
+        assertEquals(listOf(done.playlistId), later)
+    }
+
+    @Test
+    fun `without its link nobody can finish it, so nothing is promised`() = runTest {
+        keepsSource = false
+        val importer = importer()
+        importer.start("https://lista/cortada")
+        advanceUntilIdle()
+
+        assertEquals(false, (importer.state.value as LinkImportState.Done).moreLater)
+        assertEquals(emptyList<PlaylistId>(), later)
     }
 
     @Test
@@ -92,6 +127,10 @@ class DefaultPlaylistLinkImporterTest {
         importer.start("https://lista/privada")
         advanceUntilIdle()
         assertEquals(LinkImportState.Failed(LinkImportError.UNREADABLE), importer.state.value)
+
+        importer.start("https://lista/muda")
+        advanceUntilIdle()
+        assertEquals("no es que la lista sea privada", LinkImportState.Failed(LinkImportError.BUSY), importer.state.value)
 
         val offline = importer(online = false)
         offline.start("https://lista/pato")

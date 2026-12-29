@@ -239,6 +239,8 @@
     <string name="link_import_offline">Sin conexión: conéctate para importar la lista.</string>
     <string name="link_import_unreadable">No se pudo leer la lista: puede ser privada o ya no existir.</string>
     <string name="link_import_empty">No se encontró ninguna de sus canciones.</string>
+    <string name="link_import_busy">YouTube no contesta las búsquedas en este momento. Intenta otra vez en unos 20 minutos.</string>
+    <string name="link_import_more_later">YouTube dejó de contestar por un rato. Las canciones que faltan se agregan solas después.</string>
     <string name="artwork_picker_title">Elegir carátula…</string>
     <string name="artwork_picker_hint">Cómo se llama (artista y canción)</string>
     <string name="artwork_picker_failed">No se pudo buscar: revisa tu conexión.</string>

@@ -66,6 +66,19 @@ class LinkImportSheetTest {
     }
 
     @Test
+    fun `a list left halfway says the rest will come`() {
+        show()
+        importer.state.value = done()
+        compose.waitForIdle()
+        val promise = "Las canciones que faltan se agregan solas"
+        compose.onNodeWithText(promise, substring = true).assertDoesNotExist()
+
+        importer.state.value = done().copy(matched = 2, moreLater = true)
+        compose.waitForIdle()
+        compose.onNodeWithText(promise, substring = true).assertExists()
+    }
+
+    @Test
     fun `coming back after Android closed the app does not import it again, and the sheet goes away`() {
         show()
         importer.state.value = done()
