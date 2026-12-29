@@ -15,6 +15,7 @@ Mejoras
 • Ajustes más corto, y el aviso de privacidad al día.
 
 Correcciones
+• Las canciones descargadas salían en la galería como videos en negro. Ahora la galería solo enseña tus fotos y videos, y las canciones siguen en tu teléfono.
 • Una foto tuya podía salir como portada de las canciones que no traen la suya. Ahora se ve la nota musical.
 • El menú ⋮ de una canción dejaba de responder si lo deslizabas hasta arriba.
 • Si adelantabas una canción que acababa de terminar de descargarse, a veces saltaba a la siguiente.
