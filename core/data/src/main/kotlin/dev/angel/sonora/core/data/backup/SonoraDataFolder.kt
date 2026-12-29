@@ -3,6 +3,7 @@ package dev.angel.sonora.core.data.backup
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import androidx.core.content.ContextCompat
@@ -113,6 +114,9 @@ class SonoraDataFolder @Inject constructor(
 
     /** Las pruebas lo reemplazan: el permiso de "todos los archivos" no se puede dar en Robolectric. */
     internal var accessCheck: () -> Boolean = ::systemAccess
+
+    /** Le dice al teléfono qué archivos cambiaron: hasta entonces la galería sigue enseñando los de antes. */
+    internal var tellPhone: (List<String>) -> Unit = { MediaScannerConnection.scanFile(context, it.toTypedArray(), null, null) }
 
     private fun systemAccess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Environment.isExternalStorageManager()
@@ -362,8 +366,9 @@ class SonoraDataFolder @Inject constructor(
     private fun downloadDirs(): List<File> = OLD_DOWNLOAD_DIRS.map { File(root, it) } + root
 
     /**
-     * Las subcarpetas de versiones anteriores quedan vacías: todo pasa directo a la carpeta. Primero se mueve y después
-     * se corrige el registro buscando por nombre, así que si la app se cierra a la mitad, el siguiente arranque lo termina.
+     * Las subcarpetas de versiones anteriores quedan vacías: todo pasa directo a la carpeta, y con el nombre de hoy
+     * ([DownloadNames.saved]). Primero se mueve y después se corrige el registro buscando por nombre, así que si la app se
+     * cierra a la mitad, el siguiente arranque lo termina.
      */
     override suspend fun gatherDownloads() {
         if (!hasAccess) return
@@ -376,9 +381,10 @@ class SonoraDataFolder @Inject constructor(
                 // Solo si quedó vacía: delete() no borra una carpeta con algo dentro.
                 dir.delete()
             }
+            renameOldDownloads(root).takeIf { it.isNotEmpty() }?.let(tellPhone)
             downloads.observeAll().first().filter { it.state == DownloadState.DONE }.forEach { download ->
                 val file = downloads.file(download.track.id) ?: return@forEach
-                val moved = File(root, File(file.path).name)
+                val moved = File(root, DownloadNames.saved(File(file.path).name))
                 if (!File(file.path).exists() && moved.isFile) {
                     downloads.markDone(download.track.id, file.copy(path = moved.absolutePath))
                 }
@@ -480,6 +486,13 @@ class SonoraDataFolder @Inject constructor(
         }
     }
 }
+
+/** Pone a las descargas de [folder] el nombre de hoy. Devuelve las rutas que cambiaron, la de antes y la nueva de cada una. */
+private fun renameOldDownloads(folder: File): List<String> = folder.listFiles().orEmpty()
+    .filter { it.isFile && DownloadNames.saved(it.name) != it.name }
+    .map { it to File(folder, DownloadNames.saved(it.name)) }
+    .filter { (old, renamed) -> !renamed.exists() && old.renameTo(renamed) }
+    .flatMap { (old, renamed) -> listOf(old.path, renamed.path) }
 
 /**
  * `surco-datos.json`. Lleva "likes" y "playlists" como el respaldo de siempre: "Recuperar respaldo" también lo lee.

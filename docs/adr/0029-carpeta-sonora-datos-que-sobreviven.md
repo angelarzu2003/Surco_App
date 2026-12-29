@@ -58,3 +58,16 @@ las de `Descargas/` y `downloads/`.
 El ajuste guardado cambió de nombre (`downloadsInFolder`): lo respondido antes no cuenta. Las dos versiones pueden estar
 instaladas a la vez: cada una usa solo su carpeta y el escáner no muestra como música del teléfono las descargas de
 ninguna (salvo las que ya tengan Me gusta o estén en una lista), para que una no altere las pruebas de la otra.
+
+## Cambio en la 3.0.2
+
+El sonido de YouTube viene en WebM. Con la extensión `.webm`, Android lo cuenta como video aunque solo traiga sonido, y la
+galería enseñaba la carpeta `Surco` llena de videos en negro (reportado en un Xiaomi con Android 13). Probado con el mismo
+archivo en Android 16: `.webm` queda como video, `.weba` no se reconoce y `.mka`, `.opus` y `.ogg` quedan como música.
+
+- Se guarda como `.mka` (`DownloadNames.saved`). WebM es Matroska: por dentro es el mismo archivo.
+- Las que ya estaban se renombran al abrir la app (`gatherDownloads`): primero el archivo y después el registro, buscando
+  por nombre, como con las subcarpetas. Luego se le avisa al teléfono para que la galería se entere.
+- No se usó `.nomedia`: escondería de los otros reproductores las que ya se ven como música, y la música que el usuario
+  ponga en esa carpeta dejaría de salir en Surco.
+- Las cifradas (`.webm.senc`) están en la memoria privada, donde la galería no entra, y conservan su nombre.

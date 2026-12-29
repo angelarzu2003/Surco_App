@@ -10,8 +10,21 @@ object DownloadNames {
 
     private val FILE = Regex("(audius|jamendo|youtube|archive)_[A-Za-z0-9_-]+\\.[a-z0-9]{3,4}(\\.senc)?")
 
+    private const val WEBM = "webm"
+
+    /** El mismo archivo que [WEBM], con el nombre que lleva cuando solo trae sonido. */
+    private const val WEBM_AUDIO = "mka"
+
     /** El archivo se llama como una descarga de Surco (una canción del usuario en la misma carpeta no). */
     fun isDownload(fileName: String): Boolean = FILE.matches(fileName)
+
+    /**
+     * El nombre con que se guarda [fileName]. El sonido de YouTube viene en WebM, y para Android un `.webm` siempre es un
+     * video, aunque solo traiga sonido: la galería enseñaba las canciones descargadas como videos en negro. WebM es
+     * Matroska: con `.mka` es el mismo archivo y cuenta como música. Lo que no es una descarga se queda como está.
+     */
+    fun saved(fileName: String): String =
+        if (isDownload(fileName) && fileName.endsWith(".$WEBM")) fileName.removeSuffix(WEBM) + WEBM_AUDIO else fileName
 
     fun baseName(source: TrackSource, sourceId: String): String = "${source.key}_${sourceId.replace(UNSAFE, "_")}"
 
@@ -30,7 +43,7 @@ object DownloadNames {
     /** El tipo de un archivo ya descargado, por su extensión. */
     fun mimeFor(extension: String): String = when (extension.lowercase()) {
         "flac" -> "audio/flac"
-        "webm" -> "audio/webm"
+        WEBM, WEBM_AUDIO -> "audio/webm"
         "ogg" -> "audio/ogg"
         "m4a" -> "audio/mp4"
         "wav" -> "audio/wav"

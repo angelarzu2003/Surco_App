@@ -15,6 +15,7 @@ import dev.angel.sonora.core.database.cipher.LostLibrary
 import dev.angel.sonora.core.database.entity.PlayEventEntity
 import dev.angel.sonora.core.domain.diagnostics.ErrorCode
 import dev.angel.sonora.core.domain.model.AppSettings
+import dev.angel.sonora.core.domain.model.DownloadedFile
 import dev.angel.sonora.core.domain.model.ExploreGenre
 import dev.angel.sonora.core.domain.model.Feedback
 import dev.angel.sonora.core.domain.model.OnlineSearchResults
@@ -426,6 +427,38 @@ class SonoraDataFolderTest : DatabaseTest() {
         assertTrue(moved.isFile)
         assertFalse(song.exists())
         assertTrue("lo que no es una descarga no se toca", File(root, "Descargas/nota.txt").isFile)
+    }
+
+    /** Con ".webm" la galería del teléfono las enseñaba como videos en negro. */
+    @Test
+    fun `songs saved with a video name get a music one, and the phone is told`() = runTest {
+        val song = catalog().save(
+            listOf(RemoteTrack(TrackSource.YOUTUBE, "20zVdUxZdwg", "Glimpse of Us", "Joji", durationMs = 234_000)),
+        ).single()
+        root.mkdirs()
+        val old = File(root, "youtube_20zVdUxZdwg.webm").apply { writeBytes(ByteArray(4_000)) }
+        val mine = File(root, "mi video.webm").apply { writeBytes(ByteArray(10)) }
+        val downloads = RoomDownloadStore(db.streamingDao(), Dispatchers.IO)
+        downloads.markQueued(listOf(song.id))
+        downloads.markDone(song.id, DownloadedFile(old.absolutePath, "audio/webm; codecs=\"opus\"", 4_000, 132, 48_000, null))
+        val told = mutableListOf<String>()
+        val folder = folder().also { it.tellPhone = { paths -> told += paths } }
+
+        folder.gatherDownloads()
+
+        val renamed = File(root, "youtube_20zVdUxZdwg.mka")
+        val file = downloads.file(song.id)
+        assertEquals(renamed.absolutePath, file?.path)
+        assertEquals("audio/webm; codecs=\"opus\"", file?.mimeType)
+        assertEquals(4_000, renamed.length())
+        assertFalse(old.exists())
+        assertTrue(folder.isInDownloads(renamed))
+        assertTrue("un video del usuario no se toca", mine.isFile)
+        assertEquals(listOf(old.path, renamed.path), told)
+
+        told.clear()
+        folder.gatherDownloads()
+        assertEquals("ya está: no se vuelve a avisar", emptyList<String>(), told)
     }
 
     private fun savedAt(): Long = SonoraDataFolder.JSON.decodeFromString(
