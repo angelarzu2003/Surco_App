@@ -37,7 +37,8 @@ class DownloadMover @Inject constructor(
     fun start() {
         if (job != null) return
         job = scope.launch {
-            settings.settings.map { it.downloadsShared }.distinctUntilChanged().keepTrying().collect { if (it) moveAll() }
+            // También con la opción apagada: lo que ya estaba en la carpeta se queda ahí, pero con el nombre de hoy.
+            settings.settings.map { it.downloadsShared }.distinctUntilChanged().keepTrying().collect { moveAll() }
         }
     }
 
