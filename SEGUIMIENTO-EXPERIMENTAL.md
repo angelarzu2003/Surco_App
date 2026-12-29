@@ -1537,7 +1537,7 @@ La 2.0.123 falló en el emulador y no se envió: las canciones nuevas no sonaban
 **Mosaico de cambios (pedido del dueño, 23/12; eligió la propuesta 3 de 5).** Cambia el cuadro de texto de "Versión nueva":
 
 - **Al abrir la versión nueva por primera vez** (pedido del dueño, 23/12): primero el mosaico (`TourPhase.CHANGES`) y, con
-  "Continuar", la ✕ o Atrás, las 5 páginas y el paseo. Una sola vez por `EDITION`. Desde la 3.0.2, las páginas y el paseo
+  "Continuar", la ✕ o Atrás, las 5 páginas y el paseo. Una sola vez por versión. Desde la 3.0.2, las páginas y el paseo
   solo le siguen a quien instala desde cero.
 - **También sale:** en el aviso de versión nueva (`UpdateScreen`, con "Actualizar", "Más tarde", la descarga y la oferta de IA) y
   en Ajustes → Acerca de → Versión (`InstalledChangesScreen`). La tarjeta "Actualización pendiente" también lo abre.
@@ -1578,8 +1578,8 @@ completa en `docs/plan-3.0.1.md` (secciones 1b y 2 hechas; la 1 necesita el tel�
   gusta y dónde ibas; el aviso de la 3.0.0 baja e instala la 3.0.1; sacar y volver a poner una tarjeta SD (virtual) no borra
   nada; 0 cierres en 1 250 toques al azar. Falta en un teléfono real: vibración, Xbox, video con la pantalla apagada,
   Android Auto y una tarjeta SD de verdad.
-- **Quien viene de la 3.0.0** ve los cambios en el aviso de versión nueva; el mosaico que sale solo al abrir es uno por
-  edición (`WhatsNewViewModel.EDITION`) y no se repite con cada versión chica.
+- **Quien viene de la 3.0.0** ve los cambios en el aviso de versión nueva; el mosaico que sale solo al abrir era uno por
+  edición. Desde la 3.0.2 sale una vez con cada versión (pedido del dueño, 29/12: «con las notas […] que salgan en el app»).
 - **GitHub tarda cerca de un minuto** en contarle a la app que hay versión nueva: si se abre justo al publicar, no avisa.
 
 ### 3.0.2 (experimental, código 332): la calidad a la vista, «Mejorar calidad» y los audífonos a su máximo
