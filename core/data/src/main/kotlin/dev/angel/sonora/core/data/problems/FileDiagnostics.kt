@@ -2,7 +2,6 @@ package dev.angel.sonora.core.data.problems
 
 import android.content.Context
 import android.os.Build
-import androidx.core.content.edit
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -20,33 +19,22 @@ import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /**
  * [Diagnostics] en dos archivos dentro de la app (`diagnostico/registro.txt` y el anterior, `registro.1.txt`): cuando
  * el actual pasa de [ROTATE_BYTES] se vuelve el anterior, así nunca ocupa más de ~2 MB. Se escribe en un solo hilo
  * aparte (la pantalla no espera). Cada línea pasa por [Redaction]: sin direcciones web, rutas ni `content://`.
+ *
+ * Siempre anota (pedido por el dueño: encendido desde la 2.0.105 y sin interruptor desde el 27/12/2026): cuando a alguien
+ * le falla algo, el registro ya tiene qué pasó sin tener que encenderlo y repetirlo.
  */
 @Singleton
 class FileDiagnostics @Inject constructor(@ApplicationContext private val context: Context) : Diagnostics {
 
-    private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private val writer = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "diagnostico").apply { isDaemon = true } }
-    private val state = MutableStateFlow(isEnabled(context))
-
-    override val enabled: StateFlow<Boolean> = state.asStateFlow()
-
-    override fun setEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_ENABLED, enabled) }
-        state.value = enabled
-        if (enabled) event("registro", "encendido")
-    }
 
     override fun event(area: String, message: String) {
-        if (!state.value) return
         val line = line(area, message)
         writer.execute { append(context, line) }
     }
@@ -66,26 +54,14 @@ class FileDiagnostics @Inject constructor(@ApplicationContext private val contex
         private const val DIR = "diagnostico"
         private const val CURRENT = "registro.txt"
         private const val OLD = "registro.1.txt"
-        private const val PREFS = "diagnostico"
-        private const val KEY_ENABLED = "enabled"
         private const val ROTATE_BYTES = 1024L * 1024
         private const val MAX_LINE = 2_000
-
-        /**
-         * Encendido de fábrica en las dos (desde 2.0.105, pedido por el dueño): cuando a alguien le falla algo, el registro
-         * ya tiene qué pasó sin tener que encenderlo y repetirlo. Quien lo apagó en Ajustes lo sigue teniendo apagado.
-         * No guarda canciones, búsquedas, listas ni cuentas, y ocupa como mucho ~2 MB.
-         */
-        fun isEnabled(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ENABLED, true)
 
         /**
          * Escribe ya, en este hilo: para el manejador de cierres (la app se va a cerrar, no hay a quién esperar). Se
          * puede llamar sin Hilt.
          */
-        fun appendNow(context: Context, area: String, message: String) {
-            if (isEnabled(context)) append(context, line(area, message))
-        }
+        fun appendNow(context: Context, area: String, message: String) = append(context, line(area, message))
 
         /** Versión, teléfono y Android: lo que hace falta para leer el registro. */
         fun header(context: Context): String {

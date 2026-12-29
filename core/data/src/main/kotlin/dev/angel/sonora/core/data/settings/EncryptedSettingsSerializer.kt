@@ -17,6 +17,7 @@ data class StoredSettings(
     val version: Int = CURRENT_VERSION,
     val themeMode: String = "DARK",
     val performanceMode: String = "AUTO",
+    // Ya no se usa: de la frecuencia de la pantalla se encarga Rendimiento ([performanceMode]).
     val refreshRateHz: Int = 120,
     val dynamicColor: Boolean = false,
     val pastelPalette: String = "",
@@ -28,7 +29,7 @@ data class StoredSettings(
     // Ya no se usa (se quitó el modo técnico en la 2.0.26); se queda para leer los ajustes guardados de antes.
     val technicalMode: Boolean = false,
     val reorderLocked: Boolean = false,
-    // Ya no se usa: los videos eran una función oculta, apagada hasta que se activaba. Ahora son una pestaña ([showVideos]).
+    // Ya no se usan: los videos eran una función oculta, luego una pestaña que se podía quitar y ahora siempre está.
     val hiddenVideos: Boolean = false,
     val showVideos: Boolean = true,
     val skipSponsors: Boolean = true,

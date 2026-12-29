@@ -26,6 +26,8 @@ Para todos los teléfonos:
 - Los fondos difuminados cargan una miniatura y el análisis de audio corre en un hilo de prioridad mínima.
 
 **Modo Eco** (Ajustes → Rendimiento: Automático, Modo Eco o Todos los efectos). Automático lo activa con 4 GB de memoria o menos.
+Desde el 27 de diciembre de 2026 Rendimiento también decide la frecuencia de la pantalla y ya no hay un ajuste aparte
+("Fluidez de la pantalla"): Modo Eco pide 60 Hz, Automático hasta 120 Hz y Todos los efectos la más alta que tenga.
 Quita vidrio, fondos difuminados, transiciones, color de la portada y visualizador, y el análisis espera a que el teléfono cargue.
 
 ### Carpetas

@@ -98,7 +98,6 @@ class ReportViewModelTest {
             settings = FakeSettingsRepository(),
             problems = problems,
             startups = startups,
-            log = log,
             insights = insights,
             routes = FakeAudioRouteMonitor(),
             downloads = FakeDownloadStore(),

@@ -336,10 +336,6 @@
         <item quantity="one">Remove %1$d result</item>
         <item quantity="other">Remove %1$d results</item>
     </plurals>
-    <string name="settings_refresh_rate">Screen smoothness</string>
-    <string name="settings_refresh_rate_hz">%1$d Hz</string>
-    <string name="settings_refresh_rate_smoothest">Smoothest</string>
-    <string name="settings_refresh_rate_saver">Uses less battery</string>
     <string name="artist_album_online">Online album</string>
     <string name="artist_download_all">Download ALL albums</string>
     <string name="artist_download_all_desc" tools:ignore="PluralsCandidate">%1$d albums · %2$d songs by this artist to your phone</string>

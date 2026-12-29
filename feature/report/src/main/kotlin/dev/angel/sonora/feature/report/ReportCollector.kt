@@ -9,7 +9,6 @@ import dev.angel.sonora.core.domain.playback.CastController
 import dev.angel.sonora.core.domain.playback.PlaybackController
 import dev.angel.sonora.core.domain.playback.PlaybackInsights
 import dev.angel.sonora.core.domain.recommendation.IaModels
-import dev.angel.sonora.core.domain.repository.Diagnostics
 import dev.angel.sonora.core.domain.repository.DownloadStore
 import dev.angel.sonora.core.domain.repository.LibraryRepository
 import dev.angel.sonora.core.domain.repository.LibraryScanner
@@ -33,7 +32,6 @@ class ReportCollector @Inject constructor(
     private val settings: SettingsRepository,
     private val problems: ProblemLog,
     private val startups: StartupLog,
-    private val log: Diagnostics,
     private val insights: PlaybackInsights,
     private val routes: AudioRouteMonitor,
     private val downloads: DownloadStore,
@@ -78,7 +76,6 @@ class ReportCollector @Inject constructor(
         json.section("ajustesAudio") { ReportTechnical.audioSettings(all, play.speed) }
         json.section("cancionesRecientes") { ReportTechnical.recentSongs(audio.recent, withNames = draft.song != null, nowMs = now) }
         json.section("estadoTelefono") { ReportTechnical.phone(context) }
-        json.put("registroEncendido", log.enabled.value)
         appSections(json, all, now)
         json.section("planes") { plans() }
         // Lo que la app resolvió sola sin avisar (una copia que no se guardó, un respaldo dañado), con su código.

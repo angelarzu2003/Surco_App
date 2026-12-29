@@ -9,16 +9,19 @@ enum class ThemeMode {
     SYSTEM,
 }
 
-/** Cuánto esfuerzo gráfico hace la app. */
-enum class PerformanceMode {
+/**
+ * Cuánto esfuerzo gráfico hace la app. [refreshRateHz] es la frecuencia que le pide a la pantalla: si no la tiene, queda en
+ * la más cercana ([RefreshRates]).
+ */
+enum class PerformanceMode(val refreshRateHz: Int) {
     /** Modo Eco solo en teléfonos con poca memoria. */
-    AUTO,
+    AUTO(refreshRateHz = 120),
 
-    /** Sin vidrio, desenfoques ni transiciones; el análisis de audio espera a que el teléfono cargue. */
-    ECO,
+    /** Sin vidrio, desenfoques ni transiciones y la pantalla a 60 Hz; el análisis de audio espera a que el teléfono cargue. */
+    ECO(refreshRateHz = 60),
 
-    /** Todos los efectos aunque el teléfono sea modesto. */
-    FULL,
+    /** Todos los efectos aunque el teléfono sea modesto, y la pantalla a lo más que dé. */
+    FULL(refreshRateHz = RefreshRates.HIGHEST),
     ;
 
     fun ecoActive(lowEndDevice: Boolean): Boolean = this == ECO || (this == AUTO && lowEndDevice)
@@ -27,11 +30,6 @@ enum class PerformanceMode {
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val performanceMode: PerformanceMode = PerformanceMode.AUTO,
-    /**
-     * Frecuencia de pantalla pedida para la app: una de las de la pantalla ([RefreshRates]); [REFRESH_RATE_MAX] (de
-     * versiones anteriores) = la más alta que tenga. Si la pantalla no llega a ese valor se usa la más cercana.
-     */
-    val refreshRateHz: Int = DEFAULT_REFRESH_RATE,
     val dynamicColor: Boolean = false,
     /** Combinación del tema Rosa (id de la paleta) o "custom" para [customColor]. */
     val pastelPalette: String = DEFAULT_PASTEL_PALETTE,
@@ -47,8 +45,6 @@ data class AppSettings(
     val visualizer: Boolean = false,
     /** Sin arrastrar canciones en listas, "Me gusta" y la cola; se mueven desde el menú ⋮. */
     val reorderLocked: Boolean = false,
-    /** Ajustes → Videos: la pestaña Videos (YouTube) en la barra de abajo. */
-    val showVideos: Boolean = true,
     /** En los videos, saltar patrocinios, autopromoción y "suscríbete" marcados en SponsorBlock. */
     val skipSponsors: Boolean = true,
     /** Videos: al apagar la pantalla o salir, sigue sonando el audio (con notificación) en vez de pausar. */
@@ -81,8 +77,6 @@ data class AppSettings(
 
     companion object {
         const val MAX_CROSSFADE_SECONDS = 12
-        const val DEFAULT_REFRESH_RATE = 120
-        const val REFRESH_RATE_MAX = 0
         const val DEFAULT_PASTEL_PALETTE = "bubblegum"
     }
 }

@@ -45,7 +45,6 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.glass.GlassDefaults
 import dev.angel.sonora.core.ui.glass.GlassWeight
 import dev.angel.sonora.core.ui.glass.interactionStates
@@ -72,8 +71,7 @@ internal fun NavHostController.openTab(route: String) {
 internal fun GlassNavBar(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val videos = LocalVideosEnabled.current
-    val tabs = remember(videos) { TopLevel.shown(videos) }
+    val tabs = TopLevel.entries
     val current = tabs.firstOrNull { item -> destination?.hierarchy?.any { it.route == item.route } == true }
     // Pestaña dueña de lo que se ve: Ajustes, Búsqueda o un álbum se abren encima y la burbuja se queda en ella.
     var owner by rememberSaveable { mutableStateOf(TopLevel.HOME) }

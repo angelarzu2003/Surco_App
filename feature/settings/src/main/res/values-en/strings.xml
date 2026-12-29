@@ -159,8 +159,6 @@
     <string name="backup_auto_off">Off · choose a folder to turn it on</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_auto_failed">The last backup could not be saved. Check that the folder still exists or choose another one.</string>
-    <string name="settings_show_videos">Videos tab</string>
-    <string name="settings_show_videos_desc">Watch YouTube by name or link, with suggestions based on what you search for. Turn it off if you only want music.</string>
     <string name="settings_skip_sponsors">Skip sponsors (SponsorBlock)</string>
     <string name="settings_skip_sponsors_desc">In videos, automatically skip sponsors, self-promotion and subscribe reminders marked by the community</string>
     <string name="settings_performance">Performance</string>
@@ -168,9 +166,10 @@
     <string name="settings_performance_auto_on">Eco mode on: this phone is low on memory.</string>
     <string name="settings_performance_auto_off">All effects: this phone has plenty of memory.</string>
     <string name="settings_performance_eco">Eco mode</string>
-    <string name="settings_performance_eco_desc">Smoother and easier on the battery: no glass effect, blurred backgrounds or transitions. Audio analysis waits until the phone is charging.</string>
+    <string name="settings_performance_eco_desc">Lighter and easier on the battery: no glass effect, blurred backgrounds or transitions. Audio analysis waits until the phone is charging.</string>
     <string name="settings_performance_full">All effects</string>
     <string name="settings_performance_full_desc">Liquid glass and animations even on a modest phone.</string>
+    <string name="settings_performance_hz">Screen at %1$d Hz.</string>
     <string name="folders_choose_title">Choose folders</string>
     <string name="folders_choose_hint">What is checked makes up your library. Tap a folder to see what is inside; the checkbox adds or removes it with everything inside.</string>
     <string name="folders_root">Storage</string>
@@ -270,16 +269,6 @@
         <item quantity="one">%d play</item>
         <item quantity="other">%d plays</item>
     </plurals>
-    <string name="diagnostics_title">Diagnostic log</string>
-    <string name="diagnostics_switch">Record how the app works</string>
-    <string name="diagnostics_desc">Screens, playback, casting, errors and crashes, to find problems. It never keeps your songs, searches, playlists or accounts. Takes up to 2 MB.</string>
-    <string name="diagnostics_share">Share log</string>
-    <string name="diagnostics_share_desc">Send it to support by email or wherever you like</string>
-    <string name="diagnostics_save">Save to Downloads</string>
-    <string name="diagnostics_save_desc">As a text file in the phone\'s Downloads folder</string>
-    <string name="diagnostics_saved">Log saved to Downloads</string>
-    <string name="diagnostics_failed">Couldn\'t save the log</string>
-    <string name="diagnostics_empty">Nothing in the log yet</string>
 
     <!-- Recommendation algorithm (ADR 0035) -->
     <string name="ia_title">Recommendation algorithm</string>

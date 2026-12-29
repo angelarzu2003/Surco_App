@@ -91,10 +91,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setReorderLocked(locked) }
     }
 
-    fun setShowVideos(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setShowVideos(enabled) }
-    }
-
     fun setSkipSponsors(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setSkipSponsors(enabled) }
     }
@@ -126,10 +122,6 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setFoldersExcluded(updated - old, excluded = true)
             scanner.scan()
         }
-    }
-
-    fun setRefreshRate(hz: Int) {
-        viewModelScope.launch { settingsRepository.setRefreshRate(hz) }
     }
 
     fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) {

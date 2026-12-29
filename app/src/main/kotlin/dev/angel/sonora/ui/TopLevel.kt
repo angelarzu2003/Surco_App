@@ -26,10 +26,4 @@ internal enum class TopLevel(val route: String, val label: Int, val selected: Im
     LIBRARY(LIBRARY_ROUTE, R.string.nav_library, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
     VIDEOS(VIDEOS_ROUTE, R.string.nav_videos, Icons.Rounded.OndemandVideo, Icons.Outlined.OndemandVideo),
     EXPLORE(EXPLORE_ROUTE, R.string.nav_explore, Icons.Rounded.Explore, Icons.Outlined.Explore),
-    ;
-
-    companion object {
-        /** Las que salen en la barra: sin Videos si se quitó en Ajustes. */
-        fun shown(videos: Boolean): List<TopLevel> = entries.filter { videos || it != VIDEOS }
-    }
 }

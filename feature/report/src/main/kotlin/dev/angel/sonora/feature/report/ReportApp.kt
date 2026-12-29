@@ -83,7 +83,7 @@ internal object ReportApp {
             .put("colorDinamico", settings.dynamicColor)
             .put("paleta", settings.pastelPalette)
             .put("rendimiento", settings.performanceMode.name)
-            .put("hzPedidos", settings.refreshRateHz)
+            .put("hzPedidos", settings.performanceMode.refreshRateHz)
             .put("hzPantalla", screen?.refreshRate?.let(::round))
             .put("animaciones", animations?.let(::round))
             .put("visualizador", settings.visualizer)
@@ -171,7 +171,6 @@ internal object ReportApp {
             .put("jamendo", streaming.jamendoEnabled && streaming.jamendoClientId.isNotBlank())
             .put("archive", streaming.archiveEnabled)
             .put("claveAcoustId", streaming.acoustIdKey.isNotBlank())
-            .put("videos", settings.showVideos)
             .put("saltarPatrocinios", settings.skipSponsors)
             .put("audioDeVideoEnSegundoPlano", settings.videoBackgroundAudio)
     }

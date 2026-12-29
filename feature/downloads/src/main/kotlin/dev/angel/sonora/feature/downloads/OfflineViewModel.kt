@@ -64,10 +64,9 @@ class OfflineViewModel @Inject constructor(
     videos: DownloadedVideos,
 ) : ViewModel(screenScope()) {
 
-    /** Videos descargados; null si los videos están apagados en Ajustes y no hay ninguno. */
-    val videos: StateFlow<Int?> = combine(videos.observe(), settings.settings.map { it.showVideos }) { list, enabled ->
-        list.size.takeIf { enabled || it > 0 }
-    }.flowOn(Dispatchers.Default).keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    /** Videos descargados; null mientras se cuentan. */
+    val videos: StateFlow<Int?> = videos.observe().map { it.size }
+        .flowOn(Dispatchers.Default).keepTrying().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /**
      * Todo se arma fuera del hilo de la pantalla: al abrir la pestaña se leen todas las descargas (dos veces: también

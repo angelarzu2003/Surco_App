@@ -14,7 +14,6 @@ import dev.angel.sonora.core.domain.model.EqPreset
 import dev.angel.sonora.core.domain.model.PerformanceMode
 import dev.angel.sonora.core.domain.model.QualityProfile
 import dev.angel.sonora.core.domain.model.RecommendationSettings
-import dev.angel.sonora.core.domain.model.RefreshRates
 import dev.angel.sonora.core.domain.model.StreamingSettings
 import dev.angel.sonora.core.domain.model.ThemeMode
 import dev.angel.sonora.core.domain.repository.SearchHistoryRepository
@@ -78,10 +77,6 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData { it.copy(reorderLocked = locked) }
     }
 
-    override suspend fun setShowVideos(enabled: Boolean) {
-        store.updateData { it.copy(showVideos = enabled) }
-    }
-
     override suspend fun setSkipSponsors(enabled: Boolean) {
         store.updateData { it.copy(skipSponsors = enabled) }
     }
@@ -136,10 +131,6 @@ class DataStoreSettingsRepository internal constructor(private val store: DataSt
         store.updateData {
             it.copy(excludedFolders = if (excluded) it.excludedFolders + paths else it.excludedFolders - paths)
         }
-    }
-
-    override suspend fun setRefreshRate(hz: Int) {
-        store.updateData { it.copy(refreshRateHz = hz) }
     }
 
     override suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) {
@@ -200,9 +191,6 @@ internal fun StoredSettings.toDomain(): AppSettings {
     return AppSettings(
         themeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: defaults.themeMode,
         performanceMode = PerformanceMode.entries.firstOrNull { it.name == performanceMode } ?: defaults.performanceMode,
-        // Cualquier frecuencia de pantalla (ahora se ofrecen las del teléfono: 30, 144…) o "la máxima" de antes.
-        refreshRateHz = refreshRateHz.takeIf { it == AppSettings.REFRESH_RATE_MAX || it in RefreshRates.VALID }
-            ?: defaults.refreshRateHz,
         dynamicColor = dynamicColor,
         pastelPalette = pastelPalette.ifBlank { defaults.pastelPalette },
         customColor = customColor,
@@ -211,7 +199,6 @@ internal fun StoredSettings.toDomain(): AppSettings {
         skipSilence = skipSilence,
         visualizer = visualizer,
         reorderLocked = reorderLocked,
-        showVideos = showVideos,
         skipSponsors = skipSponsors,
         videoBackgroundAudio = videoBackgroundAudio,
         autoBackupFolder = autoBackupFolder,

@@ -25,7 +25,6 @@ import dev.angel.sonora.core.domain.model.DeviceIntegrity
 import dev.angel.sonora.core.domain.repository.UserDataFolder
 import dev.angel.sonora.core.ui.actions.LocalPendingUpdate
 import dev.angel.sonora.core.ui.actions.LocalReorderLocked
-import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.core.ui.actions.PendingUpdate
 import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
@@ -83,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            LaunchedEffect(settings.refreshRateHz) { applyRefreshRate(settings.refreshRateHz) }
+            LaunchedEffect(settings.performanceMode) { applyRefreshRate(settings.performanceMode.refreshRateHz) }
             // Versión nueva: Inicio muestra "Actualizar" aunque el cuadro se haya dejado para más tarde.
             val available by viewModel.update.collectAsStateWithLifecycle()
             val pendingUpdate = available?.version?.let { version ->
@@ -92,7 +91,6 @@ class MainActivity : ComponentActivity() {
             SonoraTheme(settings) {
                 CompositionLocalProvider(
                     LocalReorderLocked provides settings.reorderLocked,
-                    LocalVideosEnabled provides settings.showVideos,
                     LocalEcoMode provides settings.performanceMode.ecoActive(lowEndDevice),
                     LocalPendingUpdate provides pendingUpdate,
                 ) {

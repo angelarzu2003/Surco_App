@@ -310,7 +310,6 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setMusicFolders(uris: Set<String>) = current.update { it.copy(musicFolders = uris) }
     override suspend fun setPerformanceMode(mode: PerformanceMode) = current.update { it.copy(performanceMode = mode) }
     override suspend fun setReorderLocked(locked: Boolean) = current.update { it.copy(reorderLocked = locked) }
-    override suspend fun setShowVideos(enabled: Boolean) = current.update { it.copy(showVideos = enabled) }
     override suspend fun setSkipSponsors(enabled: Boolean) = current.update { it.copy(skipSponsors = enabled) }
     override suspend fun setVideoBackgroundAudio(enabled: Boolean) = current.update { it.copy(videoBackgroundAudio = enabled) }
     override suspend fun setAutoBackupFolder(folder: String?) = current.update { it.copy(autoBackupFolder = folder) }
@@ -327,7 +326,6 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setFoldersExcluded(paths: Set<String>, excluded: Boolean) = current.update {
         it.copy(excludedFolders = if (excluded) it.excludedFolders + paths else it.excludedFolders - paths)
     }
-    override suspend fun setRefreshRate(hz: Int) = current.update { it.copy(refreshRateHz = hz) }
     override suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings) =
         current.update { it.copy(streaming = transform(it.streaming)) }
     override suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings) =
@@ -816,18 +814,11 @@ class FakeCastController : dev.angel.sonora.core.domain.playback.CastController 
 }
 
 /** Registro de diagnóstico en memoria: guarda los eventos para revisarlos en las pruebas. */
-class FakeDiagnostics(on: Boolean = true) : dev.angel.sonora.core.domain.repository.Diagnostics {
-    private val state = MutableStateFlow(on)
+class FakeDiagnostics : dev.angel.sonora.core.domain.repository.Diagnostics {
     val events = mutableListOf<Pair<String, String>>()
 
-    override val enabled: kotlinx.coroutines.flow.StateFlow<Boolean> = state
-
-    override fun setEnabled(enabled: Boolean) {
-        state.value = enabled
-    }
-
     override fun event(area: String, message: String) {
-        if (state.value) events += area to message
+        events += area to message
     }
 
     override suspend fun text(): String? = events.takeIf { it.isNotEmpty() }?.joinToString("\n") { "[${it.first}] ${it.second}" }

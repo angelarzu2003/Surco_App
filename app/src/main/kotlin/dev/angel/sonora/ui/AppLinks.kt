@@ -17,7 +17,6 @@ import dev.angel.sonora.core.domain.streaming.WatchedSong
 import dev.angel.sonora.core.ui.R
 import dev.angel.sonora.core.ui.actions.LocalMessenger
 import dev.angel.sonora.core.ui.actions.LocalTrackActions
-import dev.angel.sonora.core.ui.actions.LocalVideosEnabled
 import dev.angel.sonora.feature.downloads.navigateToImproveQuality
 import dev.angel.sonora.feature.library.CollectionType
 import dev.angel.sonora.feature.library.navigateToAlbum
@@ -62,17 +61,14 @@ internal fun SharedTextHandler(sharedText: String?, sheets: AppSheets, links: Ap
     val context = LocalContext.current
     val actions = LocalTrackActions.current
     val messenger = LocalMessenger.current
-    val videosEnabled = LocalVideosEnabled.current
     val sharedSong: SharedSongViewModel = hiltViewModel()
     val songMissing = stringResource(R.string.share_song_missing)
     LaunchedEffect(sharedText) {
         if (sharedText == null) return@LaunchedEffect
         // Una sola canción (compartida desde otro Surco o desde YouTube Music) suena ya; varias son una lista.
         val song = SharedMusic.parse(sharedText)?.songs?.singleOrNull()
-        // Con los videos activados, un enlace a un video (no a una lista ni de YouTube Music) se abre en el
-        // reproductor de videos.
-        val videoId = VideoLinks.videoId(sharedText)
-            ?.takeIf { videosEnabled && "list=" !in sharedText && MUSIC_HOST !in sharedText }
+        // Un enlace a un video (no a una lista ni de YouTube Music) se abre en el reproductor de videos.
+        val videoId = VideoLinks.videoId(sharedText)?.takeIf { "list=" !in sharedText && MUSIC_HOST !in sharedText }
         val inFlac = WatchedSong.parse(sharedText)
         when {
             // Los avisos de "Mejorar calidad".

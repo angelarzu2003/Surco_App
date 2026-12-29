@@ -160,8 +160,6 @@
     <string name="backup_auto_off">Apagada · elige una carpeta para activarla</string>
     <string name="backup_now">Hacer una copia ahora</string>
     <string name="backup_auto_failed">La última copia no se pudo guardar. Revisa que la carpeta siga existiendo o elige otra.</string>
-    <string name="settings_show_videos">Pestaña Videos</string>
-    <string name="settings_show_videos_desc">Ver YouTube por nombre o enlace, con recomendaciones según lo que buscas. Apágala si solo quieres música.</string>
     <string name="settings_skip_sponsors">Saltar patrocinios (SponsorBlock)</string>
     <string name="settings_skip_sponsors_desc">En los videos, salta solo los patrocinios, la autopromoción y los «suscríbete» que marca la comunidad</string>
     <string name="settings_performance">Rendimiento</string>
@@ -169,9 +167,10 @@
     <string name="settings_performance_auto_on">Modo Eco activo: este teléfono tiene poca memoria.</string>
     <string name="settings_performance_auto_off">Todos los efectos: este teléfono tiene memoria de sobra.</string>
     <string name="settings_performance_eco">Modo Eco</string>
-    <string name="settings_performance_eco_desc">Más fluidez y menos batería: sin efecto de vidrio, fondos difuminados ni transiciones. El análisis de audio espera a que cargues el teléfono.</string>
+    <string name="settings_performance_eco_desc">Gasta menos batería y va más ligera: sin efecto de vidrio, fondos difuminados ni transiciones. El análisis de audio espera a que cargues el teléfono.</string>
     <string name="settings_performance_full">Todos los efectos</string>
     <string name="settings_performance_full_desc">Vidrio líquido y animaciones aunque el teléfono sea modesto.</string>
+    <string name="settings_performance_hz">Pantalla a %1$d Hz.</string>
     <string name="folders_choose_title">Elegir carpetas</string>
     <string name="folders_choose_hint">Lo marcado forma tu biblioteca. Toca una carpeta para ver lo que tiene dentro; la casilla la agrega o la quita con todo lo de dentro.</string>
     <string name="folders_root">Almacenamiento</string>
@@ -275,16 +274,6 @@
         <item quantity="many">%d escuchas</item>
         <item quantity="other">%d escuchas</item>
     </plurals>
-    <string name="diagnostics_title">Registro de diagnóstico</string>
-    <string name="diagnostics_switch">Anotar cómo funciona la app</string>
-    <string name="diagnostics_desc">Pantallas, reproducción, transmisión, errores y cierres, para encontrar fallos. Nunca guarda tus canciones, búsquedas, listas ni cuentas. Ocupa como mucho 2 MB.</string>
-    <string name="diagnostics_share">Compartir registro</string>
-    <string name="diagnostics_share_desc">Mándalo a soporte por correo o por donde quieras</string>
-    <string name="diagnostics_save">Guardar en Descargas</string>
-    <string name="diagnostics_save_desc">Como archivo de texto en la carpeta Descargas del teléfono</string>
-    <string name="diagnostics_saved">Registro guardado en Descargas</string>
-    <string name="diagnostics_failed">No se pudo guardar el registro</string>
-    <string name="diagnostics_empty">Todavía no hay nada en el registro</string>
 
     <!-- Algoritmo de recomendación (ADR 0035) -->
     <string name="ia_title">Algoritmo de recomendación</string>

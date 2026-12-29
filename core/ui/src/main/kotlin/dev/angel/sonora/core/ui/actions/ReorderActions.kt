@@ -17,9 +17,6 @@ import dev.angel.sonora.core.ui.R
  */
 val LocalReorderLocked = staticCompositionLocalOf { false }
 
-/** Función oculta "Videos de YouTube" (Ajustes → Avanzado): si está encendida, Inicio muestra su botón. */
-val LocalVideosEnabled = staticCompositionLocalOf { false }
-
 /** Hay una versión nueva: Inicio muestra el botón "Actualizar" a la vista aunque el cuadro se haya dejado para más tarde. */
 class PendingUpdate(val version: String, val open: () -> Unit)
 

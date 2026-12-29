@@ -525,7 +525,6 @@ internal data class SavedSettings(
     val skipSilence: Boolean? = null,
     val visualizer: Boolean? = null,
     val reorderLocked: Boolean? = null,
-    val showVideos: Boolean? = null,
     val skipSponsors: Boolean? = null,
     val videoBackgroundAudio: Boolean? = null,
     val downloadsInFolder: Boolean? = null,
@@ -538,7 +537,6 @@ internal data class SavedSettings(
         skipSilence?.let { settings.setSkipSilence(it) }
         visualizer?.let { settings.setVisualizer(it) }
         reorderLocked?.let { settings.setReorderLocked(it) }
-        showVideos?.let { settings.setShowVideos(it) }
         skipSponsors?.let { settings.setSkipSponsors(it) }
         videoBackgroundAudio?.let { settings.setVideoBackgroundAudio(it) }
         downloadsInFolder?.let { settings.setDownloadsInSonoraFolder(it) }
@@ -567,7 +565,6 @@ internal data class SavedSettings(
             skipSilence = settings.skipSilence,
             visualizer = settings.visualizer,
             reorderLocked = settings.reorderLocked,
-            showVideos = settings.showVideos,
             skipSponsors = settings.skipSponsors,
             videoBackgroundAudio = settings.videoBackgroundAudio,
             downloadsInFolder = settings.downloadsInSonoraFolder,

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,7 +126,6 @@ fun SettingsRoute(
             item { SectionHeader(stringResource(SettingsR.string.settings_appearance)) }
             item(key = "appearance") { AppearanceSettings(state.settings, viewModel) }
             item(key = "performance") { PerformanceSetting(state.settings.performanceMode, viewModel::setPerformanceMode) }
-            item(key = "refresh_rate") { RefreshRateSetting(state.settings.refreshRateHz, viewModel::setRefreshRate) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_playback)) }
             item(key = "crossfade") { PlaybackSettings(state.settings, viewModel) }
@@ -163,7 +161,7 @@ fun SettingsRoute(
             }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_videos)) }
-            item(key = VIDEOS_KEY) { VideoSettings(state.settings, viewModel) }
+            item(key = VIDEOS_KEY) { VideoSettings(state.settings.skipSponsors, viewModel::setSkipSponsors) }
 
             item { SectionHeader(stringResource(SettingsR.string.settings_about)) }
             item(key = "about") {
@@ -292,25 +290,16 @@ private fun DataSettings(onOpenYourData: () -> Unit) {
 }
 
 @Composable
-private fun VideoSettings(settings: AppSettings, viewModel: SettingsViewModel) {
+private fun VideoSettings(skipSponsors: Boolean, onSkipSponsors: (Boolean) -> Unit) {
     GlassCard {
         SwitchRow(
-            title = stringResource(SettingsR.string.settings_show_videos),
-            description = stringResource(SettingsR.string.settings_show_videos_desc),
-            checked = settings.showVideos,
+            title = stringResource(SettingsR.string.settings_skip_sponsors),
+            description = stringResource(SettingsR.string.settings_skip_sponsors_desc),
+            checked = skipSponsors,
             modifier = Modifier.tourSpot(TourSpot.VIDEOS),
-            icon = Icons.Rounded.OndemandVideo,
-            onChange = viewModel::setShowVideos,
+            icon = Icons.Rounded.FastForward,
+            onChange = onSkipSponsors,
         )
-        if (settings.showVideos) {
-            SwitchRow(
-                title = stringResource(SettingsR.string.settings_skip_sponsors),
-                description = stringResource(SettingsR.string.settings_skip_sponsors_desc),
-                checked = settings.skipSponsors,
-                icon = Icons.Rounded.FastForward,
-                onChange = viewModel::setSkipSponsors,
-            )
-        }
     }
 }
 
@@ -512,11 +501,15 @@ private fun FindArtworkRow(viewModel: SettingsViewModel) {
 internal val TransparentItem: ListItemColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-/** Modo Eco: lo que cuesta el vidrio se nota en teléfonos modestos; se puede forzar en cualquier sentido. */
+/**
+ * Modo Eco: lo que cuesta el vidrio se nota en teléfonos modestos; se puede forzar en cualquier sentido. También decide la
+ * frecuencia de la pantalla, y cada opción dice a cuánto queda en este teléfono.
+ */
 @Composable
 private fun PerformanceSetting(selected: PerformanceMode, onSelect: (PerformanceMode) -> Unit) {
     val context = LocalContext.current
     val lowEnd = remember { isLowEndDevice(context) }
+    val rates = rememberRefreshRates()
     GlassCard(Modifier.padding(top = 12.dp)) {
         Text(
             text = stringResource(SettingsR.string.settings_performance),
@@ -534,9 +527,14 @@ private fun PerformanceSetting(selected: PerformanceMode, onSelect: (Performance
 
                 PerformanceMode.FULL -> SettingsR.string.settings_performance_full to SettingsR.string.settings_performance_full_desc
             }
+            // Una pantalla con una sola frecuencia va siempre igual: no se menciona.
+            val hz = RefreshRates.nearest(mode.refreshRateHz, rates)?.takeIf { rates.size > 1 }
             ListItem(
                 headlineContent = { Text(stringResource(title)) },
-                supportingContent = { Text(stringResource(description)) },
+                supportingContent = {
+                    val screen = hz?.let { stringResource(SettingsR.string.settings_performance_hz, it) }
+                    Text(listOfNotNull(stringResource(description), screen).joinToString(" "))
+                },
                 leadingContent = { RadioButton(selected = selected == mode, onClick = null) },
                 colors = TransparentItem,
                 modifier = Modifier.selectable(selected = selected == mode, role = Role.RadioButton, onClick = { onSelect(mode) }),
@@ -545,14 +543,11 @@ private fun PerformanceSetting(selected: PerformanceMode, onSelect: (Performance
     }
 }
 
-/**
- * Frecuencia de la pantalla para la app: solo las que tiene esta pantalla (con su resolución actual, como las aplica
- * `applyRefreshRate`). Con una sola no hay nada que elegir y no se muestra.
- */
+/** Las frecuencias de esta pantalla con su resolución actual, como las aplica `applyRefreshRate`. */
 @Composable
-private fun RefreshRateSetting(selected: Int, onSelect: (Int) -> Unit) {
+private fun rememberRefreshRates(): List<Int> {
     val view = LocalView.current
-    val offered = remember(view) {
+    return remember(view) {
         val display = view.display ?: return@remember emptyList()
         val current = display.mode
         RefreshRates.offered(
@@ -560,30 +555,6 @@ private fun RefreshRateSetting(selected: Int, onSelect: (Int) -> Unit) {
                 .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
                 .map { it.refreshRate },
         )
-    }
-    if (offered.size < 2) return
-    val shown = RefreshRates.shown(selected, offered)
-    GlassCard(Modifier.padding(top = 12.dp)) {
-        Text(
-            text = stringResource(R.string.settings_refresh_rate),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
-        )
-        offered.forEach { hz ->
-            val description = when (hz) {
-                offered.last() -> stringResource(R.string.settings_refresh_rate_smoothest)
-                offered.first() -> stringResource(R.string.settings_refresh_rate_saver)
-                else -> null
-            }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_refresh_rate_hz, hz)) },
-                supportingContent = description?.let { { Text(it) } },
-                leadingContent = { RadioButton(selected = shown == hz, onClick = null) },
-                colors = TransparentItem,
-                modifier = Modifier.selectable(selected = shown == hz, role = Role.RadioButton, onClick = { onSelect(hz) }),
-            )
-        }
     }
 }
 

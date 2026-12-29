@@ -193,7 +193,6 @@ interface SettingsRepository {
     suspend fun setVisualizer(enabled: Boolean)
     suspend fun setPerformanceMode(mode: PerformanceMode)
     suspend fun setReorderLocked(locked: Boolean)
-    suspend fun setShowVideos(enabled: Boolean)
     suspend fun setSkipSponsors(enabled: Boolean)
     suspend fun setVideoBackgroundAudio(enabled: Boolean)
     suspend fun setAutoBackupFolder(folder: String?)
@@ -206,9 +205,6 @@ interface SettingsRepository {
 
     /** Igual que [setFolderExcluded] para muchas carpetas a la vez (una sola escritura). */
     suspend fun setFoldersExcluded(paths: Set<String>, excluded: Boolean)
-
-    /** Ver [AppSettings.refreshRateHz]. */
-    suspend fun setRefreshRate(hz: Int)
     suspend fun setMusicFolders(uris: Set<String>)
     suspend fun updateStreaming(transform: (StreamingSettings) -> StreamingSettings)
     suspend fun updateAudio(transform: (AudioEffectsSettings) -> AudioEffectsSettings)

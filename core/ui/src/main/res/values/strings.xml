@@ -347,10 +347,6 @@
         <item quantity="many">Quitar %1$d resultados</item>
         <item quantity="other">Quitar %1$d resultados</item>
     </plurals>
-    <string name="settings_refresh_rate">Fluidez de la pantalla</string>
-    <string name="settings_refresh_rate_hz">%1$d Hz</string>
-    <string name="settings_refresh_rate_smoothest">La más fluida</string>
-    <string name="settings_refresh_rate_saver">Gasta menos batería</string>
     <string name="artist_album_online">Álbum en línea</string>
     <string name="artist_download_all">Descargar TODOS los álbumes</string>
     <string name="artist_download_all_desc" tools:ignore="PluralsCandidate">%1$d álbumes · %2$d canciones del artista al teléfono</string>
