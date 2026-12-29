@@ -1,6 +1,7 @@
 package dev.angel.sonora.feature.video
 
 import android.view.TextureView
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -13,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,11 +47,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -62,9 +68,12 @@ import kotlinx.coroutines.delay
 /**
  * El video abierto, en chiquito sobre las pantallas de Surco, para seguir viéndolo mientras se busca otra cosa. Tocarlo lo
  * vuelve a poner en grande y la ✕ lo quita. Mientras se ve en grande ([VideoActivity]) no sale.
+ *
+ * Al salir de Surco sigue en la ventana flotante del teléfono ([FloatingWindow]): la app entera se encoge a ese tamaño y,
+ * con [floating], el video la llena él solo. Es la misma imagen, así que no se corta ni parpadea.
  */
 @Composable
-fun MiniVideo(modifier: Modifier = Modifier, viewModel: VideoSessionViewModel = hiltViewModel()) {
+fun MiniVideo(floating: Boolean, modifier: Modifier = Modifier, viewModel: VideoSessionViewModel = hiltViewModel()) {
     val session = viewModel.session
     val state by session.state.collectAsStateWithLifecycle()
     val onScreen by session.onScreen.collectAsStateWithLifecycle()
@@ -74,15 +83,17 @@ fun MiniVideo(modifier: Modifier = Modifier, viewModel: VideoSessionViewModel = 
         modifier = modifier,
         enter = if (eco) EnterTransition.None else fadeIn() + scaleIn(initialScale = SMALLER),
         exit = if (eco) ExitTransition.None else fadeOut() + scaleOut(targetScale = SMALLER),
-    ) { MiniVideoCard(session, state) }
+    ) { MiniVideoCard(session, state, floating) }
 }
 
 @Composable
-private fun MiniVideoCard(session: VideoSession, state: VideoUiState) {
+private fun MiniVideoCard(session: VideoSession, state: VideoUiState, floating: Boolean) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    val activity = LocalActivity.current
+    val activity = LocalActivity.current as? ComponentActivity
     val player = session.player
+    val window = rememberFloatingWindow(activity, session)
+    LaunchedEffect(window, state.audioOnly, state.loading, state.failed) { window?.update() }
     val playing = rememberIsPlaying(player)
     // Una TextureView se puede recortar y mover con la pantalla; la vista de siempre (SurfaceView) no.
     val surface = remember { TextureView(context).apply { isOpaque = false } }
@@ -95,23 +106,26 @@ private fun MiniVideoCard(session: VideoSession, state: VideoUiState) {
         onStopOrDispose {
             val stillMini = session.state.value.opened != null && !session.onScreen.value
             // Al girar el teléfono la pantalla se rehace y el video sigue; al salir de Surco, como con la pantalla apagada.
-            if (stillMini && activity?.isChangingConfigurations != true) session.left()
+            if (stillMini && activity?.isChangingConfigurations != true) session.unseen()
         }
     }
     DisposableEffect(player) { onDispose { player.clearVideoTextureView(surface) } }
-    Box(
+    val card = if (floating) {
+        Modifier.fillMaxSize().background(Color.Black)
+    } else {
         Modifier
             .width(MINI_WIDTH)
             .aspectRatio(WIDE_RATIO)
             .shadow(ELEVATION, SHAPE)
             .clip(SHAPE)
             .background(Color.Black)
+            .onGloballyPositioned { window?.moved(it.boundsInWindow().roundToIntRect().toAndroidRect()) }
             .clickable(onClickLabel = stringResource(R.string.videos_open_big)) {
                 focus.clearFocus()
                 VideoActivity.open(context)
-            },
-        contentAlignment = Alignment.Center,
-    ) {
+            }
+    }
+    Box(card, contentAlignment = Alignment.Center) {
         // Debajo, la miniatura: se ve mientras llega la imagen y con "Solo audio".
         Artwork(
             state.details?.thumbnailUrl,
@@ -132,20 +146,51 @@ private fun MiniVideoCard(session: VideoSession, state: VideoUiState) {
                 modifier = Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < WIDE_RATIO),
             )
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SCRIM)))
-        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
-            Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                stringResource(if (playing) R.string.videos_cast_pause else R.string.videos_cast_play),
-                tint = Color.White,
-                modifier = Modifier.size(BIG_ICON),
+        // La ventana flotante trae sus propios botones.
+        if (!floating && window?.isShrinking != true) MiniControls(session, playing)
+    }
+}
+
+/** Pausa al centro, ✕ en la esquina y por dónde va. */
+@Composable
+private fun BoxScope.MiniControls(session: VideoSession, playing: Boolean) {
+    val player = session.player
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SCRIM)))
+    IconButton(onClick = player::toggle) {
+        Icon(
+            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            stringResource(if (playing) R.string.videos_cast_pause else R.string.videos_cast_play),
+            tint = Color.White,
+            modifier = Modifier.size(BIG_ICON),
+        )
+    }
+    IconButton(onClick = session::close, modifier = Modifier.align(Alignment.TopEnd)) {
+        Icon(Icons.Rounded.Close, stringResource(R.string.videos_floating_close), tint = Color.White)
+    }
+    Progress(player, playing, Modifier.align(Alignment.BottomStart))
+}
+
+/** Mientras haya video en chiquito, salir de Surco lo pasa a la ventana flotante; su ✕ quita el video sin cerrar Surco. */
+@Composable
+private fun rememberFloatingWindow(activity: ComponentActivity?, session: VideoSession): FloatingWindow? {
+    val window = remember(activity, session) {
+        activity?.let {
+            FloatingWindow(
+                activity = it,
+                session = session,
+                showsHere = { !session.onScreen.value },
+                onClosed = {
+                    session.close()
+                    if (it.isInPictureInPictureMode) it.moveTaskToBack(true)
+                },
             )
         }
-        IconButton(onClick = session::close, modifier = Modifier.align(Alignment.TopEnd)) {
-            Icon(Icons.Rounded.Close, stringResource(R.string.videos_floating_close), tint = Color.White)
-        }
-        Progress(player, playing, Modifier.align(Alignment.BottomStart))
     }
+    DisposableEffect(window) {
+        window?.attach()
+        onDispose { window?.detach() }
+    }
+    return window
 }
 
 /** Por dónde va, pegado abajo. */

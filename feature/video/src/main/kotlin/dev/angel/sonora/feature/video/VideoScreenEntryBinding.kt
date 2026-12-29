@@ -11,7 +11,7 @@ import javax.inject.Inject
 
 /** La pantalla de video para el servicio de `:engine:video`: abrirla y saber si está en la ventana flotante. */
 class ActivityVideoScreenEntry @Inject constructor() : VideoScreenEntry {
-    override fun intent(context: Context): Intent = Intent(context, VideoActivity::class.java)
+    override fun intent(context: Context): Intent = VideoActivity.intent(context)
 
     override val isFloating: Boolean
         get() = VideoActivity.isFloating

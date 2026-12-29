@@ -80,7 +80,9 @@ import dev.angel.sonora.feature.report.ReportTrail
 import dev.angel.sonora.feature.report.Screen
 import dev.angel.sonora.feature.report.navigateToReport
 import dev.angel.sonora.feature.settings.SETTINGS_ROUTE
+import dev.angel.sonora.feature.video.FloatOnBack
 import dev.angel.sonora.feature.video.MiniVideo
+import dev.angel.sonora.feature.video.rememberInFloatingWindow
 import dev.angel.sonora.shortcuts.AppShortcut
 import dev.angel.sonora.shortcuts.ShortcutHandler
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -153,6 +155,12 @@ fun SonoraAppUi(
     val covered = tour || showChanges || offered != null
     val guide = remember { TourGuide() }
     if (covered) LightBarIcons()
+    // Se salió de la app con un video en chiquito: Surco entero está en la ventana flotante y ahí solo se ve el video.
+    val floating = rememberInFloatingWindow()
+    FloatOnBack()
+    val route = navController.currentBackStackEntryAsState().value?.destination?.route
+    // La historia de "Tu año en Surco" ocupa toda la pantalla: sin nada flotando encima.
+    val fullScreenStory = route?.startsWith(YEAR_STORY_ROUTE) == true
     CompositionLocalProvider(
         LocalCanStream provides canStream,
         LocalDownloadedOnly provides downloadedOnly,
@@ -166,12 +174,11 @@ fun SonoraAppUi(
     ) {
         Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
             // Con el reproductor abierto, TalkBack no debe leer la pantalla que quedó detrás.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .behindPlayer(playerSheet)
-                    .then(if (playerExpanded) Modifier.clearAndSetSemantics {} else Modifier),
-            ) {
+            val behind = Modifier
+                .fillMaxSize()
+                .behindPlayer(playerSheet)
+                .then(if (playerExpanded) Modifier.clearAndSetSemantics {} else Modifier)
+            Box(Modifier.asideWhile(floating).then(behind)) {
                 Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backdrop) else Modifier)) {
                     Box(Modifier.fillMaxSize().then(if (liveGlass) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
                         AmbientLayer(playerViewModel)
@@ -192,10 +199,8 @@ fun SonoraAppUi(
                     }
                 }
 
-                // Mini reproductor y navegación flotan sobre el contenido, como píldoras de vidrio (salvo en la
-                // historia de "Tu año en Surco", que ocupa toda la pantalla).
-                val route = navController.currentBackStackEntryAsState().value?.destination?.route
-                if (route?.startsWith(YEAR_STORY_ROUTE) != true) {
+                // Mini reproductor y navegación flotan sobre el contenido, como píldoras de vidrio.
+                if (!fullScreenStory) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -214,39 +219,47 @@ fun SonoraAppUi(
                         )
                         GlassNavBar(navController)
                     }
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-                            .padding(end = Dimens.FloatingBarMargin, bottom = floatingBarsHeight + BARS_GAP)
-                            .onSizeChanged { size ->
-                                miniVideoHeight = if (size.height == 0) 0.dp else with(density) { size.height.toDp() } + BARS_GAP
-                            },
-                    ) { MiniVideo() }
                 }
-
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = floatingBarsHeight),
-                )
             }
 
-            PlayerScrim(playerSheet)
-            ExpandablePlayer(
-                state = playerSheet,
-                collapsedHeight = floatingBarsHeight,
-                collapsedInset = Dimens.FloatingBarMargin,
-            ) {
-                FullPlayer(
-                    onCollapse = { playerExpanded = false },
-                    viewModel = playerViewModel,
-                    onOpenArtist = links::onlineArtist,
-                    onQualityOptions = links::qualityOptions,
-                    onQuality = { sheets.playingQuality = true },
-                    sheet = playerSheet,
-                )
+            // Aparte de lo demás: en la ventana flotante del teléfono es lo único que queda.
+            Box(if (floating) Modifier.fillMaxSize() else behind) {
+                if (!fullScreenStory) {
+                    val corner = Modifier
+                        .align(Alignment.BottomEnd)
+                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                        .padding(end = Dimens.FloatingBarMargin, bottom = floatingBarsHeight + BARS_GAP)
+                        .onSizeChanged { size ->
+                            miniVideoHeight = if (size.height == 0) 0.dp else with(density) { size.height.toDp() } + BARS_GAP
+                        }
+                    Box(if (floating) Modifier.fillMaxSize() else corner) { MiniVideo(floating) }
+                }
+                if (!floating) {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = floatingBarsHeight),
+                    )
+                }
             }
-            FlyingArtworkLayer(flight, playerViewModel)
+
+            Box(Modifier.asideWhile(floating).fillMaxSize()) {
+                PlayerScrim(playerSheet)
+                ExpandablePlayer(
+                    state = playerSheet,
+                    collapsedHeight = floatingBarsHeight,
+                    collapsedInset = Dimens.FloatingBarMargin,
+                ) {
+                    FullPlayer(
+                        onCollapse = { playerExpanded = false },
+                        viewModel = playerViewModel,
+                        onOpenArtist = links::onlineArtist,
+                        onQualityOptions = links::qualityOptions,
+                        onQuality = { sheets.playingQuality = true },
+                        sheet = playerSheet,
+                    )
+                }
+                FlyingArtworkLayer(flight, playerViewModel)
+            }
         }
 
         AppSheetsHost(sheets, trackActions, links, actionsViewModel, playerViewModel)
@@ -266,11 +279,13 @@ fun SonoraAppUi(
         ShortcutHandler(shortcut, links, onShortcutHandled)
 
         // Al final: van encima de todo, también del reproductor.
-        OnTop(Unit.takeIf { showChanges }) { InstalledChangesScreen(onClose = { showChanges = false }) }
-        OnTop(offered) { UpdateOffer(it, updateProgress, onInstallUpdate, onPostponeUpdate) }
-        WhatsNew(tourPhase, whatsNew, guide) { route ->
-            playerExpanded = false
-            if (navController.currentDestination?.route != route) navController.openTab(route)
+        Box(Modifier.asideWhile(floating)) {
+            OnTop(Unit.takeIf { showChanges }) { InstalledChangesScreen(onClose = { showChanges = false }) }
+            OnTop(offered) { UpdateOffer(it, updateProgress, onInstallUpdate, onPostponeUpdate) }
+            WhatsNew(tourPhase, whatsNew, guide) { route ->
+                playerExpanded = false
+                if (navController.currentDestination?.route != route) navController.openTab(route)
+            }
         }
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import dev.angel.sonora.engine.video.VideoPlayerHolder
 import dev.angel.sonora.feature.video.R
@@ -88,6 +89,11 @@ internal fun VideoSurface(
         }
     }
     var view by remember { mutableStateOf<PlayerView?>(null) }
+    // Al abrir un video se ven solo los botones de arriba, unos segundos; desde el primer toque van junto con los de Media3.
+    LaunchedEffect(view) {
+        delay(PlayerControlView.DEFAULT_SHOW_TIMEOUT_MS.toLong())
+        if (view?.isControllerFullyVisible == false) controlsVisible = false
+    }
     // Mientras esta pantalla estuvo detrás, el chiquito pudo quedarse con la imagen: al volver se pide otra vez.
     LifecycleStartEffect(player, view) {
         view?.player = player

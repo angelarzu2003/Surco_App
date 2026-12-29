@@ -1,15 +1,12 @@
 package dev.angel.sonora
 
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +27,7 @@ import dev.angel.sonora.core.ui.performance.LocalEcoMode
 import dev.angel.sonora.core.ui.performance.isLowEndDevice
 import dev.angel.sonora.core.ui.share.ShareMusicHost
 import dev.angel.sonora.core.ui.theme.SonoraTheme
+import dev.angel.sonora.core.ui.theme.ThemedSystemBars
 import dev.angel.sonora.core.ui.theme.isAppInDarkTheme
 import dev.angel.sonora.shortcuts.AppShortcut
 import dev.angel.sonora.ui.SonoraAppUi
@@ -64,7 +62,8 @@ class MainActivity : ComponentActivity() {
         // La app ya usa el reproductor: desde aquí el widget (si hay) sigue lo que suena.
         widgetUpdater.start()
         keepSplashUntilThemeIsKnown()
-        enableEdgeToEdge()
+        val bars = ThemedSystemBars(this)
+        bars.update()
         readFirst(savedInstanceState)
         // La app abre sin pedir nada: el acceso a la música se da eligiendo una carpeta en Biblioteca.
         viewModel.start()
@@ -78,8 +77,7 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val dark = isAppInDarkTheme(settings)
             DisposableEffect(dark) {
-                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                bars.update(dark)
                 onDispose {}
             }
             LaunchedEffect(settings.performanceMode) { applyRefreshRate(settings.performanceMode.refreshRateHz) }

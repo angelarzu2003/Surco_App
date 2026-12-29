@@ -5,18 +5,21 @@ import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
+import dev.angel.sonora.core.ui.theme.ThemedSystemBars
 
 /**
  * Hora, batería y botones del teléfono en blanco y sin franja detrás mientras una pantalla con su propio fondo oscuro tapa
- * la app: con el tema claro eran oscuros sobre el color. Se repite si cambia el tema, que los vuelve a poner como los de la
- * app. Con [navigation] en falso solo cambia lo de arriba (un video: negro arriba y el fondo del tema abajo).
+ * la app: con el tema claro eran oscuros sobre el color. Se repite si cambia el tema o gira la pantalla, que los vuelven a
+ * poner como los de la app ([ThemedSystemBars]). Con [navigation] en falso solo cambia lo de arriba (un video: negro arriba y
+ * el fondo del tema abajo).
  */
 @Composable
 fun LightBarIcons(navigation: Boolean = true) {
     val window = LocalActivity.current?.window ?: return
     val dark = GlassDefaults.isDark()
-    DisposableEffect(window, dark, navigation) {
+    DisposableEffect(window, dark, navigation, LocalConfiguration.current) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         val status = bars.isAppearanceLightStatusBars
         val buttons = bars.isAppearanceLightNavigationBars

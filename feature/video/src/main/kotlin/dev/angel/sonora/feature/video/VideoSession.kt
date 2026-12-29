@@ -163,6 +163,16 @@ class VideoSession @Inject constructor(
     /** El reproductor se crea con el primer video, no al abrir Surco. */
     private var started = false
 
+    /** false desde que deja de verse hasta que se vuelve a ver: lo que termine de cargar mientras tanto no empieza solo. */
+    private var seen = true
+
+    /**
+     * Se está viendo o está por empezar: al salir de Surco sigue en la ventana flotante. En pausa o con "Solo audio" no hay
+     * nada que seguir viendo.
+     */
+    val isWatching: Boolean
+        get() = with(state.value) { opened != null && !audioOnly && !failed && (loading || player.isUnderWay) }
+
     /** Lo que se guarda en el teléfono, fuera del hilo que dibuja. */
     private val persistScope = backgroundScope(Dispatchers.IO, ErrorCode.VIDEO_PROGRESS)
 
@@ -204,18 +214,21 @@ class VideoSession @Inject constructor(
     }
 
     /** Se ve otra vez (en grande o en chiquito) después de sonar sin imagen con la pantalla apagada. */
-    fun restoreImage() = holder.setVideoEnabled(!state.value.audioOnly)
+    fun restoreImage() {
+        seen = true
+        holder.setVideoEnabled(!state.value.audioOnly)
+    }
 
-    /** De la pantalla grande al chiquito: sigue igual. */
+    /** Deja la pantalla grande: queda en chiquito dentro de Surco y sigue igual. */
     fun minimize() {
         saveProgress()
         _onScreen.value = false
     }
 
-    /** Dejó de verse (pantalla apagada u otra app): sigue solo el audio si así se eligió; si no, se pausa. */
-    fun left() {
+    /** Dejó de verse (pantalla apagada, otra app): sigue solo el audio si así se eligió; si no, se pausa. */
+    fun unseen() {
         saveProgress()
-        _onScreen.value = false
+        seen = false
         if (state.value.keepsSounding && player.isPlaying) holder.setVideoEnabled(false) else player.pause()
     }
 
@@ -233,6 +246,7 @@ class VideoSession @Inject constructor(
 
     private fun load(id: String) {
         start()
+        seen = true
         saveProgress()
         openJob?.cancel()
         player.stop()
@@ -276,6 +290,7 @@ class VideoSession @Inject constructor(
         val current = state.value
         if (current.opened == video.uri && !current.failed) return
         start()
+        seen = true
         saveProgress()
         openJob?.cancel()
         player.stop()
@@ -379,7 +394,7 @@ class VideoSession @Inject constructor(
         val next = attempts.removeFirstOrNull() ?: return false
         player.setMediaSource(next(), positionMs)
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = seen || state.value.keepsSounding
         skipper.schedule()
         return true
     }

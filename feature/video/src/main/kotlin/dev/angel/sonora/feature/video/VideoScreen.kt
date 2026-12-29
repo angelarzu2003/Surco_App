@@ -3,18 +3,21 @@ package dev.angel.sonora.feature.video
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,10 +31,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toAndroidRect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -55,6 +62,8 @@ internal fun VideoScreen(
     session: VideoSession,
     downloadedViewModel: DownloadedVideosViewModel,
     inPictureInPicture: Boolean,
+    /** Se está encogiendo hacia la ventana flotante: los controles ya sobran. */
+    shrinking: Boolean,
     /** Sigue en chiquito dentro de Surco. */
     onMinimize: () -> Unit,
     onFinish: () -> Unit,
@@ -62,6 +71,8 @@ internal fun VideoScreen(
     onRequestLandscape: () -> Unit,
     onRequestPortrait: () -> Unit,
     onFloatingWindow: () -> Unit,
+    /** Dónde quedó el video en la pantalla. */
+    onVideoPlaced: (Rect) -> Unit,
 ) {
     val state by session.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -72,7 +83,8 @@ internal fun VideoScreen(
     var sheet by rememberSaveable { mutableStateOf(VideoSheet.NONE) }
     val casting by session.caster.casting.collectAsStateWithLifecycle()
     val opened = state.opened != null
-    val fullscreen = opened && (landscape || verticalFullscreen)
+    // La ventana flotante es más ancha que alta, pero ahí no hay barras del teléfono que quitar.
+    val fullscreen = opened && !inPictureInPicture && (landscape || verticalFullscreen)
     if (opened) LightBarIcons(navigation = fullscreen)
 
     // Se cerró desde otro lado, o Android cerró la app y la rehízo sin el video: no hay nada que enseñar.
@@ -125,6 +137,7 @@ internal fun VideoScreen(
         session.download(option)
     }
     val still = rememberStill(state)
+    val placed = Modifier.onGloballyPositioned { onVideoPlaced(it.boundsInWindow().roundToIntRect().toAndroidRect()) }
     val actions = DetailsActions(
         qualityLabel = qualityLabel,
         onQuality = openOptions,
@@ -140,48 +153,33 @@ internal fun VideoScreen(
         casting = casting != null,
         onFloatingWindow = onFloatingWindow,
     )
-    Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
-        when {
-            inPictureInPicture -> VideoSurface(session.player, Modifier.fillMaxSize(), controls = false)
-
-            fullscreen -> Box(Modifier.fillMaxSize().background(Color.Black)) {
-                VideoSurface(
-                    player = session.player,
-                    modifier = Modifier.fillMaxSize(),
-                    fullscreen = true,
-                    still = still,
-                    onToggleFullscreen = toggleFullscreen,
-                    title = state.details?.title,
-                    onBack = exitFullscreen,
-                    qualityLabel = qualityLabel,
-                    onQuality = openOptions,
-                    onFloatingWindow = onFloatingWindow,
-                    notice = noticeText,
-                    markers = markers,
-                )
-            }
-
-            else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                Box(Modifier.background(Color.Black).statusBarsPadding()) {
-                    VideoSurface(
-                        player = session.player,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(WIDE_RATIO),
-                        still = still,
-                        onMinimize = leave,
-                        onToggleFullscreen = toggleFullscreen,
-                        qualityLabel = qualityLabel,
-                        onQuality = openOptions,
-                        onFloatingWindow = onFloatingWindow,
-                        notice = noticeText,
-                        markers = markers,
-                    )
-                }
-                val local = state.downloaded
-                if (local == null) {
-                    VideoDetailsPane(state, actions)
-                } else {
-                    DownloadedPane(local, state, actions, downloadedViewModel, session::openDownloaded)
-                }
+    // El video siempre en la misma vista, llene la ventana o no: con una para cada caso parpadeaba en negro al cambiar.
+    val alone = fullscreen || inPictureInPicture
+    Surface(color = if (alone) Color.Black else MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Column {
+            // Aparte, no como margen del video: al quitarlo, Compose seguía tocando los controles donde estaban antes.
+            if (!alone) Spacer(Modifier.fillMaxWidth().background(Color.Black).windowInsetsTopHeight(WindowInsets.statusBars))
+            VideoSurface(
+                player = session.player,
+                modifier = if (alone) placed.fillMaxSize() else placed.fillMaxWidth().aspectRatio(WIDE_RATIO),
+                controls = !inPictureInPicture && !shrinking,
+                fullscreen = fullscreen,
+                still = still,
+                onMinimize = leave.takeUnless { fullscreen },
+                onToggleFullscreen = toggleFullscreen,
+                title = state.details?.title,
+                onBack = exitFullscreen.takeIf { fullscreen },
+                qualityLabel = qualityLabel,
+                onQuality = openOptions,
+                onFloatingWindow = onFloatingWindow,
+                notice = noticeText,
+                markers = markers,
+            )
+            val local = state.downloaded
+            when {
+                alone -> Unit
+                local == null -> VideoDetailsPane(state, actions)
+                else -> DownloadedPane(local, state, actions, downloadedViewModel, session::openDownloaded)
             }
         }
     }

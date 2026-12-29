@@ -43,11 +43,15 @@
         android:theme="@style/Theme.Sonora"
         tools:targetApi="tiramisu">
 
+        <!-- Al salir con un video en chiquito, Surco pasa a la ventana flotante del teléfono. Cambia de tamaño (también al
+             girar) sin rehacerse: si no, el video se cortaría. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:label="@string/app_name"
             android:exported="true"
             android:launchMode="singleTop"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
