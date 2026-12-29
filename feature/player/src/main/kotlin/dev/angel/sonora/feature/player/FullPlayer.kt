@@ -453,8 +453,10 @@ private fun PlayerDetails(
             onRepeat = viewModel::cycleRepeatMode,
         )
         Spacer(Modifier.height(12.dp))
-        // Cola, letra, temporizador y velocidad: botones compactos para que quepan en cualquier ancho.
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Cola, letra, temporizador y velocidad: botones compactos para que quepan en cualquier ancho. Con el de la cola (el
+        // teléfono acostado) son cinco en media pantalla: van más juntos.
+        val gap = if (queueInline) 14.dp else 8.dp
+        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
             if (!queueInline) {
                 LiquidIconButton(
                     Icons.AutoMirrored.Rounded.QueueMusic,
@@ -477,7 +479,7 @@ private fun PlayerDetails(
                 onClick = onOpenTimer,
             )
             LiquidButton(onClick = onOpenSpeed) {
-                Text(speedLabel(state.speed), style = MaterialTheme.typography.labelLarge)
+                Text(speedLabel(state.speed), style = MaterialTheme.typography.labelLarge, softWrap = false)
             }
         }
     }
