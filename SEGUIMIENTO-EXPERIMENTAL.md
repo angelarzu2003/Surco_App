@@ -1588,8 +1588,8 @@ APK publicado: sha256 `4f7dd919…34fa7`, en `v3.0.2-instalar`. Sale de la rama 
 fuera de la galería y la lista de cambios en cada versión. **Solo en la Exp:** la pestaña Videos, el video que flota al salir,
 perdonar errores al buscar, las listas largas de Spotify y el arreglo de la radio.
 
-- **Comprobado en el emulador al publicar (29/12):** pasar de la 3.0.1 y de la 2.0.110 a la 3.0.2 conserva canciones, listas y
-  Me gusta; el aviso de la 3.0.1 baja e instala la 3.0.2 en unos 20 segundos; instalada desde cero salen la lista, el recorrido y
+- **Comprobado en el emulador al publicar (29/12):** pasar de la 3.0.1, la 3.0.0 y la 2.0.110 a la 3.0.2 conserva canciones,
+  listas y Me gusta; el aviso de la 3.0.1 baja e instala la 3.0.2 en unos 20 segundos; instalada desde cero salen la lista, el recorrido y
   la app; 0 cierres. El archivo bajado de GitHub es idéntico al que probó el dueño en su teléfono.
 
 Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y sus porqués están en el ADR 0045.
