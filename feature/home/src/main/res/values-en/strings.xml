@@ -8,6 +8,7 @@
     <string name="home_empty_message">Search for music online, or give access to your music in Library → Folders.</string>
     <string name="home_recommendations_from_phone">Can’t reach the catalogs: music from your phone for now.</string>
     <string name="home_play_all">Play all</string>
+    <string name="home_report">Report a problem</string>
     <string name="mood_empty">Analyze your library in Settings → Your data to use moods</string>
     <string name="home_onboarding_title">Tell us what you like</string>
     <string name="home_onboarding_message">Pick a few artists and genres for your first recommendations.</string>

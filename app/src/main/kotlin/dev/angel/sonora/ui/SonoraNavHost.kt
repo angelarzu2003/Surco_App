@@ -94,6 +94,7 @@ internal fun SonoraNavHost(
             onOpenPlayer = onOpenPlayer,
             onBack = back,
             onSearch = navController::navigateToSearch,
+            onOpenReport = navController::navigateToReport,
         )
         exploreScreens(
             onOpenSearch = openSearch,

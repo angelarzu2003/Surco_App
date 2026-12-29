@@ -9,6 +9,7 @@
     <string name="home_empty_message">Busca música en línea, o da acceso a tu música en Biblioteca → Carpetas.</string>
     <string name="home_recommendations_from_phone">Sin conexión con los catálogos: por ahora, música de tu teléfono.</string>
     <string name="home_play_all">Reproducir todo</string>
+    <string name="home_report">Reportar un problema</string>
     <string name="mood_empty">Analiza tu biblioteca en Ajustes → Tus datos para usar los estados de ánimo</string>
     <string name="home_onboarding_title">Cuéntanos qué te gusta</string>
     <string name="home_onboarding_message">Elige algunos artistas y géneros para tus primeras recomendaciones.</string>

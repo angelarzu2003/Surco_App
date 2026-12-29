@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -100,6 +101,7 @@ fun HomeRoute(
     onOpenRecap: () -> Unit,
     onOpenPlayer: () -> Unit = {},
     onSearch: (String) -> Unit = {},
+    onOpenReport: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     resume: ResumeViewModel = hiltViewModel(),
 ) {
@@ -119,6 +121,7 @@ fun HomeRoute(
             onRefresh = viewModel::refresh,
             onOpenSearch = onOpenSearch,
             onOpenSettings = onOpenSettings,
+            onOpenReport = onOpenReport,
             onOpenPlaylist = onOpenPlaylist,
             onRescan = viewModel::rescan,
             onSelectMood = viewModel::selectMood,
@@ -152,6 +155,7 @@ fun HomeScreen(
     onOpenRecap: () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    onOpenReport: () -> Unit = {},
     resume: ResumeSlot = ResumeSlot(),
     greeting: (@Composable () -> Unit)? = null,
     snowButton: @Composable RowScope.() -> Unit = {},
@@ -174,6 +178,8 @@ fun HomeScreen(
                         )
                     }
                     snowButton()
+                    // También en Ajustes; aquí, para no tener que buscarlo cuando algo falla.
+                    LiquidIconButton(Icons.Rounded.Feedback, stringResource(HomeR.string.home_report), onClick = onOpenReport)
                     LiquidIconButton(Icons.Rounded.Search, stringResource(R.string.action_search), onClick = onOpenSearch)
                     LiquidIconButton(Icons.Rounded.Settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
                 },
