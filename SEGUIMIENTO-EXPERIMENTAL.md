@@ -10,7 +10,8 @@ Estado al 25 de diciembre de 2026. Sirve para seguir el trabajo en otra PC o en 
   `3.0.2-exp` (versionCode 332). La estable (`dev.angel.sonora`, rama `surco-2.0`) solo cambia cuando el dueño lo pide.
 - **Ramas (desde el 21/11):** solo `experimental/ui` (pruebas) y `surco-2.0` (estable, rama principal del repo). `main`,
   `sonora-exp`, `arranque-rapido` y `mejoras-1-8` se borraron (la guía de esta última quedó en la etiqueta
-  `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`.
+  `respaldo/mejoras-1-8`). Todo se prueba en `experimental/ui` y luego pasa a `surco-2.0`. Desde el 29/12 está también
+  `estable/3.0.2`, con el código exacto de la estable publicada (la revisión de GitHub no corre en ella).
 - **Última estable publicada: 3.0.2** (29/12, `v3.0.2-instalar` en sonora-releases). Modelos publicados:
   `ia-ligero-v3` e `ia-completo-v3` (cifrados), más `ia-ligero-v2` e `ia-completo-v2`.
   Antes: 3.0.1 y 3.0.0 (25/12), 2.0.110 y 2.0.96. Las capturas del README son de la 2.0.89. El usuario prueba la
