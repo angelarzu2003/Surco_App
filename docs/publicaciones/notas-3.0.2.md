@@ -13,8 +13,7 @@ Mejoras
 • Buscar carátulas entiende más nombres: con «432Hz», con la dirección de una página o de un remix. Y ya no quita las portadas que se veían bien.
 • Las letras se buscan siempre en todas las fuentes, sin nada que configurar.
 • Ajustes más corto, y el aviso de privacidad al día.
-• El botón para quitar la nieve ya no sale en medio de la pantalla. Ahora va arriba, junto a la lupa.
-• Al actualizar solo sale la lista de cambios. El recorrido queda para quien instala Surco por primera vez.
+• El botón para quitar la nieve ya no estorba en la pantalla. Ahora va arriba, junto a la lupa.
 
 Correcciones
 • Las canciones descargadas salían en la galería como videos en negro. Ahora la galería solo enseña tus fotos y videos, y las canciones siguen en tu teléfono.
