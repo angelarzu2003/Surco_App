@@ -1621,6 +1621,30 @@ Pedido del dueño el 25/12, con fotos de otra app de música. Las decisiones y s
   contesta lo de la primera vez, `restoreOffered`). A mano siguen en Ajustes → Lo nuevo en Surco.
 - **YouTube bloquea ratos a una red** que pregunta mucho («confirma que no eres un bot», 403 en YouTube Music). No se rodea: el
   análisis descansa y sigue solo, y en las pruebas conviene hacer pocas búsquedas.
+- **Cuánto aguanta YouTube** (medido el 28/12 a pedido del dueño, desde la PC, en su red y con el código de la app; YouTube no
+  publica ningún límite):
+  - Abrir un video son 7 peticiones, más la imagen y el sonido; poner una canción, 1; buscar canciones, de 1 a 4.
+  - **Videos:** 400 seguidos en 12 minutos (2 893 peticiones) sin bloqueo.
+  - **Buscar canciones** (YouTube Music): se bloqueó a las 108 peticiones, 36 búsquedas en 51 segundos. Se quitó solo entre los 15 y
+    los 20 minutos. Mientras tanto los videos y las canciones siguieron abriendo: son bloqueos separados.
+    Más tarde se bloqueó otra vez a unas 70 peticiones en 75 segundos: el límite no es fijo.
+  - **Más despacio:** una petición cada 2 segundos, 200 seguidas sin rechazo.
+  - No es solo la cantidad: ese mismo día bloqueó los videos a las 20:33 con pocas peticiones, y a las 22:08 ya no.
+- **Importar una lista ya no se queda a medias** (28/12). Buscaba sus canciones sin pausa y, tras 12 seguidas sin respuesta, lo que
+  faltaba se quedaba fuera. Ahora va a una búsqueda cada 2 segundos (`SearchPace`): 100 canciones toman unos 4 minutos. Si aun así
+  YouTube deja de contestar, la app lo dice y agrega sola las que faltan, desde los 25 minutos (`PlaylistSync.finishLater`). Detalle en
+  el ADR 0016. Con una lista real de 100 entraron las 100 en 4 minutos, sin corte (la primera versión, 46).
+- **Poner al día una lista de Spotify** (cada semana, o a mano) volvía a buscar todas sus canciones. Ahora solo busca las que faltan.
+- **Por saber:** la página pública de Spotify solo da las primeras 100 canciones de una lista, y la app no lo dice. Con un archivo
+  («Importar de otra app») entran todas.
+- **Las canciones ya no salen en la galería como videos en negro** (reportado el 28/12 en un Xiaomi con Android 13). El sonido de
+  YouTube se guardaba como `.webm`, que para Android siempre es un video. Ahora se guarda como `.mka`, y las que ya estaban se
+  renombran al abrir la app (ADR 0029). Probado en el emulador (Android 16) actualizando encima: salen de la galería, siguen en la
+  Biblioteca sin repetirse y suenan sin internet; un video ajeno puesto en esa carpeta no se toca. Con 560 canciones, como las del
+  reporte, la galería queda limpia en 11 segundos. También con «descargas en la carpeta Surco» apagada (`DownloadMover`). El dueño
+  la pidió para la próxima actualización: va en la estable 3.0.2 (rama `estable/3.0.2`, sin subir).
+- **Una canción borrada ya no tira la radio ni una mezcla entera** (del mismo reporte, REP-03·R14): si se borraba mientras se armaba,
+  la base rechazaba guardar lo recomendado y no salía ninguna (`RecommenderDao.saveServed`).
 - **Probado en el emulador (25/12):** la etiqueta y el cuadro con Hi-Res, sin pérdida y Opus, en claro y oscuro; analizar, pausar y
   seguir hasta terminar (20 canciones, 9 con versión mejor); elegir dos, bajarlas y ver que cambian solas; borrar las de antes;
   los estados de «Opciones de calidad»; el mensaje de FLAC en una Wi‑Fi que bloquea la página, y Ajustes. 1486 pruebas (en
