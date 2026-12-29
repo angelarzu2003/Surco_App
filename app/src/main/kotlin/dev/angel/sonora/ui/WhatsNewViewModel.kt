@@ -20,15 +20,15 @@ import kotlinx.coroutines.launch
 enum class TourPhase { OFF, CHANGES, PAGES, GUIDE }
 
 /**
- * Cuándo sale lo nuevo, una sola vez por edición: el mosaico con los cambios y, al cerrarlo, el recorrido solo para quien
- * acaba de instalar la app; quien actualiza ya la conoce (pedidos del dueño, 23 y 25/12). Desde Ajustes, cada uno por su lado.
+ * Cuándo sale lo nuevo, una sola vez por versión: el mosaico con los cambios y, al cerrarlo, el recorrido solo para quien
+ * acaba de instalar la app; quien actualiza ya la conoce (pedidos del dueño, 23, 25 y 29/12). Desde Ajustes, cada uno por su lado.
  */
 @HiltViewModel
 class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context, settings: SettingsRepository) :
     ViewModel(screenScope()) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val unseen = prefs.getString(KEY_SEEN, null) != EDITION
+    private val unseen = prefs.getString(KEY_SEEN, null) != BuildConfig.VERSION_NAME
 
     /** Una versión compilada sin sus notas no tiene mosaico que enseñar. */
     private val _phase = MutableStateFlow(if (unseen && BuildConfig.HAS_NOTES) TourPhase.CHANGES else TourPhase.OFF)
@@ -44,7 +44,7 @@ class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context
     init {
         if (unseen) {
             // Se anota al salir, no al terminar: si algo fallara aquí, no volvería a salir en cada apertura.
-            prefs.edit { putString(KEY_SEEN, EDITION) }
+            prefs.edit { putString(KEY_SEEN, BuildConfig.VERSION_NAME) }
             viewModelScope.launch {
                 newcomer = !settings.settings.first().restoreOffered
                 if (newcomer && !BuildConfig.HAS_NOTES) open()
@@ -70,9 +70,8 @@ class WhatsNewViewModel @Inject constructor(@ApplicationContext context: Context
 
     private companion object {
         const val PREFS = "novedades"
-        const val KEY_SEEN = "vista"
 
-        /** Cambiarlo hace que el mosaico le vuelva a salir solo a quien actualice. */
-        const val EDITION = "3.0-mosaico"
+        /** La última versión que ya enseñó sus cambios (hasta la 3.0.1, una marca que no cambiaba con cada versión). */
+        const val KEY_SEEN = "vista"
     }
 }
