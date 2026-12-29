@@ -69,7 +69,7 @@ class DownloadFiles @Inject constructor(@ApplicationContext private val context:
         directory: File = this.directory,
     ): File {
         val name = "${baseName(source, sourceId)}.${extensionFor(mimeType)}"
-        return File(directory, if (encrypted) "$name.${DownloadCipher.EXTENSION}" else name)
+        return File(directory, if (encrypted) "$name.${DownloadCipher.EXTENSION}" else DownloadNames.saved(name))
     }
 
     /** El archivo a medias va junto al definitivo: renombrar entre la memoria privada y la compartida no funciona. */
@@ -86,7 +86,7 @@ class DownloadFiles @Inject constructor(@ApplicationContext private val context:
         if (!mine || !from.isFile || DownloadCipher.isEncrypted(path)) return null
         if (!reserve(target, from.length() + reserveBytes)) return null
         val partial = File(target, "${from.name}.$MOVING")
-        val done = File(target, from.name)
+        val done = File(target, DownloadNames.saved(from.name))
         try {
             from.copyTo(partial, overwrite = true)
             if (partial.length() == from.length() && partial.renameTo(done)) return done
